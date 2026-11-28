@@ -5,6 +5,7 @@ import '../berkas.dart';
 import '../config.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'daftar_periksa.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -77,7 +78,8 @@ class LaporanKesiapanScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Icon(x['baik'] == true ? Icons.check_circle_rounded : Icons.error_rounded, size: 18, color: x['baik'] == true ? Colors.green.shade700 : Colors.red.shade700),
+                          Icon(x['baik'] == true ? Icons.check_circle_rounded : (x['peringatan'] == true ? Icons.warning_amber_rounded : Icons.error_rounded), size: 18,
+                              color: x['baik'] == true ? Colors.green.shade700 : (x['peringatan'] == true ? Colors.orange.shade800 : Colors.red.shade700)),
                           const SizedBox(width: 6),
                           Expanded(child: Text(teks(x['teks']), style: const TextStyle(fontSize: 13))),
                         ]),
@@ -85,6 +87,11 @@ class LaporanKesiapanScreen extends StatelessWidget {
                   ]),
                 ),
               ),
+              // v1.97.1: persiapan pelaksanaan (kode akses, token, pengawas, login, PIN, kelayakan, jadwal)
+              if (d['persiapan'] is Map) ...[
+                const JudulBagian('Persiapan pelaksanaan'),
+                DaftarPeriksaKesiapan(cek: peta(d['persiapan'])),
+              ],
               // v1.83.4: jumlah ORANG dipisah dari jumlah ujian (siswa x mapel)
               const JudulBagian('Peserta (orang)'),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -185,6 +192,8 @@ String htmlLaporanKesiapan(Map<String, dynamic> d) {
     ..write('<div class="box"><b>Kesimpulan: ${escHtml(teks(kes['status']))} (${kes['skor']}/100)</b><ul>')
     ..write(daftar(kes['catatan']).map(peta).map((x) => '<li class="${x['baik'] == true ? 'ok' : 'no'}">${escHtml(x['teks'])}</li>').join())
     ..write('</ul></div>')
+    // v1.97.1: persiapan pelaksanaan
+    ..write(d['persiapan'] is Map ? htmlDaftarPeriksa(peta(d['persiapan']), judul: 'Persiapan pelaksanaan') : '')
     ..write('<h3>1. Peserta & alur ujian</h3><table>${baris(['Siswa peserta', 'Sudah ikut ujian', 'Sudah mengirim', 'Jadwal kelas'], kepala: true)}'
         '${baris(['${rk['peserta'] ?? '-'}', '${rk['pesertaMulai'] ?? '-'}', '${rk['pesertaKirim'] ?? '-'}', '${rk['jadwalKelas'] ?? '-'}'])}</table>'
         '<p style="font-size:8.5pt;margin:4px 0">Hitungan per ujian (satu siswa × satu mapel):</p>'

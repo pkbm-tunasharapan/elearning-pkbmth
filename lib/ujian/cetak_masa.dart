@@ -4,6 +4,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'daftar_periksa.dart';
 import 'ringkas_jadwal.dart';
 
 /// v1.83.0: cetak Jadwal Ujian (untuk siswa / papan pengumuman) dan Jadwal Pengawasan satu masa ujian.
@@ -183,8 +184,11 @@ Future<void> cetakKesiapanBank(BuildContext context, String idMasa, Map<String, 
   final rk = peta(data['ringkas']);
   const warna = {'Siap': '#15803d', 'Sebagian': '#1d4ed8', 'Kurang': '#c2410c', 'Kosong': '#b91c1c'};
   final b = StringBuffer(_kop(peta(d['kop'])));
-  b.write('<h2>LAPORAN KESIAPAN BANK SOAL</h2>');
+  b.write('<h2>LAPORAN KESIAPAN UJIAN</h2>');
   b.write('<p class="sub">${escHtml(teks(m['nama']))} · ${escHtml(_tglPanjang(teks(m['dari'])))} s.d. ${escHtml(_tglPanjang(teks(m['sampai'])))} · Peserta: ${escHtml(teks(m['peserta']))}</p>');
+  // v1.97.1: daftar periksa pelaksanaan
+  if (data['cek'] is Map) b.write(htmlDaftarPeriksa(peta(data['cek']), judul: 'A. Daftar periksa pelaksanaan'));
+  b.write('<h3>${data['cek'] is Map ? 'B. ' : ''}Kesiapan bank soal</h3>');
   b.write('<table class="g"><tr>');
   for (final s in ['Siap', 'Sebagian', 'Kurang', 'Kosong']) {
     b.write('<td style="text-align:center"><b style="color:${warna[s]}">$s</b><br><span style="font-size:13pt;font-weight:bold">${rk[s] ?? 0}</span></td>');
@@ -213,5 +217,5 @@ Future<void> cetakKesiapanBank(BuildContext context, String idMasa, Map<String, 
     b.write('</table>');
   }
   b.write('<p class="kaki">Dicetak ${escHtml(teks(d['dibuat']))} oleh ${escHtml(teks(d['oleh']))}</p>');
-  await htmlKePdf(context, nama: _namaBerkas('Kesiapan_Bank_Soal', m), args: [_t, dokumenA4(b.toString(), _css)]);
+  await htmlKePdf(context, nama: _namaBerkas('Kesiapan_Ujian', m), args: [_t, dokumenA4(b.toString(), _css)]);
 }

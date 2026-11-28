@@ -11,6 +11,7 @@ import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'cetak_masa.dart';
+import 'daftar_periksa.dart';
 import 'kartu_ujian.dart';
 import 'kisi_kisi.dart';
 import 'laporan_dinas.dart';
@@ -710,7 +711,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
   Future<void> _kesiapan() async {
     if (_berubah && !await _simpanSlot()) return;
     if (!mounted) return;
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKesiapan', [_t, widget.id], const Duration(minutes: 3))), teksProses: 'Memeriksa bank soal...');
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKesiapan', [_t, widget.id], const Duration(minutes: 3))), teksProses: 'Memeriksa kesiapan ujian...');
     if (!r.ok || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _KesiapanScreen(data: r.data!, idMasa: widget.id)));
   }
@@ -721,7 +722,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
     if (_slot.isEmpty) return kabar(context, 'Tambahkan slot jadwal dulu.', galat: true);
     if (!await konfirmasi(context, 'Tetapkan ${teks(_masa['nama'])}?',
         '${_slot.length} slot akan dibuat untuk setiap rombel peserta yang punya mapel itu, pada tanggal dan jam yang sama. Siswa melihatnya di aplikasi; '
-        'masa ujian terkunci sampai penetapan dibatalkan. Sebaiknya cek kesiapan bank soal dulu.',
+        'masa ujian terkunci sampai penetapan dibatalkan. Sebaiknya cek kesiapan ujian dulu.',
         ya: 'Tetapkan')) {
       return;
     }
@@ -856,7 +857,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
             if (draft) OutlinedButton.icon(onPressed: () => _ubahSlot(), icon: const Icon(Icons.add_rounded), label: const Text('Tambah slot')),
             if (draft) OutlinedButton.icon(onPressed: _unduhTemplat, icon: const Icon(Icons.download_rounded), label: const Text('Unduh templat slot & pengawas')),
             if (draft) OutlinedButton.icon(onPressed: _unggahTemplat, icon: const Icon(Icons.upload_file_rounded), label: const Text('Unggah templat slot & pengawas')),
-            OutlinedButton.icon(onPressed: _kesiapan, icon: const Icon(Icons.fact_check_outlined), label: const Text('Cek kesiapan bank soal')),
+            OutlinedButton.icon(onPressed: _kesiapan, icon: const Icon(Icons.fact_check_outlined), label: const Text('Cek kesiapan ujian')),
             // v1.83.0: cetak jadwal ujian & jadwal pengawasan
             OutlinedButton.icon(onPressed: () async { if (_berubah && !await _simpanSlot()) return; if (context.mounted) await cetakJadwalUjian(context, widget.id); },
                 icon: const Icon(Icons.print_outlined), label: const Text('Cetak jadwal ujian')),
@@ -1193,11 +1194,18 @@ class _KesiapanScreen extends StatelessWidget {
     final isi = daftar(data['kesiapan']).map(peta).toList();
     final rk = peta(data['ringkas']);
     return Scaffold(
-      appBar: AppBar(title: const Text('Kesiapan bank soal'), actions: [
+      appBar: AppBar(title: const Text('Kesiapan ujian'), actions: [
         // v1.83.5: cetak hasil pengecekan bank soal
-        IconButton(tooltip: 'Cetak PDF', onPressed: isi.isEmpty ? null : () => cetakKesiapanBank(context, idMasa, data), icon: const Icon(Icons.print_rounded)),
+        IconButton(tooltip: 'Cetak PDF', onPressed: isi.isEmpty && data['cek'] is! Map ? null : () => cetakKesiapanBank(context, idMasa, data), icon: const Icon(Icons.print_rounded)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        // v1.97.1: daftar periksa pelaksanaan (jadwal, token, pengawas, kode akses, login, PIN, kelayakan)
+        if (data['cek'] is Map) ...[
+          const JudulBagian('Daftar periksa pelaksanaan'),
+          DaftarPeriksaKesiapan(cek: peta(data['cek'])),
+          const SizedBox(height: 8),
+        ],
+        const JudulBagian('Bank soal per jadwal'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final s in ['Siap', 'Sebagian', 'Kurang', 'Kosong']) Lencana('$s: ${rk[s] ?? 0}', warna: _warna(s)),
         ]),

@@ -291,7 +291,10 @@ function waStafMasaKesiapan(token, id) {
   out.sort(function(a, b) { return (a.tanggal + a.jam + a.rombel).localeCompare(b.tanggal + b.jam + b.rombel); });
   var hitung = {};
   out.forEach(function(x) { hitung[x.status] = (hitung[x.status] || 0) + 1; });
-  return { masa: m, kesiapan: out, ringkas: hitung };
+  // v1.97.1: daftar periksa lengkap (jadwal, token, pengawas, kode akses, login, PIN, kelayakan, naskah tulis)
+  var cek = null;
+  try { cek = muKesiapanCek_(m, hitung); } catch (e) { cek = { galat: String(e && e.message || e) }; }
+  return { masa: m, kesiapan: out, ringkas: hitung, cek: cek };
 }
 // Tetapkan: buat baris Jadwal Ujian untuk tiap slot x rombel-mapel peserta.
 function waStafMasaTetapkan(token, id) {

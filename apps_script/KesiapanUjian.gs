@@ -187,9 +187,10 @@ function waStafMasaLaporan(token, idMasa) {
   pel.tindakan = Object.keys(pel.tindakan).map(function(k) { return { jenis: k, jumlah: pel.tindakan[k] }; }).sort(function(x, y) { return y.jumlah - x.jumlah; });
 
   // 6. bank soal
-  var bank = { ringkas: {}, kurang: [] };
+  var bank = { ringkas: {}, kurang: [] }, persiapan = null;
   try {
     var ks = waStafMasaKesiapan(token, m.id);
+    persiapan = ks.cek && ks.cek.butir ? ks.cek : null;   // v1.97.1: daftar periksa pelaksanaan
     bank.ringkas = ks.ringkas;
     bank.kurang = ks.kesiapan.filter(function(x) { return x.status !== 'Siap'; }).map(function(x) { return { mapel: x.mapel, rombel: x.rombel, status: x.status, bank: x.bank, perlu: x.perlu }; }).slice(0, 40);
   } catch (eB) {}
@@ -213,6 +214,13 @@ function waStafMasaLaporan(token, idMasa) {
     'Bank soal belum cukup: ' + (bank.ringkas.Kosong || 0) + ' jadwal kosong, ' + (bank.ringkas.Kurang || 0) + ' kurang. Minta tutor melengkapi.');
   cek(pel.terputus <= Math.max(3, tot.mulai * 0.05), 'Koneksi peserta stabil (' + pel.terputus + ' kali terputus).',
     'Koneksi peserta sering terputus (' + pel.terputus + ' kali). Pastikan sinyal/Wi-Fi ruang ujian memadai.');
+  // v1.97.1: persiapan pelaksanaan (jadwal, token, pengawas, kode akses, login, PIN, kelayakan)
+  if (persiapan) {
+    var msl = persiapan.butir.filter(function(x) { return x.status === 'masalah'; });
+    cek(!msl.length, 'Persiapan pelaksanaan lengkap: jadwal, token, pengawas, kode akses, dan data login peserta.',
+      'Persiapan belum lengkap: ' + msl.map(function(x) { return x.judul + ' (' + x.ringkas + ')'; }).join(' · '));
+    persiapan.butir.filter(function(x) { return x.status === 'peringatan'; }).forEach(function(x) { catatan.push({ baik: false, teks: x.judul + ': ' + x.ringkas, peringatan: true }); });
+  }
   maks++; skor++;
   catatan.push({ baik: true, teks: 'Pengamanan bekerja: ' + pel.kunci + ' kunci, ' + pel.perangkatLain + ' percobaan perangkat lain, ' + pel.tokenSalah + ' token salah, ' + pel.berat + ' pelanggaran berat tercatat.' });
   var nilai = Math.round(skor / maks * 100);
@@ -220,7 +228,7 @@ function waStafMasaLaporan(token, idMasa) {
     masa: { id: m.id, nama: m.nama, jenis: m.jenis, smt: m.smt, dari: dari, sampai: sampai, peserta: m.peserta.mode },
     dibuat: absWaktu_(), oleh: p.nama, sekolah: pwSekolah_(),
     ringkas: (function() { tot.peserta = Object.keys(orang).length; tot.pesertaMulai = Object.keys(orangMulai).length; tot.pesertaKirim = Object.keys(orangKirim).length;
-      tot.jadwalKelas = perJadwal.length; return tot; })(), jadwal: perJadwal, aktivitas: akt, galat: galat, respons: respons, pelanggaran: pel, bank: bank,
+      tot.jadwalKelas = perJadwal.length; return tot; })(), jadwal: perJadwal, aktivitas: akt, galat: galat, respons: respons, pelanggaran: pel, bank: bank, persiapan: persiapan,
     kesimpulan: { skor: nilai, status: nilai >= 85 ? 'Siap' : (nilai >= 60 ? 'Siap dengan catatan' : 'Belum siap'), catatan: catatan }
   };
 }
