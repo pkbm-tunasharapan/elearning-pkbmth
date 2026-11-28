@@ -1366,6 +1366,32 @@ tes('templat kaldik: baca baris, kategori otomatis, galat per baris, susun semes
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.97.0: bukti kehadiran & pakta integritas
+tes('bukti kehadiran: belum berlaku dilewati, GPS wajib, pakta wajib centang & tanda tangan', () => {
+  const sv = ['siswaDariSesi_', 'absHariIni_', 'ujJadwalDariUjian_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.siswaDariSesi_ = () => ({ nama: 'Ani', idRombel: 'R1' });
+    g.absHariIni_ = () => '2026-12-01';
+    const props = g.PropertiesService.getScriptProperties();
+    const lama = props.getProperty(g.BH.PROP_MULAI);
+    props.setProperty(g.BH.PROP_MULAI, '2027-01-11');
+    sama(g.waSiswaBuktiHadir('x', {}).lewati, true, 'sebelum tanggal mulai: dilewati');
+    props.setProperty(g.BH.PROP_MULAI, '2026-11-01');
+    let galat = '';
+    try { g.waSiswaBuktiHadir('x', { idItem: 'ABS|1|1' }); } catch (e) { galat = e.message; }
+    sama(/GPS wajib/.test(galat), true);
+    g.ujJadwalDariUjian_ = () => ({ idMapel: 'M1' });
+    galat = '';
+    try { g.waSiswaPakta('x', { idUjian: 'U1', setuju: false, ttd: 'AAAA' }); } catch (e) { galat = e.message; }
+    sama(/Centang/.test(galat), true);
+    galat = '';
+    try { g.waSiswaPakta('x', { idUjian: 'U1', setuju: true, ttd: 'AAAA' }); } catch (e) { galat = e.message; }
+    sama(/belum diisi/.test(galat), true);
+    if (lama) props.setProperty(g.BH.PROP_MULAI, lama); else props.deleteProperty && props.deleteProperty(g.BH.PROP_MULAI);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // 38. batalkan jadwal mulai tanggal (v1.70.2)
 tes('batalkan jadwal: berlaku sampai sehari sebelum tanggal, yang belum berjalan dinonaktifkan, tanggal lampau ditolak', () => {
   const nama = ['jadBacaPm_', 'stafDariToken_', 'jadPeran_', 'absHariIni_', 'catat_'];

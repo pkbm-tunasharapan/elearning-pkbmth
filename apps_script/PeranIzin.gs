@@ -34,6 +34,8 @@ var IZN = {
     ['absensi', 'Absensi Warga Belajar', 'Absensi', ['Admin', 'Tutor', 'Kepala Sekolah'], /^waStafAbsen(Harian\w*|Konteks|WbCatat|WbDaftar)$/],
     // v1.66.1: izin absensi warga belajar khusus Front Office (terpisah dari izin Absensi milik Tutor/Admin/KS)
     ['absensiFo', 'Absensi Warga Belajar (Front Office)', 'Absensi', ['Front Office'], null],
+    // v1.97.0: bukti kehadiran (selfie, GPS, perangkat) & pakta integritas ujian
+    ['buktiHadir', 'Bukti Kehadiran & Pakta Integritas', 'Absensi', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Tutor'], /^waStaf(Bukti|Pakta)\w*$/],
     ['absenTutor', 'Absen Tutor', 'Absensi', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAbsenTutor(Cari|Catat)$/],
     ['absenSaya', 'Absen Saya (Kepala Sekolah)', 'Absensi', ['Kepala Sekolah'], /^waStafKs(AbsenMasuk|AbsenStatus|Foto|IzinAjukan)$/],
     ['persetujuanKs', 'Persetujuan Kehadiran KS', 'Absensi', ['Superadmin'], /^waStafKs(PresensiDaftar|PresensiDaftarInti|Putus)$/],

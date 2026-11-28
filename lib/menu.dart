@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'absensi/bukti_harian.dart';
 import 'absensi/absen_ks.dart';
 import 'absensi/absen_tutor.dart';
 import 'absensi/absen_harian.dart';
@@ -84,6 +85,8 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'lihatSebagai', judul: 'Lihat Sebagai', ikon: Icons.visibility_outlined, peran: _admin, native: () => const LihatSebagaiScreen()),
   MenuApp(id: 'mapelSaya', judul: 'Mata Pelajaran', ikon: Icons.menu_book_outlined, peran: {..._semua, 'Superadmin', 'Dinas Pendidikan'}, native: () => const MapelScreen(), utama: true),
   MenuApp(id: 'absensi', judul: 'Absensi Warga Belajar', ikon: Icons.how_to_reg_outlined, peran: _absWb, native: () => const AbsensiMenuScreen(), utama: true),
+  // v1.97.0: bukti kehadiran (selfie, GPS, perangkat) absensi sesi online & pakta integritas ujian
+  MenuApp(id: 'buktiHadir', judul: 'Bukti Kehadiran', ikon: Icons.fact_check_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Tutor'}, native: () => const BuktiHarianScreen()),
   MenuApp(id: 'absenTutor', judul: 'Absen Tutor', ikon: Icons.badge_outlined, peran: {'Admin', 'Kepala Sekolah', 'Front Office'}, native: () => const AbsenTutorScreen(), utama: true),
   MenuApp(id: 'absenSaya', judul: 'Absen Saya', ikon: Icons.camera_front_outlined, peran: {'Kepala Sekolah'}, native: () => const AbsenSayaScreen(), utama: true),
   MenuApp(id: 'persetujuanKs', judul: 'Persetujuan Kehadiran KS', ikon: Icons.fact_check_outlined, peran: {'Superadmin'}, native: () => const PersetujuanKsScreen(), utama: true),
@@ -180,7 +183,7 @@ const _grupMenu = <String, String>{
   'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran',
   'masaUjian': 'Ujian', 'kotakUjian': 'Ujian', 'pengawasUjian': 'Ujian', 'kelayakanUjian': 'Ujian', 'dispensasi': 'Ujian', 'asesmen': 'Ujian', 'ujianTerpusat': 'Ujian',
   'nilaiRapor': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor',
-  'absensi': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
+  'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
   'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
   'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
@@ -198,6 +201,7 @@ const _kataKunci = <String, String>{
   'broadcast': 'notifikasi pengumuman siaran pesan massal info kabar',
   'susulan': 'remedial tertinggal terlewat buka kunci sesi absensi diskusi ujian perbaikan',
   'absensi': 'presensi hadir qr scan datang pulang izin sakit alpa',
+  'buktiHadir': 'bukti kehadiran selfie foto lokasi gps perangkat pakta integritas dinas',
   'dataInduk': 'siswa warga belajar wb nisn nik',
   'imporDapodik': 'import excel xlsx dapodik biodata',
   'kartuQr': 'id card kartu siswa cetak',

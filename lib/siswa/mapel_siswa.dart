@@ -12,6 +12,8 @@ import '../theme.dart';
 import '../ujian_aman.dart';
 import '../widgets.dart';
 import '../ruang.dart';
+import 'bukti_hadir.dart';
+import 'pakta_integritas.dart';
 import 'sesi_siswa.dart';
 import 'tagihan_siswa.dart';
 
@@ -78,9 +80,9 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
     } else if (jenis == 'Diskusi') {
       layar = DiskusiSiswaScreen(idMapel: widget.idMapel, item: item, riwayat: rw, terkunci: terkunci);
     } else if (jenis == 'Ujian') {
-      layar = UjianSiswaScreen(idMapel: widget.idMapel, item: item);
+      layar = UjianSiswaScreen(idMapel: widget.idMapel, item: item, namaMapel: widget.namaMapel);
     } else if (jenis == 'Absensi') {
-      layar = AbsensiSiswaScreen(idMapel: widget.idMapel, item: item, riwayat: rw, dibuka: buka);
+      layar = AbsensiSiswaScreen(idMapel: widget.idMapel, item: {...item, 'namaMapel': widget.namaMapel}, riwayat: rw, dibuka: buka);
     } else {
       layar = MateriSiswaScreen(idMapel: widget.idMapel, item: item);
     }
@@ -738,6 +740,9 @@ class _AbsensiSiswaScreenState extends State<AbsensiSiswaScreen> {
     final ok = await konfirmasi(context, 'Catat kehadiran Anda sekarang?', 'Setelah dikirim, absensi tidak dapat diubah.', ya: 'Ya, saya hadir');
     if (!ok || !mounted) return;
     final idItem = teks(widget.item['id']);
+    // v1.97.0: bukti kehadiran (selfie, GPS, perangkat) sebelum absensi tercatat - mulai Semester 2
+    if (!await kirimBuktiHadir(context, idMapel: widget.idMapel, idItem: idItem, mapel: teks(widget.item['namaMapel']), sesi: teks(widget.item['judul']))) return;
+    if (!mounted) return;
     // v1.92.6: langsung ke Supabase; jalur lama bila Supabase tidak menanganinya (mis. sesi masa ujian)
     final r = await jalankan(
         context,
@@ -846,9 +851,10 @@ class _AbsensiSiswaScreenState extends State<AbsensiSiswaScreen> {
 // ───────────────────────── UJIAN ─────────────────────────
 
 class UjianSiswaScreen extends StatefulWidget {
-  const UjianSiswaScreen({super.key, required this.idMapel, required this.item});
+  const UjianSiswaScreen({super.key, required this.idMapel, required this.item, this.namaMapel = ''});
   final String idMapel;
   final Map<String, dynamic> item;
+  final String namaMapel;
 
   @override
   State<UjianSiswaScreen> createState() => _UjianSiswaScreenState();
@@ -856,6 +862,17 @@ class UjianSiswaScreen extends StatefulWidget {
 
 class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
   int _versi = 0;
+  // v1.97.0: pakta integritas wajib sebelum masuk ruang ujian terjadwal
+  Map<String, dynamic>? _pakta;
+
+  @override
+  void initState() {
+    super.initState();
+    cekPakta(teks(widget.item['id'])).then((v) {
+      if (mounted) setState(() => _pakta = v);
+    });
+  }
+
   bool _berubah = false;
   // v1.93.2: halaman dibuka sebelum ujian dibuka -> muat ulang otomatis tepat saat dibuka (tanpa keluar-masuk)
   Timer? _tungguBuka;
@@ -1077,6 +1094,18 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
             _perluToken = uj['perluToken'] == true;
             _jadwalkanBuka(uj);
             final selesai = d['selesai'] == true;
+            final pk = _pakta;
+            if (!selesai && pk == null) return const Center(child: CircularProgressIndicator());
+            if (!selesai && pk != null && pk['wajib'] == true && pk['sudah'] != true) {
+              return PaktaIntegritas(
+                idUjian: _idUjian,
+                idMapel: widget.idMapel,
+                mapel: widget.namaMapel,
+                judul: teks(widget.item['judul']),
+                teks: teks(pk['teks']),
+                selesai: () => setState(() => _pakta = {...pk, 'sudah': true}),
+              );
+            }
             final tombol = teks(uj['tombol']);
             final info = [teks(uj['pesan']), teks(uj['teks']), teks(uj['info']), teks(d['pesan']), if (!selesai) _jadwalUjian(uj)]
                 .where((x) => x.isNotEmpty)
