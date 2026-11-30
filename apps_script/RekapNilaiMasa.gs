@@ -1,7 +1,7 @@
 // ============================================================================
 // REKAP NILAI MASA UJIAN (v1.98.0) - semua jenis masa (UTS, UAS, UPK, Ujian lainnya, Tryout)
 // Per rombel: tabel siswa x mapel berisi nilai ujian (nilai terbaik, persen 0-100) dari tab Hasil Ujian.
-// Penanda: R = hasil remedial, S = susulan. Di bawah tiap mapel: nilai tertinggi & terendah (tanpa peringkat).
+// Penanda: R = hasil remedial, S = susulan. Di bawah tiap mapel: tertinggi, terendah, rata-rata (tanpa peringkat).
 // Jadwal ujian tulis (Kertas) tidak tercatat di Hasil Ujian; nilainya di menu Nilai & Rapor.
 // ============================================================================
 function waStafMasaRekapNilai(token, idMasa) {
@@ -51,6 +51,7 @@ function rnmInti_(m, oleh) {
       c.ikut = nil.length;
       c.tertinggi = nil.length ? Math.max.apply(null, nil) : null;
       c.terendah = nil.length ? Math.min.apply(null, nil) : null;
+      c.rata = nil.length ? Math.round(nil.reduce(function(a, b) { return a + b; }, 0) / nil.length * 10) / 10 : null;
       c.dibawahKkm = c.kkm ? nil.filter(function(v) { return v < c.kkm; }).length : 0;
     });
     return { idRombel: r.idRombel, nama: r.nama, mapel: r.mapel, siswa: siswa };

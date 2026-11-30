@@ -16,7 +16,7 @@ String _angka(dynamic v) {
   return n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(1);
 }
 
-/// v1.98.0: rekap nilai satu masa ujian (termasuk tryout): per rombel, siswa x mapel, tertinggi & terendah per mapel.
+/// v1.98.0: rekap nilai satu masa ujian (termasuk tryout): per rombel, siswa x mapel, tertinggi, terendah & rata-rata per mapel.
 class RekapNilaiMasaScreen extends StatefulWidget {
   const RekapNilaiMasaScreen({super.key, required this.idMasa});
   final String idMasa;
@@ -142,6 +142,11 @@ class _Tabel extends StatelessWidget {
             sel('Terendah', tebal: true, al: TextAlign.left),
             for (final m in mapel) sel(_angka(m['terendah']), tebal: true),
           ]),
+          TableRow(decoration: BoxDecoration(color: kepala), children: [
+            sel(''),
+            sel('Rata-rata', tebal: true, al: TextAlign.left),
+            for (final m in mapel) sel(_angka(m['rata']), tebal: true),
+          ]),
         ],
       ),
     );
@@ -199,6 +204,10 @@ String htmlRekapNilaiMasa(Map<String, dynamic> d, String? idRombel) {
     b.write('</tr><tr class="ring"><td></td><td class="nm">Terendah</td>');
     for (final m in mapel) {
       b.write('<td>${_angka(m['terendah'])}</td>');
+    }
+    b.write('</tr><tr class="ring"><td></td><td class="nm">Rata-rata</td>');
+    for (final m in mapel) {
+      b.write('<td>${_angka(m['rata'])}</td>');
     }
     b.write('</tr></table>');
     b.write('<p class="ket">Nilai = hasil terbaik (0–100). R = remedial, S = susulan, – = belum/tidak mengikuti. Merah = di bawah KKM. '
