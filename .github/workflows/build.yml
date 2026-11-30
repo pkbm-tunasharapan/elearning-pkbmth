@@ -63,6 +63,16 @@ jobs:
       - name: Build Web
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
 
+      # Penanda versi pada berkas aplikasi web: browser / PWA wajib mengunduh ulang tiap rilis
+      # (tanpa ini main.dart.js lama tetap dipakai dari cache walau web sudah diperbarui).
+      - name: Penanda versi web (anti-cache)
+        run: |
+          V="${{ steps.versi.outputs.versi }}-${{ github.run_number }}"
+          sed -i "s/main\.dart\.js/main.dart.js?v=$V/g" build/web/flutter_bootstrap.js
+          sed -i "s/flutter_bootstrap\.js/flutter_bootstrap.js?v=$V/g" build/web/index.html
+          grep -c "main.dart.js?v=$V" build/web/flutter_bootstrap.js
+          grep -c "flutter_bootstrap.js?v=$V" build/web/index.html
+
       - name: Simpan APK (artifact)
         uses: actions/upload-artifact@v4
         with:

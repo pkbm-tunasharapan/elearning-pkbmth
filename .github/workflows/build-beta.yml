@@ -93,6 +93,12 @@ jobs:
           flutter build web --release --base-href /
           --dart-define=TH_BETA=true --dart-define=TH_VERSI=${{ env.TH_VERSI_BETA }} --dart-define=TH_BETA_BUILD=${{ github.run_number }}
 
+      - name: Penanda versi web beta (anti-cache)
+        run: |
+          V="${{ env.TH_VERSI_BETA }}-${{ github.run_number }}"
+          sed -i "s/main\.dart\.js/main.dart.js?v=$V/g" build/web/flutter_bootstrap.js
+          sed -i "s/flutter_bootstrap\.js/flutter_bootstrap.js?v=$V/g" build/web/index.html
+
       - name: Info versi beta untuk pembaruan otomatis APK beta
         env:
           PESAN: ${{ github.event.head_commit.message }}
