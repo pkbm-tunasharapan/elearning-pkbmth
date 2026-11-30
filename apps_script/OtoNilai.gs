@@ -87,6 +87,7 @@ function onKandidat_(hari, saring) {
   for (var i = 1; i < v.length; i++) {
     if (sTeks_(v[i][k.jenis]).trim() !== 'Diskusi') continue;
     if (!sTeks_(v[i][k.jawaban]).trim() || sTeks_(v[i][k.nilai]).trim() !== '') continue;
+    if (paTanda_(v[i][k.jawaban])) continue;   // v1.98.0: diselesaikan Admin, tidak diberi nilai otomatis
     var ms = rbMs_(v[i][k.waktu]);
     if (!ms || ms > batas) continue; // waktu kirim tidak jelas atau belum lewat batas: tidak disentuh
     var idM = sTeks_(v[i][k.mapel]).trim();

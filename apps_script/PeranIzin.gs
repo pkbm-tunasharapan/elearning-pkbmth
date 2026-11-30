@@ -61,7 +61,7 @@ var IZN = {
     // v1.74.2: penilaian diskusi (lihat tanggapan, nilai AI, simpan nilai, catatan) mengikuti izin penilaian ini, bukan izin
     // "Mata Pelajaran" (menyusun konten), supaya membatasi konten tidak ikut memblokir Tutor Online menilai.
     ['nilai', 'Belum Dinilai & Penilaian Diskusi', 'Nilai & Ujian', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Dinas Pendidikan'],
-      /^wa(Staf(BelumDinilai|SesiDiskusi|DiskusiJawaban|DiskusiNilaiAi|DiskusiSimpanNilai|CatatanNilai)|AdminTugasNilaiOtomatis)$/],
+      /^wa(Staf(BelumDinilai|SesiDiskusi|DiskusiJawaban|DiskusiNilaiAi|DiskusiSimpanNilai|DiskusiTemplat(Kelas|Unduh|Pratinjau|Terapkan)|CatatanNilai)|AdminTugasNilaiOtomatis)$/],
     ['otoNilai', 'Penilaian Otomatis', 'Nilai & Ujian', ['Admin', 'Superadmin'], /^waAdminOtoNilai\w*$/],
     ['aturNilai', 'Aturan Nilai', 'Nilai & Ujian', ['Admin'], /^waAdminNilaiAturanSimpan$/],
     ['rpp', 'Dokumen RPP', 'Akademik', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Superadmin', 'Dinas Pendidikan'], /^waStafRpp\w*$/],
@@ -71,6 +71,8 @@ var IZN = {
     ['kelolaMapel', 'Kelola Mata Pelajaran', 'Akademik', ['Admin'], /^waAdmin(DaftarMapel|SimpanMapel)$/],
     ['ta', 'Tahun Ajaran', 'Akademik', ['Admin'], /^wa(AdminTa(Baca|Simpan|Kaldik(Simpan|Templat|Unggah))|StafTahunBaru\w*)$/],
     ['susulan', 'Buka Susulan Massal', 'Akademik', ['Admin'], /^waAdminSusulan\w*$/],
+    // v1.98.0: penyelesaian absensi / baca materi / diskusi oleh Admin (ditandai jelas, tercatat di tab audit)
+    ['penyelesaianAdmin', 'Penyelesaian oleh Admin', 'Akademik', ['Admin', 'Superadmin'], /^waAdminPa(Siswa|Pratinjau|Proses|Riwayat)$/],
     ['siswaRombel', 'Siswa per Rombel (termasuk reset PIN)', 'Warga Belajar', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Dinas Pendidikan'], /^waStaf(RombelSiswa|PinReset)$/],
     ['pantauanUnit', 'Pantauan Unit Belajar', 'Warga Belajar', ['Koordinator Unit', 'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'], /^waStaf(PantauUnit|LaporanPemetaanSiswa)$/],
     ['unitBelajar', 'Unit Belajar (label unit & layanan siswa)', 'Warga Belajar', ['Admin', 'Superadmin'], /^waStafUnit\w*$/],

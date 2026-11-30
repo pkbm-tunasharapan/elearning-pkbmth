@@ -50,6 +50,8 @@ import 'pengguna/notif_aturan.dart';
 import 'pengguna/peran_izin.dart';
 import 'pemeliharaan/sistem.dart';
 import 'api.dart';
+import 'nilai/diskusi_templat.dart';
+import 'screens/penyelesaian_admin.dart';
 import 'session.dart';
 import 'siswa/aktivasi_qr.dart';
 import 'siswa/kartu_qr_massal.dart';
@@ -107,6 +109,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'kelayakanUjian', judul: 'Analisa Kelayakan Ujian', ikon: Icons.fact_check_outlined, peran: {'Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Bendahara', 'Tutor', 'Koordinator Unit'}, native: () => const KelayakanScreen()),
   MenuApp(id: 'dispensasi', judul: 'Dispensasi Ujian', ikon: Icons.verified_user_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const DispensasiScreen()),
   MenuApp(id: 'otoNilai', judul: 'Penilaian Otomatis', ikon: Icons.auto_fix_high_rounded, peran: {'Admin', 'Superadmin'}, native: () => const OtoNilaiScreen()),
+  MenuApp(id: 'templatDiskusi', judul: 'Templat Nilai Diskusi', ikon: Icons.table_view_rounded, peran: {'Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const DiskusiTemplatScreen()),
   MenuApp(id: 'kinerja', judul: 'Kinerja Tutor', ikon: Icons.leaderboard_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'}, native: () => const KinerjaTutorScreen()),
   MenuApp(id: 'aturNilai', judul: 'Aturan Nilai', ikon: Icons.rule_rounded, peran: {'Admin'}, native: () => const AturNilaiScreen()),
   MenuApp(id: 'honorSaya', judul: 'Saldo Honor', ikon: Icons.account_balance_wallet_outlined, peran: {'Tutor'}, native: () => const HonorSayaScreen(), utama: true),
@@ -133,6 +136,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'daftar', judul: 'Pendaftaran Siswa', ikon: Icons.how_to_reg_outlined, peran: _admin, native: () => const PendaftaranScreen()),
   MenuApp(id: 'ganda', judul: 'Sinkron & Data Ganda', ikon: Icons.sync_alt, peran: _admin, native: () => const GandaScreen()),
   MenuApp(id: 'susulan', judul: 'Buka Susulan Massal', ikon: Icons.lock_open_rounded, peran: _admin, native: () => const SusulanMassalScreen()),
+  MenuApp(id: 'penyelesaianAdmin', judul: 'Penyelesaian oleh Admin', ikon: Icons.task_alt_rounded, peran: {'Admin', 'Superadmin'}, native: () => const PenyelesaianAdminScreen()),
   MenuApp(id: 'ta', judul: 'Tahun Ajaran', ikon: Icons.event_note_outlined, peran: _admin, native: () => const TahunAjaranScreen()),
   MenuApp(id: 'log', judul: 'Log Aktivitas', ikon: Icons.receipt_long_outlined, peran: _admin, native: () => const LogScreen()),
   MenuApp(id: 'reset', judul: 'Reset Data', ikon: Icons.cleaning_services_outlined, peran: _admin, native: () => const ResetScreen()),
@@ -180,9 +184,9 @@ const urutanGrup = ['Pembelajaran', 'Ujian', 'Nilai & Rapor', 'Kehadiran', 'Jadw
 // v1.91.0: menu dikelompokkan sesuai fungsinya (urusan uang di Keuangan, urusan akun di Pengguna).
 const _grupMenu = <String, String>{
   'mapelSaya': 'Pembelajaran', 'nilai': 'Pembelajaran', 'progres': 'Pembelajaran', 'rpp': 'Pembelajaran', 'rppSemua': 'Pembelajaran',
-  'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran',
+  'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran', 'penyelesaianAdmin': 'Pembelajaran',
   'masaUjian': 'Ujian', 'kotakUjian': 'Ujian', 'pengawasUjian': 'Ujian', 'kelayakanUjian': 'Ujian', 'dispensasi': 'Ujian', 'asesmen': 'Ujian', 'ujianTerpusat': 'Ujian',
-  'nilaiRapor': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor',
+  'nilaiRapor': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
   'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
   'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
@@ -199,6 +203,8 @@ const _grupMenu = <String, String>{
 const _kataKunci = <String, String>{
   'nilaiRapor': 'raport leger cetak cover biodata kenaikan kelulusan naik kelas lulus',
   'broadcast': 'notifikasi pengumuman siaran pesan massal info kabar',
+  'templatDiskusi': 'unggah upload excel xlsx nilai diskusi tatap muka format templat template',
+  'penyelesaianAdmin': 'selesaikan tuntas absensi materi diskusi tatap muka modul cetak kendala perangkat siswa pindahan',
   'susulan': 'remedial tertinggal terlewat buka kunci sesi absensi diskusi ujian perbaikan',
   'absensi': 'presensi hadir qr scan datang pulang izin sakit alpa',
   'buktiHadir': 'bukti kehadiran selfie foto lokasi gps perangkat pakta integritas dinas',

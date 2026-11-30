@@ -157,6 +157,7 @@ function ndNilaiAiInti_(token, idMapel, idMateri, mulai, pilih) {
   var data = ndDaftarJawaban_(idMapel, idMateri).baris;
   var srA = typeof pgoSaringSiswaBm_ === 'function' ? pgoSaringSiswaBm_(r.p, r.m) : null;   // v1.73.0
   if (srA) data = data.filter(function(b) { return srA(b.siswa); });
+  data = data.filter(function(b) { return !paTanda_(b.jawaban); });   // v1.98.0
   if (pilih && pilih.length) {
     var dipilih = {};
     pilih.forEach(function(n) { dipilih[normNama_(n)] = true; });
@@ -365,6 +366,7 @@ function nvBelumDinilai_() {
   for (var i = 1; i < v.length; i++) {
     if (k.jenis >= 0 && sTeks_(v[i][k.jenis]).trim() !== 'Diskusi') continue;
     if (!sTeks_(v[i][k.jawaban]).trim()) continue;
+    if (paTanda_(v[i][k.jawaban])) continue;   // v1.98.0: diselesaikan Admin, bukan jawaban untuk dinilai
     if (sTeks_(v[i][k.nilai]).trim() !== '') continue;
     peta[sTeks_(v[i][k.materi]).trim() + '|' + normNama_(v[i][k.siswa])] = true;
   }
@@ -432,6 +434,7 @@ function waStafBelumDinilaiInti_(token) {   // dibungkus cache di Kecepatan.gs (
     if (!peta[idM]) continue;
     if (sTeks_(v[i][k.jenis]).trim() !== 'Diskusi') continue;
     if (!sTeks_(v[i][k.jawaban]).trim()) continue;
+    if (paTanda_(v[i][k.jawaban])) continue;   // v1.98.0: diselesaikan Admin
     var idT = sTeks_(v[i][k.materi]).trim(), kunci = idM + '|' + idT;
     var g = grup[kunci];
     if (!g) {
