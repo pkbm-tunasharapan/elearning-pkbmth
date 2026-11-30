@@ -13,6 +13,7 @@ import '../widgets.dart';
 import 'arus.dart';
 import 'bayar_online.dart';
 import 'kwitansi.dart';
+import 'tagihan_templat.dart';
 import 'va_custom.dart';
 
 String? get _t => Sesi.instance.token;
@@ -569,6 +570,29 @@ class _TagihanScreenState extends State<TagihanScreen> {
                     }),
                   ),
                 ),
+                // v1.98.2: tagihan massal dari templat Excel
+                if (catat)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Tagihan dari templat Excel', style: TextStyle(fontWeight: FontWeight.w700)),
+                        const Text('Unduh templat berisi daftar siswa, isi nama tagihan, kategori, jumlah, dan jatuh tempo per siswa, lalu unggah.',
+                            style: TextStyle(fontSize: 12.5)),
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          OutlinedButton.icon(onPressed: () => unduhTemplatTagihan(context, d), icon: const Icon(Icons.download_rounded), label: const Text('Unduh templat')),
+                          FilledButton.tonalIcon(
+                            onPressed: () async {
+                              if (await unggahTemplatTagihan(context) && mounted) setState(() => _v++);
+                            },
+                            icon: const Icon(Icons.upload_file_rounded),
+                            label: const Text('Unggah templat'),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                  ),
                 if (tg.isEmpty) Kosong(pesan: catat ? 'Belum ada tagihan. Ketuk "Tagihan baru".' : 'Belum ada tagihan.', ikon: Icons.request_quote_outlined),
                 for (final x in tg)
                   Card(
