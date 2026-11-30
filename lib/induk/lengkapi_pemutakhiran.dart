@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../session.dart';
@@ -51,6 +52,22 @@ class _LengkapiPemutakhiranScreenState extends State<LengkapiPemutakhiranScreen>
     setState(() => _p = null);
   }
 
+  // v1.98.3: baris lembar SISWA yang belum ada di Data Induk -> warga belajar status Calon
+  Future<void> _daftarkan(Map<String, dynamic> c) async {
+    if (!await konfirmasi(context, 'Daftarkan sebagai Calon?',
+        '${teks(c['nama'])} (${teks(c['namaRombel'], teks(c['program'], '-'))}) akan ditambahkan ke Data Induk dengan status Calon, '
+        'memakai data dari form. Akun belajar dibuat setelah Admin mengaktifkannya di Data Induk.', ya: 'Daftarkan')) {
+      return;
+    }
+    if (!mounted) return;
+    final h = await jalankan(context, () async => peta(await Api.instance('waAdminImporPemutakhiranCalon', [_t, _url.text.trim(), [teks(c['idForm'])]], const Duration(minutes: 3))),
+        teksProses: 'Mendaftarkan...');
+    if (!h.ok || !mounted) return;
+    final d = daftar(h.data!['didaftarkan']);
+    kabar(context, d.isEmpty ? 'Tidak ada yang didaftarkan (NIK sudah ada di Data Induk).' : '${teks(c['nama'])} didaftarkan sebagai Calon.');
+    await _pratinjau();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _p;
@@ -58,7 +75,7 @@ class _LengkapiPemutakhiranScreenState extends State<LengkapiPemutakhiranScreen>
     final hitung = peta(p?['hitung']);
     final rencana = daftar(p?['rencana']).map(peta).toList();
     final ditolak = daftar(p?['ditolak']).map(teks).toList();
-    final tak = daftar(p?['tidakCocok']).map(teks).toList();
+    final calon = daftar(p?['calon']).map(peta).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Lengkapi dari Pemutakhiran')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
@@ -103,9 +120,42 @@ class _LengkapiPemutakhiranScreenState extends State<LengkapiPemutakhiranScreen>
             JudulBagian('Ditolak / dilewati (${ditolak.length})', sub: 'Periksa manual; tidak ada yang diubah.'),
             for (final s in ditolak) Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('• $s', style: const TextStyle(fontSize: 12.5))),
           ],
-          if (tak.isNotEmpty) ...[
-            JudulBagian('Tidak cocok dengan Data Induk (${tak.length})'),
-            Text(tak.join(', '), style: const TextStyle(fontSize: 12.5)),
+          if (calon.isNotEmpty) ...[
+            JudulBagian('Calon pendaftar: belum ada di Data Induk (${calon.length})', sub: 'Pendaftar lewat form lama. Periksa lalu daftarkan satu per satu.'),
+            for (final c in calon)
+              Card(
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${teks(c['nama'])} · ${teks(c['namaRombel'], teks(c['program'], '-'))}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                        [
+                          'lahir ${teks(c['tgl'], '-')}',
+                          if (teks(c['jk']).isNotEmpty) teks(c['jk']),
+                          'NIK ${teks(c['nik']).isEmpty ? '-' : 'ada'}',
+                          'NISN ${teks(c['nisn']).isEmpty ? '-' : 'ada'}',
+                          if (teks(c['diisi']).isNotEmpty) 'mengisi ${teks(c['diisi'])}',
+                        ].join(' · '),
+                        style: const TextStyle(fontSize: 12.5)),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Icon(c['lampiran'] == null ? Icons.attach_file_rounded : Icons.verified_rounded,
+                          size: 16, color: c['lampiran'] == null ? cs.outline : (teks(peta(c['lampiran'])['status']) == 'Terverifikasi' ? Colors.green.shade700 : Colors.orange.shade800)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                          child: Text(c['lampiran'] == null ? 'Tanpa lampiran' : 'Lampiran: ${teks(peta(c['lampiran'])['status'], '-')}', style: const TextStyle(fontSize: 12.5))),
+                      if (c['lampiran'] != null && teks(peta(c['lampiran'])['url']).isNotEmpty)
+                        TextButton(
+                          onPressed: () => launchUrl(Uri.parse(teks(peta(c['lampiran'])['url'])), mode: LaunchMode.externalApplication),
+                          child: const Text('Buka berkas'),
+                        ),
+                    ]),
+                    const SizedBox(height: 4),
+                    FilledButton.tonalIcon(onPressed: () => _daftarkan(c), icon: const Icon(Icons.person_add_alt_1_rounded), label: const Text('Daftarkan sebagai Calon')),
+                  ]),
+                ),
+              ),
           ],
         ],
       ]),

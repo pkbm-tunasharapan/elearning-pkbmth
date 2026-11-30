@@ -54,7 +54,28 @@ function pmkRencana_(idSheet) {
     var o = {}; BIO.HDR.forEach(function(h) { o[h] = sTeks_(absNilai_(tb, tb.v[i], h)).trim(); });
     bio[id] = o;
   }
-  var rencana = [], ditolak = [], tidakCocok = [], dicek = {}, hitung = {};
+  var rencana = [], ditolak = [], tidakCocok = [], calon = [], dicek = {}, hitung = {};
+  // lampiran (tab PENDAFTARAN): per siswa_id -> status verifikasi & tautan berkas
+  var lampiran = {};
+  try {
+    var pv = ss.getSheetByName('PENDAFTARAN').getDataRange().getDisplayValues(), ph = pv[0].map(function(x) { return String(x).trim().toLowerCase(); });
+    for (var q = 1; q < pv.length; q++) {
+      var sid = String(pv[q][ph.indexOf('siswa_id')] || '').trim();
+      if (sid) lampiran[sid] = { status: String(pv[q][ph.indexOf('status')] || '').trim(), url: String(pv[q][ph.indexOf('bundle_url')] || '').trim() };
+    }
+  } catch (eL) {}
+  // rombel Data Induk per kode program kelas (mis. "C10" -> rombel "Kelas C10")
+  var rombelProg = {};
+  Object.keys(d.rombelSim).forEach(function(id) {
+    var k = String(d.rombelSim[id]).toUpperCase().replace(/^\s*KELAS\s*/, '').replace(/[^A-Z0-9]/g, '');
+    (rombelProg[k] = rombelProg[k] || []).push(id);
+  });
+  // calon yang sudah pernah didaftarkan dari form ini (KETERANGAN memuat id form)
+  var sudahCalon = {};
+  for (var z = 1; z < t.v.length; z++) {
+    var ket = String(absNilai_(t, t.v[z], 'KETERANGAN') || ''), mm = /form pemutakhiran ([0-9a-f-]{8,})/i.exec(ket);
+    if (mm) sudahCalon[mm[1]] = true;
+  }
   for (var r = 1; r < v.length; r++) {
     var row = v[r], g = function(n) { var k = hd.indexOf(n); return k < 0 ? '' : String(row[k] || '').trim(); };
     var nama = g('nama').replace(/\s+/g, ' ');
@@ -62,7 +83,23 @@ function pmkRencana_(idSheet) {
     var nikM = g('nik').replace(/\D/g, ''), nisnM = g('nisn').replace(/\D/g, ''), tgl = dpkTgl_(g('tanggal_lahir'));
     if (nisnM.length >= 8 && nisnM.length < 10) nisnM = ('0000000000' + nisnM).slice(-10);
     var s = (nikM && perNik[nikM]) || (nisnM && perNisn[nisnM]) || perNT[dpkNorm_(nama) + '|' + tgl] || ((perN[dpkNorm_(nama)] || []).length === 1 ? perN[dpkNorm_(nama)][0] : null);
-    if (!s) { tidakCocok.push(nama + (g('program') ? ' (' + g('program') + ')' : '')); continue; }
+    if (!s && /^\d{4}-\d{2}-\d{2}$/.test(tgl)) {   // v1.98.3: ejaan beda (mis. MUHAMAMAD vs Muhammad), tanggal lahir sama
+      var kand = d.sim.filter(function(x) { return x.tgl === tgl && sswMirip_(x.nama, nama); });
+      if (kand.length === 1) s = kand[0];
+    }
+    if (!s) {
+      tidakCocok.push(nama + (g('program') ? ' (' + g('program') + ')' : ''));
+      var idForm = g('id');
+      if (idForm && sudahCalon[idForm]) continue;
+      var prog = g('program').toUpperCase().replace(/[^A-Z0-9]/g, ''), rb = rombelProg[prog] || [];
+      calon.push({ idForm: idForm || ('baris-' + (r + 1)), nama: nama, program: g('program'), idRombel: rb.length === 1 ? rb[0] : '', namaRombel: rb.length === 1 ? d.rombelSim[rb[0]] : '',
+        tgl: /^\d{4}-\d{2}-\d{2}$/.test(tgl) ? tgl : '', jk: (g('jk').toUpperCase().slice(0, 1) === 'L' || g('jk').toUpperCase().slice(0, 1) === 'P') ? g('jk').toUpperCase().slice(0, 1) : '',
+        nik: /^\d{16}$/.test(nikM) && !/^0000/.test(nikM) ? nikM : '', nisn: /^\d{10}$/.test(nisnM) ? nisnM : '', tempat: pmkTeks_(g('tempat_lahir'), 3),
+        hp: pmkHp_(g('hp')), email: g('email'), agama: (PMK.AGAMA.filter(function(x) { return x.toLowerCase() === g('agama').toLowerCase(); })[0] || ''),
+        alamat: pmkTeks_(g('alamat').replace(/,\s*Kode Pos\s*$/i, ''), 5), ayah: pmkTeks_(g('ayah_nama'), 3), ibu: pmkTeks_(g('ibu_nama'), 3),
+        sekolahAsal: pmkTeks_(g('sekolah_asal'), 3), diisi: g('created_at'), lampiran: lampiran[idForm] || null });
+      continue;
+    }
     // pengaman: nama di lembar harus mirip nama Data Induk (mis. "Kiara Kiara" untuk RAFA -> lewati seluruh baris)
     var a = dpkNorm_(nama), b2 = dpkNorm_(s.nama), mirip = a === b2 || sswMirip_(nama, s.nama) || a.indexOf(b2) >= 0 || b2.indexOf(a) >= 0 ||
       nama.split(' ').some(function(x) { return x.length >= 4 && s.nama.toLowerCase().indexOf(x.toLowerCase()) >= 0; });
@@ -105,7 +142,7 @@ function pmkRencana_(idSheet) {
     if (kosongBio('PEKERJAAN IBU')) usul('BIO', 'PEKERJAAN IBU', 'Pekerjaan ibu', pmkTeks_(g('ibu_pekerjaan'), 3));
     if (isi.length) rencana.push({ id: s.id, nama: s.nama, rombel: d.rombelSim[s.rombel] || s.rombel, isi: isi });
   }
-  return { rencana: rencana, ditolak: ditolak, tidakCocok: tidakCocok, hitung: hitung, baris: v.length - 1 };
+  return { rencana: rencana, ditolak: ditolak, tidakCocok: tidakCocok, calon: calon, hitung: hitung, baris: v.length - 1 };
 }
 
 function waAdminImporPemutakhiranPratinjau(token, url) {
@@ -114,7 +151,7 @@ function waAdminImporPemutakhiranPratinjau(token, url) {
   var kunci = Utilities.getUuid().replace(/-/g, '');
   dpkCacheSimpan_('pmk_' + kunci, { oleh: p.id, rencana: r.rencana });
   return { kunci: kunci, baris: r.baris, siswa: r.rencana.length, kolom: r.rencana.reduce(function(n, x) { return n + x.isi.length; }, 0), hitung: r.hitung,
-    rencana: r.rencana, ditolak: r.ditolak, tidakCocok: r.tidakCocok };
+    rencana: r.rencana, ditolak: r.ditolak, tidakCocok: r.tidakCocok, calon: r.calon };
 }
 
 function waAdminImporPemutakhiranTerapkan(token, kunci) {
@@ -161,4 +198,41 @@ function waAdminImporPemutakhiranTerapkan(token, kunci) {
   try { absLupakan_(); } catch (eL) {}
   catat_(p.peran, '-', p.nama, 'Lengkapi dari pemutakhiran', nWb + ' kolom Data Induk, ' + nBio + ' kolom biodata (' + d.rencana.length + ' siswa)', 'OK');
   return { sukses: true, siswa: d.rencana.length, dataInduk: nWb, biodata: nBio };
+}
+
+// v1.98.3: daftarkan baris lembar SISWA yang belum ada di Data Induk sebagai warga belajar status "Calon"
+// (pendaftar lewat form lama). Data dibaca ulang dari lembar saat ini; admin memilih baris (idForm).
+function waAdminImporPemutakhiranCalon(token, url, idForm) {
+  var p = wajibAdmin_(token);
+  var ids = (Array.isArray(idForm) ? idForm : [idForm]).map(String).filter(String);
+  if (!ids.length) throw new Error('Pilih calon yang akan didaftarkan.');
+  var r = pmkRencana_(pmkIdSheet_(url)), pilih = r.calon.filter(function(c) { return ids.indexOf(c.idForm) >= 0; });
+  if (!pilih.length) throw new Error('Calon tidak ditemukan atau sudah terdaftar. Ulangi pratinjau.');
+  var lk = LockService.getScriptLock();
+  lk.waitLock(30000);
+  var hasil = [];
+  try {
+    absLupakan_();
+    var t = absBaca_('WARGA BELAJAR'), nikAda = {};
+    for (var i = 1; i < t.v.length; i++) { var nk = String(absNilai_(t, t.v[i], 'NIK') || '').replace(/\D/g, ''); if (nk) nikAda[nk] = true; }
+    var rows = [];
+    pilih.forEach(function(c) {
+      if (c.nik && nikAda[c.nik]) return;
+      var idWb = 'WB-' + absId_().toUpperCase();
+      rows.push(absBaris_(t, {
+        'ID WB': idWb, 'NAMA WB': c.nama, 'NIK': c.nik, 'NISN': c.nisn, 'JENIS KELAMIN': c.jk, 'TEMPAT LAHIR': c.tempat, 'TANGGAL LAHIR': c.tgl,
+        'AGAMA': c.agama, 'ALAMAT': c.alamat, 'NO HP': c.hp, 'HP': c.hp, 'EMAIL': c.email, 'NAMA AYAH': c.ayah, 'NAMA IBU': c.ibu,
+        'SEKOLAH ASAL': c.sekolahAsal, 'PROGRAM': c.program, 'STATUS': 'Calon',
+        'KETERANGAN': ('Pendaftaran form pemutakhiran ' + c.idForm + (c.diisi ? ' (diisi ' + c.diisi + ')' : '') + ', kelas tujuan ' + (c.namaRombel || c.program || '-') +
+          (c.lampiran ? '; lampiran ' + (c.lampiran.status || '-') + (c.lampiran.url ? ': ' + c.lampiran.url : '') : '; tanpa lampiran')).slice(0, 480)
+      }));
+      if (c.nik) nikAda[c.nik] = true;
+      hasil.push({ idWb: idWb, nama: c.nama, rombel: c.namaRombel || c.program });
+    });
+    if (rows.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    try { SpreadsheetApp.flush(); } catch (eF) {}
+  } finally { lk.releaseLock(); }
+  try { absLupakan_(); if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (eS) {}
+  catat_(p.peran, '-', p.nama, 'Calon dari form pemutakhiran', hasil.map(function(x) { return x.nama; }).join(', '), 'OK');
+  return { sukses: true, didaftarkan: hasil };
 }
