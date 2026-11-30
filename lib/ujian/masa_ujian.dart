@@ -17,6 +17,7 @@ import 'kisi_kisi.dart';
 import 'laporan_dinas.dart';
 import 'laporan_kesiapan.dart';
 import 'pengawas.dart';
+import 'rekap_nilai_masa.dart';
 import 'tinjauan.dart';
 
 String? get _t => Sesi.instance.token;
@@ -885,6 +886,13 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LaporanKesiapanScreen(idMasa: widget.id))),
                 icon: const Icon(Icons.assessment_outlined),
                 label: const Text('Laporan kesiapan'),
+              ),
+            // v1.98.0: rekap nilai masa (termasuk tryout)
+            if (!draft)
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RekapNilaiMasaScreen(idMasa: widget.id))),
+                icon: const Icon(Icons.table_chart_outlined),
+                label: const Text('Rekap nilai'),
               ),
           ]),
           const SizedBox(height: 8),
