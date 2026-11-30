@@ -259,13 +259,22 @@ function siswaRencana_() {
     if (i === 0 || !String(r[1]).trim()) return;
     sudah[normNama_(r[1]) + '|' + formatTanggalUntukBanding_(r[2])] = true;
   });
-  var hasil = { baru: [], ada: 0, tanpaData: 0, takCocok: {}, total: 0 };
+  var hasil = { baru: [], ada: 0, tanpaData: 0, takCocok: {}, total: 0, nonaktif: 0, bedaTgl: [] };
   var tglMap = {};
   getSheetData(CONFIG.SHEETS.SISWA).forEach(function (r, i) { if (i === 0 || !String(r[1]).trim()) return; var kn = normNama_(r[1]); (tglMap[kn] = tglMap[kn] || []).push(formatTanggalUntukBanding_(r[2])); });
+  // v1.98.1: siswa per rombel e-learning (nama) - data ganda yang sudah digabung tidak dibuat ulang hanya karena
+  // tanggal lahir / ejaan di Data Induk berbeda dengan akun yang dipertahankan.
+  var namaRombel = {};
+  getSheetData(CONFIG.SHEETS.SISWA).forEach(function (r, i) {
+    if (i === 0 || !String(r[1]).trim()) return;
+    var idR = sTeks_(r[0]).trim();
+    (namaRombel[idR] = namaRombel[idR] || []).push({ nama: String(r[1]).trim(), tgl: formatTanggalUntukBanding_(r[2]) });
+  });
   tab('WARGA BELAJAR').forEach(function (r) {
     var nama = String(r['NAMA WB'] || '').trim().replace(/\s+/g, ' ');
     if (!nama) return;
     hasil.total++;
+    if (r['STATUS'] !== undefined && String(r['STATUS']).trim() && String(r['STATUS']).trim() !== 'Aktif') { hasil.nonaktif++; return; }
     var tgl = formatTanggalUntukBanding_(r['TANGGAL LAHIR']);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) { hasil.tanpaData++; return; }
     var kunci = normNama_(nama) + '|' + tgl;
@@ -273,7 +282,14 @@ function siswaRencana_() {
     var namaSim = namaRombelSim[String(r['ROMBEL'] || '').trim()] || '';
     var rb = cocokRombel(namaSim);
     if (!rb) { var kk = namaSim || '(tanpa rombel)'; hasil.takCocok[kk] = (hasil.takCocok[kk] || 0) + 1; return; }
+    var kembar = (namaRombel[rb.id] || []).filter(function (x) { return sswKompak_(x.nama) === sswKompak_(nama) || sswMirip_(x.nama, nama); })[0];
+    if (kembar) {   // sudah punya akun di rombel ini (tanggal lahir / ejaan berbeda): jangan buat baris kedua
+      hasil.ada++;
+      hasil.bedaTgl.push({ nama: nama, namaRombel: rb.nama, tglInduk: tgl, namaAkun: kembar.nama, tglAkun: kembar.tgl });
+      return;
+    }
     sudah[kunci] = true;
+    (namaRombel[rb.id] = namaRombel[rb.id] || []).push({ nama: nama, tgl: tgl });
     (tglMap[normNama_(nama)] = tglMap[normNama_(nama)] || []).push(tgl);
     hasil.baru.push({ idRombel: rb.id, namaRombel: rb.nama, nama: nama, tgl: tgl });
   });
