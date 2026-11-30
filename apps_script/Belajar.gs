@@ -245,6 +245,29 @@ function bljIzin_() {
   return { staf: staf, izin: izin };
 }
 
+// v1.98.1: sidik data masukan izin staf (murah dibanding menghitung izin). Berubah -> izin dikirim ulang.
+function bljIzinSidik_() {
+  var siswa = getSheetData(CONFIG.SHEETS.SISWA).slice(1).map(function(r) { return sTeks_(r[0]).trim() + '|' + normNama_(r[1]); });
+  var lab = ubPetaSiswa_(), unit = Object.keys(lab).sort().map(function(k) { return k + ':' + lab[k].unit; });
+  var wb = keuWbSemua_().map(function(w) { return w.id + '|' + w.idRombel + '|' + normNama_(w.nama) + '|' + (w.aktif ? 1 : 0); });
+  var enr = bacaEnrollment_().map(function(e) { return e.idPengguna + '|' + e.idMapel; });
+  var pengguna = bacaPengguna_().map(function(u) { return u.id + '|' + u.peran + '|' + u.status + '|' + (u.peranKustom || ''); });
+  var mapel = mapelAktifSemua_().map(function(m) { return m.idMapel + '|' + m.idRombel; });
+  return bljSidik_({ d: [siswa, unit, wb, enr, pengguna, mapel, pgoPeta_(), ubUtama_()] });
+}
+// Kirim izin staf saja ke Supabase sekarang (tanpa jawaban/acuan). Dipakai bila perlu segera (mis. siswa baru).
+function bljIzinSegarkan_() {
+  var izin = bljIzin_(), sidik = null, mulai = Date.now();
+  try { sidik = bljIzinSidik_(); } catch (e) {}
+  var kode = bljRpc_('bl_sinkron', { p_acuan: null, p_pasang: [], p_penuh: false, p_ms: mulai, p_izin: izin }).kode;
+  if (kode === 200) {
+    var sp = PropertiesService.getScriptProperties();
+    sp.setProperty('BLJ_IZIN_MS', String(mulai));
+    if (sidik) sp.setProperty('BLJ_IZIN_SIDIK', sidik);
+  }
+  return { kode: kode, izin: izin.izin.length, ms: Date.now() - mulai };
+}
+
 function bljRpc_(fn, isi) {
   try {
     var rahasia = pndRahasia_();
@@ -336,13 +359,17 @@ function bljSinkron_(penuh) {
   var acuan = bljAcuan_(mulai), sidikAcuan = bljSidik_({ d: acuan });
   bljWaktu_('acuan');
   var kirimAcuan = penuh || !lama || lama.ac !== sidikAcuan;
-  // izin staf: hanya pada sinkron penuh (malam hari; +-90 dtk). Izin yang berubah di siang hari tetap aman:
-  // tanpa baris izin, aplikasi memakai jalur Apps Script yang memeriksa izin secara lengkap.
-  var spI = PropertiesService.getScriptProperties(), izin = null;
-  if (penuh) { try { izin = bljIzin_(); } catch (eI) { izin = null; } }
+  // izin staf: pada sinkron penuh (malam hari), dan v1.98.1 juga pada sinkron inkremental bila data yang
+  // memengaruhi izin berubah (siswa baru, label unit, enrollment, tutor online, pengguna). Sebelumnya daftar saring
+  // siswa yang usang membuat siswa baru tidak bisa dinilai tutor sampai esok hari.
+  var spI = PropertiesService.getScriptProperties(), izin = null, sidikIzin = null;
+  try { sidikIzin = bljIzinSidik_(); } catch (eSi) { sidikIzin = null; }
+  if (penuh || (sidikIzin && sidikIzin !== spI.getProperty('BLJ_IZIN_SIDIK'))) { try { izin = bljIzin_(); } catch (eI) { izin = null; } }
   if (penuh) { try { ujAwasPenuh_(); } catch (eU) {} }   // E1: perangkat & tambahan waktu ujian
   var kode = bljRpc_('bl_sinkron', { p_acuan: kirimAcuan ? acuan : null, p_pasang: hasil.baris.concat(hapus), p_penuh: penuh, p_ms: mulai, p_izin: izin }).kode;
-  if (kode === 200 && izin) { try { spI.setProperty('BLJ_IZIN_MS', String(mulai)); } catch (eS) {} }
+  if (kode === 200 && izin) {
+    try { spI.setProperty('BLJ_IZIN_MS', String(mulai)); if (sidikIzin) spI.setProperty('BLJ_IZIN_SIDIK', sidikIzin); } catch (eS) {}
+  }
   bljWaktu_((penuh ? 'kirim penuh ' : 'kirim inkremental ') + (hasil.baris.length + hapus.length) + ' pasang (HTTP ' + kode + ')');
   if (kode === 200) {
     bljStatusTulis_(sidik, hasil.tahan, sidikAcuan);
