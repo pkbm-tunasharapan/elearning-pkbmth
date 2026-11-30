@@ -241,6 +241,52 @@ function waStafAqrAturMassal(token, d) {
   return hasil;
 }
 
+// v1.97.2: Front Office melaporkan banyak pembayaran sekaligus -> SATU notifikasi "menunggu persetujuan" ke Admin & KS,
+// yang membuka daftar terlapor (sudah tercentang) untuk langsung diaktifkan. d: {ids: [idWb], catatan}
+function waStafAqrLaporMassal(token, d) {
+  var p = stafDariToken_(token);
+  aqrWajibPeran_(p);
+  d = d || {};
+  var lihat = {}, ids = (Array.isArray(d.ids) ? d.ids : []).map(function(x) { return String(x || '').trim(); })
+    .filter(function(x) { if (!x || lihat[x]) return false; lihat[x] = true; return true; });
+  if (!ids.length) throw new Error('Pilih siswa yang pembayarannya sudah diterima.');
+  if (ids.length > 300) throw new Error('Maksimal 300 siswa sekali lapor.');
+  var wbPeta = {};
+  keuWbSemua_().forEach(function(w) { wbPeta[w.id] = w; });
+  var catatan = String(d.catatan || '').trim().slice(0, 150), waktu = absWaktu_(), isiLapor = 'Pembayaran diterima' + (catatan ? ': ' + catatan : '');
+  var nama = [], lewat = 0;
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(30000);
+  try {
+    AQR_MEMO_ = null;
+    var t = aqrBaca_(), peta = aqrPeta_(), baru = [];
+    ids.forEach(function(id) {
+      var w = wbPeta[id];
+      if (!w || (peta[id] && peta[id].aktif)) { lewat++; return; }
+      var isi = { 'ID WB': w.id, 'NAMA': w.nama, 'LAPORAN FO': isiLapor, 'LAPORAN OLEH': p.nama, 'LAPORAN PADA': waktu };
+      if (peta[id]) {
+        var r = t.v[peta[id].baris - 1].slice();
+        Object.keys(isi).forEach(function(k) { var c = absCol_(t, k); if (c >= 0) r[c] = isi[k]; });
+        t.sh.getRange(peta[id].baris, 1, 1, r.length).setValues([r]);
+      } else baru.push(absBaris_(t, isi));
+      nama.push(w.nama);
+    });
+    if (baru.length) {
+      var r0 = t.sh.getLastRow() + 1;
+      t.sh.getRange(r0, 1, baru.length, baru[0].length).setValues(baru);
+      t.sh.getRange(r0, absCol_(t, 'QR AKTIF') + 1, baru.length, 1).insertCheckboxes();
+    }
+    AQR_MEMO_ = null;
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  if (!nama.length) throw new Error('Semua siswa terpilih sudah aktif.');
+  catat_(p.peran, '', p.nama, 'Lapor bayar aktivasi QR (massal)', nama.length + ' siswa' + (catatan ? ': ' + catatan : ''), 'OK');
+  npKirim_('aqr_lapor', { judul: nama.length + ' aktivasi QR menunggu persetujuan',
+    isi: p.nama + ' menerima pembayaran aktivasi QR dari ' + nama.length + ' siswa (' + nama.slice(0, 5).join(', ') + (nama.length > 5 ? ', dan lainnya' : '') + ')'
+      + (catatan ? '. Catatan: ' + catatan : '') + '. Ketuk untuk membuka daftarnya dan mengaktifkan sekaligus.',
+    aksi: 'aktivasi_qr', ref: 'aqrm|' + p.nama + '|' + waktu });
+  return { sukses: true, jumlah: nama.length, dilewati: lewat };
+}
+
 // Front Office melaporkan pembayaran aktivasi sudah diterima -> notifikasi ke Admin & Kepala Sekolah. d: {idWb, catatan}
 function waStafAqrLapor(token, d) {
   var p = stafDariToken_(token);
@@ -257,6 +303,6 @@ function waStafAqrLapor(token, d) {
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
   catat_(p.peran, w.idRombel, p.nama, 'Lapor bayar aktivasi QR', w.nama + (catatan ? ': ' + catatan : ''), 'OK');
   npKirim_('aqr_lapor', { judul: 'Aktivasi QR menunggu: ' + w.nama, isi: p.nama + ' menerima pembayaran aktivasi QR dari ' + w.nama + ' (' + (w.namaRombel || '-') + ')'
-    + (catatan ? '. Catatan: ' + catatan : '') + '. Centang QR Aktif di menu Aktivasi QR Siswa.', aksi: 'aktivasi_qr', ref: 'aqr|' + w.id + '|' + waktu });
+    + (catatan ? '. Catatan: ' + catatan : '') + '. Ketuk untuk membuka daftar yang dilaporkan dan mengaktifkan.', aksi: 'aktivasi_qr', ref: 'aqr|' + w.id + '|' + waktu });
   return { sukses: true, nama: w.nama };
 }

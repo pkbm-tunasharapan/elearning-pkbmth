@@ -93,7 +93,7 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
     case 'agenda_lembaga':
       if (!siswa) layar = const AgendaLembagaScreen();
     case 'aktivasi_qr':
-      if (!siswa) layar = _bungkus('Aktivasi QR Siswa', const AktivasiQrScreen());
+      if (!siswa) layar = _bungkus('Aktivasi QR Siswa', const AktivasiQrScreen(dariNotif: true));
     case 'pantauan_unit':
       if (!siswa) layar = const PantauanUnitScreen();
     case 'honor':
