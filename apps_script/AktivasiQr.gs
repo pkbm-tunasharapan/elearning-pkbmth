@@ -174,6 +174,73 @@ function waStafAqrAtur(token, d) {
   return { sukses: true, aktif: aktif, jumlah: jumlah, idTransaksi: idTrx, nama: w.nama };
 }
 
+// v1.97.2: aktivasi QR massal (Admin & Kepala Sekolah). d: {ids: [idWb], akun}
+// Sama dengan mencentang satu per satu: tagihan belum lunas = tunai diterima -> pemasukan sisa tagihan dicatat ke Arus Keuangan.
+// Ditulis sekali per blok (baris AKTIVASI QR & transaksi) agar puluhan siswa selesai dalam satu panggilan.
+function waStafAqrAturMassal(token, d) {
+  var p = stafDariToken_(token);
+  aqrWajibPeran_(p);
+  if (AQR.PENGATUR.indexOf(p.peran) < 0) throw new Error('Aktivasi QR dilakukan oleh Admin atau Kepala Sekolah. Front Office cukup melaporkan pembayaran yang diterima.');
+  d = d || {};
+  var lihat = {}, ids = (Array.isArray(d.ids) ? d.ids : []).map(function(x) { return String(x || '').trim(); })
+    .filter(function(x) { if (!x || lihat[x]) return false; lihat[x] = true; return true; });
+  if (!ids.length) throw new Error('Pilih siswa yang akan diaktifkan.');
+  if (ids.length > 300) throw new Error('Maksimal 300 siswa sekali aktivasi.');
+  var tag = aqrTagihan_(true);
+  if (!tag) throw new Error('Tagihan aktivasi QR belum tersedia. Coba lagi.');
+  var wbPeta = {};
+  keuWbSemua_().forEach(function(w) { wbPeta[w.id] = w; });
+  var hasil = { aktif: 0, sudah: 0, tunai: 0, lunas: 0, jumlah: 0, gagal: [] }, kirim = [];
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(30000);
+  try {
+    AQR_MEMO_ = null;
+    var t = aqrBaca_(), peta = aqrPeta_(), pb = keuBayarPeta_(), tx = keuTrxTab_(), sim = absSim_(), waktu = absWaktu_(), hari = absHariIni_();
+    var akun = kalAkunSah_(d.akun) || kalAkunBawaan_('tunai'), barisTrx = [], barisBaru = [];
+    ids.forEach(function(id) {
+      var w = wbPeta[id];
+      if (!w) { hasil.gagal.push(id + ': warga belajar tidak ditemukan'); return; }
+      if (peta[id] && peta[id].aktif) { hasil.sudah++; return; }
+      var row = keuRinci_(tag, [w], pb)[0], cara = 'Sudah lunas', idTrx = '', jml = 0;
+      if (row && row.sisa > 0) {
+        jml = row.sisa;
+        idTrx = 'TRX-' + absId_().toUpperCase();
+        barisTrx.push(absBaris_(tx, {
+          'ID TRANSAKSI': idTrx, 'TANGGAL': hari, 'JENIS': 'Pemasukan', 'KATEGORI KEUANGAN': tag.kategori, 'WARGA BELAJAR': w.id,
+          'URAIAN': ('Pembayaran ' + tag.nama + ' - ' + w.nama + ' (tunai, diaktifkan massal ' + p.nama + ')').slice(0, 300),
+          'JUMLAH': jml, 'SUMBER DANA': KEU.SUMBER_KAT[tag.kategori] || 'Swadaya', 'PIHAK TERKAIT': w.nama, 'STATUS': 'Disetujui',
+          'TAHUN PELAJARAN': sim.tahun, 'DICATAT OLEH': p.nama, 'DICATAT PADA': waktu, 'TAGIHAN': tag.id, 'AKUN KAS': akun
+        }));
+        cara = 'Tunai';
+        hasil.tunai++; hasil.jumlah += jml;
+        kirim.push({ id: w.id, jml: jml });
+      } else hasil.lunas++;
+      var isi = { 'ID WB': w.id, 'NAMA': w.nama, 'QR AKTIF': true, 'CARA': cara, 'ID TRANSAKSI': idTrx, 'DIAKTIFKAN OLEH': p.nama, 'DIAKTIFKAN PADA': waktu };
+      if (peta[id]) {
+        var r = t.v[peta[id].baris - 1].slice();
+        Object.keys(isi).forEach(function(k) { var c = absCol_(t, k); if (c >= 0) r[c] = isi[k]; });
+        t.sh.getRange(peta[id].baris, 1, 1, r.length).setValues([r]);
+      } else barisBaru.push(absBaris_(t, isi));
+      hasil.aktif++;
+    });
+    if (barisTrx.length) tx.sh.getRange(tx.sh.getLastRow() + 1, 1, barisTrx.length, barisTrx[0].length).setValues(barisTrx);
+    if (barisBaru.length) {
+      var r0 = t.sh.getLastRow() + 1;
+      t.sh.getRange(r0, 1, barisBaru.length, barisBaru[0].length).setValues(barisBaru);
+      t.sh.getRange(r0, absCol_(t, 'QR AKTIF') + 1, barisBaru.length, 1).insertCheckboxes();
+    }
+    AQR_MEMO_ = null;
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  catat_(p.peran, '', p.nama, 'Aktifkan QR siswa (massal)', hasil.aktif + ' siswa diaktifkan' + (hasil.jumlah ? ', tunai ' + hasil.jumlah + ' (' + hasil.tunai + ' siswa)' : ''), 'OK');
+  var perJml = {};   // satu notifikasi per nominal (biasanya sama untuk semua siswa)
+  kirim.forEach(function(x) { (perJml[x.jml] = perJml[x.jml] || []).push(x.id); });
+  Object.keys(perJml).forEach(function(j) {
+    try { npKirim_('pembayaran_diterima', { judul: 'Pembayaran diterima: ' + tag.nama, isi: honRp_(Number(j)) + ' (tunai, QR diaktifkan) sudah tercatat. Terima kasih.', aksi: 'tagihan_saya', siswa: perJml[j] }); } catch (e) {}
+  });
+  hasil.sukses = true;
+  return hasil;
+}
+
 // Front Office melaporkan pembayaran aktivasi sudah diterima -> notifikasi ke Admin & Kepala Sekolah. d: {idWb, catatan}
 function waStafAqrLapor(token, d) {
   var p = stafDariToken_(token);

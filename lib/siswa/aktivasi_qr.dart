@@ -23,6 +23,8 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
   String _rombel = '';
   bool _aktif = false;
   int _v = 0;
+  // v1.97.2: aktivasi massal - siswa terpilih (ID WB) di tab "Belum aktif"
+  final Set<String> _pilih = {};
 
   @override
   void dispose() {
@@ -47,6 +49,41 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
     final j = peta(h.data)['jumlah'];
     kabar(context, aktif ? 'QR $nama aktif${j is num && j > 0 ? ' · ${rp(j)} tercatat' : ''}.' : 'QR $nama dinonaktifkan.');
     setState(() => _v++);
+  }
+
+  Future<void> _aktifkanTerpilih(List<Map<String, dynamic>> terpilih) async {
+    if (terpilih.isEmpty) return;
+    num tunai = 0;
+    var nTunai = 0;
+    for (final s in terpilih) {
+      final sisa = (s['sisa'] is num ? s['sisa'] as num : num.tryParse('${s['sisa']}') ?? 0);
+      if (sisa > 0) {
+        tunai += sisa;
+        nTunai++;
+      }
+    }
+    final lunas = terpilih.length - nTunai;
+    final isi = 'QR ${terpilih.length} siswa akan diaktifkan.\n\n'
+        '${nTunai > 0 ? '• $nTunai siswa belum bayar: pembayaran tunai ${rp(tunai)} dicatat ke Arus Keuangan (Kas Tunai).\n' : ''}'
+        '${lunas > 0 ? '• $lunas siswa tagihannya sudah lunas.\n' : ''}'
+        '${nTunai > 0 ? '\nPastikan uang tunai ${rp(tunai)} sudah diterima.' : ''}';
+    if (!await konfirmasi(context, 'Aktifkan ${terpilih.length} QR?', isi, ya: 'Aktifkan semua')) return;
+    if (!mounted) return;
+    final h = await jalankan(
+      context,
+      () => Api.instance('waStafAqrAturMassal', [_t, {'ids': terpilih.map((s) => teks(s['id'])).toList()}], const Duration(minutes: 5)),
+      teksProses: 'Mengaktifkan ${terpilih.length} QR...',
+    );
+    if (!h.ok || !mounted) return;
+    final d = peta(h.data);
+    final j = d['jumlah'];
+    final gagal = daftar(d['gagal']);
+    kabar(context, '${d['aktif'] ?? 0} QR aktif${j is num && j > 0 ? ' · ${rp(j)} tercatat' : ''}'
+        '${angka(d['sudah']) > 0 ? ' · ${d['sudah']} sudah aktif sebelumnya' : ''}${gagal.isNotEmpty ? ' · ${gagal.length} gagal' : ''}.');
+    setState(() {
+      _pilih.clear();
+      _v++;
+    });
   }
 
   Future<void> _lapor(Map<String, dynamic> s) async {
@@ -95,6 +132,10 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
         final belum = dicari.where((s) => s['aktif'] != true).toList();
         final sudah = dicari.where((s) => s['aktif'] == true).toList();
         final tampil = _aktif ? sudah : belum;
+        final idBelum = belum.map((s) => teks(s['id'])).toSet();
+        final terpilih = belum.where((s) => _pilih.contains(teks(s['id']))).toList();
+        final massal = boleh && !_aktif && belum.isNotEmpty;
+        final semuaDipilih = massal && idBelum.every(_pilih.contains);
         return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
             Card(
               color: cs.primaryContainer,
@@ -103,7 +144,7 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
                 child: Text(
                     'QR kartu siswa terkunci sampai biaya aktivasi ${rp(d['biaya'])} dibayar. Siswa bisa membayar lewat VA di menu Tagihan Saya '
                     '(QR aktif otomatis setelah lunas), atau tunai di bagian akademik.\n\n'
-                    '${boleh ? 'Centang QR Aktif setelah uang tunai diterima. Pembayaran otomatis tercatat ke Arus Keuangan.' : 'Setelah menerima uang tunai, ketuk "Lapor bayar". Admin / Kepala Sekolah yang mengaktifkan QR.'}'),
+                    '${boleh ? 'Centang siswa yang uang tunainya sudah diterima, lalu ketuk "Aktifkan terpilih" (atau ketuk nama siswa untuk mengaktifkan satu per satu). Pembayaran otomatis tercatat ke Arus Keuangan.' : 'Setelah menerima uang tunai, ketuk "Lapor bayar". Admin / Kepala Sekolah yang mengaktifkan QR.'}'),
               ),
             ),
             const SizedBox(height: 8),
@@ -135,6 +176,29 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
                 onSelectionChanged: (v) => setState(() => _aktif = v.first),
               ),
             ),
+            // v1.97.2: aktivasi massal
+            if (massal)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() {
+                      if (semuaDipilih) {
+                        _pilih.removeAll(idBelum);
+                      } else {
+                        _pilih.addAll(idBelum);
+                      }
+                    }),
+                    icon: Icon(semuaDipilih ? Icons.deselect : Icons.select_all_rounded),
+                    label: Text(semuaDipilih ? 'Batal pilih semua' : 'Pilih semua (${belum.length})'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: terpilih.isEmpty ? null : () => _aktifkanTerpilih(terpilih),
+                    icon: const Icon(Icons.qr_code_2_rounded),
+                    label: Text('Aktifkan terpilih (${terpilih.length})'),
+                  ),
+                ]),
+              ),
             if (tampil.isEmpty) Kosong(pesan: _aktif ? 'Belum ada QR yang aktif.' : 'Semua QR siswa sudah aktif.', ikon: Icons.qr_code_2_rounded),
             if (tampil.isNotEmpty)
               Card(
@@ -158,7 +222,18 @@ class _AktivasiQrScreenState extends State<AktivasiQrScreen> {
     ].join(' · ');
     final lapor = !aktif && teks(s['lapor']).isNotEmpty;
     return ListTile(
-      leading: boleh
+      leading: boleh && !aktif
+          ? Checkbox(
+              value: _pilih.contains(teks(s['id'])),
+              onChanged: (v) => setState(() {
+                if (v == true) {
+                  _pilih.add(teks(s['id']));
+                } else {
+                  _pilih.remove(teks(s['id']));
+                }
+              }),
+            )
+          : boleh
           ? Checkbox(value: aktif, onChanged: (v) => _atur(s, v == true))
           : Icon(aktif ? Icons.qr_code_2_rounded : Icons.lock_outline_rounded, color: aktif ? cs.primary : cs.onSurfaceVariant),
       title: Text(teks(s['nama'])),
