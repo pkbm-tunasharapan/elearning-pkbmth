@@ -336,6 +336,18 @@ Future<void> bagikanXlsx(BuildContext context, List<int> bytes, String nama) asy
   }
 }
 
+/// v1.101.0: membuka/membagikan berkas ZIP (bytes) - web: unduh; HP: buka dengan aplikasi lain / Bagikan.
+Future<void> bagikanZip(BuildContext context, List<int> bytes, String nama) async {
+  if (_tolakDinas(context)) return;
+  const mime = 'application/zip';
+  if (kIsWeb) return _unduhWeb(context, bytes, nama, mime);
+  final path = await _simpan(bytes, nama);
+  final r = await OpenFilex.open(path, type: mime);
+  if (r.type != ResultType.done) {
+    await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: mime)], title: nama));
+  }
+}
+
 /// Mengirim tabel HTML sebagai berkas Excel (.xls) lewat menu Bagikan.
 Future<void> bagikanExcel(BuildContext context, String html, String nama) async {
   if (_tolakDinas(context)) return;

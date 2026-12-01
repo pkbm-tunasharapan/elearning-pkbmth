@@ -10,6 +10,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import '../zip_sederhana.dart';
 import 'cetak_masa.dart';
 import 'daftar_periksa.dart';
 import 'kartu_ujian.dart';
@@ -792,6 +793,40 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
     return 'Rombel: ${nama.isEmpty ? ids.join(', ') : (nama.toList()..sort()).join(', ')}';
   }
 
+  Future<void> _kelengkapan() async {
+    final daftarR = await jalankan(context, () async => peta(await Api.instance('waStafMasaKelengkapan', [_t, widget.id, ''], const Duration(minutes: 3))),
+        teksProses: 'Menyiapkan daftar berkas...');
+    if (!daftarR.ok || !mounted) return;
+    final berkas = daftar(daftarR.data!['berkas']).map(peta).toList();
+    if (berkas.isEmpty) return kabar(context, 'Tidak ada berkas kelengkapan.', galat: true);
+    final hasil = <({String nama, List<int> isi})>[];
+    final gagal = <String>[];
+    final r = await jalankan(context, () async {
+      // empat berkas sekaligus agar cepat; tiap berkas dibuat terpisah di server (hindari batas waktu)
+      for (var i = 0; i < berkas.length; i += 4) {
+        final potong = berkas.sublist(i, i + 4 > berkas.length ? berkas.length : i + 4);
+        final isi = await Future.wait(potong.map((b) async {
+          try {
+            final x = peta(await Api.instance('waStafMasaKelengkapan', [_t, widget.id, teks(b['kode'])], const Duration(minutes: 5)));
+            return (nama: teks(b['nama']), isi: base64Decode(teks(x['b64'])) as List<int>);
+          } catch (_) {
+            gagal.add(teks(b['nama']));
+            return null;
+          }
+        }));
+        for (final x in isi) {
+          if (x != null) hasil.add(x);
+        }
+      }
+      return true;
+    }, teksProses: 'Menyusun ${berkas.length} berkas kelengkapan ujian... (bisa beberapa menit)');
+    if (!r.ok || !mounted) return;
+    if (hasil.isEmpty) return kabar(context, 'Berkas gagal dibuat. Coba lagi.', galat: true);
+    final nama = teks(daftarR.data!['zip'], 'Kelengkapan_${teks(_masa['nama']).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.zip');
+    await bagikanZip(context, buatZip(hasil), nama);
+    if (gagal.isNotEmpty && mounted) kabar(context, '${gagal.length} berkas gagal dibuat: ${gagal.take(3).join(', ')}${gagal.length > 3 ? ', ...' : ''}', galat: true);
+  }
+
   Future<void> _naskah(String idUjian, bool kunci) async {
     final r = await jalankan(context, () async => peta(await Api.instance('waStafUjtNaskah', [_t, idUjian, kunci], const Duration(minutes: 2))),
         teksProses: kunci ? 'Menyusun kunci jawaban...' : 'Menyusun naskah ujian...');
@@ -936,6 +971,18 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
           ],
           if (!draft && kertas.isNotEmpty) ...[
             JudulBagian('Ujian tulis (offline) · ${kertas.length} jadwal kelas', sub: 'Cetak naskah untuk peserta dan kunci jawaban untuk tutor. Nilai diinput di menu Nilai.'),
+            // v1.101.0: paket kelengkapan ujian tulis (ZIP)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: FilledButton.icon(
+                onPressed: _kelengkapan,
+                icon: const Icon(Icons.folder_zip_rounded),
+                label: const Text('Unduh kelengkapan ujian (ZIP)'),
+              ),
+            ),
+            const Text('Berisi daftar hadir peserta, daftar hadir pengawas, berita acara pelaksanaan, berita acara serah terima soal, naskah soal, dan kunci jawaban.',
+                style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 6),
             for (final x in kertas)
               Card(
                 margin: const EdgeInsets.symmetric(vertical: 3),
