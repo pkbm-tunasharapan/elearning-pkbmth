@@ -3851,7 +3851,7 @@ function waStafTagihanDaftar(token) {
   absKelas_('').forEach(function(k) { if (!rombel.some(function(x) { return x.id === k.idRombel; })) rombel.push({ id: k.idRombel, nama: k.namaRombel }); if (k.program) program[k.program] = true; });
   rombel.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   return { tagihan: out, catat: r.catat, kategori: keuKategori_().filter(function(k) { return k.jenis === 'Pemasukan'; }), rombel: rombel, program: Object.keys(program).sort(), sasaran: KEU.SASARAN,
-    wb: wbs.filter(function(w) { return w.aktif; }).map(function(w) { return { id: w.id, nama: w.nama, rombel: w.namaRombel }; }).sort(function(a, b) { return (a.rombel + a.nama).localeCompare(b.rombel + b.nama); }),
+    wb: wbs.filter(function(w) { return w.aktif || w.calon; }).map(function(w) { return { id: w.id, nama: w.nama + (w.calon ? ' (Calon)' : ''), rombel: w.namaRombel || (w.calon ? 'Calon' : '') }; }).sort(function(a, b) { return (a.rombel + a.nama).localeCompare(b.rombel + b.nama); }),
     transferMenunggu: ksJumlahTfMenunggu_() };
 }
 // d: {id?, nama, kategori, jumlah, sasaran, nilaiSasaran, jatuhTempo, keterangan}

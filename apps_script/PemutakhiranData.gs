@@ -227,9 +227,25 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
           (c.lampiran ? '; lampiran ' + (c.lampiran.status || '-') + (c.lampiran.url ? ': ' + c.lampiran.url : '') : '; tanpa lampiran')).slice(0, 480)
       }));
       if (c.nik) nikAda[c.nik] = true;
-      hasil.push({ idWb: idWb, nama: c.nama, rombel: c.namaRombel || c.program });
+      hasil.push({ idWb: idWb, nama: c.nama, rombel: c.namaRombel || c.program, form: c.idForm });
     });
-    if (rows.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    if (rows.length) {
+      var r0 = t.sh.getLastRow() + 1;
+      // v1.99.1: NIK/NISN/HP disimpan sebagai TEKS (sebelumnya angka -> nol di depan NISN hilang)
+      ['NIK', 'NISN', 'NO HP', 'HP'].forEach(function(k) { var c = absCol_(t, k); if (c >= 0) t.sh.getRange(r0, c + 1, rows.length, 1).setNumberFormat('@'); });
+      t.sh.getRange(r0, 1, rows.length, rows[0].length).setValues(rows);
+      // biodata (agama, alamat, orang tua, sekolah asal) -> tab BIODATA WB (WARGA BELAJAR tidak punya kolomnya)
+      try {
+        var b = bioBaca_(), waktu = absWaktu_(), bRows = [];
+        pilih.forEach(function(c) {
+          var h = hasil.filter(function(x) { return x.nama === c.nama && x.form === c.idForm; })[0];
+          if (!h) return;
+          bRows.push(absBaris_(b, { 'ID WB': h.idWb, 'NAMA': bioTeks_(c.nama), 'AGAMA': bioTeks_(c.agama), 'ALAMAT': bioTeks_(c.alamat), 'HP': bioTeks_(c.hp),
+            'SEKOLAH ASAL': bioTeks_(c.sekolahAsal), 'NAMA AYAH': bioTeks_(c.ayah), 'NAMA IBU': bioTeks_(c.ibu), 'DIPERBARUI': waktu }));
+        });
+        if (bRows.length) b.sh.getRange(b.sh.getLastRow() + 1, 1, bRows.length, bRows[0].length).setNumberFormat('@').setValues(bRows);
+      } catch (eB) {}
+    }
     try { SpreadsheetApp.flush(); } catch (eF) {}
   } finally { lk.releaseLock(); }
   try { absLupakan_(); if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (eS) {}

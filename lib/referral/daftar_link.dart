@@ -7,6 +7,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../config.dart';
 import '../keuangan/kwitansi.dart';
+import '../siswa/surat_diterima.dart' show unduhSuratDiterima;
 import '../widgets.dart';
 import 'referral.dart';
 
@@ -219,6 +220,21 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Surat Pernyataan Diterima'), onTap: () => _dokumen('diterima', 'Surat'))),
                 if (dok.contains('biaya'))
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Rincian Biaya'), onTap: () => _dokumen('biaya', 'Rincian'))),
+              ],
+              // v1.99.1: Surat Keterangan Diterima (resmi, bernomor) setelah tagihan lunas & terverifikasi
+              if (d['suratDiterima'] is Map) ...[
+                if (dok.isEmpty) const JudulBagian('Dokumen'),
+                Card(
+                  child: ListTile(
+                    leading: Icon(Icons.mark_email_read_rounded, color: peta(d['suratDiterima'])['tersedia'] == true ? Colors.green : cs.outline),
+                    title: const Text('Surat Keterangan Diterima'),
+                    subtitle: Text(peta(d['suratDiterima'])['tersedia'] == true ? 'Siap diunduh' : teks(peta(d['suratDiterima'])['alasan'])),
+                    trailing: peta(d['suratDiterima'])['tersedia'] == true ? const Icon(Icons.download_rounded) : null,
+                    onTap: peta(d['suratDiterima'])['tersedia'] == true
+                        ? () => unduhSuratDiterima(context, () => Api.instance('waRlSuratDiterima', [widget.kodeStatus], const Duration(minutes: 2)))
+                        : null,
+                  ),
+                ),
               ],
               if (tagihan.isNotEmpty) ...[
                 const JudulBagian('Tagihan'),

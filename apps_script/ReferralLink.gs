@@ -205,6 +205,7 @@ function waRlStatus(kodeStatus) {
     o.tagihan = rlTagihanRinci_(x);
     o.rekening = at.rekening;
     o.dokumen = Object.keys(rlJson_(x['DOKUMEN'], {}));
+    try { o.suratDiterima = skdStatusUntuk_(x['ID WB'], x['KELAS TUJUAN'], x['PROGRAM']); } catch (eS) {}   // v1.99.1
     o.konfirmasi = rlJson_(x['KONFIRMASI'], []).map(function(k) { return { waktu: k.waktu, jumlah: k.jumlah, metode: k.metode, status: k.status, catatan: k.catatanPetugas || '' }; });
     o.bolehKonfirmasi = o.tagihan.some(function(t) { return t.sisa > 0; }) && !rlJson_(x['KONFIRMASI'], []).some(function(k) { return k.status === 'Menunggu Promotor'; });
     // kwitansi: transaksi pemasukan atas tagihan pendaftar ini
@@ -440,12 +441,16 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
     var idWb = 'WB-' + absId_().toUpperCase();
     var t = absBaca_('WARGA BELAJAR');
     var alamat = [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.dusun, d.kelurahan, d.kecamatan, d.kodePos].filter(String).join(', ');
-    t.sh.appendRow(absBaris_(t, {
+    var barisWb = absBaris_(t, {
       'ID WB': idWb, 'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
       'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': d.email, 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
       'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program, 'STATUS': 'Calon',
       'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ', kelas tujuan ' + x['KELAS TUJUAN'] + ')'
-    }));
+    });
+    // v1.99.1: NIK/NISN/HP sebagai teks (appendRow mengubah "0054..." menjadi angka)
+    var rWb = t.sh.getLastRow() + 1;
+    ['NIK', 'NISN', 'NO HP', 'HP'].forEach(function(k) { var c = absCol_(t, k); if (c >= 0) t.sh.getRange(rWb, c + 1).setNumberFormat('@'); });
+    t.sh.getRange(rWb, 1, 1, barisWb.length).setValues([barisWb]);
     try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
     try { absLupakan_('WARGA BELAJAR'); } catch (eL) {}   // baris baru harus terbaca saat menyusun rincian biaya
     // 2. Tagihan atas nama peserta

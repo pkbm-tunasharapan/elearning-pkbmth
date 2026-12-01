@@ -73,6 +73,7 @@ function waSiswaTagihan(token) {
   });
   var at = rfAturan_(), d = gwAktif_();   // v1.89.0: DOKU atau Midtrans
   return {
+    suratDiterima: (function() { try { return skdStatusUntuk_(w.id, '', ''); } catch (eS) { return null; } })(),   // v1.99.1
     wb: { id: w.id, nama: w.nama, rombel: w.namaRombel }, tagihan: tagihan, riwayat: riwayat, pending: pending,
     transfer: tf.slice(-20).reverse().map(function(x) { return { id: x.id, waktu: x.waktu, idTagihan: x.idTagihan, tagihan: namaTag[x.idTagihan] || x.idTagihan, jumlah: x.jumlah, status: x.status, catatan: x.catatan }; }),
     online: d.aktif, metode: d.aktif ? gwMetode_(d.g) : [], rekening: at.rekening || [], lembaga: nilLembaga_().nama

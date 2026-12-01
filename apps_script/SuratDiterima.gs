@@ -103,10 +103,14 @@ function waStafSuratDiterimaDaftar(token) {
 // q: {idWb, idRombel, tanggal (yyyy-MM-dd), tahunAjaran, tempat, nomor ('' = otomatis / nomor lama bila pernah dicetak)}
 function waStafSuratDiterima(token, q) {
   var p = stafDariToken_(token);
-  q = q || {};
+  return skdTerbitkan_(q || {}, p);
+}
+function skdTerbitkan_(q, p) {
   var idWb = String(q.idWb || '').trim(), idRombel = String(q.idRombel || '').trim();
   var tgl = /^\d{4}-\d{2}-\d{2}$/.test(String(q.tanggal || '')) ? String(q.tanggal) : absHariIni_();
   var ta = String(q.tahunAjaran || '').trim() || nilPeriode_().tahun, tempat = String(q.tempat || '').trim();
+  var tempatSimpan = tempat;
+  if (!tempat) tempat = PropertiesService.getScriptProperties().getProperty(SKD.PROP_TEMPAT) || '';
   if (!idWb) throw new Error('Pilih siswa.');
   var rb = honProgramRombel_(), r = rb[idRombel];
   if (!r) throw new Error('Pilih rombel tujuan.');
@@ -150,7 +154,7 @@ function waStafSuratDiterima(token, q) {
       'ROMBEL': r.nama, 'PROGRAM': r.program, 'TAHUN AJARAN': ta, 'TANGGAL SURAT': tgl, 'DICETAK OLEH': p.nama, 'WAKTU': absWaktu_() });
     t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, baris.length).setNumberFormat('@').setValues([baris]);
   } finally { lk.releaseLock(); }
-  if (tempat) PropertiesService.getScriptProperties().setProperty(SKD.PROP_TEMPAT, tempat);
+  if (tempatSimpan) PropertiesService.getScriptProperties().setProperty(SKD.PROP_TEMPAT, tempatSimpan);
   catat_(p.peran, idRombel, p.nama, 'Cetak surat keterangan diterima', s.nama + ' · ' + nomor, 'OK');
   var kop = kwKop_();
   return {
@@ -159,4 +163,65 @@ function waStafSuratDiterima(token, q) {
     rombel: { id: idRombel, nama: r.nama, program: skdNamaProgram_(r.program) },
     kop: kop, kepala: kop.kepala, cap: skdGambarB64_(SKD.PROP_CAP), ttd: skdGambarB64_(SKD.PROP_TTD)
   };
+}
+
+// ---------- v1.99.1: unduhan mandiri oleh siswa baru ----------
+// Surat tersedia bila SEMUA tagihan atas nama siswa (sasaran "Siswa") sudah lunas dan pembayarannya terverifikasi
+// (transfer yang masih menunggu verifikasi belum dihitung). Rombel: surat yang pernah terbit -> rombel siswa -> kelas tujuan pendaftaran.
+if (typeof API_FLUTTER !== 'undefined' && API_FLUTTER && API_FLUTTER.TAMBAHAN) {
+  ['waRlSuratDiterima', 'waSiswaSuratDiterima'].forEach(function(f) { API_FLUTTER.TAMBAHAN[f] = true; });
+}
+function skdTerakhir_(idWb) {
+  var t = skdBaca_();
+  for (var i = t.v.length - 1; i >= 1; i--) {
+    var r = t.v[i];
+    if (sTeks_(absNilai_(t, r, 'ID WB')).trim() !== idWb) continue;
+    return { nomor: sTeks_(absNilai_(t, r, 'NOMOR')).trim(), idRombel: sTeks_(absNilai_(t, r, 'ID ROMBEL')).trim(), tahunAjaran: sTeks_(absNilai_(t, r, 'TAHUN AJARAN')).trim(),
+      tanggal: absTgl_(absNilai_(t, r, 'TANGGAL SURAT')) };
+  }
+  return null;
+}
+// kelas tujuan ("10", "Kelas 10", "C10") + program ("PKT-C", "Paket C") -> ID rombel bila tepat satu yang cocok
+function skdRombelTujuan_(kelas, program) {
+  var rb = honProgramRombel_(), k = String(kelas || '').toUpperCase().replace(/^\s*KELAS\s*/, '').replace(/[^A-Z0-9]/g, '');
+  if (/^\d+$/.test(k)) k = (rlPaket_(program) || '') + k;
+  if (!k) return '';
+  var cocok = Object.keys(rb).filter(function(id) { return String(rb[id].nama).toUpperCase().replace(/^\s*KELAS\s*/, '').replace(/[^A-Z0-9]/g, '') === k; });
+  return cocok.length === 1 ? cocok[0] : '';
+}
+// -> {tersedia, alasan, idRombel}
+function skdKelayakan_(idWb, kelasTujuan, programTujuan) {
+  var w = keuWbSemua_().filter(function(x) { return x.id === idWb; })[0];
+  if (!w) return { tersedia: false, alasan: 'Data siswa belum ada di Data Induk.' };
+  var pb = keuBayarPeta_(), tag = keuTagSemua_().data.filter(function(t) { return t.aktif && t.sasaran === 'Siswa' && keuKena_(t, w); });
+  // hanya untuk siswa baru: harus ada tagihan pendaftaran (kategori Pendaftaran atau nama memuat "pendaftaran")
+  var katDaf = (typeof RF !== 'undefined' && RF.KAT_DAF) || '';
+  if (!tag.some(function(t) { return (katDaf && t.kategori === katDaf) || /pendaftaran/i.test(t.nama); })) return { tersedia: false, alasan: 'Belum ada tagihan pendaftaran atas nama Anda.', bukanBaru: true };
+  var belum = tag.filter(function(t) { var r = keuRinci_(t, [w], pb)[0]; return !r || r.sisa > 0; });
+  if (belum.length) return { tersedia: false, alasan: 'Tersedia setelah pembayaran ' + belum.map(function(t) { return t.nama; }).join(', ') + ' lunas dan diverifikasi.' };
+  var lama = skdTerakhir_(idWb);
+  var idRombel = (lama && lama.idRombel) || w.idRombel || skdRombelTujuan_(kelasTujuan, programTujuan);
+  if (!idRombel) return { tersedia: false, alasan: 'Pembayaran lunas. Surat tersedia setelah petugas menetapkan kelas Anda.' };
+  return { tersedia: true, alasan: '', idRombel: idRombel, lama: lama };
+}
+function skdMandiri_(idWb, kelasTujuan, programTujuan, oleh) {
+  var k = skdKelayakan_(idWb, kelasTujuan, programTujuan);
+  if (!k.tersedia) throw new Error(k.alasan);
+  var lama = k.lama && k.lama.idRombel === k.idRombel ? k.lama : null;
+  return skdTerbitkan_({ idWb: idWb, idRombel: k.idRombel, nomor: lama ? lama.nomor : '', tanggal: lama ? lama.tanggal : '', tahunAjaran: lama ? lama.tahunAjaran : '' },
+    { nama: oleh, peran: 'Siswa' });
+}
+// halaman status pendaftaran (link referral, tanpa login)
+function waRlSuratDiterima(kodeStatus) {
+  var x = rlCariStatus_(kodeStatus);
+  if (!x['ID WB'] || x['ID WB'] === '-') throw new Error('Pendaftaran belum disetujui.');
+  return skdMandiri_(x['ID WB'], x['KELAS TUJUAN'], x['PROGRAM'], 'Pendaftar (unduh mandiri)');
+}
+// aplikasi siswa
+function waSiswaSuratDiterima(token) {
+  var s = siswaDariSesi_(token), w = ksWb_(s);
+  return skdMandiri_(w.id, '', '', 'Siswa (unduh mandiri)');
+}
+function skdStatusUntuk_(idWb, kelas, program) {
+  try { var k = skdKelayakan_(idWb, kelas, program); return k.bukanBaru ? null : { tersedia: k.tersedia, alasan: k.alasan }; } catch (e) { return null; }
 }

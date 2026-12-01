@@ -38,9 +38,13 @@ Uint8List? _b64(Object? v) {
 }
 
 /// Cetak surat dari server (nomor diterbitkan / dipakai ulang) lalu buka PDF.
-Future<void> cetakSuratDiterima(BuildContext context, Map<String, dynamic> q) async {
+Future<void> cetakSuratDiterima(BuildContext context, Map<String, dynamic> q) =>
+    unduhSuratDiterima(context, () => Api.instance('waStafSuratDiterima', [_t, q], const Duration(minutes: 2)));
+
+/// v1.99.1: [ambil] memanggil server (staf / siswa / halaman status pendaftaran) dan mengembalikan isi surat.
+Future<void> unduhSuratDiterima(BuildContext context, Future<dynamic> Function() ambil) async {
   final r = await jalankan(context, () async {
-    final d = peta(await Api.instance('waStafSuratDiterima', [_t, q], const Duration(minutes: 2)));
+    final d = peta(await ambil());
     final pdf = pdfSuratDiterima(d, logo: await _logoKop(peta(d['kop'])), cap: _b64(d['cap']), ttd: _b64(d['ttd']));
     return (pdf: pdf, d: d);
   }, teksProses: 'Menyusun surat...');

@@ -9,6 +9,7 @@ import '../keuangan/kwitansi.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'sesi_siswa.dart';
+import 'surat_diterima.dart' show unduhSuratDiterima;
 
 String? get _t => SesiSiswa.instance.token;
 
@@ -138,6 +139,20 @@ class _TagihanSiswaScreenState extends State<TagihanSiswaScreen> {
                   Text('${teks(peta(d['wb'])['nama'])} · ${teks(peta(d['wb'])['rombel'])}', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
                 ]),
               ),
+              // v1.99.1: siswa baru - Surat Keterangan Diterima setelah tagihan pendaftaran lunas & terverifikasi
+              if (d['suratDiterima'] is Map)
+                Card(
+                  margin: const EdgeInsets.only(top: 10),
+                  child: ListTile(
+                    leading: Icon(Icons.mark_email_read_rounded, color: peta(d['suratDiterima'])['tersedia'] == true ? Colors.green : cs.outline),
+                    title: const Text('Surat Keterangan Diterima'),
+                    subtitle: Text(peta(d['suratDiterima'])['tersedia'] == true ? 'Siap diunduh' : teks(peta(d['suratDiterima'])['alasan'])),
+                    trailing: peta(d['suratDiterima'])['tersedia'] == true ? const Icon(Icons.download_rounded) : null,
+                    onTap: peta(d['suratDiterima'])['tersedia'] == true
+                        ? () => unduhSuratDiterima(context, () => Api.instance('waSiswaSuratDiterima', [_t], const Duration(minutes: 2)))
+                        : null,
+                  ),
+                ),
               const JudulBagian('Tagihan'),
               if (tg.isEmpty) const Kosong(pesan: 'Belum ada tagihan.', ikon: Icons.request_quote_outlined),
               for (final t in tg)
