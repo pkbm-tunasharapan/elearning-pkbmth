@@ -41,7 +41,7 @@ function muKesiapanCek_(m, ringkasBank) {
   if (m.status !== 'Ditetapkan') {
     out.push(kcButir_('tetap', 'Masa ujian ditetapkan', 'masalah', 'Masih Draft: item ujian, jadwal, dan token belum dibuat. Tetapkan setelah daftar periksa ini aman.'));
   } else {
-    var jml = ujJadwalSemua_().filter(function(j) { return j.masa === m.id; }).length;
+    var jml = muJadwalMasa_(m.id).length;   // v1.100.2: termasuk jadwal khusus unit (masa per unit)
     out.push(kcButir_('tetap', 'Masa ujian ditetapkan', jml ? 'ok' : 'masalah', jml ? jml + ' jadwal ujian (mapel x rombel) sudah dibuat.' : 'Ditetapkan tetapi belum ada jadwal ujian yang terbentuk.'));
   }
   var lewat = [], luarKal = [], libur = [];
@@ -120,11 +120,18 @@ function muKesiapanCek_(m, ringkasBank) {
     }
   });
   out.push(kcButir_('peserta', 'Peserta', ps.length ? 'ok' : 'masalah', ps.length ? ps.length + ' siswa peserta.' : 'Tidak ada peserta (periksa pilihan rombel / siswa / unit).'));
-  out.push(kcButir_('kode', 'Kode akses peserta', tanpaKode.length ? 'masalah' : 'ok',
-    tanpaKode.length ? tanpaKode.length + ' peserta belum punya kode akses (tidak bisa mulai). Pakai tombol "Buat kode akses semua siswa".' : 'Semua peserta punya kode akses.', tanpaKode));
-  if (tanpaTgl.length) out.push(kcButir_('login', 'Data login siswa', 'masalah', tanpaTgl.length + ' peserta tanpa tanggal lahir di data siswa (tidak bisa masuk aplikasi).', tanpaTgl));
-  out.push(kcButir_('pin', 'PIN siswa', tanpaPin.length ? 'peringatan' : 'ok',
-    tanpaPin.length ? tanpaPin.length + ' peserta belum membuat PIN. Minta membuat PIN sebelum hari ujian.' : 'Semua peserta sudah punya PIN.', tanpaPin));
+  // v1.100.2: kode akses, login, dan PIN hanya untuk ujian online di aplikasi; ujian tulis (offline) dikerjakan di kertas
+  var adaOnline = slot.some(function(s) { return muModeSlot_(m, s) === 'Online'; });
+  if (!adaOnline && slot.length) {
+    out.push(kcButir_('kode', 'Kode akses, login & PIN', 'ok', 'Tidak diperlukan: semua jadwal ujian tulis (offline), dikerjakan di kertas.'));
+  } else {
+    var catOn = slot.some(function(s) { return muModeSlot_(m, s) === 'Offline'; }) ? ' (hanya untuk jadwal online; jadwal tulis tidak memerlukannya)' : '';
+    out.push(kcButir_('kode', 'Kode akses peserta', tanpaKode.length ? 'masalah' : 'ok',
+      tanpaKode.length ? tanpaKode.length + ' peserta belum punya kode akses (tidak bisa mulai ujian online). Pakai tombol "Buat kode akses semua siswa".' + catOn : 'Semua peserta punya kode akses.', tanpaKode));
+    if (tanpaTgl.length) out.push(kcButir_('login', 'Data login siswa', 'masalah', tanpaTgl.length + ' peserta tanpa tanggal lahir di data siswa (tidak bisa masuk aplikasi).' + catOn, tanpaTgl));
+    out.push(kcButir_('pin', 'PIN siswa', tanpaPin.length ? 'peringatan' : 'ok',
+      tanpaPin.length ? tanpaPin.length + ' peserta belum membuat PIN. Minta membuat PIN sebelum hari ujian.' + catOn : 'Semua peserta sudah punya PIN.', tanpaPin));
+  }
   if (kuUjianMasa_(m)) {
     out.push(kcButir_('layak', 'Kelayakan ujian', belumLayak.length ? 'peringatan' : 'ok',
       belumLayak.length ? belumLayak.length + ' peserta belum layak: tidak bisa mulai kecuali dispensasi disetujui.' : 'Semua peserta layak' + (dispen.length ? ' (' + dispen.length + ' dengan dispensasi).' : '.'), belumLayak));

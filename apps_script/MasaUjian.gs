@@ -283,7 +283,7 @@ function waStafMasaKesiapan(token, id) {
       var pool = cache[k.idMapel] || (cache[k.idMapel] = ujPool_(k.idMapel, m.smt, jp));
       var wb = absWbRombel_(k.idRombelSim) || [];
       var n = m.peserta.mode === 'siswa' || m.peserta.mode === 'unit' ? wb.filter(function(w) { return siswaIds[w.id]; }).length : wb.length;
-      out.push({ slot: s.id, tanggal: s.tanggal, jam: s.jam, mapel: s.namaMapel, rombel: rb[k.idRombelSim] ? rb[k.idRombelSim].nama : k.idRombelSim,
+      out.push({ slot: s.id, mode: muModeSlot_(m, s), tanggal: s.tanggal, jam: s.jam, mapel: s.namaMapel, rombel: rb[k.idRombelSim] ? rb[k.idRombelSim].nama : k.idRombelSim,
         idMapel: k.idMapel, peserta: n, bank: pool.total, perlu: s.jumlah, tanpaBank: pool.tanpaBank,
         status: pool.total === 0 ? 'Kosong' : (pool.total < s.jumlah ? 'Kurang' : (pool.tanpaBank.length ? 'Sebagian' : 'Siap')) });
     });
@@ -295,6 +295,21 @@ function waStafMasaKesiapan(token, id) {
   var cek = null;
   try { cek = muKesiapanCek_(m, hitung); } catch (e) { cek = { galat: String(e && e.message || e) }; }
   return { masa: m, kesiapan: out, ringkas: hitung, cek: cek };
+}
+// v1.100.2: unduh naskah / kunci ujian tulis langsung dari kesiapan bank soal (per slot x mapel rombel), juga
+// sebelum masa ditetapkan. Sesudah ditetapkan memakai jadwal yang terbentuk; benih acak sama (ujtBenihNaskah_).
+function waStafMasaNaskah(token, idMasa, idSlot, idMapel, kunciJawaban) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var m = muCari_(idMasa), s = muSlot_(m.id).filter(function(x) { return x.id === String(idSlot); })[0];
+  if (!s) throw new Error('Slot jadwal tidak ditemukan. Simpan slot dulu.');
+  if (!muKelas_(m).some(function(k) { return k.kode === s.kode && String(k.idMapel) === String(idMapel) && muSlotKena_(s, k.idRombelSim); })) throw new Error('Mapel ini bukan peserta slot tersebut.');
+  var j = null;
+  if (m.status === 'Ditetapkan') j = muJadwalMasa_(m.id).filter(function(x) { return String(x.idMapel) === String(idMapel) && x.slot === s.id; })[0] || null;
+  if (!j) j = { idMapel: String(idMapel), smt: m.smt, jenisPool: muJenisPool_(m.jenis, m.cakupan), komposisi: s.komposisi, durasi: s.durasi, kkm: m.kkm,
+    mulaiMs: ujMs_(s.tanggal, s.jam), judulKhusus: m.jenis === 'UTS' || m.jenis === 'UAS' ? '' : m.nama, jenis: m.jenis, idUjian: '', masa: m.id, slot: s.id };
+  try { catat_(p.peran, '', p.nama, kunciJawaban ? 'Unduh kunci ujian' : 'Unduh naskah ujian', m.id + ' ' + s.id + ' ' + idMapel, 'OK'); } catch (e) {}
+  return ujtNaskahPdf_(j, kunciJawaban);
 }
 // Tetapkan: buat baris Jadwal Ujian untuk tiap slot x rombel-mapel peserta.
 function waStafMasaTetapkan(token, id) {

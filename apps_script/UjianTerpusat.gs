@@ -274,12 +274,21 @@ function waStafUjtNaskah(token, idUjian, kunciJawaban) {
   var p = stafDariToken_(token);
   var j = ujtCariJadwal_(idUjian);
   if (!ujtKelola_(p) && ujMapelTutor_(p)[String(j.idMapel)] !== true) throw new Error('Anda tidak berhak mencetak naskah ujian ini.');
+  return ujtNaskahPdf_(j, kunciJawaban);
+}
+// v1.100.2: benih acak naskah. Jadwal dari masa ujian -> masa|slot|mapel, sehingga naskah yang diunduh sebelum dan
+// sesudah masa ditetapkan sama persis (kunci jawaban tetap cocok).
+function ujtBenihNaskah_(j) {
+  return j.masa && j.slot ? [j.masa, j.slot, j.idMapel, 'KERTAS'].join('|') : [j.idUjian, 'KERTAS'].join('|');
+}
+// j: {idMapel, smt, jenisPool, komposisi, durasi, kkm, mulaiMs, judulKhusus, jenis, idUjian?, masa?, slot?}
+function ujtNaskahPdf_(j, kunciJawaban) {
   var m = ujtPetaMapel_()[String(j.idMapel)] || { namaMapel: j.idMapel, namaRombel: '', idRombel: '' };
   var pool = ujPool_(j.idMapel, j.smt, j.jenisPool);
   if (!pool.sesi.length) throw new Error('Bank soal untuk ujian ini belum ada. Susun soal di tab Kurikulum dulu.');
   var maksOpsi = 5;
   try { maksOpsi = kurPaket_(getNamaRombel_(m.idRombel)) === 'A' ? 4 : 5; } catch (e) {}
-  var soal = ujUndi_(pool.sesi, j.komposisi, maksOpsi, [j.idUjian, 'KERTAS'].join('|'));
+  var soal = ujUndi_(pool.sesi, j.komposisi, maksOpsi, ujtBenihNaskah_(j));
   var e = function(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var lembaga = 'PKBM Tunas Harapan';
   try { lembaga = kNamaLembaga_(); } catch (e0) {}

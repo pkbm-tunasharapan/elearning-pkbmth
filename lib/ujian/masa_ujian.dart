@@ -1197,6 +1197,14 @@ class _KesiapanScreen extends StatelessWidget {
         _ => Colors.red.shade700,
       };
 
+  Future<void> _unduhNaskah(BuildContext context, Map<String, dynamic> x, bool kunci) async {
+    final r = await jalankan(context,
+        () async => peta(await Api.instance('waStafMasaNaskah', [_t, idMasa, teks(x['slot']), teks(x['idMapel']), kunci], const Duration(minutes: 2))),
+        teksProses: kunci ? 'Menyusun kunci jawaban...' : 'Menyusun naskah soal...');
+    if (!r.ok || !context.mounted) return;
+    await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'naskah.pdf'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final isi = daftar(data['kesiapan']).map(peta).toList();
@@ -1232,7 +1240,20 @@ class _KesiapanScreen extends StatelessWidget {
               title: Text('${teks(x['mapel'])} · ${teks(x['rombel'])}'),
               subtitle: Text('${_hari(teks(x['tanggal']))}, ${teks(x['tanggal'])} ${teks(x['jam'])} · ${x['peserta']} peserta · bank ${x['bank']} soal / perlu ${x['perlu']}'
                   '${daftar(x['tanpaBank']).isEmpty ? '' : '\nSesi tanpa bank soal: ${daftar(x['tanpaBank']).join(', ')}'}'),
-              trailing: Lencana(teks(x['status']), warna: _warna(teks(x['status']))),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Lencana(teks(x['status']), warna: _warna(teks(x['status']))),
+                // v1.100.2: ujian tulis + bank soal siap -> unduh naskah / kunci langsung di samping mapel
+                if (teks(x['mode']) == 'Offline' && (teks(x['status']) == 'Siap' || teks(x['status']) == 'Sebagian'))
+                  PopupMenuButton<String>(
+                    tooltip: 'Unduh soal',
+                    icon: const Icon(Icons.download_rounded),
+                    onSelected: (v) => _unduhNaskah(context, x, v == 'kunci'),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'naskah', child: Text('Unduh naskah soal (PDF)')),
+                      PopupMenuItem(value: 'kunci', child: Text('Unduh kunci jawaban (PDF)')),
+                    ],
+                  ),
+              ]),
             ),
           ),
       ]),
