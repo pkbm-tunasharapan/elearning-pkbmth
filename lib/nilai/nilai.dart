@@ -873,7 +873,7 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
     if (teks(d['catatanOffline']).isNotEmpty) b.write('<p class="kecil">${escHtml(teks(d['catatanOffline']))}</p>');
     b.write('<table class="ttd"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
-        '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br><b><u>${escHtml(kepala)}</u></b>'
+        '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}'
         '${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}</td></tr></table></div>');
   }
   return dokumenA4(b.toString(), _cssDok);

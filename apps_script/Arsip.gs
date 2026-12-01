@@ -375,7 +375,7 @@ function arsRaporRombel_(a, pr, per, kini, lampau, mulai) {
   for (var j = pr.wb || 0; j < wbs.length; j++) {
     if (arsWaktuHabis_(mulai)) { pr.wb = j; return false; }
     var w = wbs[j], nm = String(w.nama).replace(/[^A-Za-z0-9]+/g, '_');
-    arsTulisBerkas_(fRapor, Utilities.newBlob(arsRaporHtml_(leger, [w]), 'text/html', 'rapor.html').getAs('application/pdf').setName('Rapor_' + nm + akhiran + '.pdf'));
+    arsTulisBerkas_(fRapor, Utilities.newBlob(ttdKsSisip_(arsRaporHtml_(leger, [w])), 'text/html', 'rapor.html').getAs('application/pdf').setName('Rapor_' + nm + akhiran + '.pdf'));
   }
   r.rapor = wbs.length;
   return true;
@@ -520,7 +520,7 @@ function arsRaporHtml_(d, wbs) {
     if (d.offline) b.push('<p class="kecil">' + arsEsc_(OFL.CATATAN) + '</p>');
     b.push('<table class="ttd"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>' +
       '<td>' + arsEsc_(kota) + (kota ? ', ' : '') + arsEsc_(tgl) + '<br>Wali Kelas<br><br><br><br><b><u>' + arsEsc_((d.wali && d.wali.nama) || '..............................') + '</u></b></td></tr>' +
-      '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ' + arsEsc_(l.nama || 'PKBM') + '<br><br><br><br><b><u>' + arsEsc_(l.kepala || '..............................') + '</u></b></td></tr></table></div>');
+      '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ' + arsEsc_(l.nama || 'PKBM') + '<br><br><br><br>' + (l.kepala ? ttdKsNama_('<b><u>' + arsEsc_(l.kepala) + '</u></b>') : '<b><u>..............................</u></b>') + '</td></tr></table></div>');
   });
   return arsDok_(b.join(''), false);
 }

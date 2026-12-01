@@ -101,7 +101,7 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
     b.write(baris('15.', 'Pekerjaan Wali Peserta Didik', teks(s['kerjaWali'])));
     b.write('</table><table class="ttd"><tr><td style="width:45%;padding-left:20mm"><table><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${tanggalIni()}<br>Kepala $namaLembaga<br><br><br><br><br>'
-        '<b><u>${kepala.isEmpty ? '..............................' : escHtml(kepala)}</u></b></td></tr></table></div>');
+        '${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}</td></tr></table></div>');
   }
   return dokumenA4(b.toString(), _css);
 }

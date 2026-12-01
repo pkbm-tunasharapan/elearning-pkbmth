@@ -585,7 +585,7 @@ function rlEmail_(x, judul, isi, lampiran) {
   }
 }
 function rlPdf_(html, nama) {
-  return Utilities.newBlob(html, 'text/html', nama + '.html').getAs('application/pdf').setName(nama + '.pdf');
+  return Utilities.newBlob(ttdKsSisip_(html), 'text/html', nama + '.html').getAs('application/pdf').setName(nama + '.pdf');
 }
 function rlKopHtml_() {
   var k = {};
@@ -612,7 +612,7 @@ function rlHtmlSuratDiterima_(x, oleh) {
     '<p>telah <b>DITERIMA</b> sebagai peserta didik ' + esc(k.nama || 'PKBM') + '. Penempatan kelas dan rombongan belajar ditetapkan setelah biaya pendaftaran dilunasi, ' +
     'sesuai rincian biaya yang diterbitkan bersama surat ini.</p><p>Demikian surat pernyataan ini dibuat untuk dipergunakan sebagaimana mestinya.</p>' +
     '<table style="margin-top:24px"><tr><td style="width:50%"></td><td style="text-align:center">' + esc(k.kota ? k.kota + ', ' : '') + rlTglIndo_(absHariIni_()) +
-    '<br>Kepala ' + esc(k.nama || 'PKBM') + '<br><br><br><br><b><u>' + esc(k.kepala || '..............................') + '</u></b>' +
+    '<br>Kepala ' + esc(k.nama || 'PKBM') + '<br><br><br><br>' + (k.kepala ? ttdKsNama_('<b><u>' + esc(k.kepala) + '</u></b>') : '<b><u>..............................</u></b>') +
     '<div style="font-size:8pt;color:#555">Disetujui melalui sistem oleh ' + esc(oleh.nama) + ' (' + esc(oleh.peran) + ')</div></td></tr></table></body></html>';
 }
 function rlHtmlRincianBiaya_(x) {

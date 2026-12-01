@@ -345,7 +345,7 @@ String arusKeuanganHtml(Map<String, dynamic> d, {bool excel = false}) {
   // tanda tangan
   if (!excel) {
     b.write('<table class="ttd"><tr><td>Mengetahui,<br>Ketua Yayasan<br><br><br><br>(..............................)</td>'
-        '<td>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br><br><b><u>${escHtml(teks(l['kepala'], '..............................'))}</u></b></td>'
+        '<td>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br><br>${teks(l['kepala']).isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(teks(l['kepala']))}</u></b>')}</td>'
         '<td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
   }
 

@@ -41,7 +41,7 @@ String _kota(String alamat) {
 
 String _ttd(String kota, String tanggal, String kiri, String namaKiri, String kanan, String namaKanan, {String nipKanan = ''}) =>
     '<table class="ttd"><tr><td>${kiri.isEmpty ? '' : '$kiri<br><br><br><br><br><b><u>${escHtml(namaKiri.isEmpty ? '..............................' : namaKiri)}</u></b>'}</td>'
-    '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tanggal)}<br>$kanan<br><br><br><br><b><u>${escHtml(namaKanan.isEmpty ? '..............................' : namaKanan)}</u></b>'
+    '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tanggal)}<br>$kanan<br><br><br><br>${namaKanan.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(namaKanan)}</u></b>')}'
     '${nipKanan.isEmpty ? '' : '<br>NIP. ${escHtml(nipKanan)}'}</td></tr></table>';
 
 bool kelasAkhir(String namaRombel) => RegExp(r'^\s*(A\s*6|B\s*9|C\s*12)\b', caseSensitive: false).hasMatch(namaRombel);
@@ -253,8 +253,8 @@ Future<void> cetakSkl(BuildContext context, Map<String, dynamic> d, String idRom
         '<p class="isi">dari ${escHtml(_programPanjang(teks(rb['program'])))} pada ${escHtml(teks(l['nama'], kNamaSekolah))} Tahun Pelajaran ${escHtml(teks(per['tahun']))}. '
         'Surat keterangan ini berlaku sementara sampai diterbitkannya ijazah.</p>');
     b.write('<table class="ttd"><tr><td style="width:45%"><table style="width:auto;margin:auto"><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
-        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br><b><u>'
-        '${escHtml(isi.kepala.isEmpty ? '..............................' : isi.kepala)}</u></b>${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
+        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br>'
+        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
   }
   await htmlKePdf(context,
       nama: lulus.length == 1 ? 'SKL_${teks(lulus.first['nama']).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf' : 'SKL_${teks(rb['nama'])}_${teks(per['tahun']).replaceAll('/', '-')}.pdf',
@@ -323,8 +323,8 @@ Future<void> cetakTranskrip(BuildContext context, String idRombelKini, {String? 
     b.write('<p class="kecil">Nilai = ${adaUjian ? '${100 - isi.bobotUjian}% rata-rata nilai rapor + ${isi.bobotUjian}% nilai Ujian Kesetaraan' : 'rata-rata nilai rapor'} '
         'dari ${periode.length} semester (${escHtml(periode.isEmpty ? '-' : '${periode.first} s.d. ${periode.last}')}).</p>');
     b.write('<table class="ttd"><tr><td style="width:45%"><table style="width:auto;margin:auto"><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
-        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br><b><u>'
-        '${escHtml(isi.kepala.isEmpty ? '..............................' : isi.kepala)}</u></b>${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
+        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br>'
+        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
   }
   if (!context.mounted) return;
   await htmlKePdf(context,

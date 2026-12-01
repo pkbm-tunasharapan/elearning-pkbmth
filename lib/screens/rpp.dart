@@ -114,7 +114,7 @@ String rppHtmlSatu(Map<String, dynamic> d, Map<String, dynamic> x) {
   o.add(_isian(3));
   o.add('<p class="tgl">${escHtml('${teks(sek['kotaTtd']).isNotEmpty ? '${teks(sek['kotaTtd'])}, ' : ''}${tanggalIni()}')}</p>');
   o.add('<table class="ttd"><tr><td>Mengetahui,<br>Kepala ${escHtml(teks(sek['namaSatuan'], 'Satuan Pendidikan'))}</td><td>Guru / Tutor Pengampu</td></tr><tr>'
-      '<td><br><br><br><b>${escHtml(teks(sek['namaKepala'], '__________________________'))}</b><br>NIP. ${escHtml(teks(sek['nipKepala'], '______________________'))}</td>'
+      '<td><br><br><br>${teks(sek['namaKepala']).isEmpty ? '<b>__________________________</b>' : ttdKs('<b>${escHtml(teks(sek['namaKepala']))}</b>')}<br>NIP. ${escHtml(teks(sek['nipKepala'], '______________________'))}</td>'
       '<td><br><br><br><b>${escHtml(tutor.isEmpty ? '__________________________' : tutor)}</b><br>NIP. ______________________</td></tr></table>');
   return o.join('\n');
 }

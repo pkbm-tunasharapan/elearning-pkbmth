@@ -225,3 +225,63 @@ function waSiswaSuratDiterima(token) {
 function skdStatusUntuk_(idWb, kelas, program) {
   try { var k = skdKelayakan_(idWb, kelas, program); return k.bukanBaru ? null : { tersedia: k.tersedia, alasan: k.alasan }; } catch (e) { return null; }
 }
+
+// ---------- v1.100.0: cap & tanda tangan Kepala Sekolah otomatis di semua berkas cetak ----------
+// Berkas HTML menandai nama Kepala Sekolah dengan <span data-ttdks="1">NAMA</span>. Saat HTML diubah ke PDF di server
+// (waStafHtmlPdf / waSiswaHtmlPdf / berkas buatan server), penanda diganti cap + tanda tangan (PNG transparan) di atas nama.
+// Gambar tidak pernah dikirim ke perangkat pengguna; hanya tertanam di PDF hasil.
+var TKS = { PENANDA: /<span data-ttdks="1">/g, TTD_MM: 19, CAP_MM: 29 };
+var TKS_GAMBAR_ = null;
+// lebar/tinggi PNG dari header IHDR (byte 16-23)
+function tksUkuran_(b64) {
+  var b = Utilities.base64Decode(b64.slice(0, 64));
+  var n = function(i) { return ((b[i] & 255) << 24 >>> 0) + ((b[i + 1] & 255) << 16) + ((b[i + 2] & 255) << 8) + (b[i + 3] & 255); };
+  return { w: n(16) || 1, h: n(20) || 1 };
+}
+function tksGambar_() {
+  if (TKS_GAMBAR_) return TKS_GAMBAR_;
+  var g = { cap: skdGambarB64_(SKD.PROP_CAP), ttd: skdGambarB64_(SKD.PROP_TTD) };
+  if (g.cap) g.capU = tksUkuran_(g.cap);
+  if (g.ttd) g.ttdU = tksUkuran_(g.ttd);
+  TKS_GAMBAR_ = g;
+  return g;
+}
+// gambar dimuat SEKALI per dokumen (kelas CSS berlatar data URI); tiap tanda tangan hanya memakai kelasnya
+function tksGaya_(g) {
+  var o = '';
+  if (g.cap) o += '.tks-cap{position:absolute;left:-7mm;bottom:-3.5mm;width:' + (TKS.CAP_MM * g.capU.w / g.capU.h).toFixed(1) + 'mm;height:' + TKS.CAP_MM +
+    'mm;background:url(data:image/png;base64,' + g.cap + ') no-repeat;background-size:100% 100%;opacity:0.93;transform:rotate(-8deg);-webkit-transform:rotate(-8deg);' +
+    '-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  if (g.ttd) o += '.tks-ttdw{position:absolute;left:-50mm;right:-50mm;bottom:1.2mm;text-align:center;line-height:0}' +
+    '.tks-ttd{display:inline-block;width:' + (TKS.TTD_MM * g.ttdU.w / g.ttdU.h).toFixed(1) + 'mm;height:' + TKS.TTD_MM + 'mm;background:url(data:image/png;base64,' + g.ttd +
+    ') no-repeat;background-size:100% 100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  return o;
+}
+function ttdKsSisip_(html) {
+  html = String(html || '');
+  if (html.indexOf('data-ttdks="1"') < 0) return html;
+  var g = { cap: '', ttd: '' };
+  try { g = tksGambar_(); } catch (e) {}
+  if (!g.cap && !g.ttd) return html.replace(TKS.PENANDA, '<span>');
+  var lapis = (g.cap ? '<span class="tks-cap"></span>' : '') + (g.ttd ? '<span class="tks-ttdw"><span class="tks-ttd"></span></span>' : '');
+  // hanya bila nama tercetak = Kepala Sekolah aktif (rapor periode lalu bisa ditandatangani kepala sebelumnya)
+  // nama dibandingkan tanpa gelar (bagian sebelum koma); sumber: akun KS aktif & isian Identitas_Sekolah
+  var ks = {};
+  try { ks[tksInti_(nilLembaga_().kepala)] = true; } catch (e2) {}
+  try { ks[tksInti_((getIdentitasSekolah_() || {}).namaKepala)] = true; } catch (e3) {}
+  delete ks[''];
+  var cek = Object.keys(ks).length > 0, ada = false;
+  html = html.replace(/<span data-ttdks="1">([\s\S]*?)<\/span>/g, function(m, isi) {
+    if (cek && !ks[tksInti_(isi)]) return '<span>' + isi + '</span>';
+    ada = true;
+    return '<span style="position:relative;display:inline-block">' + lapis + isi + '</span>';
+  });
+  if (!ada) return html;
+  var gaya = '<style>' + tksGaya_(g) + '</style>';
+  return html.indexOf('</head>') >= 0 ? html.replace('</head>', gaya + '</head>') : gaya + html;
+}
+function tksNorm_(s) {
+  return String(s || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function tksInti_(s) { return tksNorm_(s).split(',')[0].replace(/\.$/, '').trim(); }
+function ttdKsNama_(namaHtml) { return '<span data-ttdks="1">' + namaHtml + '</span>'; }

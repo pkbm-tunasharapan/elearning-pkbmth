@@ -89,7 +89,7 @@ function buildSignatureHtml_(namaTutor, labelKanan) {
   var label = labelKanan || 'Tutor Pengampu';
   var html = '';
   html += '<table style="width:100%;margin-top:30px;font-size:11px;border:none;"><tr>';
-  html += '<td style="width:50%;text-align:center;border:none;">Mengetahui,<br>Kepala Satuan Pendidikan<br><br><br><br>' + esc_(sekolah.namaKepala) + '</td>';
+  html += '<td style="width:50%;text-align:center;border:none;">Mengetahui,<br>Kepala Satuan Pendidikan<br><br><br><br>' + (sekolah.namaKepala ? ttdKsNama_(esc_(sekolah.namaKepala)) : '') + '</td>';
   html += '<td style="width:50%;text-align:center;border:none;">' + esc_(kota) + ', ' + tgl + '<br>' + esc_(label) + '<br><br><br><br>' + esc_(namaTutor || '.........................') + '</td>';
   html += '</tr></table>';
   return html;
@@ -113,7 +113,7 @@ function htmlToPdf_(html, filename, orientation) {
     'table{border-collapse:collapse;width:100%;} ' +
     'td,th{border:1px solid #000;padding:4px 6px;font-size:11px;}' +
     '</style></head><body>' + html + '</body></html>';
-  var blob = Utilities.newBlob(fullHtml, 'text/html', filename + '.html').getAs('application/pdf');
+  var blob = Utilities.newBlob(ttdKsSisip_(fullHtml), 'text/html', filename + '.html').getAs('application/pdf');
   blob.setName(filename + '.pdf');
   var file = getOrCreateLaporanFolder_().createFile(blob);
   return file.getUrl();

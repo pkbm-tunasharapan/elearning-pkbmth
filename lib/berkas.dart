@@ -360,6 +360,10 @@ Future<void> htmlKePdf(BuildContext context, {required String nama, String fn = 
   await bukaPdfB64(context, teks(peta(r.data)['b64']), nama);
 }
 
+/// v1.100.0: tandai nama Kepala Sekolah di berkas cetak HTML; saat dibuat PDF di server, cap & tanda tangan KS
+/// (diatur di Pengaturan > Cap & Tanda Tangan Surat) ditempel otomatis di atas nama. [namaHtml] sudah di-escape.
+String ttdKs(String namaHtml) => '<span data-ttdks="1">$namaHtml</span>';
+
 String escHtml(dynamic s) => '${s ?? ''}'.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

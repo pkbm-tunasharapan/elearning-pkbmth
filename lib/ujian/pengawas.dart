@@ -635,7 +635,7 @@ String htmlBeritaAcara(Map<String, dynamic> d, {required String keterangan, requ
   b.write('<p class="isi"><b>D. Keterangan pengawas.</b><br>${escHtml(keterangan).replaceAll('\n', '<br>')}</p>');
   b.write('<p class="isi">Demikian berita acara ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>');
   final kota = teks(sk['kota']);
-  b.write('<table class="ttd"><tr><td>Mengetahui,<br>Kepala ${escHtml(teks(sk['nama'], kNamaSekolah))}<br><br><br><br><br><b><u>${escHtml(teks(sk['kepala'], '..............................'))}</u></b></td>'
+  b.write('<table class="ttd"><tr><td>Mengetahui,<br>Kepala ${escHtml(teks(sk['nama'], kNamaSekolah))}<br><br><br><br><br>${teks(sk['kepala']).isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(teks(sk['kepala']))}</u></b>')}</td>'
       '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(_tglPanjang(teks(sl['tanggal'])))}<br>Pengawas<br>'
       '${ttd.isEmpty ? '<br><br><br><br>' : '<img src="$ttd">'}<br><b><u>${escHtml(pengawas.isEmpty ? '..............................' : pengawas)}</u></b>'
       '${waktuSimpan.isEmpty ? '' : '<br><span style="font-size:8pt;color:#555">Ditandatangani digital ${escHtml(waktuSimpan)}</span>'}</td></tr></table>');

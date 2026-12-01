@@ -90,7 +90,7 @@ String htmlSk(Map<String, dynamic> d, Map<String, dynamic> sk) {
         '<tr><td>KEEMPAT</td><td>:</td><td class="p">Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.</td></tr>'
         '</table>')
     ..write('<table class="ttd" style="width:100%;margin-top:18px"><tr><td style="width:55%"></td><td>Ditetapkan di : ${_e(teks(sk['tempat']))}<br>Pada tanggal : ${_e(_tgl(teks(sk['tanggal'])))}<br>'
-        'Kepala ${_e(lembaga)},<br><br><br><br><b><u>${_e(teks(d['kepala']))}</u></b></td></tr></table>');
+        'Kepala ${_e(lembaga)},<br><br><br><br>${ttdKs('<b><u>${_e(teks(d['kepala']))}</u></b>')}</td></tr></table>');
   // lampiran: susunan panitia
   b.write('<div class="hal">${_kop(kop)}<div class="p" style="font-size:9.5pt">Lampiran Keputusan Kepala ${_e(lembaga)}<br>Nomor: ${_e(teks(sk['nomor']))}<br>'
       'Tanggal: ${_e(_tgl(teks(sk['tanggal'])))}</div><div class="judul">SUSUNAN PANITIA PENYELENGGARA ${_e(jenis.toUpperCase())}<br>SEMESTER ${_e(sem.toUpperCase())} TAHUN PELAJARAN ${_e(tahun)}</div>');
@@ -117,7 +117,7 @@ String htmlSk(Map<String, dynamic> d, Map<String, dynamic> sk) {
     }
     b.write('</table>');
   }
-  b.write('<table class="ttd" style="width:100%;margin-top:18px"><tr><td style="width:55%"></td><td>Kepala ${_e(lembaga)},<br><br><br><br><b><u>${_e(teks(d['kepala']))}</u></b></td></tr></table></div>');
+  b.write('<table class="ttd" style="width:100%;margin-top:18px"><tr><td style="width:55%"></td><td>Kepala ${_e(lembaga)},<br><br><br><br>${ttdKs('<b><u>${_e(teks(d['kepala']))}</u></b>')}</td></tr></table></div>');
   return _dok(b.toString());
 }
 

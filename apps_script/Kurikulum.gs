@@ -1356,6 +1356,7 @@ function waStafHtmlPdf(token, html) {
   html = String(html || '');
   if (html.length < 50) throw new Error('Dokumen kosong.');
   if (html.length > 3000000) throw new Error('Dokumen terlalu besar untuk dibuat PDF.');
+  html = ttdKsSisip_(html);   // v1.100.0: cap & tanda tangan KS
   var pdf = Utilities.newBlob(html, 'text/html', 'dokumen.html').getAs('application/pdf');
   return { b64: Utilities.base64Encode(pdf.getBytes()) };
 }
