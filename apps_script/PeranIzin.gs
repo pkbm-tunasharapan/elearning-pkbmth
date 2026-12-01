@@ -23,7 +23,7 @@ var IZN = {
   // fungsi BACA (cukup izin "lihat"); selain ini dianggap UBAH
   BACA: /(Daftar\w*|Baca\w*|Konteks|Info|Lengkap|Rekap|Laporan\w*|Leger|Kelas|Rapor|Cari|Pratinjau|Format|Pdf|Peta|Isi|Tab|Log|Berkas|Hari|Aturan|Data|Naskah|Rinci|Aktif|Saya|Tunggakan\w*|Prompt\w*|BiodataRombel|Jawaban|Terkunci|Qr|Performa|Semua|Bacaan|Soal|Status|SesiDiskusi|CatatanNilai|KinerjaTutor|BelumDinilai|^waStaf(Nilai|Absensi|Siswa|Materi|RombelSiswa|LaporanHadir)$)$/,
   TULIS_PAKSA: { waStafMateriStatus: true, waAdminCekDataJadwal: true, waAdminSusulanAkhiri: true },
-  BACA_PAKSA: { waStafMasaHadir: true, waStafMasaRekapNilai: true, waStafMasaTinjau: true, waStafMasaSanksi: true, waStafPengawasTugas: true, waStafPengawasPantau: true, waStafPengawasBeritaAcara: true, waStafMasaPengawas: true,waStafMasaKesiapan: true, waStafMasaUsulan: true, waStafMasaDraf: true,waStafAsesmenPeserta: true, waStafKartuPeserta: true, waStafRefAdmin: true, waStafTranskrip: true, waStafUnitRiwayat: true, waStafPantauUnit: true, waStafLaporanPemetaanSiswa: true, waStafJadwalCetak: true, waStafMasaCetak: true, waStafMasaKisi: true },
+  BACA_PAKSA: { waAdminSuratGambar: true, waStafMasaHadir: true, waStafMasaRekapNilai: true, waStafMasaTinjau: true, waStafMasaSanksi: true, waStafPengawasTugas: true, waStafPengawasPantau: true, waStafPengawasBeritaAcara: true, waStafMasaPengawas: true,waStafMasaKesiapan: true, waStafMasaUsulan: true, waStafMasaDraf: true,waStafAsesmenPeserta: true, waStafKartuPeserta: true, waStafRefAdmin: true, waStafTranskrip: true, waStafUnitRiwayat: true, waStafPantauUnit: true, waStafLaporanPemetaanSiswa: true, waStafJadwalCetak: true, waStafMasaCetak: true, waStafMasaKisi: true },
   // [id fitur (= id menu), judul, kelompok, peran bawaan yang punya fitur ini, pola fungsi]
   FITUR: [
     ['pengguna', 'Kelola Pengguna', 'Pengguna & Komunikasi', ['Admin'], /^waAdmin(Daftar|SimpanPengguna|SetEnrollment|ResetKode|TugasTambahan|Intip(Daftar|Mulai|Akhiri))$/],
@@ -78,6 +78,9 @@ var IZN = {
     ['unitBelajar', 'Unit Belajar (label unit & layanan siswa)', 'Warga Belajar', ['Admin', 'Superadmin'], /^waStafUnit\w*$/],
     ['dataInduk', 'Data Induk', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafInduk\w*$/],
     ['imporDapodik', 'Impor Dapodik & data master', 'Warga Belajar', ['Admin'], /^waAdmin(Dapodik\w*|Impor\w*|Siswa(Pratinjau|Terapkan))$/],
+    // v1.99.0: surat keterangan diterima (nomor otomatis) & pengaturan cap + tanda tangan surat
+    ['suratDiterima', 'Surat Keterangan Diterima', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'], /^waStafSuratDiterima(Daftar)?$/],
+    ['aturSurat', 'Cap & Tanda Tangan Surat', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waAdminSuratGambar(Simpan)?$/],
     ['kartuQr', 'Kartu QR Siswa (ID Card)', 'Warga Belajar', ['Admin', 'Front Office'], /^waAdminKartuQr$/],
     // v1.67.0: centang QR Aktif hanya Admin & KS (diperiksa di fungsinya); Front Office melaporkan pembayaran diterima
     ['aktivasiQr', 'Aktivasi QR Siswa', 'Warga Belajar', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAqr(Daftar|Atur|AturMassal|Lapor|LaporMassal)$/],

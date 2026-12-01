@@ -57,6 +57,7 @@ import 'screens/penyelesaian_admin.dart';
 import 'session.dart';
 import 'siswa/aktivasi_qr.dart';
 import 'siswa/kartu_qr_massal.dart';
+import 'siswa/surat_diterima.dart';
 
 /// Satu menu aplikasi. Bila [native] null, menu dibuka lewat versi web staf
 /// (sudah mobile-friendly) di dalam aplikasi, langsung ke tab [tabWeb].
@@ -135,6 +136,8 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'imporDapodik', judul: 'Impor Dapodik', ikon: Icons.cloud_upload_outlined, peran: _admin, native: () => const ImporDapodikScreen()),
   MenuApp(id: 'laporanDapodik', judul: 'Laporan Data Induk vs Dapodik', ikon: Icons.compare_arrows_rounded, peran: _admin, native: () => const LaporanDapodikScreen()),
   MenuApp(id: 'lengkapiPemutakhiran', judul: 'Lengkapi dari Pemutakhiran', ikon: Icons.playlist_add_check_rounded, peran: _admin, native: () => const LengkapiPemutakhiranScreen()),
+  MenuApp(id: 'suratDiterima', judul: 'Surat Keterangan Diterima', ikon: Icons.mark_email_read_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'}, native: () => const SuratDiterimaScreen()),
+  MenuApp(id: 'aturSurat', judul: 'Cap & Tanda Tangan Surat', ikon: Icons.approval_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const AturSuratScreen()),
   MenuApp(id: 'kartuQr', judul: 'Kartu QR Siswa (ID Card)', ikon: Icons.qr_code_2_rounded, peran: {'Admin', 'Front Office'}, native: () => const KartuQrMassalScreen()),
   MenuApp(id: 'aktivasiQr', judul: 'Aktivasi QR Siswa', ikon: Icons.qr_code_scanner_rounded, peran: {'Admin', 'Kepala Sekolah', 'Front Office'}, native: () => const AktivasiQrScreen()),
   MenuApp(id: 'daftar', judul: 'Pendaftaran Siswa', ikon: Icons.how_to_reg_outlined, peran: _admin, native: () => const PendaftaranScreen()),
@@ -194,13 +197,13 @@ const _grupMenu = <String, String>{
   'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
   'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
-  'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'laporanDapodik': 'Warga Belajar', 'lengkapiPemutakhiran': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
+  'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'laporanDapodik': 'Warga Belajar', 'lengkapiPemutakhiran': 'Warga Belajar', 'suratDiterima': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
   'ganda': 'Warga Belajar', 'unitBelajar': 'Warga Belajar', 'pantauanUnit': 'Warga Belajar',
   'keuangan': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan',
   'rekapHonor': 'Keuangan', 'aturHonor': 'Keuangan', 'honorSaya': 'Keuangan',
   'pengguna': 'Pengguna', 'peranIzin': 'Pengguna', 'lihatSebagai': 'Pengguna', 'pengajuanTutor': 'Pengguna', 'kinerja': 'Pengguna',
   'broadcast': 'Komunikasi', 'promosi': 'Komunikasi', 'ruangStaf': 'Komunikasi', 'aturNotif': 'Komunikasi',
-  'ta': 'Sistem', 'ai': 'Sistem', 'arsip': 'Sistem', 'log': 'Sistem', 'pemeliharaan': 'Sistem', 'maintenance': 'Sistem', 'reset': 'Sistem',
+  'aturSurat': 'Sistem', 'ta': 'Sistem', 'ai': 'Sistem', 'arsip': 'Sistem', 'log': 'Sistem', 'pemeliharaan': 'Sistem', 'maintenance': 'Sistem', 'reset': 'Sistem',
 };
 
 /// Kata kunci tambahan agar pencarian menemukan menu dengan istilah sehari-hari.
@@ -216,6 +219,8 @@ const _kataKunci = <String, String>{
   'imporDapodik': 'import excel xlsx dapodik biodata',
   'lengkapiPemutakhiran': 'pemutakhiran lengkapi isi kosong nik nisn biodata orang tua alamat spreadsheet',
   'laporanDapodik': 'dapodik selisih beda cocok perbaiki laporan data induk belum terdaftar',
+  'suratDiterima': 'surat keterangan diterima suket pendaftaran siswa baru cetak nomor',
+  'aturSurat': 'cap stempel tanda tangan ttd surat pengaturan transparan',
   'kartuQr': 'id card kartu siswa cetak',
   'aktivasiQr': 'aktivasi qr kunci id card bayar 20000 lapor fo',
   'keuangan': 'kas uang spp pembayaran',
