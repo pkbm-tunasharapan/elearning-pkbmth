@@ -281,6 +281,11 @@ function waStafUjtNaskah(token, idUjian, kunciJawaban) {
 function ujtBenihNaskah_(j) {
   return j.masa && j.slot ? [j.masa, j.slot, j.idMapel, 'KERTAS'].join('|') : [j.idUjian, 'KERTAS'].join('|');
 }
+// 'Kelas A5' / 'A5 Unit X' -> 'A5'; selain pola itu, nama rombel apa adanya
+function ujtKodeRombel_(nama) {
+  var x = /(^|[^A-Za-z])([ABC])\s*-?\s*(\d{1,2})(?!\d)/.exec(String(nama || ''));
+  return x ? x[2] + x[3] : String(nama || '').trim();
+}
 // j: {idMapel, smt, jenisPool, komposisi, durasi, kkm, mulaiMs, judulKhusus, jenis, idUjian?, masa?, slot?}
 function ujtNaskahPdf_(j, kunciJawaban) {
   var m = ujtPetaMapel_()[String(j.idMapel)] || { namaMapel: j.idMapel, namaRombel: '', idRombel: '' };
@@ -294,7 +299,14 @@ function ujtNaskahPdf_(j, kunciJawaban) {
   try { lembaga = kNamaLembaga_(); } catch (e0) {}
   var judul = j.judulKhusus || ujJudul_(j.jenis, j.smt);
   var h = '<html><head><meta charset="utf-8"><style>@page{size:215mm 330mm;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#111;line-height:1.4}' +
-    'td{vertical-align:top}.k{font-size:9.5pt;color:#333}</style></head><body>' +
+    'td{vertical-align:top}.k{font-size:9.5pt;color:#333}' +
+    // v1.100.3: naskah dua kolom mengalir seperti Word (kiri penuh dulu, lalu kanan), nomor & pilihan menggantung
+    '.kol{column-count:2;-webkit-column-count:2;column-gap:8mm;column-rule:.5pt solid #999}' +
+    'table.sq{width:100%;border-collapse:collapse;margin-bottom:6px;page-break-inside:avoid}table.sq td{vertical-align:top;padding:0;font-size:10pt;line-height:1.3}' +
+    'td.n{width:24px;font-weight:bold}table.op{border-collapse:collapse;margin-top:1px}table.op td{vertical-align:top;padding:0 0 1px;font-size:10pt;line-height:1.3}td.h{width:18px}' +
+    '</style></head><body>' +
+    // v1.100.3: kode rombel (mis. A5) di pojok kanan atas, besar & tebal
+    '<div style="position:absolute;top:0;right:0;font-weight:bold;font-size:22pt;line-height:1;border:2px solid #111;padding:3px 9px">' + e(ujtKodeRombel_(m.namaRombel)) + '</div>' +
     '<div style="text-align:center;font-weight:bold;font-size:13pt">' + e(lembaga) + '</div>' +
     '<div style="text-align:center;font-weight:bold;font-size:12pt;margin-top:2px">' + e(judul) + (kunciJawaban ? ' — KUNCI JAWABAN' : '') + '</div>' +
     '<table style="width:100%;border-collapse:collapse;margin:10px 0 12px;font-size:10.5pt"><tr>' +
@@ -313,10 +325,12 @@ function ujtNaskahPdf_(j, kunciJawaban) {
       '<p class="k">Jumlah soal ' + soal.length + ', skor per soal ' + (Math.round(10000 / Math.max(1, soal.length)) / 100) + ' (total 100). KKM ' + j.kkm + '. Rahasia: hanya untuk tutor/pengawas.</p>';
   } else {
     h += '<div class="k" style="margin-bottom:8px">Petunjuk: pilih satu jawaban yang paling tepat dengan memberi tanda silang (X) pada huruf A, B, C' + (maksOpsi > 4 ? ', D, atau E' : ', atau D') + '.</div>';
+    h += '<div class="kol">';
     soal.forEach(function(s, i) {
-      h += '<table style="width:100%;border-collapse:collapse;margin-bottom:7px;page-break-inside:avoid"><tr><td style="width:26px;font-weight:bold">' + (i + 1) + '.</td><td>' + e(s.pertanyaan) +
-        '<br>' + Object.keys(s.opsi).map(function(hf) { return hf + '. ' + e(s.opsi[hf]); }).join('<br>') + '</td></tr></table>';
+      h += '<table class="sq"><tr><td class="n">' + (i + 1) + '.</td><td>' + e(s.pertanyaan) + '<table class="op">' +
+        Object.keys(s.opsi).map(function(hf) { return '<tr><td class="h">' + hf + '.</td><td>' + e(s.opsi[hf]) + '</td></tr>'; }).join('') + '</table></td></tr></table>';
     });
+    h += '</div>';
   }
   h += '<div class="k" style="margin-top:12px;border-top:1px solid #bbb;padding-top:4px">© ' + e(lembaga) + '. Naskah ujian milik lembaga; tidak untuk disebarluaskan.</div></body></html>';
   var nama = (kunciJawaban ? 'Kunci ' : 'Naskah ') + judul + ' - ' + m.namaMapel + ' ' + m.namaRombel;
