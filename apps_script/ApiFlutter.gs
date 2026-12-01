@@ -3901,6 +3901,34 @@ function waStafTagihanAktif(token, id, aktif) {
   }
   throw new Error('Tagihan tidak ditemukan.');
 }
+// v1.100.1: hapus tagihan. Hanya bila belum ada pembayaran sah, keringanan, bukti transfer menunggu, pembayaran online
+// yang masih berjalan, atau keterkaitan dengan pendaftaran referral; selain itu cukup ditutup (bisa diaktifkan lagi).
+function waStafTagihanHapus(token, id) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'catat');
+  id = String(id || '').trim();
+  var tag = keuTagCari_(id);
+  var alasan = [];
+  if (keuSemua_().some(function(x) { return x.idTagihan === id && keuSah_(x); })) alasan.push('sudah ada pembayaran tercatat');
+  var pb = keuBayarPeta_();
+  if (Object.keys(pb.ker).some(function(k) { return k.indexOf(id + '|') === 0 && pb.ker[k] > 0; })) alasan.push('sudah ada keringanan');
+  try { if (ksTfBaca_().data.some(function(x) { return x.idTagihan === id && x.status === 'Menunggu'; })) alasan.push('ada bukti transfer menunggu verifikasi'); } catch (e1) {}
+  try { if (gwBaca_().some(function(x) { return x['JENIS'] === 'Tagihan' && x['REF'] === id && x['STATUS'] === 'Menunggu'; })) alasan.push('ada pembayaran online yang masih berjalan'); } catch (e2) {}
+  try { if (rfBaca_('DAFTAR').some(function(x) { return x['ID TAG DAFTAR'] === id || x['ID TAG PENDIDIKAN'] === id; })) alasan.push('terkait pendaftaran lewat link referral'); } catch (e3) {}
+  if (alasan.length) throw new Error('Tagihan tidak bisa dihapus: ' + alasan.join(', ') + '. Tutup tagihan saja (bisa diaktifkan lagi).');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var t = absBaca_(KEU.TAB_TAG, KEU.HDR_TAG);
+    for (var i = 1; i < t.v.length; i++) {
+      if (sTeks_(absNilai_(t, t.v[i], 'ID TAGIHAN')).trim() !== id) continue;
+      t.sh.deleteRow(i + 1);
+      catat_(p.peran, '-', p.nama, 'Hapus tagihan', id + ' ' + tag.nama + ' ' + tag.jumlah, 'OK');
+      return { sukses: true };
+    }
+  } finally { lock.releaseLock(); }
+  throw new Error('Tagihan tidak ditemukan.');
+}
 function keuTagCari_(id) {
   var tag = keuTagSemua_().data.filter(function(x) { return x.id === String(id); })[0];
   if (!tag) throw new Error('Tagihan tidak ditemukan.');

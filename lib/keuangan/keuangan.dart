@@ -600,20 +600,51 @@ class _TagihanScreenState extends State<TagihanScreen> {
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TagihanRinciScreen(id: teks(x['id'])))).then((_) {
                         if (mounted) setState(() => _v++);
                       }),
-                      title: Text(teks(x['nama']), style: TextStyle(fontWeight: FontWeight.w700, color: x['aktif'] == true ? null : Theme.of(context).colorScheme.outline)),
-                      subtitle: Text('${rp(x['jumlah'])} · ${teks(x['namaSasaran'])}${teks(x['jatuhTempo']).isEmpty ? '' : ' · tempo ${tglIndo(teks(x['jatuhTempo']))}'}\n'
+                      title: Row(children: [
+                        Expanded(child: Text(teks(x['nama']), style: TextStyle(fontWeight: FontWeight.w700, color: x['aktif'] == true ? null : Theme.of(context).colorScheme.outline))),
+                        if (x['aktif'] != true) Lencana('Ditutup', warna: Theme.of(context).colorScheme.outline),
+                      ]),
+                      subtitle: Text('${x['aktif'] == true ? '' : 'Nonaktif: tidak ditagihkan ke siswa · '}${rp(x['jumlah'])} · ${teks(x['namaSasaran'])}${teks(x['jatuhTempo']).isEmpty ? '' : ' · tempo ${tglIndo(teks(x['jatuhTempo']))}'}\n'
                           'Lunas ${angka(peta(x['ringkas'])['lunas'])}/${angka(peta(x['ringkas'])['peserta'])} · terkumpul ${rp(peta(x['ringkas'])['dibayar'])} · sisa ${rp(peta(x['ringkas'])['sisa'])}'),
                       isThreeLine: true,
                       trailing: catat
                           ? PopupMenuButton<String>(
                               onSelected: (v) async {
                                 if (v == 'ubah') return _form(d, x);
-                                final r = await jalankan(context, () => Api.instance('waStafTagihanAktif', [_t, teks(x['id']), x['aktif'] != true]), teksProses: 'Menyimpan...');
-                                if (r.ok && mounted) setState(() => _v++);
+                                if (v == 'hapus') {
+                                  if (!await konfirmasi(context, 'Hapus tagihan?',
+                                      '"${teks(x['nama'])}" dihapus permanen dan tidak bisa dikembalikan. Tagihan yang sudah ada pembayaran atau keringanan tidak bisa dihapus; tutup saja.',
+                                      ya: 'Hapus')) { return; }
+                                  if (!mounted) return;
+                                  final r = await jalankan(context, () => Api.instance('waStafTagihanHapus', [_t, teks(x['id'])]), teksProses: 'Menghapus...');
+                                  if (r.ok && mounted) {
+                                    kabar(context, 'Tagihan dihapus.');
+                                    setState(() => _v++);
+                                  }
+                                  return;
+                                }
+                                final tutup = x['aktif'] == true;
+                                if (tutup &&
+                                    !await konfirmasi(context, 'Tutup tagihan?',
+                                        '"${teks(x['nama'])}" menjadi nonaktif: tidak lagi ditagihkan ke siswa dan tidak dihitung sebagai tunggakan. Riwayat pembayaran tetap tersimpan, dan tagihan bisa diaktifkan lagi kapan saja.',
+                                        ya: 'Tutup')) { return; }
+                                if (!mounted) return;
+                                final r = await jalankan(context, () => Api.instance('waStafTagihanAktif', [_t, teks(x['id']), !tutup]), teksProses: 'Menyimpan...');
+                                if (r.ok && mounted) {
+                                  kabar(context, tutup ? 'Tagihan ditutup (nonaktif).' : 'Tagihan aktif lagi.');
+                                  setState(() => _v++);
+                                }
                               },
                               itemBuilder: (_) => [
                                 const PopupMenuItem(value: 'ubah', child: Text('Ubah')),
-                                PopupMenuItem(value: 'aktif', child: Text(x['aktif'] == true ? 'Tutup tagihan' : 'Aktifkan lagi')),
+                                PopupMenuItem(value: 'aktif', child: Text(x['aktif'] == true ? 'Tutup tagihan (nonaktifkan)' : 'Aktifkan lagi')),
+                                PopupMenuItem(
+                                  value: 'hapus',
+                                  enabled: angka(peta(x['ringkas'])['dibayar']) == 0 && angka(peta(x['ringkas'])['keringanan']) == 0,
+                                  child: Text(angka(peta(x['ringkas'])['dibayar']) == 0 && angka(peta(x['ringkas'])['keringanan']) == 0
+                                      ? 'Hapus tagihan'
+                                      : 'Hapus (tidak bisa: sudah ada pembayaran)'),
+                                ),
                               ],
                             )
                           : null,
@@ -918,6 +949,15 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
           return RefreshIndicator(
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 32), children: [
+              if (tag['aktif'] != true)
+                Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: const ListTile(
+                    leading: Icon(Icons.block_rounded),
+                    title: Text('Tagihan ditutup (nonaktif)'),
+                    subtitle: Text('Tidak ditagihkan ke siswa dan tidak dihitung tunggakan. Aktifkan lagi lewat menu ⋮ di daftar tagihan.'),
+                  ),
+                ),
               Text(teks(tag['nama']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
               Text('${rp(tag['jumlah'])} per warga belajar · ${semua.where((w) => teks(w['status']) == 'Lunas').length}/${semua.length} lunas · total sisa ${rp(sisa)}'),
               const SizedBox(height: 8),
