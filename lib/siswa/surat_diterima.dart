@@ -353,9 +353,7 @@ class _AturSuratScreenState extends State<AturSuratScreen> {
         muat: _muat,
         bangun: (context, d, segarkan) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
           const Text('Unggah foto/scan cap dan contoh tanda tangan (PNG/JPG, latar polos putih). Latar otomatis dibuat transparan '
-              'dan gambar dipangkas, lalu ditempatkan menumpang di blok tanda tangan surat seperti dicap dan ditandatangani langsung.
-
-'
+              'dan gambar dipangkas, lalu ditempatkan menumpang di blok tanda tangan surat seperti dicap dan ditandatangani langsung.\n\n'
               'Cap & tanda tangan ini juga otomatis ditempel di SEMUA berkas PDF yang ditandatangani Kepala Sekolah (rapor, transkrip, SKL, '
               'berita acara, laporan keuangan, jadwal ujian, laporan kelayakan, dsb.) bila nama yang tercetak sama dengan Kepala Sekolah aktif.'),
           const SizedBox(height: 12),
