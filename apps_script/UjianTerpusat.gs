@@ -327,7 +327,8 @@ function ujtNaskahPdf_(j, kunciJawaban) {
     h += '<div class="k" style="margin-bottom:8px">Petunjuk: pilih satu jawaban yang paling tepat dengan memberi tanda silang (X) pada huruf A, B, C' + (maksOpsi > 4 ? ', D, atau E' : ', atau D') + '.</div>';
     h += '<div class="kol">';
     soal.forEach(function(s, i) {
-      h += '<table class="sq"><tr><td class="n">' + (i + 1) + '.</td><td>' + e(s.pertanyaan) + '<table class="op">' +
+      // v1.101.1: teks bacaan di dalam soal dipertahankan baris-barisnya
+      h += '<table class="sq"><tr><td class="n">' + (i + 1) + '.</td><td>' + e(s.pertanyaan).replace(/\r?\n/g, '<br>') + '<table class="op">' +
         Object.keys(s.opsi).map(function(hf) { return '<tr><td class="h">' + hf + '.</td><td>' + e(s.opsi[hf]) + '</td></tr>'; }).join('') + '</table></td></tr></table>';
     });
     h += '</div>';

@@ -134,8 +134,23 @@ var KUR_RUJUKAN_TERLARANG = new RegExp([
   '\\bPKBM\\b', '\\bwarga belajar\\b'                                                                            // soal untuk penyelenggara, bukan siswa
 ].join('|'), 'i');
 
+// v1.101.1: soal yang merujuk cerita/teks/puisi/dialog wajib memuat teks itu di pertanyaan. Rujukan tanpa teks
+// (pertanyaan pendek) dibuang - juga untuk bank lama, karena bank dibersihkan ulang setiap dibaca (kurBacaBank_).
+var KUR_JENIS_TEKS = '(cerita|cerpen|teks|bacaan|wacana|puisi|pantun|syair|dongeng|fabel|legenda|hikayat|dialog|percakapan|kutipan|paragraf|surat|artikel|berita|narasi|drama)';
+var KUR_RUJUK_TEKS = new RegExp([
+  '\\b' + KUR_JENIS_TEKS + '\\s+(tersebut|di atas|berikut|itu|tadi)\\b',
+  '\\bberdasarkan\\s+' + KUR_JENIS_TEKS + '\\b',
+  '\\b(dalam|menurut|pada|dari|di)\\s+' + KUR_JENIS_TEKS + '\\s*[?.!]?\\s*$'
+].join('|'), 'i');
+var KUR_MIN_STIMULUS = 220;   // pertanyaan sepanjang ini dianggap sudah memuat teks yang dirujuk
+function kurRujukTeksHilang_(tanya) {
+  tanya = String(tanya || '');
+  return tanya.length < KUR_MIN_STIMULUS && KUR_RUJUK_TEKS.test(tanya);
+}
+
 function kurRujukTerlarang_(tanya, opsi) {
   if (KUR_RUJUKAN_TERLARANG.test(tanya)) return true;
+  if (kurRujukTeksHilang_(tanya)) return true;
   return Object.keys(opsi).some(function(h) { return KUR_RUJUKAN_TERLARANG.test(opsi[h]); });
 }
 
@@ -385,13 +400,17 @@ function kurSpesifikasiSoal_(dariBacaanSendiri) {
     '- Tiap soal punya TEPAT 5 opsi: A, B, C, D, E. Hanya satu yang paling benar. Kunci jawaban disebar merata di A sampai E.\n' +
     '- Pengecoh harus masuk akal dan setara panjangnya dengan jawaban benar. Jangan memakai "semua benar", "tidak ada yang benar", dan jangan ada opsi yang merujuk opsi lain (mis. "A dan B benar"), karena urutan opsi akan diacak.\n' +
     '- Soal harus bisa dijawab tanpa membaca bacaan: jangan menulis "berdasarkan bacaan" atau merujuk gambar, tabel, atau halaman.\n' +
+    '- WAJIB: soal yang menanyakan isi sebuah cerita, teks, puisi, pantun, dialog, surat, atau kutipan HARUS menuliskan teks itu secara lengkap di kolom "pertanyaan": ' +
+    'awali dengan "Bacalah teks berikut!", lalu teksnya (maksimal 900 karakter), baris kosong, kemudian pertanyaannya. Naskah ujian dicetak dan siswa tidak memegang bacaan, ' +
+    'jadi jangan menanyakan tokoh, kejadian, atau isi cerita yang tidak tertulis di soal itu sendiri. Contoh SALAH: "Apa hobi Rani dalam cerita tersebut?" tanpa ceritanya. ' +
+    'Soal seperti itu dibuang otomatis oleh sistem. Bila teksnya terlalu panjang, buat soal tentang konsep materinya saja.\n' +
     '- Soal HANYA menguji ISI materi (konsep, fakta, kosakata, contoh, penerapan), BUKAN fisik buku. DILARANG membahas atau menyebut: nomor/rentang halaman, judul buku, nomor bab/unit/subbab, nomor aktivitas atau latihan, daftar isi, sampul, penulis/penerbit, letak atau urutan bagian di buku, serta gambar, foto, atau tabel di buku. Larangan ini berlaku untuk pertanyaan maupun opsi. ' +
     'Contoh SALAH: "Apa yang dibahas pada halaman 22-26?", "Bab 2 berjudul ...", "Pada Activity 3 siswa diminta ...", "Gambar di buku menunjukkan ...". Contoh BENAR: pertanyaan langsung tentang isi materinya. Soal yang melanggar akan dibuang otomatis oleh sistem.\n' +
     '- RELEVAN DENGAN PDF: tiap soal menguji konsep, fakta, istilah, atau contoh yang benar-benar ada di bagian buku sesi itu. Jawaban benar harus bisa dibuktikan dari isi tersebut. Jangan membuat soal pengetahuan umum di luar materi, opini tanpa dasar materi, atau istilah akademik yang tidak muncul di buku.\n' +
     '- SASARAN SISWA: soal ditujukan kepada siswa yang sedang mempelajari materi ini, dengan bahasa sesuai jenjangnya. DILARANG membuat soal tentang cara mengajar, merancang program atau strategi pembelajaran, kurikulum, tutor, PKBM, atau "warga belajar". Keterangan bahwa siswa umumnya dewasa/bekerja hanya untuk gaya bahasa dan pilihan contoh, bukan bahan soal.\n' +
     '- Soal "sulit" tetap tentang isi materi: membandingkan konsep, menentukan sebab-akibat, atau memilih sikap/tindakan yang tepat dalam situasi sehari-hari siswa. Jangan memakai bingkai seperti "analisis teologis/sosiologis" yang melampaui isi buku.\n' +
     '- Jawaban benar tidak boleh selalu opsi yang paling panjang atau paling lengkap; pengecoh harus terdengar sama meyakinkannya.\n' +
-    '- pertanyaan maksimal 300 karakter; tiap opsi maksimal 150 karakter, tanpa awalan huruf seperti "A.".\n';
+    '- pertanyaan maksimal 300 karakter (di luar teks bacaan yang wajib disertakan; total paling banyak 1.200 karakter); tiap opsi maksimal 150 karakter, tanpa awalan huruf seperti "A.".\n';
 }
 
 function kurSkemaSoal_() {

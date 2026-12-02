@@ -487,9 +487,11 @@ function aiBangunPrompt_(mapel, konteks, opsi) {
     '- Pengecoh harus masuk akal dan setara panjangnya dengan jawaban benar. Jangan memakai "semua benar" atau "tidak ada yang benar".\n' +
     '- Sebarkan kunci jawaban secara merata di A, B, C, D (jangan dominan satu huruf).\n' +
     '- Setiap soal harus bisa dijawab mandiri: jangan merujuk "gambar/tabel/halaman sekian" kecuali isinya dituliskan di soal.\n' +
+    '- WAJIB: soal tentang isi sebuah cerita, teks, puisi, dialog, atau kutipan HARUS menuliskan teks itu lengkap di "pertanyaan" (awali "Bacalah teks berikut!", teks maksimal 900 karakter, ' +
+    'baris kosong, lalu pertanyaannya). Jangan menanyakan tokoh atau kejadian cerita yang tidak tertulis di soal itu (contoh SALAH: "Apa hobi Rani dalam cerita tersebut?").\n' +
     '- Tiap soal menguji isi PDF (konsep, fakta, istilah, contoh yang ada di PDF) dan ditujukan kepada siswa. Jangan membuat soal pengetahuan umum di luar PDF, ' +
     'dan jangan soal tentang cara mengajar, merancang program pembelajaran, tutor, PKBM, atau "warga belajar".\n' +
-    '- pertanyaan maksimal 300 karakter; tiap opsi maksimal 150 karakter, tanpa awalan huruf seperti "A.".\n' +
+    '- pertanyaan maksimal 300 karakter (di luar teks bacaan yang wajib disertakan; total paling banyak 1.200 karakter); tiap opsi maksimal 150 karakter, tanpa awalan huruf seperti "A.".\n' +
     '- judul: judul ujian (maksimal 90 karakter). durasi_menit: perkiraan wajar (sekitar 1,5 menit per soal, dibulatkan ke kelipatan 5).' +
     aturanJson +
     '{"judul":"...","durasi_menit":20,"soal":[{"pertanyaan":"...","opsi":{"A":"...","B":"...","C":"...","D":"..."},"kunci":"B"}]}' + ekor;
@@ -559,6 +561,7 @@ function aiSusunUjian_(j, jumlahDiminta) {
     });
     var kunci = String(s.kunci || '').trim().toUpperCase().charAt(0);
     if (!tanya || Object.keys(opsi).length < 2 || !opsi.hasOwnProperty(kunci)) return;
+    if (typeof kurRujukTeksHilang_ === 'function' && kurRujukTeksHilang_(tanya)) return;   // v1.101.1: merujuk cerita tanpa teksnya
     soal.push({ pertanyaan: tanya, opsi: opsi, kunci: kunci });
   });
   if (!soal.length) throw new Error('Gemini tidak menghasilkan soal yang valid. Coba proses lagi.');
