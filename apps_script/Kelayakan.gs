@@ -157,6 +157,8 @@ function klKeu_(d, w) {
   var sisa = 0, rinci = [];
   d.tag.forEach(function(tag) {
     if (tag.jatuhTempo && String(tag.jatuhTempo) > d.hari) return;
+    // v1.101.4: biaya Aktivasi QR ID Card bukan syarat ujian (akibatnya sendiri: QR belum bisa dipakai absen)
+    if (typeof AQR !== 'undefined' && tag.kategori === AQR.KAT) return;
     var r = keuRinci_(tag, [w], d.pb)[0];
     if (!r || r.sisa <= 0) return;
     sisa += r.sisa;
