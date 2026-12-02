@@ -8,6 +8,7 @@ import '../berkas.dart';
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
+import 'cetak_masa.dart' show ketentuanOnline, ketentuanTulis;
 import 'kelayakan.dart';
 
 /// v1.93.4: Kartu Peserta Ujian (format mirip KTPU) untuk ujian serentak (Masa Ujian).
@@ -53,15 +54,19 @@ String _kopHtml(Map<String, dynamic> kop) {
 /// Satu halaman kartu per siswa per masa.
 String _halamanKartu(Map<String, dynamic> k, Map<String, dynamic> masa, Map<String, dynamic> kop, String dicetak) {
   final adaRuang = masa['adaRuang'] == true;
+  // v1.101.2: ketentuan & kode akses mengikuti mode jadwal (online / tulis)
+  final item = [for (final h in daftar(masa['hari']).map(peta)) ...daftar(h['item']).map(peta)];
+  final tulis = item.any((x) => teks(x['mode']) == 'Tulis');
+  final online = item.isEmpty || item.any((x) => teks(x['mode']) != 'Tulis');
   final b = StringBuffer('<div class="hal">')
     ..write(_kopHtml(kop))
     ..write('<h2>KARTU PESERTA UJIAN<br><span style="font-size:10.5pt;font-weight:normal">${_esc(teks(masa['nama']))}</span>'
         '${masa['dispensasi'] == true ? '<br><span class="dis">PESERTA DENGAN DISPENSASI</span>' : ''}</h2>')
-    ..write('<table class="id"><tr><td class="l">Nama</td><td>: <b>${_esc(teks(k['nama']))}</b></td><td rowspan="4" style="width:30%">'
-        '<div class="kode">KODE AKSES<br><b>${_esc(teks(k['kodeAkses'], '-'))}</b><div class="kecil">pribadi · jangan dibagikan</div></div></td></tr>'
+    ..write('<table class="id"><tr><td class="l">Nama</td><td>: <b>${_esc(teks(k['nama']))}</b></td>${online ? '<td rowspan="4" style="width:30%">'
+        '<div class="kode">KODE AKSES<br><b>${_esc(teks(k['kodeAkses'], '-'))}</b><div class="kecil">pribadi · jangan dibagikan</div></div></td>' : ''}</tr>'
         '<tr><td class="l">NISN</td><td>: ${_esc(teks(k['nisn'], '-'))}</td></tr>'
         '<tr><td class="l">Rombel</td><td>: ${_esc(teks(k['rombel']))}${teks(k['unit']).isEmpty ? '' : ' · ${_esc(teks(k['unit']))}'}</td></tr>'
-        '<tr><td class="l">Pelaksanaan</td><td>: ${_esc(teks(masa['tempat'], 'Online lewat aplikasi TH.E-Course'))}</td></tr></table>')
+        '<tr><td class="l">Pelaksanaan</td><td>: ${_esc(teks(masa['tempat'], online && tulis ? 'Online lewat aplikasi TH.E-Course dan ujian tulis di ruang ujian' : (tulis ? 'Ujian tulis (kertas) di ruang ujian' : 'Online lewat aplikasi TH.E-Course')))}</td></tr></table>')
     ..write('<table class="j"><tr><th>Sesi</th><th>Pukul</th><th>Mata Pelajaran</th><th>Durasi</th><th>Mode</th>${adaRuang ? '<th>Tempat / Ruang</th>' : ''}</tr>');
   for (final h in daftar(masa['hari']).map(peta)) {
     b.write('<tr class="hari"><td colspan="${adaRuang ? 6 : 5}">HARI KE-${h['ke']} : ${_esc(teks(h['teks']).toUpperCase())}</td></tr>');
@@ -73,14 +78,11 @@ String _halamanKartu(Map<String, dynamic> k, Map<String, dynamic> masa, Map<Stri
   }
   b
     ..write('</table>')
-    ..write('<div class="ket"><b>Ketentuan:</b><ol>'
-        '<li>Bawa HP dengan baterai penuh dan kuota/internet yang cukup; masuk ke aplikasi sebelum ujian dimulai.</li>'
-        '<li>Saat memulai ujian, isi <b>kode akses</b> di kartu ini, <b>PIN</b> Anda, dan <b>token</b> yang diumumkan pengawas.</li>'
-        '<li>Ujian dapat dimulai paling lambat 15 menit setelah dibuka. Terlambat lebih dari itu, ajukan susulan lewat aplikasi.</li>'
-        '<li>Selama ujian jangan keluar dari aplikasi. Berpindah aplikasi dicatat sebagai pelanggaran dan dapat mengunci ujian.</li>'
-        '<li>Kode akses bersifat pribadi. Jangan memberikannya kepada siapa pun.</li>'
-        '${masa['dispensasi'] == true ? '<li>Anda mengikuti ujian dengan <b>dispensasi</b>: nilai dan hasil ujian ini tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi.</li>' : ''}'
-        '</ol></div>')
+    ..write('<div class="ket">')
+    ..write(online ? '<b>Ketentuan${tulis ? ' ujian online' : ''}:</b><ol>${[...ketentuanOnline, 'Kode akses bersifat pribadi. Jangan memberikannya kepada siapa pun.'].map((x) => '<li>$x</li>').join()}</ol>' : '')
+    ..write(tulis ? '<b>Ketentuan${online ? ' ujian tulis' : ''}:</b><ol>${ketentuanTulis.map((x) => '<li>$x</li>').join()}</ol>' : '')
+    ..write(masa['dispensasi'] == true ? '<ol style="list-style:none;margin-left:0"><li>Anda mengikuti ujian dengan <b>dispensasi</b>: nilai dan hasil ujian ini tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi.</li></ol>' : '')
+    ..write('</div>')
     ..write('<div class="kaki"><span>Tanggal cetak: ${_esc(dicetak)}</span><span>${_esc(teks(k['nisn'], '-'))} / ${_esc(teks(k['nama']))}</span></div>')
     ..write('</div>');
   return b.toString();

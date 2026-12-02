@@ -60,6 +60,26 @@ Future<void> cetakJadwalUjian(BuildContext context, String idMasa) async {
   await htmlKePdf(context, nama: _namaBerkas('Jadwal_Ujian', peta(d['masa'])), args: [_t, htmlJadwalUjian(d)]);
 }
 
+/// v1.101.2: ketentuan peserta ujian online (aplikasi) dan ujian tulis (kertas); dipakai jadwal & kartu ujian. Teks HTML.
+const ketentuanOnline = [
+  'Hadir di ruang ujian paling lambat 15 menit sebelum ujian dimulai. Batas masuk ujian adalah 15 menit setelah jam mulai; waktu pengerjaan tetap penuh sejak menekan Mulai.',
+  'Bawa HP dengan baterai penuh dan kuota/internet yang cukup; masuk ke aplikasi TH.E-Course sebelum ujian dimulai.',
+  'Saat memulai ujian, isi <b>kode akses</b> (kartu peserta), <b>PIN</b> (bila punya), dan <b>token</b> yang diumumkan pengawas.',
+  'Selama ujian dilarang keluar dari aplikasi atau membuka aplikasi lain. Pelanggaran tercatat otomatis dan ujian dapat terkunci.',
+  'Satu siswa satu perangkat. Bila perangkat bermasalah, segera lapor pengawas.',
+  'Yang berhalangan hadir mengajukan ujian susulan dari halaman ujian di aplikasi.',
+];
+const ketentuanTulis = [
+  'Hadir di ruang ujian paling lambat 15 menit sebelum ujian dimulai dan tunjukkan kartu peserta kepada pengawas.',
+  'Bawa alat tulis sendiri (pulpen/pensil dan penghapus); selama ujian tidak boleh saling meminjam.',
+  'Tulis nama dan nomor absen pada naskah/lembar jawaban sebelum mengerjakan, lalu beri tanda silang (X) pada huruf jawaban yang dipilih.',
+  'Tanda tangani daftar hadir yang diedarkan pengawas.',
+  'HP dimatikan dan disimpan di tempat yang ditentukan pengawas. Dilarang bekerja sama, mencontek, atau membawa catatan.',
+  'Peserta yang terlambat wajib melapor kepada pengawas; tidak ada tambahan waktu pengerjaan.',
+  'Dilarang meninggalkan ruangan sebelum waktu habis tanpa izin pengawas. Serahkan naskah dan lembar jawaban kepada pengawas sebelum keluar ruangan.',
+  'Yang berhalangan hadir segera melapor kepada wali kelas/panitia untuk ujian susulan.',
+];
+
 /// v1.96.0: dokumen HTML jadwal ujian dari data waStafMasaCetak (dipakai juga Laporan Dinas).
 String htmlJadwalUjian(Map<String, dynamic> d) {
   final m = peta(d['masa']);
@@ -101,13 +121,15 @@ String htmlJadwalUjian(Map<String, dynamic> d) {
     }
   });
   b.write('</table>');
-  b.write('<h3>Ketentuan peserta</h3><ol>'
-      '<li>Hadir di ruang ujian paling lambat 15 menit sebelum ujian dimulai. Batas masuk ujian adalah 15 menit setelah jam mulai; waktu pengerjaan tetap penuh sejak menekan Mulai.</li>'
-      '<li>Ujian online dikerjakan di aplikasi TH.E-Course: masukkan PIN (bila punya) dan TOKEN yang diumumkan pengawas.</li>'
-      '<li>Selama ujian dilarang keluar dari aplikasi atau membuka aplikasi lain. Pelanggaran tercatat otomatis dan ujian dapat terkunci.</li>'
-      '<li>Satu siswa satu perangkat. Bila perangkat bermasalah, segera lapor pengawas.</li>'
-      '<li>Ujian tulis (offline) dikerjakan di kertas di ruang ujian bersama pengawas.</li>'
-      '<li>Yang berhalangan hadir mengajukan ujian susulan dari halaman ujian di aplikasi.</li></ol>');
+  // v1.101.2: ketentuan dibedakan untuk ujian online dan ujian tulis; hanya yang ada di jadwal yang dicetak
+  final tulis = slot.any((s) => teks(s['mode']).toLowerCase().contains('tulis'));
+  final online = slot.any((s) => !teks(s['mode']).toLowerCase().contains('tulis'));
+  if (online) {
+    b.write('<h3>Ketentuan peserta${tulis ? ' ujian online (aplikasi)' : ''}</h3><ol>${ketentuanOnline.map((x) => '<li>$x</li>').join()}</ol>');
+  }
+  if (tulis) {
+    b.write('<h3>Ketentuan peserta${online ? ' ujian tulis (kertas)' : ''}</h3><ol>${ketentuanTulis.map((x) => '<li>$x</li>').join()}</ol>');
+  }
   b.write('<p class="kaki">Dicetak ${escHtml(teks(d['dibuat']))} oleh ${escHtml(teks(d['oleh']))}</p>');
   return dokumenA4(b.toString(), _css);
 }
