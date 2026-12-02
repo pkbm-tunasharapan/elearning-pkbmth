@@ -33,9 +33,28 @@ function paWajib_(token) {
 function waAdminPaSiswa(token) {
   paWajib_(token);
   var bm = nilSiswaBm_(), out = [], nm = {};
+  // v1.101.3: unit belajar tiap siswa (untuk saring per unit). Cocokkan ke Data Induk lewat NISN, lalu nama.
+  var unitNama = {}, lab = null, perNisn = {}, perNama = {}, utama = '';
+  try {
+    ubUnit_().forEach(function(u) { unitNama[u.id] = u.nama; });
+    lab = ubPetaSiswa_(); utama = ubUtama_();
+    keuWbSemua_().forEach(function(w) {
+      if (w.nisn) perNisn[String(w.nisn).replace(/^0+/, '')] = w.id;
+      var kn = normNama_(w.nama);
+      perNama[kn] = perNama[kn] === undefined ? w.id : '';   // nama ganda -> tidak dipakai
+    });
+  } catch (eU) { lab = null; }
+  var unitDari = function(s) {
+    if (!lab) return '';
+    var id = (s.nisn && perNisn[String(s.nisn).replace(/^0+/, '')]) || perNama[normNama_(s.nama)] || '';
+    return id ? (ubUnitEf_(id, lab) || '') : utama;
+  };
   Object.keys(bm).forEach(function(r) {
     if (nm[r] === undefined) { try { nm[r] = getNamaRombel_(r) || r; } catch (e) { nm[r] = r; } }
-    bm[r].forEach(function(s) { out.push({ idRombel: r, rombel: nm[r], nama: s.nama, nisn: s.nisn || '' }); });
+    bm[r].forEach(function(s) {
+      var u = unitDari(s);
+      out.push({ idRombel: r, rombel: nm[r], nama: s.nama, nisn: s.nisn || '', unit: u, namaUnit: u ? (unitNama[u] || u) : '' });
+    });
   });
   out.sort(function(a, b) { return a.rombel.localeCompare(b.rombel, 'id', { numeric: true }) || a.nama.localeCompare(b.nama); });
   return { siswa: out, alasan: PA.ALASAN, maks: PA.MAKS_SISWA };

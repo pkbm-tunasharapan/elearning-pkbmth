@@ -20,6 +20,7 @@ class _PenyelesaianAdminScreenState extends State<PenyelesaianAdminScreen> {
   final Set<String> _pilih = {};
   String _saring = '';
   String _rombel = '';
+  String _unit = '';   // v1.101.3: saring per unit belajar
   int _v = 0;
 
   @override
@@ -46,13 +47,19 @@ class _PenyelesaianAdminScreenState extends State<PenyelesaianAdminScreen> {
         bangun: (context, d, segarkan) {
           final semua = daftar(d['siswa']).map(peta).toList();
           final maks = angka(d['maks'], 40);
+          final unit = <String, String>{};
+          for (final s in semua) {
+            if (teks(s['unit']).isNotEmpty) unit[teks(s['unit'])] = teks(s['namaUnit'], teks(s['unit']));
+          }
+          if (_unit.isNotEmpty && !unit.containsKey(_unit)) _unit = '';
           final rombel = <String, String>{};
           for (final s in semua) {
-            rombel[teks(s['idRombel'])] = teks(s['rombel']);
+            if (_unit.isEmpty || teks(s['unit']) == _unit) rombel[teks(s['idRombel'])] = teks(s['rombel']);
           }
+          if (_rombel.isNotEmpty && !rombel.containsKey(_rombel)) _rombel = '';
           final q = _saring.toLowerCase();
           final tampil = semua
-              .where((s) => (_rombel.isEmpty || teks(s['idRombel']) == _rombel) && (q.isEmpty || teks(s['nama']).toLowerCase().contains(q)))
+              .where((s) => (_unit.isEmpty || teks(s['unit']) == _unit) && (_rombel.isEmpty || teks(s['idRombel']) == _rombel) && (q.isEmpty || teks(s['nama']).toLowerCase().contains(q)))
               .toList();
           final kunciTampil = tampil.map(_kunci).toSet();
           final semuaDipilih = tampil.isNotEmpty && kunciTampil.every(_pilih.contains);
@@ -71,7 +78,26 @@ class _PenyelesaianAdminScreenState extends State<PenyelesaianAdminScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (unit.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('unit$_unit'),
+                    isExpanded: true,
+                    initialValue: _unit,
+                    decoration: const InputDecoration(labelText: 'Unit', isDense: true),
+                    items: [
+                      DropdownMenuItem(value: '', child: Text('Semua unit (${semua.length} siswa)')),
+                      for (final e in (unit.entries.toList()..sort((a, b) => a.value.compareTo(b.value))))
+                        DropdownMenuItem(value: e.key, child: Text('${e.value} (${semua.where((s) => teks(s['unit']) == e.key).length} siswa)')),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _unit = v ?? '';
+                      _rombel = '';
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 DropdownButtonFormField<String>(
+                  key: ValueKey('rombel$_unit$_rombel'),
                   isExpanded: true,
                   initialValue: _rombel,
                   decoration: const InputDecoration(labelText: 'Rombel', isDense: true),
@@ -121,7 +147,7 @@ class _PenyelesaianAdminScreenState extends State<PenyelesaianAdminScreen> {
                             }
                           }),
                           title: Text(teks(s['nama'])),
-                          subtitle: Text('${teks(s['rombel'])}${teks(s['nisn']).isEmpty ? '' : ' · NISN ${teks(s['nisn'])}'}'),
+                          subtitle: Text('${teks(s['rombel'])}${teks(s['namaUnit']).isEmpty ? '' : ' · ${teks(s['namaUnit'])}'}${teks(s['nisn']).isEmpty ? '' : ' · NISN ${teks(s['nisn'])}'}'),
                           controlAffinity: ListTileControlAffinity.leading,
                         ),
                     ]),
