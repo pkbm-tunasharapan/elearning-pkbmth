@@ -2167,11 +2167,22 @@ tes('bank soal: soal yang membahas fisik buku (halaman, bab, aktivitas, judul, g
   const o = { A: 'satu', B: 'dua', C: 'tiga', D: 'empat', E: 'lima' };
   const buang = ['Apa yang dibahas pada halaman 22-26?', 'Topik di hal. 27 adalah', 'What is on page 30?', 'Menurut buku siswa, panjat pinang adalah',
     'Bab 2 berjudul', 'Pada Activity 3 siswa diminta', 'Unit 1 membahas', 'Judul buku tersebut adalah', 'Gambar pada buku menunjukkan', 'Siapa penerbit buku ini?', 'Bagaimana merancang program dialog di lingkungan PKBM?', 'Apa tantangan bagi warga belajar dewasa?'];
-  const tetap = ['Panjat pinang biasanya diadakan saat', 'Read the text. Based on the text, why did Beni win?', 'Berdasarkan teks tersebut, siapa juaranya?',
+  const tetap = ['Panjat pinang biasanya diadakan saat', 'Read the text. Based on the text, why did Beni win?',
     'Sinta membaca dalam buku cerita tentang', 'Kalimat "I won the race" menggunakan tense'];
   for (const q of buang) sama([q, g.kurBersihSoal_([{ pertanyaan: q, opsi: o, kunci: 'A' }]).length], [q, 0]);
   for (const q of tetap) sama([q, g.kurBersihSoal_([{ pertanyaan: q, opsi: o, kunci: 'A' }]).length], [q, 1]);
   sama(g.kurBersihSoal_([{ pertanyaan: 'Isi materi?', opsi: { A: 'Halaman 22', B: 'b', C: 'c', D: 'd', E: 'e' }, kunci: 'B' }]).length, 0);   // opsi juga diperiksa
+});
+
+tes('bank soal: soal yang merujuk cerita/teks tanpa memuat teksnya dibuang; soal dengan teks bacaan di dalamnya tetap', () => {
+  const o = { A: 'satu', B: 'dua', C: 'tiga', D: 'empat', E: 'lima' };
+  const buang = ['Berdasarkan teks tersebut, siapa juaranya?', 'Apa hobi yang disukai oleh Rani dalam cerita tersebut?', 'Tempat apa yang dikunjungi dalam cerita?',
+    'Siapa tokoh utama dongeng di atas?', 'Amanat puisi tersebut adalah'];
+  const tetap = ['Apa yang dimaksud dengan teks prosedur?', 'Unsur penting dalam cerita adalah', 'Mengapa puisi akrostik dianggap cara yang kreatif?',
+    'Bacalah teks berikut!\nRani suka membaca. Setiap sore ia pergi ke perpustakaan desa bersama adiknya. Di sana ia meminjam buku cerita rakyat dan ' +
+    'buku tentang tanaman. Sepulang dari perpustakaan, Rani menulis kata-kata baru di buku catatannya.\n\nApa hobi yang disukai oleh Rani dalam cerita tersebut?'];
+  for (const q of buang) sama([q, g.kurBersihSoal_([{ pertanyaan: q, opsi: o, kunci: 'A' }]).length], [q, 0]);
+  for (const q of tetap) sama([q.slice(0, 40), g.kurBersihSoal_([{ pertanyaan: q, opsi: o, kunci: 'A' }]).length], [q.slice(0, 40), 1]);
 });
 
 tes('impor JSON: kunci yang kehilangan kutip pembuka (opsi": {) diperbaiki otomatis, teks di dalam string tidak berubah', () => {
