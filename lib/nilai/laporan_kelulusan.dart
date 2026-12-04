@@ -104,12 +104,28 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
           final kurang = lulus.where((s) => daftar(s['kurang']).isNotEmpty).length;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
             SegmentedButton<String>(
-              segments: const [ButtonSegment(value: 'A', label: Text('Paket A')), ButtonSegment(value: 'B', label: Text('Paket B')), ButtonSegment(value: 'C', label: Text('Paket C'))],
+              segments: const [
+                ButtonSegment(value: 'SEMUA', label: Text('Semua')),
+                ButtonSegment(value: 'A', label: Text('Paket A')),
+                ButtonSegment(value: 'B', label: Text('Paket B')),
+                ButtonSegment(value: 'C', label: Text('Paket C')),
+              ],
               selected: {_paket},
               onSelectionChanged: (v) => setState(() => _paket = v.first),
             ),
             const SizedBox(height: 8),
             Text('${teks(d['namaPaket'])} · kelas ${d['kelasAkhir']} · Tahun Pelajaran ${teks(d['tahun'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            // v1.103.1: dikunci sampai UPK dilaksanakan; tetap bisa pratinjau DRAF
+            if (d['upkSelesai'] != true)
+              Card(
+                color: Colors.orange.shade50,
+                margin: const EdgeInsets.only(top: 8),
+                child: ListTile(
+                  leading: Icon(Icons.lock_clock_rounded, color: Colors.orange.shade800),
+                  title: const Text('Belum aktif: UPK belum dilaksanakan', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${teks(d['statusUpk'])} Pratinjau tetap bisa dibuka: dicetak dengan tanda air DRAF, tanpa cap & tanda tangan.'),
+                ),
+              ),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
               Lencana('Kelas akhir ${rk['total']} (L ${rk['l']}, P ${rk['p']})'),
@@ -136,8 +152,10 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
             TextField(controller: _nomor, decoration: const InputDecoration(labelText: 'Nomor SK penetapan kelulusan', isDense: true)),
             TextField(controller: _tempat, decoration: const InputDecoration(labelText: 'Tempat rapat (kosong = ruang rapat lembaga)', isDense: true)),
             TextField(controller: _ketua, decoration: const InputDecoration(labelText: 'Nama Ketua Yayasan', isDense: true)),
-            const JudulBagian('Cetak'),
+            JudulBagian(d['upkSelesai'] == true ? 'Cetak' : 'Pratinjau draf', sub: _paket == 'SEMUA' ? 'Global: Paket A, B, C berurutan dalam satu PDF.' : null),
             Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(onPressed: () => _cetak(d, 'lengkap'), icon: const Icon(Icons.library_books_rounded), label: const Text('Lengkap (cover + 1-3)')),
+              FilledButton.tonalIcon(onPressed: () => _cetak(d, 'cover'), icon: const Icon(Icons.auto_stories_rounded), label: const Text('Cover')),
               FilledButton.tonalIcon(onPressed: () => _cetak(d, 'ba'), icon: const Icon(Icons.groups_rounded), label: const Text('1. Berita acara rapat')),
               FilledButton.tonalIcon(onPressed: () => _cetak(d, 'sk'), icon: const Icon(Icons.gavel_rounded), label: const Text('2. SK penetapan kelulusan')),
               FilledButton.tonalIcon(onPressed: () => _cetak(d, 'daftar'), icon: const Icon(Icons.format_list_numbered_rounded), label: const Text('3. Daftar lulusan & nilai UPK')),
@@ -151,7 +169,7 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
                 child: ListTile(
                   dense: true,
                   title: Row(children: [
-                    Expanded(child: Text('${teks(s['nama'])} (${teks(s['jk'])})', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Expanded(child: Text('${teks(s['nama'])} (${teks(s['jk'])})${teks(s['paket']).isEmpty ? '' : ' · Paket ${teks(s['paket'])}'}', style: const TextStyle(fontWeight: FontWeight.w700))),
                     Lencana(teks(s['keputusan'], 'Belum ditetapkan'), warna: _warnaKep(context, teks(s['keputusan']))),
                   ]),
                   subtitle: Text('${teks(s['rombel'])} · NISN ${teks(s['nisn'], '-')} · rata-rata UPK ${s['rataUpk'] ?? 'belum ada'}\n'

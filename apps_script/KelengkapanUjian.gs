@@ -71,8 +71,22 @@ function kluKonteks_(m) {
 }
 
 // Dokumen F4 berkop; logo dimuat sekali per dokumen (kelas CSS), halaman dipisah .hal
+// v1.103.1: logo bawaan aplikasi (web) bila LOGO KOP di pengaturan kosong; disimpan di cache 6 jam
+function kluLogoBawaan_() {
+  var ch = CacheService.getScriptCache(), ada = ch.get('klu_logo');
+  if (ada) return ada;
+  try {
+    var r = UrlFetchApp.fetch('https://pkbm-tunasharapan.github.io/elearning-pkbmth/assets/assets/logo_kop.png', { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return '';
+    var b64 = Utilities.base64Encode(r.getBlob().getBytes());
+    try { ch.put('klu_logo', b64, 21600); } catch (e1) {}
+    return b64;
+  } catch (e) { return ''; }
+}
+// halaman: string, atau {html, tanpaKop} (mis. cover). c.draf: tanda air "DRAF".
 function kluDok_(c, halaman, lanskap) {
   var k = c.kop || {};
+  if (!k.logo) { k = JSON.parse(JSON.stringify(k)); k.logo = kluLogoBawaan_(); }
   var css = '@page{size:' + (lanskap ? '330mm 215mm' : '215mm 330mm') + ';margin:12mm}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#111;line-height:1.35}' +
     '.hal{page-break-after:always}.hal:last-child{page-break-after:auto}' +
     'table.kop{width:100%;border-collapse:collapse;border-bottom:2.5px double #111;margin-bottom:8px}table.kop td{vertical-align:middle;text-align:center;padding:0 0 4px}' +
@@ -94,7 +108,8 @@ function kluDok_(c, halaman, lanskap) {
     (k.yayasan ? '<div class="yy">' + kluE_(String(k.yayasan).toUpperCase()) + '</div>' : '') +
     '<div class="lb">' + kluE_(String(k.nama || 'PKBM').toUpperCase()) + '</div>' +
     baris.map(function(b) { return '<div class="kc" style="font-size:' + ptKc.toFixed(1) + 'pt;white-space:nowrap">' + kluE_(b) + '</div>'; }).join('') + '</td><td style="width:70px"></td></tr></table>';
-  var isi = halaman.map(function(h) { return '<div class="hal">' + kopHtml + h + '</div>'; }).join('');
+  var draf = c.draf ? '<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:110pt;font-weight:bold;color:#d0d0d0;transform:rotate(-30deg);-webkit-transform:rotate(-30deg);z-index:-1">DRAF</div>' : '';
+  var isi = halaman.map(function(h) { return typeof h === 'object' && h ? '<div class="hal" style="position:relative">' + draf + h.html + '</div>' : '<div class="hal" style="position:relative">' + draf + kopHtml + h + '</div>'; }).join('');
   return ttdKsSisip_('<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + isi + '</body></html>');
 }
 function kluPdf_(html, nama) {

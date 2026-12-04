@@ -74,29 +74,86 @@ function kllData_(paket, tahun) {
 
 function kllWajib_(token) { return stafDariToken_(token); }
 
-// q: {paket, tahun}
+// v1.103.1: fitur resmi terbuka setelah UPK dilaksanakan: ada masa ujian UPK ditetapkan yang sudah berakhir,
+// atau nilai UPK sudah diinput. Sebelum itu hanya pratinjau DRAF (tanda air, tanpa cap & tanda tangan).
+function kllUpkSelesai_(d) {
+  var hari = absHariIni_();
+  try {
+    var m = muSemua_().filter(function(x) { return x.jenis === 'UPK' && x.status === 'Ditetapkan' && x.sampai && x.sampai < hari; })[0];
+    if (m) return { selesai: true, alasan: 'UPK ' + m.nama + ' selesai ' + m.sampai };
+  } catch (e) {}
+  if (d && d.mapel && d.mapel.length) return { selesai: true, alasan: 'Nilai UPK sudah diinput' };
+  return { selesai: false, alasan: 'UPK belum dilaksanakan: dokumen hanya bisa dilihat sebagai DRAF.' };
+}
+function kllPaketDaftar_(paket) { return String(paket || '').toUpperCase() === 'SEMUA' ? ['A', 'B', 'C'] : [kllPaketSah_(paket)]; }
+
+// q: {paket: 'A'|'B'|'C'|'SEMUA', tahun}
 function waStafKelulusanData(token, q) {
   kllWajib_(token);
   q = q || {};
-  var d = kllData_(q.paket, q.tahun), k = kwKop_();
+  var k = kwKop_(), daftarD = kllPaketDaftar_(q.paket).map(function(pk) { return kllData_(pk, q.tahun); }), d;
+  if (daftarD.length === 1) d = daftarD[0];
+  else {
+    d = { paket: 'SEMUA', namaPaket: 'Semua jenjang (Paket A, B, C)', tahun: daftarD[0].tahun, kelasAkhir: '6 / 9 / 12', siswa: [], mapel: [], ketuaYayasan: daftarD[0].ketuaYayasan, tutor: daftarD[0].tutor,
+      rekap: { total: 0, l: 0, p: 0, lulus: 0, lulusL: 0, lulusP: 0, tidak: 0, belum: 0 } };
+    daftarD.forEach(function(x) {
+      x.siswa.forEach(function(s) { s.paket = x.paket; d.siswa.push(s); });
+      Object.keys(d.rekap).forEach(function(kk) { d.rekap[kk] += x.rekap[kk]; });
+      if (x.mapel.length) d.mapel = d.mapel.concat(x.mapel);
+    });
+  }
+  var st = { selesai: daftarD.some(function(x) { return kllUpkSelesai_(x).selesai; }) };
+  st.alasan = st.selesai ? 'UPK sudah dilaksanakan.' : kllUpkSelesai_(null).alasan;
+  d.upkSelesai = st.selesai; d.statusUpk = st.alasan;
   d.kepala = k.kepala || ''; d.kota = k.kota || ''; d.lembaga = k.nama || 'PKBM';
   return d;
 }
 
-// q: {paket, tahun, jenis: 'ba'|'sk'|'daftar', tanggal (yyyy-MM-dd), tempat, nomor, ketuaYayasan}
+// q: {paket: 'A'|'B'|'C'|'SEMUA', tahun, jenis: 'cover'|'ba'|'sk'|'daftar'|'lengkap', tanggal (yyyy-MM-dd), tempat, nomor, ketuaYayasan}
 function waStafKelulusanCetak(token, q) {
   var p = kllWajib_(token);
   q = q || {};
-  var d = kllData_(q.paket, q.tahun), c = { kop: kwKop_() }, k = c.kop, e = kluE_;
+  var c = { kop: kwKop_() }, jenis = String(q.jenis || ''), daftarJ = jenis === 'lengkap' ? ['cover', 'ba', 'sk', 'daftar'] : [jenis];
+  var hal = [], lanskap = false, siap = false, dataPk = kllPaketDaftar_(q.paket).map(function(pk) { return kllData_(pk, q.tahun); });
+  siap = dataPk.some(function(x) { return kllUpkSelesai_(x).selesai; });
+  c.draf = !siap;   // sebelum UPK: DRAF
+  dataPk.forEach(function(d) {
+    if (dataPk.length > 1 && !d.siswa.length) return;   // global: lewati jenjang tanpa siswa kelas akhir
+    daftarJ.forEach(function(j) { var h = kllHalaman_(d, j, q, c); hal = hal.concat(h.hal); if (h.lanskap) lanskap = true; });
+  });
+  if (!hal.length) throw new Error('Tidak ada siswa kelas akhir untuk dicetak.');
+  try { catat_(p.peran, '-', p.nama, 'Cetak laporan kelulusan', jenis + ' Paket ' + q.paket + (c.draf ? ' (draf)' : ''), 'OK'); } catch (eC) {}
+  var nmPk = String(q.paket || '').toUpperCase() === 'SEMUA' ? 'Semua_Jenjang' : 'Paket_' + String(q.paket).toUpperCase();
+  var nmJ = { cover: 'Cover_Laporan_Kelulusan', ba: 'Berita_Acara_Rapat_Kelulusan', sk: 'SK_Penetapan_Kelulusan', daftar: 'Daftar_Lulusan_Nilai_UPK', lengkap: 'Laporan_Kelulusan_Lengkap' }[jenis] || 'Kelulusan';
+  return kluPdf_(kluDok_(c, hal, lanskap), (c.draf ? 'DRAF_' : '') + nmJ + '_' + nmPk + '.pdf');
+}
+// Halaman satu jenis dokumen untuk satu paket. Hasil {hal: [...], lanskap}
+function kllHalaman_(d, jenis, q, c) {
+  var k = c.kop, e = kluE_;
   var tgl = /^\d{4}-\d{2}-\d{2}$/.test(String(q.tanggal || '')) ? String(q.tanggal) : absHariIni_();
   var tglP = kluTgl_(tgl), tglTanpaHari = tglP.replace(/^[^,]+,\s*/, ''), hari = tglP.split(',')[0];
   var lembaga = k.nama || 'PKBM', ketua = String(q.ketuaYayasan || d.ketuaYayasan || '').trim(), tempat = String(q.tempat || '').trim() || 'ruang rapat ' + lembaga;
   var nomor = String(q.nomor || '').trim(), kota = k.kota || '';
   var lulus = d.siswa.filter(function(s) { return s.keputusan === 'Lulus'; }), r = d.rekap;
-  var ksNama = k.kepala ? ttdKsNama_('<b><u>' + e(k.kepala) + '</u></b>') : '<b><u>..............................</u></b>';
+  // DRAF: tanpa cap & tanda tangan otomatis
+  var ksNama = k.kepala ? (c.draf ? '<b><u>' + e(k.kepala) + '</u></b>' : ttdKsNama_('<b><u>' + e(k.kepala) + '</u></b>')) : '<b><u>..............................</u></b>';
   var judulPaket = 'PROGRAM ' + d.namaPaket.toUpperCase();
-  var hal, nama, lanskap = false;
-  if (q.jenis === 'ba') {
+  var hal, lanskap = false;
+  if (jenis === 'cover') {
+    var logo = k.logo || kluLogoBawaan_();
+    hal = [{ html: '<div style="text-align:center;padding-top:28mm">' +
+      (logo ? '<div style="width:70mm;height:70mm;margin:0 auto 14mm;background:url(data:image/png;base64,' + logo + ') center / contain no-repeat;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>' : '') +
+      '<div style="font-size:22pt;font-weight:bold;letter-spacing:1px">LAPORAN KELULUSAN</div>' +
+      '<div style="font-size:15pt;font-weight:bold;margin-top:6mm">PESERTA DIDIK ' + e(judulPaket) + '</div>' +
+      '<div style="font-size:13pt;margin-top:4mm">KELAS ' + d.kelasAkhir + ' · TAHUN PELAJARAN ' + e(d.tahun) + '</div>' +
+      '<div style="margin:16mm auto 0;width:120mm;border-top:2px solid #111;border-bottom:.5px solid #111;height:2px"></div>' +
+      '<div style="font-size:11pt;margin-top:10mm;line-height:1.7">Berisi:<br>1. Berita Acara Rapat Dewan Guru<br>2. Surat Keputusan Penetapan Kelulusan<br>3. Daftar Lulusan dan Nilai UPK<br>4. Biodata Lulusan</div>' +
+      '<div style="position:absolute;left:0;right:0;bottom:24mm;text-align:center">' +
+      (k.yayasan ? '<div style="font-size:12pt;font-weight:bold">' + e(String(k.yayasan).toUpperCase()) + '</div>' : '') +
+      '<div style="font-size:18pt;font-weight:bold">' + e(lembaga.toUpperCase()) + '</div>' +
+      (k.baris || []).slice().sort(function(a, b) { return String(b).length - String(a).length; }).map(function(b) { return '<div style="font-size:8.5pt">' + e(b) + '</div>'; }).join('') +
+      '<div style="font-size:13pt;font-weight:bold;margin-top:4mm">' + e(String(d.tahun).split('/').pop() || '') + '</div></div></div>', tanpaKop: true }];
+  } else if (jenis === 'ba') {
     var hadir = [['Ketua Yayasan', ketua || '..............................'], ['Kepala ' + lembaga, k.kepala || '..............................']]
       .concat(d.tutor.map(function(t) { return ['Tutor', t]; }));
     hal = ['<div class="jd">BERITA ACARA RAPAT DEWAN GURU<br>PENETAPAN KELULUSAN PESERTA DIDIK ' + e(judulPaket) + '</div><div class="sj">Tahun Pelajaran ' + e(d.tahun) + (nomor ? ' · Nomor: ' + e(nomor) : '') + '</div>' +
@@ -120,8 +177,7 @@ function waStafKelulusanCetak(token, q) {
       '<table class="g"><tr><th style="width:6%">No</th><th>Nama</th><th style="width:22%">Jabatan</th><th style="width:28%">Tanda tangan</th></tr>' +
       hadir.map(function(h, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(h[1]) + '</td><td>' + e(h[0]) + '</td><td style="height:22px">' + (i + 1) + '.</td></tr>'; }).join('') +
       [1, 2, 3].map(function(x) { return '<tr><td class="c">' + (hadir.length + x) + '</td><td></td><td></td><td style="height:22px">' + (hadir.length + x) + '.</td></tr>'; }).join('') + '</table>'];
-    nama = 'Berita_Acara_Rapat_Kelulusan_Paket_' + d.paket + '.pdf';
-  } else if (q.jenis === 'sk') {
+  } else if (jenis === 'sk') {
     hal = ['<div class="jd">KEPUTUSAN KEPALA ' + e(lembaga.toUpperCase()) + '<br>NOMOR: ' + e(nomor || '........................................') + '</div>' +
       '<div class="jd" style="font-size:11pt">TENTANG<br>PENETAPAN KELULUSAN PESERTA DIDIK ' + e(judulPaket) + '<br>TAHUN PELAJARAN ' + e(d.tahun) + '</div>' +
       '<div class="sj">KEPALA ' + e(lembaga.toUpperCase()) + ',</div>' +
@@ -139,8 +195,7 @@ function waStafKelulusanCetak(token, q) {
       '<tr><td>Tidak lulus / belum ditetapkan</td><td class="c">' + (r.l - r.lulusL) + '</td><td class="c">' + (r.p - r.lulusP) + '</td><td class="c">' + (r.total - r.lulus) + '</td></tr></table></td></tr>' +
       '<tr><td>KETIGA</td><td>:</td><td class="p">Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.</td></tr></table>' +
       '<table class="tt"><tr><td></td><td>Ditetapkan di ' + e(kota || '..........') + '<br>pada tanggal ' + e(tglTanpaHari) + '<br>Kepala ' + e(lembaga) + ',<br><br><br><br>' + ksNama + '</td></tr></table>'];
-    nama = 'SK_Penetapan_Kelulusan_Paket_' + d.paket + '.pdf';
-  } else if (q.jenis === 'daftar') {
+  } else if (jenis === 'daftar') {
     lanskap = d.mapel.length > 5;
     var kolom = d.mapel.map(function(m) { return '<th style="font-size:8pt">' + e(m.nama) + '</th>'; }).join('');
     hal = ['<div class="jd">LAMPIRAN KEPUTUSAN KEPALA ' + e(lembaga.toUpperCase()) + '</div><div class="sj">Nomor: ' + e(nomor || '..........') + ' · Tanggal: ' + e(tglTanpaHari) + '</div>' +
@@ -153,8 +208,6 @@ function waStafKelulusanCetak(token, q) {
       }).join('') : '<tr><td colspan="' + (7 + d.mapel.length) + '" class="c">Belum ada peserta didik yang ditetapkan lulus.</td></tr>') +
       '</table><p class="kk">Jumlah lulusan: ' + r.lulus + ' orang (laki-laki ' + r.lulusL + ', perempuan ' + r.lulusP + ').' + (d.mapel.length ? '' : ' Nilai UPK belum diinput (menu Nilai, jenis UPK).') + '</p>' +
       '<table class="tt"><tr><td></td><td>' + e(kota ? kota + ', ' : '') + e(tglTanpaHari) + '<br>Kepala ' + e(lembaga) + ',<br><br><br><br>' + ksNama + '</td></tr></table>'];
-    nama = 'Daftar_Lulusan_Nilai_UPK_Paket_' + d.paket + '.pdf';
   } else throw new Error('Jenis dokumen tidak dikenal.');
-  try { catat_(p.peran, '-', p.nama, 'Cetak laporan kelulusan', q.jenis + ' Paket ' + d.paket + ' ' + d.tahun, 'OK'); } catch (eC) {}
-  return kluPdf_(kluDok_(c, hal, lanskap), nama);
+  return { hal: hal, lanskap: lanskap };
 }
