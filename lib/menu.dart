@@ -22,6 +22,7 @@ import 'keuangan/biaya_standar.dart';
 import 'keuangan/keuangan.dart';
 import 'keuangan/kwitansi.dart';
 import 'keuangan/va_custom.dart';
+import 'nilai/laporan_kelulusan.dart';
 import 'nilai/nilai.dart';
 import 'kalender.dart';
 import 'ruang.dart';
@@ -100,6 +101,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'jadwal', judul: 'Jadwal', ikon: Icons.event_note_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'}, native: () => const JadwalScreen(), utama: true),
   MenuApp(id: 'usulanJadwal', judul: 'Usulan Jadwal', ikon: Icons.edit_calendar_outlined, peran: {'Admin', 'Kepala Sekolah', 'Tutor'}, native: () => const UsulanJadwalScreen()),
   MenuApp(id: 'aturJadwal', judul: 'Pengaturan Jadwal', ikon: Icons.schedule_rounded, peran: {'Admin'}, native: () => const AturJadwalScreen()),
+  MenuApp(id: 'kelulusan', judul: 'Laporan Kelulusan', ikon: Icons.workspace_premium_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const LaporanKelulusanScreen()),
   MenuApp(id: 'nilaiRapor', judul: 'Nilai & Rapor', ikon: Icons.grading_rounded, peran: {'Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'}, native: () => const NilaiRaporScreen()),
   MenuApp(id: 'waliKelas', judul: 'Wali Kelas', ikon: Icons.supervisor_account_outlined, peran: {'Admin', 'Kepala Sekolah'}, native: () => const WaliKelasScreen()),
   // v1.63.0: menu Asesmen Tatap Muka & Ujian Kertas Tatap Muka disembunyikan; semua ujian lewat Masa Ujian Serentak
@@ -199,7 +201,7 @@ const _grupMenu = <String, String>{
   'mapelSaya': 'Pembelajaran', 'nilai': 'Pembelajaran', 'progres': 'Pembelajaran', 'rpp': 'Pembelajaran', 'rppSemua': 'Pembelajaran',
   'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran', 'penyelesaianAdmin': 'Pembelajaran',
   'masaUjian': 'Ujian', 'kotakUjian': 'Ujian', 'pengawasUjian': 'Ujian', 'kelayakanUjian': 'Ujian', 'dispensasi': 'Ujian', 'asesmen': 'Ujian', 'ujianTerpusat': 'Ujian',
-  'nilaiRapor': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
+  'nilaiRapor': 'Nilai & Rapor', 'kelulusan': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
   'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
   'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
@@ -230,6 +232,7 @@ const _kataKunci = <String, String>{
   'kartuQr': 'id card kartu siswa cetak',
   'aktivasiQr': 'aktivasi qr kunci id card bayar 20000 lapor fo',
   'keuangan': 'kas uang spp pembayaran',
+  'kelulusan': 'kelulusan lulus lulusan sk penetapan berita acara rapat dewan guru upk biodata ijazah kelas akhir',
   'kwitansiSaya': 'kwitansi saya bukti pembayaran honor tutor',
   'biayaStandar': 'biaya standar pendaftaran uts uas upk tagihan otomatis potongan biaya pendidikan dispensasi tawar',
   'kwitansi': 'kwitansi bukti bayar cetak struk nota tanda terima stempel',

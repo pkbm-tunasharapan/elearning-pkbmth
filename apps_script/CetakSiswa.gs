@@ -49,7 +49,7 @@ function csSiswa_(ids) {
       if (bk.foto) s.fotoId = bk.foto;
       if (bk.ttd) s.ttdId = bk.ttd;
       // v1.102.2: lampiran untuk cetak lengkap
-      s.lampiran = ['ijazah', 'kk', 'ktp', 'rapor'].filter(function(k) { return bk[k]; }).map(function(k) { return { label: (RF.BERKAS || {})[k] || k, id: bk[k] }; });
+      s.lampiran = ['ijazah', 'kk', 'ktp', 'rapor'].filter(function(k) { return bk[k]; }).map(function(k) { return { jenis: k, label: (RF.BERKAS || {})[k] || k, id: bk[k] }; });
     });
   } catch (eR) {}
   // v1.102.2: belum ada foto/ttd -> ambil dari spreadsheet Pemutakhiran Data (tab PENDAFTARAN: selfie_id, signature_id)
@@ -64,7 +64,7 @@ function csSiswa_(ids) {
       for (var q = 1; q < pv.length; q++) {
         var o = { foto: String(pv[q][c('selfie_id')] || '').trim(), ttd: String(pv[q][c('signature_id')] || '').trim(),
           lampiran: [['ijazah_id', 'Ijazah terakhir'], ['kk_id', 'Kartu Keluarga'], ['ktp_id', 'KTP / Akta kelahiran']]
-            .map(function(x) { return { label: x[1], id: String(pv[q][c(x[0])] || '').trim() }; }).filter(function(x) { return /^[-\w]{20,}$/.test(x.id); }) };
+            .map(function(x) { return { jenis: x[0].replace('_id', ''), label: x[1], id: String(pv[q][c(x[0])] || '').trim() }; }).filter(function(x) { return /^[-\w]{20,}$/.test(x.id); }) };
         if (!o.foto && !o.ttd && !o.lampiran.length) continue;
         var nk = nol(pv[q][c('nik')]), ns = nol(pv[q][c('nisn')]), nm = normNama_(pv[q][c('nama')]);
         if (nk) perNik[nk] = o;
@@ -193,6 +193,12 @@ function waStafIndukCetak(token, idWb, jenis) {
   if (!s) throw new Error('Siswa tidak ditemukan di Data Induk.');
   var c = { kop: csKop_() };
   if (jenis === 'formulir') return kluPdf_(kluDok_(c, [csFormulir_(s)]), 'Formulir_Pendaftaran_' + kluNamaBerkas_(s.nama) + '.pdf');
+  if (jenis === 'biodataLulus') {
+    // v1.103.0: biodata lulusan = lembar data induk + lampiran KK, ijazah terakhir, rapor terakhir (yang ada)
+    var hb = kluPdf_(kluDok_(c, [csInduk_(s)]), 'Biodata_' + kluNamaBerkas_(s.nama) + '.pdf');
+    hb.lampiran = (s.lampiran || []).filter(function(l) { return ['kk', 'ijazah', 'rapor'].indexOf(l.jenis) >= 0; }).map(function(l) { return csLampiran_(l); }).filter(Boolean);
+    return hb;
+  }
   if (jenis === 'lengkap') {
     // formulir + semua lampiran (gambar diperkecil lebar 1400 px; PDF apa adanya) - aplikasi menggabungkan jadi satu PDF
     var h = kluPdf_(kluDok_(c, [csFormulir_(s)]), 'Formulir_Pendaftaran_Lengkap_' + kluNamaBerkas_(s.nama) + '.pdf');
