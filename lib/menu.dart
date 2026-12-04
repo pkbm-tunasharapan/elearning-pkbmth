@@ -164,14 +164,17 @@ final List<MenuApp> semuaMenu = [
 ];
 
 // v1.41.0: menu juga mengikuti izin per fitur (menu Peran & Izin). Menu yang memakai fitur lain: lihat _aliasFitur.
-const _aliasFitur = {'rppSemua': 'rpp', 'biayaStandar': 'keuangan'};
+const _aliasFitur = {'rppSemua': 'rpp'};
+// v1.102.1: menu yang memakai izin fitur lain TANPA dianggap menu ganda (beda dengan _aliasFitur)
+const _izinMenu = {'biayaStandar': 'keuangan'};
+String _fiturIzin(String id) => _izinMenu[id] ?? _aliasFitur[id] ?? id;
 bool izinkanMenu(Sesi s, String id) {
   if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false;   // hanya Admin utama
-  return teks(s.izin[_aliasFitur[id] ?? id]) != 'tidak';
+  return teks(s.izin[_fiturIzin(id)]) != 'tidak';
 }
 
 /// v1.41.1 (Tahap 2): fitur di luar peran dasar muncul bila admin memberikannya (izin 'lihat' / 'ubah').
-bool fiturTambahan(Sesi s, String id) => s.peranKustom.isNotEmpty || s.peran != 'Admin' ? const {'lihat', 'ubah'}.contains(teks(s.izin[_aliasFitur[id] ?? id])) : false;
+bool fiturTambahan(Sesi s, String id) => s.peranKustom.isNotEmpty || s.peran != 'Admin' ? const {'lihat', 'ubah'}.contains(teks(s.izin[_fiturIzin(id)])) : false;
 
 List<MenuApp> menuUntuk(Sesi s) {
   final hasil = semuaMenu.where((m) => m.peran.contains(s.peran) ? izinkanMenu(s, m.id) : (m.id != 'peranIzin' && fiturTambahan(s, m.id))).toList();
