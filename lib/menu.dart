@@ -18,6 +18,7 @@ import 'referral/referral_admin.dart';
 import 'ujian/masa_ujian.dart';
 import 'ujian/kelayakan.dart';
 import 'ujian/pengawas.dart';
+import 'keuangan/biaya_standar.dart';
 import 'keuangan/keuangan.dart';
 import 'keuangan/kwitansi.dart';
 import 'keuangan/va_custom.dart';
@@ -118,6 +119,8 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'honorSaya', judul: 'Saldo Honor', ikon: Icons.account_balance_wallet_outlined, peran: {'Tutor'}, native: () => const HonorSayaScreen(), utama: true),
   MenuApp(id: 'dataInduk', judul: 'Data Induk', ikon: Icons.storage_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const DataIndukScreen()),
   MenuApp(id: 'keuangan', judul: 'Keuangan', ikon: Icons.account_balance_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const KeuanganScreen(), utama: true),
+  MenuApp(id: 'biayaStandar', judul: 'Biaya Standar', ikon: Icons.price_change_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const BiayaStandarScreen()),
+  MenuApp(id: 'kwitansiSaya', judul: 'Kwitansi Saya', ikon: Icons.receipt_long_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => const KwitansiSayaScreen()),
   MenuApp(id: 'kwitansi', judul: 'Kwitansi', ikon: Icons.receipt_outlined, peran: {'Admin', 'Bendahara', 'Kepala Sekolah', 'Front Office'}, native: () => const KwitansiScreen()),
   MenuApp(id: 'vaCustom', judul: 'Custom Transaction', ikon: Icons.request_quote_outlined, peran: {'Admin', 'Kepala Sekolah', 'Front Office', 'Bendahara'}, native: () => const VaCustomScreen()),
   MenuApp(id: 'rekapHonor', judul: 'Rekap Honor', ikon: Icons.payments_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Bendahara'}, native: () => const RekapHonorScreen(), utama: true),
@@ -161,7 +164,7 @@ final List<MenuApp> semuaMenu = [
 ];
 
 // v1.41.0: menu juga mengikuti izin per fitur (menu Peran & Izin). Menu yang memakai fitur lain: lihat _aliasFitur.
-const _aliasFitur = {'rppSemua': 'rpp'};
+const _aliasFitur = {'rppSemua': 'rpp', 'biayaStandar': 'keuangan'};
 bool izinkanMenu(Sesi s, String id) {
   if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false;   // hanya Admin utama
   return teks(s.izin[_aliasFitur[id] ?? id]) != 'tidak';
@@ -199,7 +202,7 @@ const _grupMenu = <String, String>{
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
   'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'laporanDapodik': 'Warga Belajar', 'lengkapiPemutakhiran': 'Warga Belajar', 'suratDiterima': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
   'ganda': 'Warga Belajar', 'unitBelajar': 'Warga Belajar', 'pantauanUnit': 'Warga Belajar',
-  'keuangan': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan',
+  'keuangan': 'Keuangan', 'biayaStandar': 'Keuangan', 'kwitansiSaya': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan',
   'rekapHonor': 'Keuangan', 'aturHonor': 'Keuangan', 'honorSaya': 'Keuangan',
   'pengguna': 'Pengguna', 'peranIzin': 'Pengguna', 'lihatSebagai': 'Pengguna', 'pengajuanTutor': 'Pengguna', 'kinerja': 'Pengguna',
   'broadcast': 'Komunikasi', 'promosi': 'Komunikasi', 'ruangStaf': 'Komunikasi', 'aturNotif': 'Komunikasi',
@@ -224,6 +227,8 @@ const _kataKunci = <String, String>{
   'kartuQr': 'id card kartu siswa cetak',
   'aktivasiQr': 'aktivasi qr kunci id card bayar 20000 lapor fo',
   'keuangan': 'kas uang spp pembayaran',
+  'kwitansiSaya': 'kwitansi saya bukti pembayaran honor tutor',
+  'biayaStandar': 'biaya standar pendaftaran uts uas upk tagihan otomatis potongan biaya pendidikan dispensasi tawar',
   'kwitansi': 'kwitansi bukti bayar cetak struk nota tanda terima stempel',
   'vaCustom': 'va virtual account tagihan custom bayar pendaftaran qr umum orang tua',
   'rekapHonor': 'gaji bayar tutor',

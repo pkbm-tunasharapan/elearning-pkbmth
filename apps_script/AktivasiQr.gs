@@ -72,7 +72,7 @@ function aqrTagihan_(buat) {
       try { sim = absSim_(); } catch (e0) {}
       baru = 'TAG-AQR-' + absId_().toUpperCase();
       t.sh.appendRow(absBaris_(t, {
-        'ID TAGIHAN': baru, 'NAMA': AQR.NAMA_TAG, 'KATEGORI': AQR.KAT, 'JUMLAH': AQR.BIAYA, 'SASARAN': 'Semua', 'NILAI SASARAN': '',
+        'ID TAGIHAN': baru, 'NAMA': AQR.NAMA_TAG, 'KATEGORI': AQR.KAT, 'JUMLAH': (typeof bsAturan_ === 'function' ? Number(bsAturan_().aqr) || AQR.BIAYA : AQR.BIAYA), 'SASARAN': 'Semua', 'NILAI SASARAN': '',
         'KETERANGAN': 'Biaya aktivasi QR kartu siswa (ID Card). QR baru dapat dipakai untuk absensi setelah aktivasi.',
         'TAHUN PELAJARAN': sim.tahun || '', 'AKTIF': true, 'DIBUAT OLEH': 'Sistem (aktivasi QR)', 'DIBUAT PADA': absWaktu_()
       }));

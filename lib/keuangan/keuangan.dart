@@ -329,6 +329,10 @@ class _FormTransaksiState extends State<FormTransaksi> {
   final _uraian = TextEditingController();
   final _pihak = TextEditingController();
   String? _bukti;
+  // v1.102.0: pihak terkait = siswa / tutor & staf (kwitansi muncul di akun ybs) atau lainnya (teks bebas)
+  String _jenisPihak = '';
+  String _idWb = '';
+  String _idPengguna = '';
 
   @override
   void initState() {
@@ -348,7 +352,22 @@ class _FormTransaksiState extends State<FormTransaksi> {
       _jumlah.text = '${angka(x['jumlah'])}';
       _uraian.text = teks(x['uraian']);
       _pihak.text = teks(x['pihak']);
+      _idWb = teks(x['idWb']);
+      _idPengguna = teks(x['idPengguna']);
+      _jenisPihak = _idWb.isNotEmpty ? 'siswa' : (_idPengguna.isNotEmpty ? 'staf' : '');
     }
+  }
+
+  Future<void> _pilihPihak(String jenis) async {
+    final daftarPihak = daftar(widget.konteks[jenis == 'siswa' ? 'pihakSiswa' : 'pihakStaf']).map(peta).toList();
+    final hasil = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _DialogPilihPihak(judul: jenis == 'siswa' ? 'Pilih siswa' : 'Pilih tutor / staf', data: daftarPihak));
+    if (hasil == null || !mounted) return;
+    setState(() {
+      _jenisPihak = jenis;
+      _idWb = jenis == 'siswa' ? teks(hasil['id']) : '';
+      _idPengguna = jenis == 'staf' ? teks(hasil['id']) : '';
+      _pihak.text = teks(hasil['nama']);
+    });
   }
 
   @override
@@ -479,7 +498,38 @@ class _FormTransaksiState extends State<FormTransaksi> {
           onChanged: (v) => setState(() => _akun = v),
         ),
         const SizedBox(height: 12),
-        TextField(controller: _pihak, decoration: InputDecoration(labelText: _jenis == 'Pemasukan' ? 'Dari (pihak terkait)' : 'Dibayarkan kepada')),
+        Text(_jenis == 'Pemasukan' ? 'Dari (pihak terkait)' : 'Dibayarkan kepada', style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: '', label: Text('Lainnya')),
+            ButtonSegment(value: 'siswa', label: Text('Siswa'), icon: Icon(Icons.school_outlined)),
+            ButtonSegment(value: 'staf', label: Text('Tutor/staf'), icon: Icon(Icons.badge_outlined)),
+          ],
+          selected: {_jenisPihak},
+          onSelectionChanged: (v) {
+            if (v.first.isEmpty) {
+              setState(() {
+                _jenisPihak = '';
+                _idWb = '';
+                _idPengguna = '';
+              });
+            } else {
+              _pilihPihak(v.first);
+            }
+          },
+        ),
+        const SizedBox(height: 6),
+        if (_jenisPihak.isEmpty)
+          TextField(controller: _pihak, decoration: const InputDecoration(labelText: 'Nama pihak (teks bebas)'))
+        else
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(_jenisPihak == 'siswa' ? Icons.school_rounded : Icons.badge_rounded),
+            title: Text(_pihak.text.isEmpty ? '(belum dipilih)' : _pihak.text, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Kwitansi transaksi ini muncul di akun yang bersangkutan.', style: TextStyle(fontSize: 12)),
+            trailing: TextButton(onPressed: () => _pilihPihak(_jenisPihak), child: const Text('Ganti')),
+          ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {
@@ -501,6 +551,7 @@ class _FormTransaksiState extends State<FormTransaksi> {
                     if (widget.x != null) 'id': teks(widget.x!['id']),
                     'tanggal': _tgl, 'jenis': _jenis, 'kategori': _kategori, 'jumlah': _angka(_jumlah.text), 'uraian': _uraian.text,
                     'sumber': _sumber ?? '', 'pihak': _pihak.text, 'akun': _akun, if (_bukti != null) 'bukti': _bukti,
+                    'idWb': _jenisPihak == 'siswa' ? _idWb : '', 'idPengguna': _jenisPihak == 'staf' ? _idPengguna : '',
                     'ppn': {'aktif': _ppn, if (_ppn) 'tarif': _pct(_tarifPpn.text)},
                     'pph': _jenis == 'Pengeluaran' && _pphJenis.isNotEmpty ? {'jenis': _pphJenis, 'tarif': _pct(_tarifPph.text)} : null
                   }
@@ -1961,6 +2012,46 @@ class _TransferTagihanScreenState extends State<TransferTagihanScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// v1.102.0: dialog pilih pihak transaksi (siswa / tutor & staf) dengan pencarian.
+class _DialogPilihPihak extends StatefulWidget {
+  const _DialogPilihPihak({required this.judul, required this.data});
+  final String judul;
+  final List<Map<String, dynamic>> data;
+
+  @override
+  State<_DialogPilihPihak> createState() => _DialogPilihPihakState();
+}
+
+class _DialogPilihPihakState extends State<_DialogPilihPihak> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.toLowerCase();
+    final tampil = widget.data.where((x) => q.isEmpty || '${teks(x['nama'])} ${teks(x['ket'])}'.toLowerCase().contains(q)).take(80).toList();
+    return AlertDialog(
+      title: Text(widget.judul),
+      content: SizedBox(
+        width: 420,
+        height: 420,
+        child: Column(children: [
+          TextField(autofocus: true, decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama', isDense: true), onChanged: (v) => setState(() => _q = v.trim())),
+          const SizedBox(height: 6),
+          Expanded(
+            child: tampil.isEmpty
+                ? const Center(child: Text('Tidak ditemukan.'))
+                : ListView(children: [
+                    for (final x in tampil)
+                      ListTile(dense: true, title: Text(teks(x['nama'])), subtitle: Text(teks(x['ket'])), onTap: () => Navigator.pop(context, x)),
+                  ]),
+          ),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal'))],
     );
   }
 }

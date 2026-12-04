@@ -1,0 +1,127 @@
+// ============================================================================
+// CETAK DATA SISWA (v1.102.0)
+//  - Formulir pendaftaran per siswa (pelengkap berkas pendaftaran)
+//  - Lembar Data Induk per siswa
+//  - Daftar Data Induk (siswa terpilih / tersaring di layar Data Induk)
+// Data dari WARGA BELAJAR + BIODATA WB (+ data formulir pendaftaran referral bila ada). Cap & ttd KS otomatis.
+// ============================================================================
+function csSiswa_(ids) {
+  var mau = {};
+  ids.forEach(function(x) { mau[String(x)] = true; });
+  var rb = honProgramRombel_(), out = {}, lab = null, unitNama = {};
+  try { lab = ubPetaSiswa_(); ubUnit_().forEach(function(u) { unitNama[u.id] = u.nama; }); } catch (eU) {}
+  var w = absBaca_('WARGA BELAJAR');
+  var g = function(r, h) { return sTeks_(absNilai_(w, r, h)).trim(); };
+  for (var i = 1; i < w.v.length; i++) {
+    var r = w.v[i], id = g(r, 'ID WB');
+    if (!id || !mau[id]) continue;
+    var idR = g(r, 'ROMBEL'), un = lab ? (ubUnitEf_(id, lab) || '') : '';
+    out[id] = { id: id, nama: g(r, 'NAMA WB'), nisn: g(r, 'NISN'), nik: g(r, 'NIK'), jk: g(r, 'JENIS KELAMIN'), tempatLahir: g(r, 'TEMPAT LAHIR'),
+      tglLahir: absTgl_(absNilai_(w, r, 'TANGGAL LAHIR')), rombel: rb[idR] ? rb[idR].nama : idR, program: rb[idR] ? rb[idR].program : '', status: g(r, 'STATUS') || 'Aktif',
+      hp: g(r, 'NO HP') || g(r, 'HP'), email: g(r, 'EMAIL'), ket: g(r, 'KETERANGAN'), unit: un ? (unitNama[un] || un) : '',
+      agama: g(r, 'AGAMA'), alamat: g(r, 'ALAMAT'), ayah: g(r, 'NAMA AYAH'), ibu: g(r, 'NAMA IBU'), wali: g(r, 'NAMA WALI'), sekolahAsal: g(r, 'SEKOLAH ASAL') };
+  }
+  var b = bioBaca_();
+  for (var j = 1; j < b.v.length; j++) {
+    var y = b.v[j], s = out[sTeks_(absNilai_(b, y, 'ID WB')).trim()];
+    if (!s) continue;
+    var h = function(k) { return sTeks_(absNilai_(b, y, k)).trim(); };
+    var al = [h('ALAMAT'), h('RT') || h('RW') ? 'RT ' + (h('RT') || '-') + '/RW ' + (h('RW') || '-') : '', h('DUSUN'), h('KELURAHAN'), h('KECAMATAN'), h('KODE POS')].filter(String).join(', ');
+    if (al) s.alamat = al;
+    s.agama = h('AGAMA') || s.agama; s.hp = s.hp || h('HP'); s.anakKe = h('ANAK KE'); s.sekolahAsal = h('SEKOLAH ASAL') || s.sekolahAsal;
+    s.ayah = h('NAMA AYAH') || s.ayah; s.kerjaAyah = h('PEKERJAAN AYAH'); s.ibu = h('NAMA IBU') || s.ibu; s.kerjaIbu = h('PEKERJAAN IBU');
+    s.wali = h('NAMA WALI') || s.wali; s.kerjaWali = h('PEKERJAAN WALI');
+  }
+  // data formulir pendaftaran referral (bila ada): melengkapi yang kosong
+  try {
+    rfBaca_('DAFTAR').forEach(function(x) {
+      var s = out[x['ID WB']];
+      if (!s) return;
+      var d = rfJson_(x['DATA'], {});
+      s.daftarId = x['ID']; s.daftarWaktu = x['WAKTU']; s.kelasTujuan = x['KELAS TUJUAN']; s.programDaftar = x['PROGRAM'];
+      ['agama', 'sekolahAsal', 'email'].forEach(function(k) { if (!s[k] && d[k]) s[k] = d[k]; });
+      if (!s.ayah && d.ayahNama) s.ayah = d.ayahNama;
+      if (!s.ibu && d.ibuNama) s.ibu = d.ibuNama;
+      if (!s.wali && d.waliNama) s.wali = d.waliNama;
+      if (!s.kerjaAyah && d.ayahKerja) s.kerjaAyah = d.ayahKerja;
+      if (!s.kerjaIbu && d.ibuKerja) s.kerjaIbu = d.ibuKerja;
+    });
+  } catch (eR) {}
+  return out;
+}
+var CS_KOP_ = null;
+function csKop_() { return CS_KOP_ || (CS_KOP_ = kwKop_()); }
+function csProgram_(p) { var k = rlPaket_(p); return k ? 'Paket ' + k + (k === 'A' ? ' (setara SD/MI)' : k === 'B' ? ' (setara SMP/MTs)' : ' (setara SMA/MA)') : (p || '-'); }
+function csTgl_(iso) { return iso ? kluTgl_(iso).replace(/^[^,]+,\s*/, '') : '-'; }
+function csBaris_(no, label, isi) { return '<tr><td style="width:6%">' + no + '</td><td style="width:32%">' + label + '</td><td>: ' + (isi ? kluE_(isi) : '........................................................') + '</td></tr>'; }
+
+function csFormulir_(s) {
+  var n = 0, b = function(l, v) { return csBaris_(++n + '.', l, v); };
+  var h = '<div class="jd">FORMULIR PENDAFTARAN PESERTA DIDIK</div><div class="sj">Tahun Pelajaran ' + kluE_(absSim_().tahun || '') +
+    (s.daftarId ? ' · No. Pendaftaran ' + kluE_(s.daftarId) : '') + '</div>' +
+    '<table style="width:100%"><tr><td style="vertical-align:top">' +
+    '<p class="p"><b>A. DATA CALON PESERTA DIDIK</b></p><table class="id" style="width:100%">' +
+    b('Nama lengkap', s.nama) + b('NISN', s.nisn) + b('NIK', s.nik) + b('Jenis kelamin', s.jk) +
+    b('Tempat, tanggal lahir', [s.tempatLahir, s.tglLahir ? csTgl_(s.tglLahir) : ''].filter(String).join(', ')) + b('Agama', s.agama) +
+    b('Anak ke-', s.anakKe) + b('Alamat', s.alamat) + b('Nomor HP / WhatsApp', s.hp) + b('Email', s.email) + '</table>' +
+    '</td><td style="width:32mm;vertical-align:top;padding-top:30px"><div style="width:30mm;height:40mm;border:1px solid #333;text-align:center;line-height:40mm;font-size:9pt">Pas foto 3×4</div></td></tr></table>' +
+    '<p class="p"><b>B. DATA ORANG TUA / WALI</b></p><table class="id" style="width:100%">' +
+    b('Nama ayah', s.ayah) + b('Pekerjaan ayah', s.kerjaAyah) + b('Nama ibu', s.ibu) + b('Pekerjaan ibu', s.kerjaIbu) + b('Nama wali', s.wali) + b('Pekerjaan wali', s.kerjaWali) + '</table>' +
+    '<p class="p"><b>C. DATA PENDIDIKAN</b></p><table class="id" style="width:100%">' +
+    b('Sekolah asal', s.sekolahAsal) + b('Program yang dipilih', csProgram_(s.program || s.programDaftar)) +
+    b('Kelas / rombel', s.rombel || (s.kelasTujuan ? 'Kelas ' + s.kelasTujuan : '')) + b('Unit belajar', s.unit) + b('Tanggal mendaftar', s.daftarWaktu ? csTgl_(String(s.daftarWaktu).slice(0, 10)) : '') + '</table>' +
+    '<p class="p">Dengan ini saya menyatakan bahwa data di atas benar dan bersedia mematuhi seluruh peraturan yang berlaku di ' + kluE_((csKop_() || {}).nama || 'PKBM') + '.</p>' +
+    // v1.102.0: orang tua (opsional) kiri, pendaftar kanan sejajar; Kepala PKBM di baris bawah, di tengah
+    '<table class="tt" style="margin-top:10px"><tr><td style="width:50%">&nbsp;<br>Orang tua / wali <span style="font-size:8.5pt">(bila ada)</span>,<br><br><br><br>' +
+    '<b><u>' + kluE_(s.ayah || s.ibu || s.wali || '..............................') + '</u></b></td>' +
+    '<td style="width:50%">' + kluE_(((csKop_() || {}).kota ? csKop_().kota + ', ' : '')) + '..............................<br>Pendaftar / peserta didik,<br><br><br><br>' +
+    '<b><u>' + kluE_(s.nama) + '</u></b></td></tr>' +
+    '<tr><td colspan="2" style="text-align:center;padding-top:14px">Mengetahui,<br>Kepala ' + kluE_((csKop_() || {}).nama || 'PKBM') + '<br><br><br><br>' +
+    ((csKop_() || {}).kepala ? ttdKsNama_('<b><u>' + kluE_(csKop_().kepala) + '</u></b>') : '<b><u>..............................</u></b>') + '</td></tr></table>';
+  return h;
+}
+function csInduk_(s) {
+  var n = 0, b = function(l, v) { return csBaris_(++n + '.', l, v); };
+  return '<div class="jd">LEMBAR DATA INDUK PESERTA DIDIK</div><div class="sj">ID ' + kluE_(s.id) + ' · Status ' + kluE_(s.status) + '</div>' +
+    '<table style="width:100%"><tr><td style="vertical-align:top">' +
+    '<p class="p"><b>A. IDENTITAS PESERTA DIDIK</b></p><table class="id" style="width:100%">' +
+    b('Nama lengkap', s.nama) + b('NISN', s.nisn) + b('NIK', s.nik) + b('Jenis kelamin', s.jk) +
+    b('Tempat, tanggal lahir', [s.tempatLahir, s.tglLahir ? csTgl_(s.tglLahir) : ''].filter(String).join(', ')) + b('Agama', s.agama) + b('Anak ke-', s.anakKe) +
+    b('Alamat', s.alamat) + b('Nomor HP', s.hp) + b('Email', s.email) + '</table>' +
+    '</td><td style="width:32mm;vertical-align:top;padding-top:30px"><div style="width:30mm;height:40mm;border:1px solid #333;text-align:center;line-height:40mm;font-size:9pt">Pas foto 3×4</div></td></tr></table>' +
+    '<p class="p"><b>B. ORANG TUA / WALI</b></p><table class="id" style="width:100%">' +
+    b('Nama ayah', s.ayah) + b('Pekerjaan ayah', s.kerjaAyah) + b('Nama ibu', s.ibu) + b('Pekerjaan ibu', s.kerjaIbu) + b('Nama wali', s.wali) + b('Pekerjaan wali', s.kerjaWali) + '</table>' +
+    '<p class="p"><b>C. PENDIDIKAN</b></p><table class="id" style="width:100%">' +
+    b('Program', csProgram_(s.program)) + b('Rombel / kelas', s.rombel) + b('Unit belajar', s.unit) + b('Sekolah asal', s.sekolahAsal) + b('Status', s.status) + '</table>' +
+    kluTtdKs_({ kop: csKop_() }, 'Petugas Data', '', absHariIni_());
+}
+// jenis: 'formulir' | 'induk'
+function waStafIndukCetak(token, idWb, jenis) {
+  stafDariToken_(token);
+  var s = csSiswa_([String(idWb || '')])[String(idWb || '')];
+  if (!s) throw new Error('Siswa tidak ditemukan di Data Induk.');
+  var c = { kop: csKop_() };
+  if (jenis === 'formulir') return kluPdf_(kluDok_(c, [csFormulir_(s)]), 'Formulir_Pendaftaran_' + kluNamaBerkas_(s.nama) + '.pdf');
+  return kluPdf_(kluDok_(c, [csInduk_(s)]), 'Data_Induk_' + kluNamaBerkas_(s.nama) + '.pdf');
+}
+// ids: daftar ID WB (urutan dipertahankan); judul: keterangan saringan
+function waStafIndukCetakDaftar(token, ids, judul) {
+  stafDariToken_(token);
+  ids = (Array.isArray(ids) ? ids : []).map(String).filter(String).slice(0, 1500);
+  if (!ids.length) throw new Error('Tidak ada data untuk dicetak.');
+  var peta = csSiswa_(ids), rows = ids.map(function(id) { return peta[id]; }).filter(Boolean);
+  var per = 25, hal = [];
+  for (var i = 0; i < rows.length; i += per) {
+    var bag = rows.slice(i, i + per);
+    var h = (i === 0 ? '<div class="jd">DAFTAR DATA INDUK PESERTA DIDIK</div><div class="sj">' + kluE_(judul || 'Semua peserta didik') + ' · ' + rows.length + ' orang · dicetak ' + kluE_(csTgl_(absHariIni_())) + '</div>' : '') +
+      '<table class="g"><tr><th>No</th><th>NISN</th><th>NIK</th><th>Nama</th><th>L/P</th><th>Tempat, tgl lahir</th><th>Rombel</th><th>Unit</th><th>Status</th><th>HP</th><th>Orang tua / wali</th><th>Alamat</th></tr>' +
+      bag.map(function(s, k) {
+        return '<tr><td class="c">' + (i + k + 1) + '</td><td>' + kluE_(s.nisn) + '</td><td>' + kluE_(s.nik) + '</td><td>' + kluE_(s.nama) + '</td><td class="c">' + kluE_(/^p/i.test(s.jk) ? 'P' : (s.jk ? 'L' : '')) + '</td>' +
+          '<td>' + kluE_([s.tempatLahir, s.tglLahir ? csTgl_(s.tglLahir) : ''].filter(String).join(', ')) + '</td><td>' + kluE_(s.rombel) + '</td><td>' + kluE_(s.unit) + '</td><td>' + kluE_(s.status) + '</td>' +
+          '<td>' + kluE_(s.hp) + '</td><td>' + kluE_(s.ayah || s.ibu || s.wali) + '</td><td>' + kluE_(s.alamat) + '</td></tr>';
+      }).join('') + '</table>';
+    if (i + per >= rows.length) h += kluTtdKs_({ kop: csKop_() }, 'Petugas Data', '', absHariIni_());
+    hal.push(h);
+  }
+  return kluPdf_(kluDok_({ kop: csKop_() }, hal, true), 'Daftar_Data_Induk_' + absHariIni_() + '.pdf');
+}

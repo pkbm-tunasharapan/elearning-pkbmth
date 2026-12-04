@@ -3469,7 +3469,7 @@ function keuWajib_(p, apa) {
 // ---------- tabel ----------
 function keuTrxTab_() {
   var t = absBaca_(KEU.TAB_TRX);
-  ['TAGIHAN', 'AKUN KAS', 'AKUN TUJUAN'].concat(PJK.KOLOM).forEach(function(k) {   // v1.46.0: kolom pajak   // v1.45.0: AKUN KAS / AKUN TUJUAN (mutasi)
+  ['TAGIHAN', 'AKUN KAS', 'AKUN TUJUAN', 'PENGGUNA'].concat(PJK.KOLOM).forEach(function(k) {   // v1.102.0: PENGGUNA = ID tutor/staf pihak transaksi   // v1.46.0: kolom pajak   // v1.45.0: AKUN KAS / AKUN TUJUAN (mutasi)
     if (absCol_(t, k) >= 0) return;
     t.sh.getRange(1, t.sh.getLastColumn() + 1).setValue(k).setFontWeight('bold');
     t = absBaca_(KEU.TAB_TRX);
@@ -3492,7 +3492,7 @@ function keuTrxObj_(t, r, i) {
     status: sTeks_(g('STATUS')).trim() || 'Disetujui', diputusOleh: sTeks_(g('DIPUTUS OLEH')), tglPutus: sTeks_(g('TANGGAL KEPUTUSAN')),
     catatanPutus: sTeks_(g('CATATAN KEPUTUSAN')), tahun: sTeks_(g('TAHUN PELAJARAN')), dicatatOleh: sTeks_(g('DICATAT OLEH')),
     dicatatPada: sTeks_(g('DICATAT PADA')), idTagihan: sTeks_(g('TAGIHAN')).trim(),
-    akun: sTeks_(g('AKUN KAS')).trim(), akunTujuan: sTeks_(g('AKUN TUJUAN')).trim(),
+    akun: sTeks_(g('AKUN KAS')).trim(), akunTujuan: sTeks_(g('AKUN TUJUAN')).trim(), idPengguna: sTeks_(g('PENGGUNA')).trim(),
     dpp: keuAngka_(g('DPP')), ppn: keuAngka_(g('PPN')), tarifPpn: keuAngka_(g('TARIF PPN')), pphJenis: sTeks_(g('PPH JENIS')).trim(),
     tarifPph: keuAngka_(g('TARIF PPH')), pph: keuAngka_(g('PPH')), induk: sTeks_(g('INDUK')).trim(), disetor: sTeks_(g('DISETOR')).trim(), ntpn: sTeks_(g('NTPN')).trim()
   };
@@ -3547,7 +3547,12 @@ function waStafKeuKonteks(token) {
   return {
     peran: { catat: r.catat, putus: r.putus, lihat: r.lihat }, kategori: keuKategori_(), sumber: KEU.SUMBER, sumberKat: KEU.SUMBER_KAT,
     saldo: { total: total, per: per }, menunggu: menunggu, tahun: absSim_().tahun, bulanIni: keuBulanIni_(),
-    akun: kalDaftarAkunSaldo_(semua), jenisAkun: KAL.JENIS_AKUN, pajak: pjkAturan_()
+    akun: kalDaftarAkunSaldo_(semua), jenisAkun: KAL.JENIS_AKUN, pajak: pjkAturan_(),
+    // v1.102.0: pilihan pihak transaksi (siswa / tutor & staf) agar kwitansi muncul di akun yang bersangkutan
+    pihakSiswa: keuWbSemua_().filter(function(w) { return w.aktif || w.calon; }).map(function(w) { return { id: w.id, nama: w.nama, ket: w.namaRombel || (w.calon ? 'Calon' : '') }; })
+      .sort(function(a, b) { return a.nama.localeCompare(b.nama); }),
+    pihakStaf: bacaPengguna_().filter(function(u) { return u.status === 'Aktif'; }).map(function(u) { return { id: String(u.id), nama: u.nama, ket: u.peranKustom || u.peran }; })
+      .sort(function(a, b) { return a.nama.localeCompare(b.nama); })
   };
 }
 // q: {dari, sampai, jenis, status, kategori, sumber, cari}
@@ -3605,8 +3610,11 @@ function waStafKeuSimpan(token, d) {
     var t = keuTrxTab_();
     var isi = {
       'TANGGAL': tgl, 'JENIS': d.jenis, 'KATEGORI KEUANGAN': kat.kode, 'WARGA BELAJAR': String(d.idWb || ''), 'URAIAN': uraian.slice(0, 300),
-      'JUMLAH': jumlah, 'SUMBER DANA': sumber, 'PIHAK TERKAIT': String(d.pihak || '').slice(0, 120)
+      'JUMLAH': jumlah, 'SUMBER DANA': sumber, 'PIHAK TERKAIT': String(d.pihak || '').slice(0, 120), 'PENGGUNA': String(d.idPengguna || '')
     };
+    // v1.102.0: pihak terkait dari pilihan siswa / tutor (nama diisi otomatis bila kosong)
+    if (d.idWb) { var wP = keuWbSemua_().filter(function(w) { return w.id === String(d.idWb); })[0]; if (!wP) throw new Error('Siswa tidak ditemukan.'); if (!isi['PIHAK TERKAIT']) isi['PIHAK TERKAIT'] = wP.nama; }
+    if (d.idPengguna) { var uP = bacaPengguna_().filter(function(u) { return String(u.id) === String(d.idPengguna); })[0]; if (!uP) throw new Error('Tutor / staf tidak ditemukan.'); if (!isi['PIHAK TERKAIT']) isi['PIHAK TERKAIT'] = uP.nama; }
     if (d.akun !== undefined) isi['AKUN KAS'] = kalAkunSah_(d.akun);   // v1.45.0
     if (d.ppn !== undefined || d.pph !== undefined) {   // v1.46.0: PPN termasuk harga / PPh dipotong
       var hp = pjkKeKolom_(pjkHitung_(jumlah, d.ppn, d.pph, d.jenis));

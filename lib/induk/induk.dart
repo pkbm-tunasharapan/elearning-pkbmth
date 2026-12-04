@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../absensi/umum.dart' show tglIso, tglIndo;
 import '../api.dart';
 import '../berkas.dart';
+import '../keuangan/biaya_standar.dart' show cetakRincianBiaya;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -97,6 +98,16 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
       kepala: [for (final k in kolom) teks(k['label'], teks(k['nama']))],
       baris: [for (final r in baris) [for (final k in kolom) _tampil(d, k, r[teks(k['nama'])])]],
     );
+  }
+
+  // v1.102.0: cetak daftar Data Induk (yang tampil sesuai saringan, atau yang dipilih)
+  Future<void> _cetakDaftar(List<Map<String, dynamic>> baris) async {
+    final ids = [for (final b in baris) teks(b['ID WB'], teks(b['_id']))];
+    final judul = _filter.isEmpty && _cari.isEmpty ? 'Semua peserta didik${_nonaktif ? ' (termasuk nonaktif)' : ' aktif'}' : 'Hasil saringan';
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafIndukCetakDaftar', [_t, ids, judul], const Duration(minutes: 5))),
+        teksProses: 'Menyusun daftar ${ids.length} siswa...');
+    if (!r.ok || !mounted) return;
+    await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'Daftar_Data_Induk.pdf'));
   }
 
   // ───── aksi massal ─────
@@ -218,6 +229,8 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
             Row(children: [
               Expanded(child: Text('${baris.length} data${_filter.isNotEmpty || _cari.isNotEmpty ? ' (tersaring)' : ''}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
               if (bolehUnduh) TextButton.icon(onPressed: baris.isEmpty ? null : () => _ekspor(d, kolom, baris), icon: const Icon(Icons.grid_on_rounded, size: 18), label: const Text('Ekspor')),
+              if (bolehUnduh && widget.tabel == 'wb')
+                TextButton.icon(onPressed: baris.isEmpty ? null : () => _cetakDaftar(baris), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('Cetak PDF')),
             ]),
           ]),
         );
@@ -234,6 +247,7 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
                       IconButton(tooltip: 'Batal pilih', onPressed: () => setState(_pilih.clear), icon: const Icon(Icons.close_rounded)),
                       Expanded(child: Text('${dipilih.length} dipilih', style: const TextStyle(fontWeight: FontWeight.w800))),
                       if (bolehUnduh) TextButton.icon(onPressed: () => _ekspor(d, kolom, dipilih), icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Ekspor')),
+                      if (bolehUnduh && widget.tabel == 'wb') TextButton.icon(onPressed: () => _cetakDaftar(dipilih), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('PDF')),
                       if (tulis) TextButton.icon(onPressed: () => _ubahMassal(d, kolom, dipilih), icon: const Icon(Icons.edit_note_rounded, size: 18), label: const Text('Ubah')),
                       if (tulis && d['bisaHapus'] == true)
                         TextButton.icon(
@@ -524,6 +538,12 @@ class _FormIndukState extends State<FormInduk> {
     if (!widget.tertanam) Navigator.pop(context, true);
   }
 
+  Future<void> _cetakSiswa(String idWb, String jenis) async {
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafIndukCetak', [_t, idWb, jenis], const Duration(minutes: 2))), teksProses: 'Menyusun dokumen...');
+    if (!r.ok || !mounted) return;
+    await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'Dokumen.pdf'));
+  }
+
   Future<void> _nonaktifkan() async {
     if (!await konfirmasi(context, 'Nonaktifkan data ini?', 'Data tidak dihapus, hanya dinonaktifkan dan bisa diaktifkan lagi dengan mengubahnya.', ya: 'Nonaktifkan')) return;
     if (!mounted) return;
@@ -590,6 +610,22 @@ class _FormIndukState extends State<FormInduk> {
         TextButton.icon(onPressed: _nonaktifkan, icon: const Icon(Icons.block_rounded), label: const Text('Nonaktifkan')),
     ]);
     if (widget.tertanam) return isi;
-    return Scaffold(appBar: AppBar(title: Text(_baru ? 'Tambah ${teks(widget.data['judul'])}' : 'Ubah ${teks(widget.data['judul'])}')), body: isi);
+    final idWb = _baru ? '' : teks(widget.baris!['ID WB'], teks(widget.baris!['_id']));
+    return Scaffold(
+        appBar: AppBar(title: Text(_baru ? 'Tambah ${teks(widget.data['judul'])}' : 'Ubah ${teks(widget.data['judul'])}'), actions: [
+          // v1.102.0: cetak formulir pendaftaran, lembar data induk, rincian biaya standar
+          if (teks(widget.data['tabel']) == 'wb' && idWb.isNotEmpty && !Sesi.instance.isDinas)
+            PopupMenuButton<String>(
+              tooltip: 'Cetak',
+              icon: const Icon(Icons.print_rounded),
+              onSelected: (v) => v == 'biaya' ? cetakRincianBiaya(context, idWb) : _cetakSiswa(idWb, v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'formulir', child: Text('Formulir pendaftaran (PDF)')),
+                PopupMenuItem(value: 'induk', child: Text('Lembar data induk (PDF)')),
+                PopupMenuItem(value: 'biaya', child: Text('Rincian biaya standar (PDF)')),
+              ],
+            ),
+        ]),
+        body: isi);
   }
 }

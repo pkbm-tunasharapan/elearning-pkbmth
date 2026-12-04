@@ -63,8 +63,9 @@ function waSiswaTagihan(token) {
   }).sort(function(a, b) { return (a.sisa > 0 ? 0 : 1) - (b.sisa > 0 ? 0 : 1) || String(a.jatuhTempo || '9').localeCompare(String(b.jatuhTempo || '9')); });
   var namaTag = {};
   keuTagSemua_().data.forEach(function(t) { namaTag[t.id] = t.nama; });
-  var riwayat = keuSemua_().filter(function(x) { return x.idWb === w.id && x.jenis === 'Pemasukan' && keuSah_(x) && (x.idTagihan || x.kategori === 'ADP'); }).map(function(x) {
-    return { id: x.id, tanggal: x.tanggal, tagihan: namaTag[x.idTagihan] || (x.kategori === 'ADP' ? 'Biaya admin pembayaran online' : ''), jumlah: x.jumlah,
+  // v1.102.0: termasuk pembayaran tanpa tagihan yang dicatat petugas atas nama siswa (kwitansi tetap muncul)
+  var riwayat = keuSemua_().filter(function(x) { return x.idWb === w.id && x.jenis === 'Pemasukan' && keuSah_(x); }).map(function(x) {
+    return { id: x.id, tanggal: x.tanggal, tagihan: namaTag[x.idTagihan] || (x.kategori === 'ADP' ? 'Biaya admin pembayaran online' : x.uraian), jumlah: x.jumlah,
       cara: /DOKU|Midtrans/.test(x.uraian) ? 'Online' : (x.dicatatOleh === 'Gateway otomatis' ? 'Online' : 'Petugas / transfer') };
   }).sort(function(a, b) { return b.tanggal.localeCompare(a.tanggal); }).slice(0, 100);
   var popup = gwPopupBoleh_();   // v1.90.0: aplikasi lama hanya bisa membuka order yang punya halaman (URL)

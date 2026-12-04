@@ -20,13 +20,13 @@ import '../widgets.dart';
 /// Penandatangan TETAP = penerbit pertama (nama + jabatan); cetak ulang oleh orang lain tidak mengganti nama. Stempel basah setelah dicetak.
 
 /// Ambil isi kwitansi dari server (nomor diterbitkan bila belum ada) lalu buka PDF-nya.
-Future<void> cetakKwitansi(BuildContext context, List<String> ids, {bool siswa = false, String? kodePendaftaran}) async {
+Future<void> cetakKwitansi(BuildContext context, List<String> ids, {bool siswa = false, String? kodePendaftaran, bool saya = false}) async {
   if (ids.isEmpty) return;
   final r = await jalankan(context, () async {
     // v1.93.0: pendaftar lewat link referral (belum punya akun) memakai kode status pendaftarannya
     final d = peta(await (kodePendaftaran != null
         ? Api.instance('waRlKwitansi', [kodePendaftaran, ids], const Duration(minutes: 2))
-        : Api.instance(siswa ? 'waSiswaKwitansi' : 'waStafKwitansi', [siswa ? SesiSiswa.instance.token : Sesi.instance.token, ids], const Duration(minutes: 2))));
+        : Api.instance(siswa ? 'waSiswaKwitansi' : (saya ? 'waStafKwitansiSaya' : 'waStafKwitansi'), [siswa ? SesiSiswa.instance.token : Sesi.instance.token, ids], const Duration(minutes: 2))));
     return pdfKwitansi(daftar(d['kwitansi']).map(peta).toList(), peta(d['kop']));
   }, teksProses: 'Menyusun kwitansi...');
   if (!r.ok || !context.mounted) return;
@@ -310,6 +310,52 @@ class _KwitansiScreenState extends State<KwitansiScreen> {
           ),
         ]);
       },
+    );
+  }
+}
+
+/// v1.102.0: Kwitansi Saya - kwitansi transaksi yang mencantumkan tutor / staf ini sebagai pihak (mis. pembayaran tanpa tagihan).
+class KwitansiSayaScreen extends StatefulWidget {
+  const KwitansiSayaScreen({super.key});
+
+  @override
+  State<KwitansiSayaScreen> createState() => _KwitansiSayaScreenState();
+}
+
+class _KwitansiSayaScreenState extends State<KwitansiSayaScreen> {
+  final _pilih = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kwitansi Saya'), actions: [
+        if (_pilih.isNotEmpty)
+          TextButton.icon(onPressed: () => cetakKwitansi(context, _pilih.toList(), saya: true), icon: const Icon(Icons.print_rounded), label: Text('Cetak (${_pilih.length})')),
+      ]),
+      body: Muatan<Map<String, dynamic>>(
+        muat: () async => peta(await Api.instance('waStafKwitansiSaya', [Sesi.instance.token, []], const Duration(minutes: 2))),
+        bangun: (context, d, segarkan) {
+          final t = daftar(d['transaksi']).map(peta).toList();
+          if (t.isEmpty) return const Kosong(pesan: 'Belum ada kwitansi atas nama Anda.', ikon: Icons.receipt_long_outlined);
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            const Text('Transaksi yang dicatat petugas atas nama Anda. Centang lalu cetak, atau ketuk ikon cetak.', style: TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 6),
+            for (final x in t)
+              Card(
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                child: CheckboxListTile(
+                  dense: true,
+                  value: _pilih.contains(teks(x['id'])),
+                  onChanged: (v) => setState(() => v == true ? _pilih.add(teks(x['id'])) : _pilih.remove(teks(x['id']))),
+                  title: Text('${teks(x['jenis'])} · ${rp(x['jumlah'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${tglIndo(teks(x['tanggal']))} · ${teks(x['kategori'])}\n${teks(x['uraian'])}'),
+                  secondary: IconButton(tooltip: 'Cetak', icon: const Icon(Icons.print_outlined), onPressed: () => cetakKwitansi(context, [teks(x['id'])], saya: true)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+              ),
+          ]);
+        },
+      ),
     );
   }
 }
