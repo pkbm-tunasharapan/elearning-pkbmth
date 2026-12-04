@@ -85,10 +85,15 @@ function kluDok_(c, halaman, lanskap) {
     'table.tt{width:100%;margin-top:14px;border-collapse:collapse}table.tt td{width:50%;text-align:center;vertical-align:top;font-size:10.5pt;padding:0}' +
     '.kk{font-size:8pt;color:#555;margin-top:6px}' +
     (k.logo ? '.lg{background-image:url(data:image/png;base64,' + k.logo + ')}' : '');
+  // v1.102.2: kop kerucut terbalik (baris terpanjang di atas) dan tidak terpotong/terlipat:
+  // ukuran huruf baris keterangan disesuaikan agar baris terpanjang muat satu baris di kolom tengah.
+  var baris = (k.baris || []).map(String).filter(function(b) { return b.trim(); }).sort(function(a, b) { return b.length - a.length; });
+  var lebarMm = (lanskap ? 306 : 191) - 40, terpanjang = baris.length ? baris[0].length : 0;
+  var ptKc = terpanjang ? Math.max(6, Math.min(9, lebarMm / (terpanjang * 0.19))) : 8.5;
   var kopHtml = '<table class="kop"><tr><td style="width:70px">' + (k.logo ? '<div class="lg"></div>' : '') + '</td><td>' +
     (k.yayasan ? '<div class="yy">' + kluE_(String(k.yayasan).toUpperCase()) + '</div>' : '') +
     '<div class="lb">' + kluE_(String(k.nama || 'PKBM').toUpperCase()) + '</div>' +
-    (k.baris || []).map(function(b) { return '<div class="kc">' + kluE_(b) + '</div>'; }).join('') + '</td><td style="width:70px"></td></tr></table>';
+    baris.map(function(b) { return '<div class="kc" style="font-size:' + ptKc.toFixed(1) + 'pt;white-space:nowrap">' + kluE_(b) + '</div>'; }).join('') + '</td><td style="width:70px"></td></tr></table>';
   var isi = halaman.map(function(h) { return '<div class="hal">' + kopHtml + h + '</div>'; }).join('');
   return ttdKsSisip_('<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + isi + '</body></html>');
 }

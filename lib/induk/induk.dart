@@ -4,6 +4,7 @@ import '../absensi/umum.dart' show tglIso, tglIndo;
 import '../api.dart';
 import '../berkas.dart';
 import '../keuangan/biaya_standar.dart' show cetakRincianBiaya;
+import 'formulir_lengkap.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -618,9 +619,10 @@ class _FormIndukState extends State<FormInduk> {
             PopupMenuButton<String>(
               tooltip: 'Cetak',
               icon: const Icon(Icons.print_rounded),
-              onSelected: (v) => v == 'biaya' ? cetakRincianBiaya(context, idWb) : _cetakSiswa(idWb, v),
+              onSelected: (v) => v == 'biaya' ? cetakRincianBiaya(context, idWb) : (v == 'lengkap' ? cetakFormulirLengkap(context, idWb) : _cetakSiswa(idWb, v)),
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'formulir', child: Text('Formulir pendaftaran (PDF)')),
+                PopupMenuItem(value: 'formulir', child: Text('Formulir pendaftaran saja (PDF)')),
+                PopupMenuItem(value: 'lengkap', child: Text('Formulir pendaftaran + semua lampiran (PDF)')),
                 PopupMenuItem(value: 'induk', child: Text('Lembar data induk (PDF)')),
                 PopupMenuItem(value: 'biaya', child: Text('Rincian biaya standar (PDF)')),
               ],

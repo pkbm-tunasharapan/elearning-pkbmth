@@ -38,6 +38,7 @@ function pmkRencana_(idSheet) {
   try { ss = SpreadsheetApp.openById(idSheet); } catch (e) { throw new Error('Spreadsheet tidak bisa dibuka. Pastikan dibagikan ke akun lembaga.'); }
   var sh = ss.getSheetByName(PMK.LEMBAR);
   if (!sh) throw new Error('Lembar "' + PMK.LEMBAR + '" tidak ditemukan di spreadsheet ini.');
+  try { PropertiesService.getScriptProperties().setProperty('PMK_SHEET', String(idSheet)); } catch (eP) {}   // v1.102.2: sumber foto & ttd formulir cetak
   var v = sh.getDataRange().getDisplayValues(), hd = (v[0] || []).map(function(x) { return String(x).trim().toLowerCase(); });
   if (hd.indexOf('nama') < 0 || hd.indexOf('nik') < 0) throw new Error('Lembar SISWA harus punya kolom nama dan nik (format pemutakhiran data).');
   var d = dpkDataSim_(), t = d.t, perNik = {}, perNisn = {}, perNT = {}, perN = {}, nikDipakai = {};
