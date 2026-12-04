@@ -34,7 +34,14 @@ function kuData_() {
   if (KU_MEMO_) return KU_MEMO_;
   var h0 = absHariIni_(), masa = {};
   muSemua_().forEach(function(m) { if (m.status === 'Ditetapkan' && m.sampai >= h0) masa[m.id] = m; });
-  var jadwal = ujJadwalSemua_().filter(function(j) { return j.masa && masa[j.masa]; });
+  var semuaJ = ujJadwalSemua_();
+  var jadwal = semuaJ.filter(function(j) { return j.masa && masa[j.masa]; });
+  // v1.102.3: masa per unit yang menumpang jadwal ujian yang sudah ada (jadwal khusus unit) ikut terbaca
+  try {
+    var perUjian = {};
+    semuaJ.forEach(function(j) { perUjian[String(j.idUjian)] = j; });
+    munSemua_().forEach(function(w) { if (masa[w.masa] && perUjian[w.idUjian]) jadwal.push(munTerapkan_(perUjian[w.idUjian], w)); });
+  } catch (eU) {}
   var siswaKode = {}, nisn = {}, v = getSheetData(CONFIG.SHEETS.SISWA);
   if (v.length) {
     var hd = v[0].map(function(x) { return String(x).trim(); });
@@ -172,7 +179,7 @@ function waStafMasaKartu(token, idMasa, idRombel) {
   if (m.status !== 'Ditetapkan') throw new Error('Kartu peserta dicetak setelah masa ujian ditetapkan.');
   var D = kuData_();
   if (!D.masa[m.id]) D.masa[m.id] = m;   // masa yang sudah lewat tetap bisa dicetak ulang
-  if (!D.jadwal.some(function(j) { return j.masa === m.id; })) D.jadwal = D.jadwal.concat(ujJadwalSemua_().filter(function(j) { return j.masa === m.id; }));
+  if (!D.jadwal.some(function(j) { return j.masa === m.id; })) D.jadwal = D.jadwal.concat(muJadwalMasa_(m.id));   // v1.102.3: termasuk jadwal khusus unit
   var bm = nilSiswaBm_(), pilih = muPilihNama_(m), dilihat = {}, rombel = {}, out = [], belum = [];
   muKelas_(m).forEach(function(k) {
     rombel[k.idRombel] = true;
