@@ -199,6 +199,17 @@ function waStafMasaSlotImporPratinjau(token, id, d) {
   var h = msiRencana_(baris || [], r.masa, r.mapel, r.staf);
   if (h.slot.length > MU.MAKS_SLOT) throw new Error('Maksimal ' + MU.MAKS_SLOT + ' slot (berkas berisi ' + h.slot.length + ').');
   var pkI = muPetaKode_(r.mapel);
+  // v1.104.1: slot yang jamnya bentrok (rombel sama) jadi baris bermasalah, tidak ikut disimpan
+  var bt = muSlotBentrok_(h.slot, pkI.pk, pkI.nm), buang = {};
+  bt.forEach(function(x) {
+    if (buang[x.b.baris]) return;
+    buang[x.b.baris] = true;
+    h.galat.push({ baris: x.b.baris, pesan: 'bentrok jam: ' + x.pesan + (x.a.baris ? ' (baris ' + x.a.baris + ')' : '') });
+  });
+  if (bt.length) {
+    h.slot = h.slot.filter(function(s) { return !buang[s.baris]; });
+    h.galat.sort(function(a, b) { return a.baris - b.baris; });
+  }
   h.rapat = muSlotRapat_(h.slot, pkI.pk, pkI.nm);   // v1.83.2
   var kunci = 'msi_' + p.id + '_' + absId_();
   CacheService.getScriptCache().put(kunci, JSON.stringify({ masa: r.masa.id, oleh: p.id, slot: h.slot, adaPengawas: h.adaPengawas }), MSI.CACHE_DETIK);

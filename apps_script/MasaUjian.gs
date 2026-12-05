@@ -261,6 +261,17 @@ function muSlotTulis_(p, m, slot) {
     var komp = ujKomposisi_(jml, s);
     baris.push(['SL-' + absId_().toUpperCase(), m.id, tgl, jam, dur, kode, nm[kode] || kode, jml, komp.mudah, komp.sedang, komp.sulit, String(s.catatan || '').slice(0, 200), '', rombelS.join(','), modeS]);
   });
+  // v1.104.1: tolak slot yang jamnya tumpang tindih untuk rombel yang sama (mis. dua mapel sama-sama 16:30)
+  var pk = {}, nmR = {};
+  try {
+    muKelas_(m).forEach(function(k) { var l = pk[k.kode] = pk[k.kode] || []; if (l.indexOf(k.idRombelSim) < 0) l.push(k.idRombelSim); });
+    var rb = honProgramRombel_();
+    Object.keys(rb).forEach(function(r) { nmR[r] = rb[r].nama; });
+  } catch (eK) {}
+  var cek = baris.map(function(b) { return { tanggal: b[2], jam: b[3], durasi: b[4], kode: b[5], namaMapel: b[6], rombel: b[13] ? b[13].split(',') : [] }; });
+  var bt = muSlotBentrok_(cek, pk, nmR);
+  if (bt.length) throw new Error('Jadwal bentrok (rombel yang sama, jam tumpang tindih):\n' + bt.slice(0, 5).map(function(x) { return '• ' + x.pesan; }).join('\n') +
+    (bt.length > 5 ? '\n…dan ' + (bt.length - 5) + ' lainnya.' : '') + '\nGeser jam salah satu slot.');
   var sh = muTab_(MU.TAB_SLOT, MU.HDR_SLOT), lama = muBaca_(MU.TAB_SLOT, MU.HDR_SLOT).filter(function(s) { return s['MASA'] === m.id; })
     .map(function(s) { return s._baris; }).sort(function(a, b) { return b - a; });
   lama.forEach(function(b) { sh.deleteRow(b); });

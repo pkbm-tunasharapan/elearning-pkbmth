@@ -175,6 +175,33 @@ function muSlotRapat_(slot, petaKode, nmRombel) {
   });
   return out;
 }
+// v1.104.1: BENTROK JAM (memblokir). Dua slot untuk rombel yang sama pada tanggal yang sama tidak boleh tumpang tindih
+// (slot berikutnya mulai sebelum slot sebelumnya selesai). Hasil: [{rombel, tanggal, a, b, pesan}] (b = slot yang bentrok).
+function muSlotBentrok_(slot, petaKode, nmRombel) {
+  var menit = function(j) { var m = /^(\d{1,2}):(\d{2})/.exec(String(j || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  var per = {};
+  slot.forEach(function(s) {
+    var ids = s.rombel && s.rombel.length ? s.rombel : (petaKode[s.kode] || []);
+    ids.forEach(function(r) { (per[r + '|' + s.tanggal] = per[r + '|' + s.tanggal] || []).push(s); });
+  });
+  var out = [];
+  Object.keys(per).sort().forEach(function(k) {
+    var l = per[k].filter(function(s) { return menit(s.jam) !== null; }).sort(function(a, b) { return menit(a.jam) - menit(b.jam); });
+    for (var i = 1; i < l.length; i++) {
+      var b = l[i];
+      for (var j = 0; j < i; j++) {
+        var a = l[j];
+        if (menit(b.jam) < menit(a.jam) + (Number(a.durasi) || 0)) {
+          var r = k.split('|')[0];
+          out.push({ rombel: nmRombel[r] || r, tanggal: a.tanggal, a: a, b: b, pesan: (nmRombel[r] || r) + ' ' + a.tanggal + ': ' + (a.namaMapel || a.kode) + ' ' + a.jam +
+            ' (' + a.durasi + ' mnt) bentrok dengan ' + (b.namaMapel || b.kode) + ' ' + b.jam + '.' });
+          break;
+        }
+      }
+    }
+  });
+  return out;
+}
 function muPetaKode_(mapel) {
   var pk = {}, nm = {};
   (mapel || []).forEach(function(x) { pk[x.kode] = (x.rombelId || []).map(function(o) { nm[o.id] = o.nama; return o.id; }); });
