@@ -2628,7 +2628,8 @@ function nilPetaBm_() {
 function nilSaringAktif_(kelas, peta) {
   return kelas.filter(function(k) { var key = k.idRombel + '|' + k.kodeMapel; return !peta.kelas[key] || peta.aktif[key]; });
 }
-function nilSiswaBm_() {
+function nilSiswaBm_() { return memoTurunan_(CONFIG.SHEETS.SISWA + '|bm', nilSiswaBmBaca_); }   // v1.110.0: sekali per eksekusi (pemanggil hanya membaca)
+function nilSiswaBmBaca_() {
   var v = getSheetData(CONFIG.SHEETS.SISWA), out = {};
   if (!v.length) return out;
   var hd = v[0].map(function(x) { return String(x).trim(); });

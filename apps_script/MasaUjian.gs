@@ -23,7 +23,10 @@ var MU = {
 };
 
 // ---------- tabel ----------
+var MU_BACA_ = false;
 function muTab_(nama, hdr) {
+  // v1.110.0: tab diambil bukan untuk dibaca muBaca_ (mungkin ditulis) -> memo tab itu dimatikan sampai eksekusi selesai
+  if (SHEET_MEMO_ && !MU_BACA_) { delete SHEET_MEMO_[nama + '|mu']; SHEET_MEMO_['mu-tulis|' + nama] = true; }
   var sh = bcSheet_(nama, hdr);
   if (sh.getLastColumn() < hdr.length) sh.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold');   // kolom baru (v1.53.0: TOKEN)
   return sh;
@@ -35,7 +38,14 @@ function muTokenBaru_() {
   return s;
 }
 function muBaca_(nama, hdr) {
-  var sh = muTab_(nama, hdr), n = sh.getLastRow() - 1, out = [];
+  // v1.110.0: sekali baca per eksekusi selama memo aktif; tiap pemanggil mendapat salinan objek
+  if (!SHEET_MEMO_ || SHEET_MEMO_['mu-tulis|' + nama]) return muBacaLangsung_(nama, hdr);
+  return memoTurunan_(nama + '|mu', function() { return muBacaLangsung_(nama, hdr); }).map(function(o) { var x = {}; for (var k in o) x[k] = o[k]; return x; });
+}
+function muBacaLangsung_(nama, hdr) {
+  MU_BACA_ = true;
+  try { var sh = muTab_(nama, hdr); } finally { MU_BACA_ = false; }
+  var n = sh.getLastRow() - 1, out = [];
   if (n < 1) return out;
   sh.getRange(2, 1, n, hdr.length).getValues().forEach(function(r, i) {
     if (!sTeks_(r[0]).trim()) return;

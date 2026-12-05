@@ -175,8 +175,7 @@ function getDaftarRombelAktif_() {
 }
 
 function getNamaRombel_(idRombel) {
-  var sheet = getSheet(CONFIG.SHEETS.ROMBEL);
-  var values = sheet.getDataRange().getValues();
+  var values = getSheetData(CONFIG.SHEETS.ROMBEL);   // v1.110.0: memakai memo baca (dulu getSheet = baca ulang tiap panggilan)
   for (var i = 1; i < values.length; i++) {
     if (String(values[i][0]) === String(idRombel)) return values[i][1];
   }

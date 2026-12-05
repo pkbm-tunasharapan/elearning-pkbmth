@@ -17,9 +17,16 @@ var SHEET_MEMO_TULIS = new RegExp('(Simpan|Hapus|Tetapkan|Batal|Catat|Ajukan|Set
   'Cabut|Lanjut|Tarik|Sekarang|Abaikan|Gabung|Ai$|Ai[A-Z]|Uji$|Bersihkan|Otomatis|Tes$|Resmikan|Set[A-Z]|Keputusan|Disposisi|Perbaiki|Pindai|Beri$|' +
   'Setor|Generate|Rakit|Terbit|Massal|Status$|Input|Verif|Order|Foto|CekData|Hitung|Cari)');
 function memoBolehFn_(fn) { return !!fn && !SHEET_MEMO_TULIS.test(String(fn)); }
+// v1.110.0: hasil olahan sheet (mis. daftar siswa per rombel) disimpan selama memo aktif. Kunci '<nama sheet>|...'
+// ikut dibuang saat sheet itu diambil untuk ditulis (getSheet). Tanpa memo -> dihitung langsung seperti biasa.
+function memoTurunan_(kunci, fn) {
+  if (!SHEET_MEMO_) return fn();
+  if (!Object.prototype.hasOwnProperty.call(SHEET_MEMO_, kunci)) SHEET_MEMO_[kunci] = fn();
+  return SHEET_MEMO_[kunci];
+}
 
 function getSheet(name) {
-  if (SHEET_MEMO_) { delete SHEET_MEMO_[name]; delete SHEET_MEMO_[name + '|tk']; }   // sheet diambil langsung (mungkin akan ditulis) -> memo-nya tidak dipakai lagi
+  if (SHEET_MEMO_) Object.keys(SHEET_MEMO_).forEach(function(k) { if (k === name || k.indexOf(name + '|') === 0) delete SHEET_MEMO_[k]; });   // sheet diambil langsung (mungkin akan ditulis) -> memo-nya tidak dipakai lagi
   return getSheetMentah_(name);
 }
 
