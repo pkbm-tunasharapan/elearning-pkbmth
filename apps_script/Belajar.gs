@@ -400,6 +400,7 @@ function bljPemicu() {
   try { ujsPemicu_(now, jam); } catch (eU) {}   // E2: status ujian siswa di Supabase
   try { brsPemicu_(now, jam); } catch (eR) {}   // R1: beranda siswa di Supabase
   try { bstPemicu_(now, jam); } catch (eT) {}   // beranda staf di Supabase
+  try { if (Date.now() - now < 200000 && typeof dsbPemicu_ === 'function') dsbPemicu_(now, jam); } catch (eD) {}   // v1.104.4: dasbor lembaga
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'penanda.dart';
 import 'session.dart';
 import 'simpan_lokal.dart';
 import 'theme.dart';
@@ -40,7 +41,13 @@ class _DasborLembagaState extends State<DasborLembaga> {
       _galat = null;
     });
     try {
-      final d = peta(await Api.instance('waStafDasbor', [Sesi.instance.token, paksa]));
+      // v1.104.4: dasbor dari Supabase (dihitung Apps Script tiap 10 menit); muat ulang manual -> hitung baru di Apps Script
+      Map<String, dynamic>? sb;
+      if (!paksa) {
+        final tanda = await TandaStaf.ambil(Sesi.instance.token);
+        if (tanda.isNotEmpty) sb = await rpcBelajar('br_dasbor_baca', {'p_tanda': tanda});
+      }
+      final d = sb ?? peta(await Api.instance('waStafDasbor', [Sesi.instance.token, paksa]));
       SimpanLokal.tulis(_kunciLokal, d);
       if (mounted) setState(() => _d = d);
     } on ApiException catch (e) {

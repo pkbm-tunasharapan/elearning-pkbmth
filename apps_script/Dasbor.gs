@@ -5,7 +5,10 @@
 // kelengkapan data (NISN/NIK/biodata), dan jumlah ulang tahun hari ini.
 // Hanya membaca; hasil di-cache 2 menit agar ringan.
 // ============================================================================
-var DSB = { PERAN: ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Superadmin', 'Dinas Pendidikan'], TTL_DETIK: 120 };
+// v1.104.4: hasil juga disimpan di Supabase (br_dasbor) dan dihitung ulang tiap 10 menit 06-21 WIB lewat bljPemicu,
+// sehingga aplikasi menampilkannya dari Supabase (+-0,3 dtk) tanpa memanggil Apps Script.
+var DSB = { PERAN: ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Superadmin', 'Dinas Pendidikan'], TTL_DETIK: 120,
+  SELANG_MS: 10 * 60000, PROP: 'DSB_AKHIR' };
 
 function waStafDasbor(token, paksa) {
   var p = stafDariToken_(token);
@@ -16,6 +19,28 @@ function waStafDasbor(token, paksa) {
     var s = cache.get(ck);
     if (s) { try { return JSON.parse(s); } catch (e) {} }
   }
+  var t0 = Date.now(), out = dsbHitung_(hari);
+  cache.put(ck, JSON.stringify(out), DSB.TTL_DETIK);
+  if (!globalThis.__INTIP) dsbKirim_(out, t0);
+  return out;
+}
+
+function dsbKirim_(out, ms) {
+  try { if (typeof bljKunci_ === 'function' && bljKunci_()) bljRpc_('br_dasbor_set', { p_data: out, p_tanggal: out.tanggal, p_ms: ms }); } catch (e) {}
+}
+
+// Dipanggil bljPemicu (tiap 10 menit): dasbor dihitung ulang 06-21 WIB dan dikirim ke Supabase.
+function dsbPemicu_(now, jam) {
+  if (jam < 6 || jam > 21) return;
+  var sp = PropertiesService.getScriptProperties();
+  if (now - Number(sp.getProperty(DSB.PROP) || 0) < DSB.SELANG_MS - 60000) return;
+  sp.setProperty(DSB.PROP, String(now));
+  var t0 = Date.now(), hari = absHariIni_(), out = dsbHitung_(hari);
+  try { CacheService.getScriptCache().put('dsb|' + hari, JSON.stringify(out), DSB.TTL_DETIK); } catch (e) {}
+  dsbKirim_(out, t0);
+}
+
+function dsbHitung_(hari) {
   var rb = ahPetaRombel_(), perRb = {};
   Object.keys(rb).forEach(function(id) { if (rb[id].aktif) perRb[id] = { id: id, nama: rb[id].nama, aktif: 0, hadir: 0, absen: 0 }; });
 
@@ -74,7 +99,6 @@ function waStafDasbor(token, paksa) {
   };
   // v1.38.9: statistik TH.E-Course sesi berjalan + kehadiran semester
   try { out.online = dsbOnline_(); } catch (eO) { out.online = { galat: String(eO && eO.message || eO) }; }
-  cache.put(ck, JSON.stringify(out), DSB.TTL_DETIK);
   return out;
 }
 
