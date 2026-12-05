@@ -406,6 +406,7 @@ function bljPemicu() {
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
   try { if (typeof ntPemicu_ === 'function') ntPemicu_(); } catch (eN) {}   // v1.104.7: ulangi salinan notifikasi yang gagal
   try { if (typeof aisPemicu_ === 'function') aisPemicu_(); } catch (eI) {}
+  try { if (Date.now() - now < 200000 && typeof ksbPemicu_ === 'function') ksbPemicu_(now, jam); } catch (eKs) {}   // K1 v1.105.0: cermin keuangan + uji kesamaan harian
   try { if (typeof bdnPemicu_ === 'function') bdnPemicu_(); } catch (eBd) {}   // v1.104.9: penyalinan awal lingkup belum dinilai   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;
