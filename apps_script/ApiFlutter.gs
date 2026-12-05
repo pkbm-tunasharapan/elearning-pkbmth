@@ -1607,6 +1607,7 @@ function honTunggakan_(users, aturan, cache) {
       var idM = sTeks_(v[i][k.mapel]).trim();
       if (!mapelSaya[idM] || !cache.mapel[idM]) continue;
       if (sTeks_(v[i][k.jenis]).trim() !== 'Diskusi' || !sTeks_(v[i][k.jawaban]).trim() || sTeks_(v[i][k.nilai]).trim() !== '') continue;
+      if (paTanda_(v[i][k.jawaban])) continue;   // v1.104.6: diselesaikan Admin, tidak menahan honor
       var ms = k.waktu >= 0 ? rbMs_(v[i][k.waktu]) : 0;
       if (ms && ms > batas) continue;
       hasil.diskusi++;
@@ -4144,6 +4145,7 @@ function brdBelumDinilai_(mapelBoleh) {
     var jn = sTeks_(v[i][iJ]).trim();
     if (jn !== 'Diskusi' && jn !== 'Tugas') continue;
     if (sTeks_(v[i][iN]).trim() !== '' || !sTeks_(v[i][iW]).trim()) continue;
+    if (paTanda_(v[i][iW])) continue;   // v1.104.6: diselesaikan Admin (tanpa nilai), bukan jawaban untuk dinilai
     var id = sTeks_(v[i][iM]).trim();
     if (!mp[id] || (mapelBoleh && !mapelBoleh[id])) continue;
     per[id] = (per[id] || 0) + 1;

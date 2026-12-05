@@ -7,6 +7,7 @@ import '../penanda.dart';
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
+import 'dispensasi_langsung.dart';
 import 'laporan_kelayakan.dart';
 
 /// v1.70.0: Analisa Kelayakan Ujian (UTS, UAS, dan UPK untuk kelas akhir).
@@ -369,6 +370,23 @@ class _KelayakanScreenState extends State<KelayakanScreen> {
               onChanged: (v) => setState(() => _hanyaBelum = v),
               title: Text('Hanya yang belum layak (${siswa.where(belum).length} dari ${siswa.length})'),
             ),
+            if (bolehDispensasiLangsung() && d['periodeAktif'] != false && siswa.any(belum))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final daftarBelum = [
+                      for (final s in siswa)
+                        for (final u in peta(s['ujian']).values.map(peta).where((u) => teks(u['status']) == 'Belum layak'))
+                          {'id': teks(s['id']), 'nama': teks(s['nama']), 'rombel': teks(s['rombel']),
+                            'akademik': u['akaOk'] != true && u['izinAka'] != true, 'keuangan': u['keuOk'] != true && u['izinKeu'] != true},
+                    ];
+                    if (await dispensasiLangsung(context, ujian: kodeUjian, label: teks(d['ujianLabel']), siswa: daftarBelum) && mounted) setState(() => _v++);
+                  },
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  label: Text('Dispensasi langsung (${siswa.where(belum).length} belum layak)'),
+                ),
+              ),
             if (tampil.isEmpty) const Kosong(pesan: 'Tidak ada siswa di sini.', ikon: Icons.fact_check_outlined),
             for (final s in tampil)
               Card(
@@ -485,6 +503,16 @@ class _KelayakanSiswaStafScreenState extends State<KelayakanSiswaStafScreen> {
                     OutlinedButton.icon(onPressed: () => _ortu(e.key, 'akademik', 0), icon: const Icon(Icons.family_restroom_rounded, size: 18), label: const Text('Orang tua menghadap (akademik)')),
                   if (belum && kurangKeu && pr['keuAksi'] == true)
                     OutlinedButton.icon(onPressed: () => _ortu(e.key, 'keuangan', keu?['sisa'] ?? 0), icon: const Icon(Icons.family_restroom_rounded, size: 18), label: const Text('Orang tua menghadap (keuangan)')),
+                  if (belum && bolehDispensasiLangsung())
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final ok = await dispensasiLangsung(context, ujian: widget.ujian.isNotEmpty ? widget.ujian : e.key, label: e.key,
+                            siswa: [{'id': widget.idWb, 'nama': widget.nama, 'rombel': teks(d['rombel']), 'akademik': aka, 'keuangan': kurangKeu}]);
+                        if (ok && mounted) setState(() => _v++);
+                      },
+                      icon: const Icon(Icons.verified_user_outlined, size: 18),
+                      label: const Text('Beri dispensasi langsung'),
+                    ),
                   if (aktif && Sesi.instance.isAdmin && u['sudahAju'] == true && peta(u['aktif']).isEmpty)
                     OutlinedButton.icon(onPressed: () => _bukaUlang(e.key), icon: const Icon(Icons.lock_open_rounded, size: 18), label: const Text('Izinkan ajukan ulang')),
                 ]);

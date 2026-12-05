@@ -621,6 +621,73 @@ function waStafKelayakanOrtu(token, q) {
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
 }
 
+// v1.104.6: DISPENSASI LANGSUNG oleh Admin / Kepala Sekolah, tanpa menunggu siswa mengajukan (satu atau banyak siswa).
+// Dicatat sebagai permohonan berstatus Disetujui (SUMBER 'Dispensasi langsung'), sehingga berlaku di semua tempat yang sama
+// dengan permohonan biasa: kartu peserta tercetak & bertanda DISPENSASI, kode akses tampil, gerbang mulai ujian terbuka,
+// dan nilai ujian itu tidak ditampilkan kepada siswa. Permohonan yang sedang diproses langsung disetujui.
+// q: {idWb: [..] | 'id', ujian: 'UTS'|'UAS'|'UPK'|kode KL_PILIHAN, bagian: 'keduanya'|'akademik'|'keuangan', catatan}
+// Keuangan lewat dispensasi langsung tanpa janji bayar (tidak gugur otomatis).
+function waStafKelayakanDispensasi(token, q) {
+  var p = stafDariToken_(token), r = klPeran_(p);
+  if (!r.putus) throw new Error('Dispensasi langsung hanya oleh Admin atau Kepala Sekolah.');
+  q = q || {};
+  var kodeU = String(q.ujian || '').toUpperCase(), pl = KL.UJIAN.indexOf(kodeU) >= 0 ? null : klPilih_(kodeU);
+  var ujian = pl ? pl.ujian : kodeU;
+  var d = klData_(pl ? pl.smt : undefined);
+  if (!d.periodeAktif) throw new Error('Dispensasi hanya untuk semester berjalan.');
+  var catatan = String(q.catatan || '').trim();
+  if (catatan.length < 5) throw new Error('Tulis alasan dispensasi (minimal 5 huruf).');
+  var bagian = ['akademik', 'keuangan'].indexOf(String(q.bagian)) >= 0 ? String(q.bagian) : 'keduanya';
+  var ids = (Array.isArray(q.idWb) ? q.idWb : [q.idWb]).map(function(x) { return String(x || '').trim(); }).filter(String);
+  if (!ids.length) throw new Error('Pilih siswa.');
+  if (ids.length > 300) throw new Error('Paling banyak 300 siswa sekali kirim.');
+  var peta = {};
+  keuWbSemua_().forEach(function(w) { peta[w.id] = w; });
+  var hasil = { diberi: [], sudahLayak: [], lewati: [] }, waktu = absWaktu_(), baru = [], diberiId = [];
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(30000);
+  try {
+    d.aju = null;
+    var t = absBaca_(KL.TAB, KL.HDR);
+    ids.forEach(function(id) {
+      var w = peta[id];
+      if (!w) { hasil.lewati.push({ id: id, nama: id, alasan: 'siswa tidak ditemukan' }); return; }
+      var keys = klKeysRombel_(d, w.idRombel, null);
+      var h = klWb_(d, w, klCocok_(d, w.idRombel, keys, w), keys, { keu: true, ujian: [ujian] }), u = h.ujian[ujian];
+      if (!u) { hasil.lewati.push({ id: id, nama: w.nama, alasan: ujian + ' tidak berlaku untuk siswa ini' }); return; }
+      if (u.status !== 'Belum layak') { hasil.sudahLayak.push({ id: id, nama: w.nama, status: u.status }); return; }
+      var aka = !u.akaOk && !u.izinAka && bagian !== 'keuangan', keu = !u.keuOk && !u.izinKeu && bagian !== 'akademik';
+      if (!aka && !keu) { hasil.lewati.push({ id: id, nama: w.nama, alasan: 'kekurangannya bukan ' + bagian }); return; }
+      var jenis = aka && keu ? 'Keduanya' : (aka ? 'Akademik' : 'Keuangan');
+      var isi = { 'STATUS': 'Disetujui', 'KS OLEH': p.nama, 'KS CATATAN': ('Dispensasi langsung. ' + catatan).slice(0, 400), 'KS PADA': waktu };
+      if (aka) { isi['REK AKADEMIK'] = 'Direkomendasikan'; isi['REK AKADEMIK CATATAN'] = 'Dispensasi langsung ' + p.peran + '.'; isi['REK AKADEMIK OLEH'] = p.nama; isi['REK AKADEMIK PADA'] = waktu; }
+      if (keu) { isi['REK KEUANGAN'] = 'Direkomendasikan'; isi['REK KEUANGAN CATATAN'] = 'Dispensasi langsung ' + p.peran + '.'; isi['REK KEUANGAN OLEH'] = p.nama; isi['REK KEUANGAN PADA'] = waktu; }
+      var akt = u.aktif ? klAjuPeriode_(d).filter(function(x) { return x['ID'] === u.aktif.id; })[0] : null;
+      if (akt && (klPakaiAka_(akt) || !aka) && (klPakaiKeu_(akt) || !keu)) {
+        Object.keys(isi).forEach(function(k) { if (/^REK /.test(k) && akt[k]) delete isi[k]; });   // rekomendasi yang sudah ada dipertahankan
+        klAjuUbah_(t, akt.baris, isi);
+      } else {
+        var kurang = u.mapel.filter(function(m) { return !m.ok; }).map(function(m) { return m.nama + (m.okTuntas ? '' : ' (tuntas ' + m.tuntas.persen + '%)') + (m.okAbsen ? '' : ' (absen ' + m.absen.persen + '%)'); }).join('; ');
+        var b = { 'ID': 'KL-' + absId_().toUpperCase(), 'WAKTU': waktu, 'ID WB': w.id, 'NAMA': w.nama, 'ROMBEL': w.namaRombel || '', 'TAHUN': d.per.tahun, 'SEMESTER': d.per.semester,
+          'UJIAN': ujian, 'JENIS': jenis, 'MAPEL KURANG': kurang.slice(0, 500), 'SISA SAAT AJU': h.keu ? h.keu.sisa : 0,
+          'ALASAN': catatan.slice(0, 600), 'SUMBER': 'Dispensasi langsung', 'DICATAT OLEH': p.nama };
+        Object.keys(isi).forEach(function(k) { b[k] = isi[k]; });
+        baru.push(absBaris_(t, b));
+      }
+      diberiId.push(w.id);
+      hasil.diberi.push({ id: id, nama: w.nama, jenis: jenis });
+    });
+    if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
+    d.aju = null; KL_DIS_MEMO_ = null;
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  if (diberiId.length) {
+    try { npKirim_('kl_putus', { judul: 'Dispensasi ' + ujian + ' diberikan', isi: 'Status Anda menjadi Layak dengan catatan. Anda boleh mengikuti ujian, tetapi nilai ujian tersebut tidak ditampilkan kepada Anda.', aksi: 'kelayakan_saya', siswa: diberiId, ref: 'dispen|' + ujian + '|' + Date.now() }); } catch (eN) {}
+  }
+  catat_(p.peran, '-', p.nama, 'Dispensasi langsung ' + ujian, hasil.diberi.length + ' siswa (' + bagian + '): ' + catatan.slice(0, 120), 'OK');
+  hasil.ujian = ujian;
+  return hasil;
+}
+
 // v1.80.0: Admin membuka kembali tombol permohonan siswa (permohonan hanya 1x). q: {idWb, ujian}
 function waStafKelayakanBukaUlang(token, q) {
   var p = stafDariToken_(token);

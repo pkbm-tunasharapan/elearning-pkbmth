@@ -228,6 +228,7 @@ function nilTugasBelumDinilai_() {
     if (iJ >= 0 && sTeks_(r[iJ]).trim() !== 'Diskusi') continue;
     if (sTeks_(r[k.nilai]).trim() !== '') continue;                  // sudah dinilai
     if (!sTeks_(r[k.jawaban]).trim()) continue;
+    if (paTanda_(r[k.jawaban])) continue;                            // v1.104.6: diselesaikan Admin, jangan diberi nilai acak
     var idMp = sTeks_(r[k.mapel]).trim();
     out.push({ baris: a + 1, idMapel: idMp, mapel: mp[idMp] ? mp[idMp].nama : idMp, rombel: mp[idMp] ? mp[idMp].rombel : '',
       idRombel: k.rombel >= 0 ? sTeks_(r[k.rombel]).trim() : '', idMateri: idMt, judul: m.judul, siswa: sTeks_(r[k.siswa]).trim() });

@@ -8,6 +8,7 @@ import '../berkas.dart';
 import '../honor/honor.dart' show rp;
 import '../session.dart';
 import '../widgets.dart';
+import 'dispensasi_langsung.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -304,6 +305,20 @@ class _LaporanKelayakanScreenState extends State<LaporanKelayakanScreen> {
               const SizedBox(height: 8),
               Text('${teks(d['periode'])}. ${teks(d['rentang'])} Hanya siswa berstatus Belum layak. PDF/Excel mengikuti pilihan di atas${_mode == 'siswa' ? ' (PDF: satu halaman per siswa)' : ''}.',
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              if (rows.isNotEmpty && bolehDispensasiLangsung())
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await dispensasiLangsung(context, ujian: teks(d['ujian']), label: '${teks(d['ujianLabel'])} · ${_namaUnit(d)}', siswa: [
+                        for (final s in rows) {'id': teks(s['id']), 'nama': teks(s['nama']), 'rombel': '${teks(s['rombel'])} · ${teks(s['namaUnit'])}', 'akademik': s['akademik'] == true, 'keuangan': s['keuangan'] == true},
+                      ]);
+                      if (ok) await segarkan();
+                    },
+                    icon: const Icon(Icons.verified_user_outlined, size: 18),
+                    label: Text('Dispensasi langsung (${rows.length} siswa di daftar ini)'),
+                  ),
+                ),
               const SizedBox(height: 8),
               if (rows.isEmpty) const Kosong(pesan: 'Tidak ada siswa yang belum layak.', ikon: Icons.verified_outlined),
               for (final s in rows)
