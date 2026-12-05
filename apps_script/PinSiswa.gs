@@ -220,6 +220,7 @@ function waSiswaPinBuat(token, pin, pinLama) {
   var garam = Utilities.getUuid();
   pinTulis_(k, { nama: s.nama, idRombel: s.idRombel, tgl: tgl, hash: pinHash_(pin, garam), garam: garam, status: 'Aktif' });
   CacheService.getScriptCache().remove(pinKunciGagal_(s.nama));
+  if (!ganti) try { ntBasiPin_(s.idRombel, s.nama); } catch (eN) {}   // v1.104.7: pengingat PIN di Supabase hilang
   try { catat_('Siswa', s.idRombel, s.nama, ganti ? 'Ubah PIN' : 'Buat PIN', '', 'OK'); } catch (e) {}
   return { sukses: true, pin: { ada: true, perlu: false, wajib: false } };
 }
@@ -240,6 +241,7 @@ function waStafPinReset(token, idRombel, nama) {
   var k = pinKunci_(nama, tgl), r = pinPeta_()[k];
   if (!r || r.status !== 'Aktif') return { sukses: false, pesan: nama + ' belum memiliki PIN, tidak perlu di-reset.' };
   pinTulis_(k, { hash: '', garam: '', status: 'Reset', resetOleh: p.nama + ' (' + p.peran + ')' });
+  try { ntBasiPin_(idRombel, nama); } catch (eN) {}   // v1.104.7: pengingat PIN di Supabase
   CacheService.getScriptCache().remove(pinKunciGagal_(nama));
   try { catat_(p.peran, idRombel, p.nama, 'Reset PIN siswa', nama, 'OK'); } catch (e) {}
   return { sukses: true, pesan: 'PIN ' + nama + ' sudah di-reset. Minta siswa masuk dengan TH- tanggal lahir (8 angka), lalu membuat PIN baru.' };

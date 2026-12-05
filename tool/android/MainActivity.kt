@@ -247,12 +247,29 @@ object NotifPesan {
         val url = sp.getString("flutter.bc_url", null) ?: return
         val kunci = sp.getString("flutter.bc_kunci", null) ?: return
         if (kunci.isEmpty()) return
-        val body = JSONObject().put("fn", "waNotifCek").put("args", JSONArray().put(kunci)).put("pf", "android-bg").toString()
-        val teks = kirim(url, body) ?: return
-        val j = JSONObject(teks)
-        if (!j.optBoolean("ok")) return
-        val data = j.optJSONObject("data") ?: return
-        val arr = data.optJSONArray("pesan") ?: return
+        // v1.104.7: Supabase dulu (nt_cek); {lama} atau gagal -> Apps Script (yang juga menyegarkan profil perangkat)
+        var arr: JSONArray? = null
+        val sbUrl = sp.getString("flutter.sb_url", null) ?: ""
+        val sbKunci = sp.getString("flutter.sb_kunci_publik", null) ?: ""
+        if (sbUrl.isNotEmpty() && sbKunci.isNotEmpty()) {
+            try {
+                val t = kirimSb("$sbUrl/rest/v1/rpc/nt_cek", sbKunci, JSONObject().put("p_kunci", kunci).toString())
+                if (t != null) {
+                    val d = JSONObject(t)
+                    if (d.optBoolean("sah")) arr = d.optJSONArray("pesan")
+                }
+            } catch (e: Throwable) {
+            }
+        }
+        if (arr == null) {
+            val body = JSONObject().put("fn", "waNotifCek").put("args", JSONArray().put(kunci).put(JSONObject().put("sb", "lama")))
+                .put("pf", "android-bg").toString()
+            val teks = kirim(url, body) ?: return
+            val j = JSONObject(teks)
+            if (!j.optBoolean("ok")) return
+            val data = j.optJSONObject("data") ?: return
+            arr = data.optJSONArray("pesan") ?: return
+        }
         val sudah = ArrayList<String>()
         for (x in (sp.getString("flutter.bc_dinotif", "") ?: "").split(",")) if (x.isNotEmpty()) sudah.add(x)
         var ubah = false
@@ -267,6 +284,23 @@ object NotifPesan {
         if (ubah) {
             val sisa = if (sudah.size > 200) sudah.subList(sudah.size - 200, sudah.size) else sudah
             sp.edit().putString("flutter.bc_dinotif", sisa.joinToString(",")).apply()
+        }
+    }
+
+    private fun kirimSb(url: String, kunciPublik: String, body: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 15000
+            c.readTimeout = 20000
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("apikey", kunciPublik)
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (c.responseCode != 200) return null
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            c.disconnect()
         }
     }
 

@@ -20,6 +20,7 @@ function edlBuangCache_(e) {
   var r1 = Math.max(2, rg.getRow()), n = Math.min(rg.getLastRow(), r1 + EDL.MAKS_BARIS - 1) - r1 + 1;
   if (nama === PERAN.SHEET_PENGGUNA) {
     perfHapusCache_();
+    try { if (typeof ntBasiSemua_ === 'function') ntBasiSemua_(); } catch (eN) {}   // v1.104.7
     return 'pengguna';
   }
   if (nama === BC.SH) {

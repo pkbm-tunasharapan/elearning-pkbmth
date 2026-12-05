@@ -42,7 +42,11 @@ function perfSetelah_(fn, ms, ok) {
   try { if (typeof kuCatat_ === 'function') kuCatat_(fn, ms, ok); } catch (eKu) {}   // v1.58.0: kinerja fungsi ujian per jam
   try {
     if (PERF.TANPA_HAPUS[fn] === 1) { /* hanya membaca: cache tetap */ }
-    else if (ok && PERF.POLA_UBAH.test(fn)) perfHapusCache_();
+    else if (ok && PERF.POLA_UBAH.test(fn)) {
+      perfHapusCache_();
+      // v1.104.7: peran/status pengguna berubah -> profil notifikasi perangkat (Supabase) dihitung ulang
+      if (/^waAdmin\w*Pengguna/.test(fn) && typeof ntBasiSemua_ === 'function') ntBasiSemua_();
+    }
     else if (ok && PERF.POLA_DATA.test(fn)) perfGantiVersi_();
   } catch (e) {}
   if (!PERF.AKTIF || fn === 'waStafHangatkan') return;

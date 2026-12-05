@@ -171,6 +171,7 @@ function izData_() {
 }
 function izHapusCache_() {
   IZN_MEMO_ = null;
+  try { if (typeof ntBasiSemua_ === 'function') ntBasiSemua_(); } catch (eN) {}   // v1.104.7: izin fitur -> notifikasi
   try { CacheService.getScriptCache().remove(IZN.CK); } catch (e) {}
   try { CacheService.getScriptCache().remove(PERF.CACHE_PENGGUNA); } catch (e2) {}
 }

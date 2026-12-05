@@ -104,6 +104,7 @@ function waAdminNotifAturanSimpan(token, d) {
   });
   PropertiesService.getScriptProperties().setProperty(NP.PROP, JSON.stringify(simpan));
   try { npPastikanPemicu_(true); } catch (e) {}
+  try { ntBasiSemua_(); } catch (eN) {}   // v1.104.7: profil notifikasi perangkat dihitung ulang
   catat_(p.peran, '', p.nama, 'Atur notifikasi', Object.keys(simpan).length + ' jenis', 'OK');
   return waAdminNotifAturan(token);
 }
@@ -150,6 +151,8 @@ function npKirim_(jenis, o) {
       String(o.judul || j.nama).slice(0, 120), String(o.isi || '').slice(0, 500), String(o.aksi || ''),
       (o.siswa || []).join(','), (o.tutor || []).join(','), (o.staf || []).join(','), String(o.ref || '')]);
     try { CacheService.getScriptCache().remove(NP.CACHE); } catch (e1) {}
+    try { ntEventKirim_({ id: id, ms: ms, jenis: jenis, judul: String(o.judul || j.nama).slice(0, 120), isi: String(o.isi || '').slice(0, 500), aksi: String(o.aksi || ''),
+      siswa: (o.siswa || []).map(String), tutor: (o.tutor || []).map(String), staf: (o.staf || []).map(String) }); } catch (eS) {}   // v1.104.7: Supabase (nt_cek)
     pndKirim_('np', ms);   // v1.92.0: penanda Supabase
     try { npPastikanPemicu_(false); } catch (e2) {}
     return id;

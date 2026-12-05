@@ -99,6 +99,9 @@ class Pemberitahuan {
         await sp.setString('bc_id', id);
       }
       await sp.setString('bc_url', kApiUrl);
+      // v1.104.7: pemeriksa latar Android memeriksa lewat Supabase dulu (nt_cek), Apps Script hanya cadangan
+      await sp.setString('sb_url', kSupabaseUrl);
+      await sp.setString('sb_kunci_publik', kSupabaseKunciPublik);
       if (_android) {
         try {
           await _kanal.invokeMethod<bool>('izin');
@@ -150,7 +153,9 @@ class Pemberitahuan {
           takAdaBaru(Penanda.instance.semua, {'bc': sejakBc, 'np': sejakBc})) {
         return;
       }
-      final h = peta(await Api.instance('waNotifCek', [kunci]));
+      // v1.104.7: Supabase dulu (profil perangkat dihitung Apps Script sekali sehari); {lama} / gagal -> Apps Script
+      final h = await rpcTanpaTanda('nt_cek', {'p_kunci': kunci}) ??
+          peta(await Api.instance('waNotifCek', [kunci, {'sb': 'lama'}]));
       final kiniBc = angka(h['sekarangMs']);
       if (kiniBc > 0) {
         await sp.setInt('bc_sejak_ms', kiniBc - 5000);

@@ -62,7 +62,11 @@ function bcAktif_() {
   try { c.put(BC.CACHE, JSON.stringify(a), BC.CACHE_DETIK); } catch (e2) {}
   return a;
 }
-function bcLupakan_() { try { CacheService.getScriptCache().remove(BC.CACHE); } catch (e) {} pndKirim_('bc', Date.now()); }   // v1.92.0: penanda Supabase
+function bcLupakan_() {
+  try { CacheService.getScriptCache().remove(BC.CACHE); } catch (e) {}
+  try { if (typeof ntBcKirim_ === 'function') ntBcKirim_(); } catch (eN) {}   // v1.104.7: pengumuman aktif -> Supabase (nt_cek)
+  pndKirim_('bc', Date.now());   // v1.92.0: penanda Supabase
+}
 
 function bcCocok_(b, a) {
   var s = b.sasaran || {};
@@ -126,15 +130,21 @@ function waNotifDaftar(jenis, token, platform) {
 }
 
 // Dipanggil aplikasi (terbuka) dan pemeriksa latar belakang Android.
-function waNotifCek(kunci) {
-  var now = new Date().getTime();
+// v1.104.7: opsi.sb = 'lama' -> aplikasi baru sudah mencoba nt_cek (Supabase) dan profil perangkatnya perlu disegarkan.
+function waNotifCek(kunci, opsi) {
+  var now = new Date().getTime(), paksa = !!(opsi && opsi.sb === 'lama');
   var a = bcAudiens_(kunci);
-  if (!a) return { sah: false, pesan: [], sekarangMs: now };
+  if (!a) {
+    if (paksa) ntPerangkatHapus_(kunci);
+    return { sah: false, pesan: [], sekarangMs: now };
+  }
   var pesan = bcAktif_().filter(function(b) { return b.berlakuMs > now && bcCocok_(b, a); }).slice(0, 20)
     .map(function(b) { return { id: b.id, judul: b.judul, isi: b.isi, waktu: b.waktu, oleh: b.oleh, sekali: !!(b.sasaran && b.sasaran.sekali) }; });
   // v1.39.0: pengingat harian membuat PIN untuk WB yang belum punya PIN
-  try { var ingat = pinPengingat_(a); if (ingat) pesan.unshift(ingat); } catch (eP) {}
+  var ingat = null;
+  try { ingat = pinPengingat_(a); if (ingat) pesan.unshift(ingat); } catch (eP) {}
   try { pesan = pesan.concat(npUntuk_(a)); } catch (eN) {}   // v1.50.0: notifikasi per peran (tagihan, keuangan, honor, ...)
+  ntProfilKirim_(kunci, a, ingat, paksa);   // v1.104.7: profil perangkat -> Supabase (nt_cek)
   return { sah: true, pesan: pesan, sekarangMs: now };
 }
 
@@ -146,6 +156,7 @@ function waNotifKeluar(kunci) {
   var sh = bcSheet_(BC.SH_PR, BC.H_PR);
   var f = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).createTextFinder(kunci).matchEntireCell(true).findNext();
   if (f && f.getRow() > 1) sh.deleteRow(f.getRow());
+  ntPerangkatHapus_(kunci);   // v1.104.7
   return { sukses: true };
 }
 
