@@ -159,8 +159,13 @@ function waStafTagihanTransferBukti(token, id) {
 function waStafTagihanTransferPutus(token, id, terima, catatan, akun) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  return keuTfPutusInti_(p, id, terima, catatan, akun, {});
+}
+// v1.105.0 (K3): juga dipakai antrean Supabase (o.idTrx = ID transaksi dari Supabase, o.tanpaKunci).
+function keuTfPutusInti_(p, id, terima, catatan, akun, o) {
+  o = o || {};
+  var lock = o.tanpaKunci ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(20000);
   try {
     var tf = ksTfBaca_(), x = tf.data.filter(function(y) { return y.id === String(id); })[0];
     if (!x) throw new Error('Pengajuan transfer tidak ditemukan.');
@@ -178,7 +183,7 @@ function waStafTagihanTransferPutus(token, id, terima, catatan, akun) {
     if (!w) throw new Error('Warga belajar tidak ditemukan.');
     var row = keuRinci_(tag, [w], keuBayarPeta_())[0];
     if (x.jumlah > row.sisa) throw new Error('Jumlah transfer (' + honRp_(x.jumlah) + ') melebihi sisa tagihan saat ini (' + honRp_(row.sisa) + '). Tolak lalu minta siswa mengajukan ulang.');
-    var t = keuTrxTab_(), idTrx = 'TRX-' + absId_().toUpperCase();
+    var t = keuTrxTab_(), idTrx = o.idTrx || 'TRX-' + absId_().toUpperCase();
     t.sh.appendRow(absBaris_(t, {
       'ID TRANSAKSI': idTrx, 'TANGGAL': String(x.waktu).slice(0, 10) || absHariIni_(), 'JENIS': 'Pemasukan', 'KATEGORI KEUANGAN': tag.kategori, 'WARGA BELAJAR': w.id,
       'URAIAN': ('Pembayaran ' + tag.nama + ' - ' + w.nama + ' (transfer ' + x.rekening + ', ' + x.id + ')').slice(0, 300), 'JUMLAH': x.jumlah,
@@ -192,7 +197,7 @@ function waStafTagihanTransferPutus(token, id, terima, catatan, akun) {
     aqrSetelahBayar_(tag.id, w.id, 'Transfer', idTrx);   // v1.67.0
     if (typeof rlSetelahBayar_ === 'function') rlSetelahBayar_(tag.id, w.id);   // v1.93.0: pendaftaran lewat link referral
     return { sukses: true, idTransaksi: idTrx };
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} if (lock) lock.releaseLock(); }
 }
 function ksJumlahTfMenunggu_() {
   try { return ksTfBaca_().data.filter(function(x) { return x.status === 'Menunggu'; }).length; } catch (e) { return 0; }

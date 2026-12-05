@@ -37,10 +37,12 @@ function doPost(e) {
     fn = String(body.fn || '');
     var args = Array.isArray(body.args) ? body.args : [];
     if (!fn && body && body.signature_key && typeof refWebhook_ === 'function') {
+      if (typeof ksbAntrean_ === 'function') ksbAntrean_(true);   // v1.105.0 (K3)
       out = { ok: true, data: refWebhook_(body) };
       if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: data berubah -> cache beranda dll. basi
     } else if (!fn && body && body.order && body.order.invoice_number && typeof dokuNotif_ === 'function') {   // v1.48.0: notifikasi DOKU
+      if (typeof ksbAntrean_ === 'function') ksbAntrean_(true);   // v1.105.0 (K3)
       out = { ok: true, data: dokuNotif_(body) };
       if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: pembayaran masuk -> tagihan di beranda segar
@@ -49,6 +51,7 @@ function doPost(e) {
     } else {
       var boleh = (API_FLUTTER.POLA.test(fn) || API_FLUTTER.TAMBAHAN[fn] === true) && typeof globalThis[fn] === 'function';
       if (!boleh) throw new Error('Fungsi tidak diizinkan: ' + fn);
+      if (typeof ksbSebelumFn_ === 'function' && !body.intip) { try { ksbSebelumFn_(fn); } catch (eKsb) {} }   // v1.105.0 (K3): antrean keuangan Supabase
       API_FN_SAAT_INI_ = fn;
       SHEET_MEMO_ = memoBolehFn_(fn) ? {} : null;   // v1.88.4: fungsi baca -> tiap sheet cukup dibaca sekali
       globalThis.__API_FN = fn; globalThis.__API_ARGS = args; globalThis.__API_V = String(body.v || ""); globalThis.__DINAS = false; globalThis.__INTIP = false; globalThis.__STAF_P = null; globalThis.__AI_PAKSA = '';
@@ -4029,7 +4032,11 @@ function keuRinciBersama_() {
 function waStafTagihanBayar(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  d = d || {};
+  return keuBayarInti_(p, d, {});
+}
+// v1.105.0 (K3): juga dipakai antrean Supabase (o.id = ID dari Supabase, o.tanpaKunci = kunci dipegang pemanggil).
+function keuBayarInti_(p, d, o) {
+  d = d || {}; o = o || {};
   var tag = keuTagCari_(d.idTagihan);
   var w = keuWbSemua_().filter(function(x) { return x.id === String(d.idWb); })[0];
   if (!w || !keuKena_(tag, w)) throw new Error('Warga belajar ini tidak termasuk sasaran tagihan.');
@@ -4038,10 +4045,10 @@ function waStafTagihanBayar(token, d) {
   if (jumlah <= 0) throw new Error('Jumlah bayar harus lebih dari 0.');
   if (jumlah > row.sisa) throw new Error('Jumlah melebihi sisa tagihan (Rp' + row.sisa + ').');
   var tgl = d.tanggal ? absTglSah_(d.tanggal) : absHariIni_();
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var lock = o.tanpaKunci ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(20000);
   try {
-    var t = keuTrxTab_(), id = 'TRX-' + absId_().toUpperCase();
+    var t = keuTrxTab_(), id = o.id || 'TRX-' + absId_().toUpperCase();
     var isi = {
       'ID TRANSAKSI': id, 'TANGGAL': tgl, 'JENIS': 'Pemasukan', 'KATEGORI KEUANGAN': tag.kategori, 'WARGA BELAJAR': w.id,
       'URAIAN': ('Pembayaran ' + tag.nama + ' - ' + w.nama + (d.catatan ? ' (' + String(d.catatan).slice(0, 100) + ')' : '')).slice(0, 300),
@@ -4051,7 +4058,7 @@ function waStafTagihanBayar(token, d) {
     };
     if (d.bukti) isi['BUKTI'] = keuSimpanBukti_(d.bukti, 'BAYAR-' + tag.id + '-' + w.id);
     t.sh.appendRow(absBaris_(t, isi));
-  } finally { lock.releaseLock(); }
+  } finally { if (lock) lock.releaseLock(); }
   catat_(p.peran, w.idRombel, p.nama, 'Bayar tagihan', tag.nama + ' ' + w.nama + ' ' + jumlah, 'OK');
   npBayarDiterima_(w.id, tag.nama, jumlah, 'dicatat petugas');   // v1.50.0: notifikasi
   aqrSetelahBayar_(tag.id, w.id, 'Dicatat ' + p.nama, id);   // v1.67.0: tagihan aktivasi QR lunas -> QR aktif
@@ -4062,7 +4069,10 @@ function waStafTagihanBayar(token, d) {
 function waStafTagihanKeringanan(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  d = d || {};
+  return keuKerInti_(p, d, {});
+}
+function keuKerInti_(p, d, o) {
+  d = d || {}; o = o || {};
   var tag = keuTagCari_(d.idTagihan);
   var w = keuWbSemua_().filter(function(x) { return x.id === String(d.idWb); })[0];
   if (!w || !keuKena_(tag, w)) throw new Error('Warga belajar ini tidak termasuk sasaran tagihan.');
@@ -4072,7 +4082,7 @@ function waStafTagihanKeringanan(token, d) {
   var alasan = String(d.alasan || '').trim();
   if (alasan.length < 5) throw new Error('Tulis alasan keringanan (minimal 5 huruf).');
   var t = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
-  t.sh.appendRow(absBaris_(t, { 'ID': absId_(), 'TAGIHAN': tag.id, 'WARGA BELAJAR': w.id, 'JUMLAH': jumlah, 'ALASAN': alasan.slice(0, 300), 'DICATAT OLEH': p.nama, 'DICATAT PADA': absWaktu_() }));
+  t.sh.appendRow(absBaris_(t, { 'ID': o.id || absId_(), 'TAGIHAN': tag.id, 'WARGA BELAJAR': w.id, 'JUMLAH': jumlah, 'ALASAN': alasan.slice(0, 300), 'DICATAT OLEH': p.nama, 'DICATAT PADA': absWaktu_() }));
   catat_(p.peran, w.idRombel, p.nama, 'Keringanan tagihan', tag.nama + ' ' + w.nama + ' ' + jumlah + ': ' + alasan, 'OK');
   npKirim_('keringanan', { judul: 'Keringanan ' + tag.nama, isi: 'Anda mendapat keringanan ' + honRp_(jumlah) + '. Sisa tagihan menjadi ' + honRp_(row.sisa - jumlah) + '.', aksi: 'tagihan_saya', siswa: [w.id] });   // v1.50.0: notifikasi
   return { sukses: true };

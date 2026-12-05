@@ -14,7 +14,10 @@ var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 
   // fungsi aplikasi yang menulis data keuangan / warga belajar / siswa (hanya yang juga cocok dengan SHEET_MEMO_TULIS)
   POLA_KOTOR: /Keu|Tagihan|Honor|Aqr|VaCustom|MasaBayar|SiswaBayar|SiswaCekBayar|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)|StafInduk|SamakanInduk|AdminSiswaTerapkan|SinkronSiswaTerapkan|Pengguna/,   // v1.105.0: sempit - jangan login/profil siswa
   // penulis keuangan yang namanya tidak cocok dengan SHEET_MEMO_TULIS
-  TULIS_LAIN: { waStafTagihanKeringanan: 1, waStafTagihanAktif: 1, waRefKonfirmasiTeruskan: 1, waStafVaCustomCek: 1 } };
+  TULIS_LAIN: { waStafTagihanKeringanan: 1, waStafTagihanAktif: 1, waRefKonfirmasiTeruskan: 1, waStafVaCustomCek: 1 },
+  // K3: fungsi yang membaca/menulis keuangan -> antrean Supabase diterapkan dulu ke Spreadsheet
+  POLA_BACA: /Keu|Tagihan|Tunggakan|Kwitansi|Bayar|Aqr|VaCustom|Honor|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)/,
+  FN_ANTREAN: 'waStafKeuAntreanProses' };
 
 function ksbData_(c) {
   c = c || {};
@@ -34,6 +37,7 @@ function ksbData_(c) {
 
 // Salin tabel yang berubah. Hasil: {tabel: jumlah | 'sama' | 'gagal'}.
 function ksbSinkron_(paksa) {
+  ksbAntrean_(false);   // K3: penulisan dari Supabase masuk Spreadsheet dulu
   var mulai = Date.now();   // K2: salinan mencakup semua penulisan yang selesai sebelum saat ini
   try { aqrTagihan_(true); } catch (eQ) {}
   var c = ksKonteks_(true);
@@ -49,7 +53,7 @@ function ksbSinkron_(paksa) {
       try { pmlCatatGalat_('pemicu', 'ksbSinkron_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
     }
   });
-  try { hasil.tampil = ksbTampilKirim_(c, mulai, paksa); }
+  try { hasil.tampil = ksbTampilKirim_(c, mulai, paksa, d.keringanan); }
   catch (eT) { hasil.tampil = 'gagal'; try { pmlCatatGalat_('pemicu', 'ksbTampil_', String(eT && eT.message || eT), eT && eT.stack, '', ''); } catch (eL) {} }
   sp.setProperty(KSB.PROP_AKHIR, String(Date.now()));
   return hasil;
@@ -108,7 +112,7 @@ function ksbStaf_() {
     var p = u;
     try { if (typeof izPeriksa_ === 'function') p = izPeriksa_(u) || u; } catch (eI) {}
     var r = keuPeran_(p);
-    if (r.lihat) out[String(u.id)] = [true, !!r.catat];
+    if (r.lihat) out[String(u.id)] = [true, !!r.catat, u.nama, p.peran];   // K3: nama & peran pencatat
   });
   return out;
 }
@@ -121,16 +125,22 @@ function ksbTampil_(c) {
   var bersama = keuRinciBersama_();
   c.tags.forEach(function(tag) { t['rinci:' + tag.id] = { tagihan: tag, wb: keuRinci_(tag, c.wbs, c.pb) }; });
   t.daftar = keuDaftarInti_(JSON.parse(JSON.stringify(c.tags)), c.wbs, c.pb);   // salinan: keuDaftarInti_ menambah kolom pada objek tagihan
-  t.konfig = { online: c.online, metode: c.metode, rekening: c.rekening, lembaga: c.lembaga, akun: bersama.akun, onlineAktif: bersama.onlineAktif, metodeStaf: bersama.metode };
+  t.konfig = { online: c.online, metode: c.metode, rekening: c.rekening, lembaga: c.lembaga, akun: bersama.akun, onlineAktif: bersama.onlineAktif, metodeStaf: bersama.metode,
+    akunSemua: kalAkun_().map(function(a) { return { kode: a.kode }; }), lembagaLengkap: nilLembaga_() };   // K3: validasi akun & kwitansi
+  t.tf = {};   // K3: bukti transfer yang menunggu verifikasi
+  c.tf.forEach(function(x) { if (x.status === 'Menunggu') t.tf[x.id] = { idTagihan: x.idTagihan, idWb: x.idWb, jumlah: x.jumlah }; });
   t.staf = ksbStaf_();
   return { tampil: t, akun: akun };
 }
-function ksbTampilKirim_(c, mulai, paksa) {
+function ksbTampilKirim_(c, mulai, paksa, ker) {
   var x = ksbTampil_(c), sp = PropertiesService.getScriptProperties();
   var s = JSON.stringify(x), sd = aisSidik_(s);
+  // K3: ID yang sudah ada di data salinan ini (transaksi, keringanan, transfer yang sudah diputus) -> antrean termuat
+  var termuat = c.trx.map(function(t) { return t.id; }).concat((ker || []).map(function(k) { return k.id; }).filter(String),
+    c.tf.filter(function(t) { return t.status !== 'Menunggu'; }).map(function(t) { return t.id; }));
   var r = (!paksa && sp.getProperty(KSB.PROP_TAMPIL) === sd)
-    ? bljRpc_('keu_detak', { p_mulai: mulai })
-    : bljRpc_('keu_tampil_set', { p_tampil: x.tampil, p_akun: x.akun, p_sidik: sd, p_mulai: mulai });
+    ? bljRpc_('keu_detak', { p_mulai: mulai, p_termuat: termuat })
+    : bljRpc_('keu_tampil_set', { p_tampil: x.tampil, p_akun: x.akun, p_sidik: sd, p_mulai: mulai, p_termuat: termuat });
   if (!(r && r.kode === 200)) {
     sp.deleteProperty(KSB.PROP_TAMPIL);
     try { pmlCatatGalat_('pemicu', 'ksbTampilKirim_', 'HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
@@ -150,7 +160,7 @@ function ksbKotor_() {
 }
 // Dari perfSetelah_: fungsi aplikasi yang menulis.
 function ksbSetelahFn_(fn, ok) {
-  if (!ok || !fn || !KSB.POLA_KOTOR.test(fn)) return;
+  if (!ok || !fn || fn === KSB.FN_ANTREAN || !KSB.POLA_KOTOR.test(fn)) return;
   var tulis = (typeof SHEET_MEMO_TULIS !== 'undefined' && SHEET_MEMO_TULIS.test(fn)) || KSB.TULIS_LAIN[fn] === 1;
   if (!tulis) return;
   ksbKotor_();
@@ -188,4 +198,65 @@ function keuSupabaseUji() {
   var s = ksbSinkron_(true), p = ksbParitas_();
   Logger.log(JSON.stringify({ salin: s, paritas: p }));
   return { salin: s, paritas: p };
+}
+
+// ---------- K3: antrean penulisan dari Supabase (keu_tulis) -> Spreadsheet ----------
+// Fungsi tulis yang sama dengan jalur Apps Script (keuBayarInti_, keuKerInti_, keuTfPutusInti_): catatan aktivitas, notifikasi,
+// aktivasi QR, referral ikut berjalan. Aman diulang (ID dari Supabase diperiksa dulu). kotor=true: penulisan Apps Script akan menyusul.
+function ksbAntrean_(kotor) {
+  try {
+    if (!pndRahasia_()) return 0;
+    var r = bljRpc_('keu_antrean_ambil', { p_kotor: !!kotor });
+    if (!r || r.kode !== 200 || !Array.isArray(r.data) || !r.data.length) return 0;
+    var hasil = [], lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try {
+      r.data.forEach(function(x) {
+        try { ksbTerapkan_(x); hasil.push({ id: x.id, ok: true }); }
+        catch (e) {
+          var g = String(e && e.message || e);
+          hasil.push({ id: x.id, ok: false, galat: g });
+          try { catat_('Sistem', '-', (x.data && x.data.olehNama) || '-', 'Antrean keuangan gagal', x.jenis + ' ' + x.id + ' ' + x.idTagihan + ' ' + x.idWb + ' ' + x.jumlah + ': ' + g, 'PERIKSA'); } catch (eC) {}
+          try { pmlCatatGalat_('server', 'ksbAntrean_', x.id + ': ' + g, e && e.stack, '', ''); } catch (eL) {}
+        }
+      });
+      try { SpreadsheetApp.flush(); } catch (eF) {}
+    } finally { lock.releaseLock(); }
+    var s = bljRpc_('keu_antrean_selesai', { p_hasil: hasil });
+    if (!(s && s.kode === 200)) bljRpc_('keu_antrean_selesai', { p_hasil: hasil });
+    return hasil.length;
+  } catch (e2) {
+    try { pmlCatatGalat_('server', 'ksbAntrean_', String(e2 && e2.message || e2), e2 && e2.stack, '', ''); } catch (eL2) {}
+    return 0;
+  }
+}
+function ksbTerapkan_(x) {
+  var d = x.data || {}, p = { id: x.olehId, nama: d.olehNama || 'Petugas', peran: d.olehPeran || 'Bendahara' };
+  if (x.jenis === 'bayar') {
+    if (keuSemua_().some(function(t) { return t.id === x.id; })) return;
+    keuBayarInti_(p, { idTagihan: x.idTagihan, idWb: x.idWb, jumlah: x.jumlah, tanggal: d.tanggal, akun: d.akun, catatan: d.catatan }, { id: x.id, tanpaKunci: true });
+  } else if (x.jenis === 'keringanan') {
+    var t = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
+    for (var i = 1; i < t.v.length; i++) if (sTeks_(absNilai_(t, t.v[i], 'ID')).trim() === x.id) return;
+    keuKerInti_(p, { idTagihan: x.idTagihan, idWb: x.idWb, jumlah: x.jumlah, alasan: d.alasan }, { id: x.id });
+  } else if (x.jenis === 'tf_terima' || x.jenis === 'tf_tolak') {
+    var tf = ksTfBaca_().data.filter(function(y) { return y.id === String(d.idTf); })[0];
+    if (!tf) throw new Error('Pengajuan transfer tidak ditemukan.');
+    if (tf.status !== 'Menunggu') {
+      if ((x.jenis === 'tf_terima' && tf.status === 'Diterima' && tf.idTransaksi === x.id) || (x.jenis === 'tf_tolak' && tf.status === 'Ditolak')) return;
+      throw new Error('Pengajuan ini sudah ' + tf.status + '.');
+    }
+    keuTfPutusInti_(p, d.idTf, x.jenis === 'tf_terima', d.catatan, d.akun, { idTrx: x.id, tanpaKunci: true });
+  } else throw new Error('Jenis antrean tidak dikenal: ' + x.jenis);
+}
+// Dari doPost sebelum fungsi dijalankan.
+function ksbSebelumFn_(fn) {
+  if (!fn || fn === KSB.FN_ANTREAN || !KSB.POLA_BACA.test(fn)) return;
+  var tulis = KSB.POLA_KOTOR.test(fn) && ((typeof SHEET_MEMO_TULIS !== 'undefined' && SHEET_MEMO_TULIS.test(fn)) || KSB.TULIS_LAIN[fn] === 1);
+  ksbAntrean_(tulis);
+}
+// Aplikasi staf memanggil ini (tanpa menunggu) setelah keu_tulis berhasil, supaya Spreadsheet segera menyusul.
+function waStafKeuAntreanProses(token) {
+  stafDariToken_(token);
+  return { diproses: ksbAntrean_(false) };
 }

@@ -337,6 +337,7 @@ function gwRekonsiliasi_() {
   var d = gwDoku_(), g = d.g || {};
   if ((!d.clientId || !d.secret) && !g.serverKey) return 0;   // v1.89.0: DOKU atau Midtrans
   var batas = Date.now() - GW.REKON_HARI * 86400000, n = 0;
+  if (gwBaca_().some(function(x) { return x['STATUS'] === 'Menunggu'; }) && typeof ksbAntrean_ === 'function') ksbAntrean_(true);   // v1.105.0 (K3)
   gwBaca_().forEach(function(x) {
     if (x['STATUS'] !== 'Menunggu' || new Date(x['WAKTU']).getTime() < batas || n >= 40) return;
     n++;

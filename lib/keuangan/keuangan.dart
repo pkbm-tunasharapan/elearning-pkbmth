@@ -966,9 +966,18 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
         ak = await pilihAkunKas(context, akun, judul: 'Diterima di akun');
         if (ak == null || !mounted) return;
       }
-      final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanBayar', [_t, {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(s), 'akun': ak}])), teksProses: 'Mencatat pembayaran...');
+      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(s), 'akun': ak};
+      var sb = false;
+      final r = await jalankan(context, () async {
+        final k = await keuTulis(_t, 'bayar', isi);   // v1.106.0 (K3)
+        sb = k != null;
+        return k ?? peta(await Api.instance('waStafTagihanBayar', [_t, isi]));
+      }, teksProses: 'Mencatat pembayaran...');
       if (!r.ok || !mounted) return;
-      setState(() => _v++);
+      setState(() {
+        _sb = sb;   // tercatat di Supabase -> rincian dari Supabase (antrean ikut dihitung)
+        _v++;
+      });
       final k = r.data!;
       final cetak = await konfirmasi(context, 'Pembayaran tercatat', '${rp(k['jumlah'])} dari ${teks(k['nama'])}. Sisa ${rp(k['sisa'])}. Cetak kwitansi?', ya: 'Cetak kwitansi');
       if (cetak && mounted) await htmlKePdf(context, nama: 'Kwitansi_${teks(k['id'])}.pdf', args: [_t, kwitansiHtml(k)]);
@@ -977,8 +986,19 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
       if (j == null || !mounted) return;
       final alasan = await mintaTeks(context, 'Alasan keringanan', label: 'mis. yatim, tidak mampu');
       if (alasan == null || !mounted) return;
-      final r = await jalankan(context, () => Api.instance('waStafTagihanKeringanan', [_t, {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(j), 'alasan': alasan}]), teksProses: 'Menyimpan...');
-      if (r.ok && mounted) setState(() => _v++);
+      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(j), 'alasan': alasan};
+      var sb = false;
+      final r = await jalankan(context, () async {
+        final k = await keuTulis(_t, 'keringanan', isi);   // v1.106.0 (K3)
+        sb = k != null;
+        return k ?? await Api.instance('waStafTagihanKeringanan', [_t, isi]);
+      }, teksProses: 'Menyimpan...');
+      if (r.ok && mounted) {
+        setState(() {
+          _sb = sb;
+          _v++;
+        });
+      }
     }
   }
 
@@ -1974,7 +1994,10 @@ class _TransferTagihanScreenState extends State<TransferTagihanScreen> {
       cat = a;
     }
     if (!mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafTagihanTransferPutus', [_t, teks(x['id']), terima, cat, akun]), teksProses: 'Menyimpan...');
+    final r = await jalankan(context, () async {
+      final k = await keuTulis(_t, terima ? 'tf_terima' : 'tf_tolak', {'id': teks(x['id']), 'catatan': cat, 'akun': akun});   // v1.106.0 (K3)
+      return k ?? await Api.instance('waStafTagihanTransferPutus', [_t, teks(x['id']), terima, cat, akun]);
+    }, teksProses: 'Menyimpan...');
     if (r.ok && mounted) {
       kabar(context, terima ? 'Transfer diterima dan tercatat sebagai pembayaran tagihan.' : 'Bukti transfer ditolak.');
       setState(() => _v++);
