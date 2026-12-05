@@ -403,6 +403,7 @@ function bljPemicu() {
   try { if (Date.now() - now < 200000 && typeof dsbPemicu_ === 'function') dsbPemicu_(now, jam); } catch (eD) {}   // v1.104.4: dasbor lembaga
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
   try { if (typeof ntPemicu_ === 'function') ntPemicu_(); } catch (eN) {}   // v1.104.7: ulangi salinan notifikasi yang gagal
+  try { if (typeof aisPemicu_ === 'function') aisPemicu_(); } catch (eI) {}   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;
   var penuh = now - akhirPenuh > 20 * 3600000 && jam >= 1 && jam <= 4;

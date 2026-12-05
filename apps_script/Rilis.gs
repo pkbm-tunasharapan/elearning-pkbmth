@@ -29,7 +29,10 @@ var RLS = {
 };
 
 function rlsProp_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
-function rlsSetel_(o) { PropertiesService.getScriptProperties().setProperties(o); }
+function rlsSetel_(o) {
+  PropertiesService.getScriptProperties().setProperties(o);
+  try { if (typeof aisRilis_ === 'function') aisRilis_(false); } catch (e) {}   // v1.104.8: versi rilis -> Supabase (app_versi)
+}
 function rlsJson_(k, bawaan) { try { return JSON.parse(rlsProp_(k) || 'null') || bawaan; } catch (e) { return bawaan; } }
 
 // Bandingkan versi "1.38.0" vs "1.37.0": >0 bila a lebih baru, 0 sama, <0 lebih lama (kosong = 0.0.0).
@@ -82,6 +85,7 @@ function rlsHapusUji_() {
   ['RILIS_UJI_VERSI', 'RILIS_UJI_URL', 'RILIS_UJI_TAG', 'RILIS_UJI_CATATAN', 'RILIS_UJI_WAKTU', 'RILIS_UJI_MS', 'RILIS_UJI_BERKAS', 'RILIS_UJI_PAKAI', 'RILIS_UJI_GALAT']
     .forEach(function(k) { PropertiesService.getScriptProperties().deleteProperty(k); });
   try { CacheService.getScriptCache().remove('rls_uji_v'); } catch (e) {}
+  try { if (typeof aisRilis_ === 'function') aisRilis_(false); } catch (eA) {}   // v1.104.8
 }
 
 // Jadikan rilis uji sebagai rilis resmi (wajib untuk semua).

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'penanda.dart';
 import 'referral/referral.dart';
 import 'session.dart';
 import 'siswa/sesi_siswa.dart';
@@ -27,7 +28,8 @@ Future<void> tampilkanPromosi(GlobalKey<NavigatorState> kunci) async {
   final rev = sp.getInt('promoRev') ?? -1;
   Map<String, dynamic> d;
   try {
-    d = peta(await Api.instance('waStafPromosi', [rev], const Duration(seconds: 25)));
+    // v1.104.8: Supabase dulu (app_promosi); {lama} / gagal -> Apps Script
+    d = await rpcTanpaTanda('app_promosi', {'p_rev': rev}) ?? peta(await Api.instance('waStafPromosi', [rev], const Duration(seconds: 25)));
   } catch (_) {
     return;
   }

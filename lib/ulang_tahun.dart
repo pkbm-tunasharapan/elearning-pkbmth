@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'penanda.dart';
 import 'session.dart';
 import 'siswa/sesi_siswa.dart';
 import 'widgets.dart';
@@ -8,6 +9,12 @@ import 'widgets.dart';
 /// Daftar warga belajar yang berulang tahun hari ini (staf atau siswa, sesuai sesi yang aktif).
 Future<Map<String, dynamic>> ambilUlangTahun() async {
   final ss = SesiSiswa.instance;
+  // v1.104.8: Supabase dulu (daftar hari ini disalin Apps Script); {lama} / gagal -> Apps Script
+  final tanda = ss.masuk ? teks(ss.data['tandaBelajar']) : await TandaStaf.ambil(Sesi.instance.token ?? '');
+  if (tanda.isNotEmpty) {
+    final sb = await rpcBelajar('ult_baca', {'p_tanda': tanda});
+    if (sb != null && sb['daftar'] is List) return sb;
+  }
   if (ss.masuk) return peta(await Api.instance('waUlangTahun', [ss.nama, ss.idRombel]));
   return peta(await Api.instance('waStafUlangTahun', [Sesi.instance.token]));
 }

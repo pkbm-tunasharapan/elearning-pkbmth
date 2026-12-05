@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
@@ -128,7 +129,17 @@ Future<void> cekVersiAplikasi(GlobalKey<NavigatorState> kunci) async {
     for (var i = 0; i < 10 && Sesi.instance.token == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     }
-    d = peta(await Api.instance('waStafVersiApp', [Sesi.instance.token ?? ''], const Duration(seconds: 30)));
+    // v1.104.8: versi resmi dari Supabase (app_versi); akun staf saat ada rilis uji lebih baru (mungkin penguji),
+    // atau Supabase tidak tersedia -> Apps Script seperti sebelumnya
+    final sb = await rpcTanpaTanda('app_versi', {});
+    final resmi = sb == null ? const <String, dynamic>{} : peta(sb['resmi']);
+    final uji = sb == null ? '' : teks(peta(sb['uji'])['versi']);
+    final mungkinPenguji = Sesi.instance.masuk && uji.isNotEmpty && bandingVersi(uji, teks(resmi['versi'])) > 0;
+    if (sb != null && !mungkinPenguji) {
+      d = {'versi': teks(resmi['versi']), 'url': teks(resmi['url']), 'catatan': teks(resmi['catatan']), 'wajib': teks(resmi['versi']).isNotEmpty, 'uji': false};
+    } else {
+      d = peta(await Api.instance('waStafVersiApp', [Sesi.instance.token ?? ''], const Duration(seconds: 30)));
+    }
   } catch (_) {
     _terakhirCekVersi = null; // gagal jaringan: coba lagi saat aplikasi kembali ke depan
     return;

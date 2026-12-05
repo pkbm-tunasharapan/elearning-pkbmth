@@ -704,6 +704,7 @@ function waAdminPromosiSimpan(token, d) {
   }
   if (a.aktif && !a.gambarFile && !a.judul && !a.teks) throw new Error('Isi gambar atau teks promosi sebelum mengaktifkan.');
   PropertiesService.getScriptProperties().setProperty(PROMO.PROP, JSON.stringify(a));
+  try { if (typeof aisPromosi_ === 'function') aisPromosi_(false); } catch (eA) {}   // v1.104.8: promosi -> Supabase (app_promosi)
   try { catat_(p.peran, '', p.nama, 'Atur promosi', (a.aktif ? 'aktif' : 'nonaktif') + ' · ' + a.judul, 'OK'); } catch (e2) {}
   return waStafPromosiAtur(token);
 }
