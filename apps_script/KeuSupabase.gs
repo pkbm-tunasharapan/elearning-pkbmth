@@ -12,7 +12,9 @@
 // ============================================================================
 var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 'KSB_PARITAS_TGL', PROP_TAMPIL: 'KSB_TAMPIL_SIDIK',
   // fungsi aplikasi yang menulis data keuangan / warga belajar / siswa (hanya yang juga cocok dengan SHEET_MEMO_TULIS)
-  POLA_KOTOR: /Keu|Tagihan|Honor|Ref|Aqr|VaCustom|MasaBayar|Bayar|Biaya|Wb|Warga|Siswa|Pendaftar|Daftar|Rombel|Induk|Pengguna|Mitra/ };
+  POLA_KOTOR: /Keu|Tagihan|Honor|Aqr|VaCustom|MasaBayar|SiswaBayar|SiswaCekBayar|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)|StafInduk|SamakanInduk|AdminSiswaTerapkan|SinkronSiswaTerapkan|Pengguna/,   // v1.105.0: sempit - jangan login/profil siswa
+  // penulis keuangan yang namanya tidak cocok dengan SHEET_MEMO_TULIS
+  TULIS_LAIN: { waStafTagihanKeringanan: 1, waStafTagihanAktif: 1, waRefKonfirmasiTeruskan: 1, waStafVaCustomCek: 1 } };
 
 function ksbData_(c) {
   c = c || {};
@@ -148,7 +150,9 @@ function ksbKotor_() {
 }
 // Dari perfSetelah_: fungsi aplikasi yang menulis.
 function ksbSetelahFn_(fn, ok) {
-  if (!ok || !fn || typeof SHEET_MEMO_TULIS === 'undefined' || !SHEET_MEMO_TULIS.test(fn) || !KSB.POLA_KOTOR.test(fn)) return;
+  if (!ok || !fn || !KSB.POLA_KOTOR.test(fn)) return;
+  var tulis = (typeof SHEET_MEMO_TULIS !== 'undefined' && SHEET_MEMO_TULIS.test(fn)) || KSB.TULIS_LAIN[fn] === 1;
+  if (!tulis) return;
   ksbKotor_();
 }
 
