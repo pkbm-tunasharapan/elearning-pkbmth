@@ -35,8 +35,12 @@ function bdnKirim_() {
     var r = bljRpc_('bdn_lingkup_set', { p_baris: bdnLingkup_() });
     var ok = r && r.kode >= 200 && r.kode < 300;
     if (ok) PropertiesService.getScriptProperties().setProperty('BDN_SIAP_V1', '1');
+    else try { pmlCatatGalat_('pemicu', 'bdnKirim_', 'HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
     return ok;
-  } catch (e) { return false; }
+  } catch (e) {
+    try { pmlCatatGalat_('pemicu', 'bdnKirim_', String(e && e.message || e), e && e.stack, '', ''); } catch (eL2) {}
+    return false;
+  }
 }
 // Dari bljPemicu: penyalinan awal sekali (selanjutnya ikut izin staf).
 function bdnPemicu_() {
