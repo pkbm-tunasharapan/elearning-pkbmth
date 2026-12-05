@@ -433,6 +433,19 @@ function ujStatus_(j, idRombel, nama) {
 
 // ---------------- pembungkus endpoint siswa ----------------
 function waStatusUjian(idUjian, idRombel, idMapel, nama) {
+  // v1.104.2: dipanggil aplikasi (Supabase tidak punya status segar) -> hasilnya sekaligus disimpan ke uj_status,
+  // sehingga panggilan berikutnya siswa ini kembali lewat Supabase (tidak 10+ detik lagi).
+  var segar = !UJS_MEMO_ && globalThis.__API_FN === 'waStatusUjian' && !globalThis.__INTIP && typeof ujsSegarSatu_ === 'function' && bljKunci_();
+  if (!segar) return waStatusUjianInti_(idUjian, idRombel, idMapel, nama);
+  var t0 = Date.now();
+  UJS_MEMO_ = {};
+  try {
+    var r = waStatusUjianInti_(idUjian, idRombel, idMapel, nama);
+    ujsSegarSatu_(r, idUjian, idRombel, idMapel, nama, t0);
+    return r;
+  } finally { UJS_MEMO_ = null; }
+}
+function waStatusUjianInti_(idUjian, idRombel, idMapel, nama) {
   var r = waStatusUjianAsli_(idUjian, idRombel, idMapel, nama);
   var j = ujJadwalSiswa_(ujJadwalDariUjian_(idUjian), idRombel, nama);   // v1.83.0: jadwal khusus unit
   if (!j || !r || !r.sukses || String(j.idMapel) !== String(idMapel)) return r;

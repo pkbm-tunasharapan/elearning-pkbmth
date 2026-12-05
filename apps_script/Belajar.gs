@@ -401,6 +401,8 @@ function bljPemicu() {
   try { brsPemicu_(now, jam); } catch (eR) {}   // R1: beranda siswa di Supabase
   try { bstPemicu_(now, jam); } catch (eT) {}   // beranda staf di Supabase
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
+  // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
+  if (Date.now() - now > 200000) return;
   var penuh = now - akhirPenuh > 20 * 3600000 && jam >= 1 && jam <= 4;
   var inkremental = (kotor >= akhir && now - akhir >= BLJ.JEDA_MS) || now - akhir >= BLJ.BERKALA_MS;
   if (!penuh && !inkremental) return;
@@ -528,7 +530,9 @@ function ujAwasPenuh_() {
 // lalu dikirim ke uj_status; Supabase menghitung ulang bagian yang bergantung waktu. Setiap perubahan data ujian
 // menandai status siswa itu basi (ujsBasi_) sehingga aplikasi kembali ke Apps Script sampai dihitung ulang.
 var UJS_MEMO_ = null, UJS_BASI_ = {};
-var UJS = { SELANG_MS: 25 * 60000, JENDELA_LALU_MS: 36 * 3600000, JENDELA_DEPAN_MS: 48 * 3600000, BATAS_MS: 240000, PROP: 'UJS_AKHIR' };
+// v1.104.2: jendela 24 jam lalu / 30 jam depan (dulu 36/48): beban hitung minggu ujian; status di luar jendela dihitung
+// Apps Script saat diminta lalu langsung disimpan ke Supabase (ujsSegarSatu_).
+var UJS = { SELANG_MS: 25 * 60000, JENDELA_LALU_MS: 24 * 3600000, JENDELA_DEPAN_MS: 30 * 3600000, BATAS_MS: 240000, PROP: 'UJS_AKHIR' };
 
 // paksa = true: selalu kirim (pembungkus mulai/kirim/pindah tab, sesudah SEMUA penulisan selesai)
 function ujsBasi_(idUjian, idRombel, nama, paksa) {
@@ -537,6 +541,22 @@ function ujsBasi_(idUjian, idRombel, nama, paksa) {
   if (UJS_BASI_[k] && !paksa) return;
   UJS_BASI_[k] = 1;
   bljRpc_('uj_status_basi', { p_kunci: [k] });
+}
+
+// v1.104.2: simpan satu status hasil Apps Script ke Supabase (dipanggil waStatusUjian dari aplikasi). Bahan dihapus dari
+// jawaban ke aplikasi. p_ms = awal hitungan: tanda basi yang datang selama hitungan tetap menang.
+function ujsSegarSatu_(r, idUjian, idRombel, idMapel, nama, t0) {
+  var bahan = r && r.uj ? r.uj._bahan : null;
+  if (r && r.uj) delete r.uj._bahan;
+  if (!bahan || !r.sukses) return;
+  try {
+    var paket = [], jDasar = ujJadwalDariUjian_(idUjian);
+    if (!jDasar) return;
+    try { ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket); } catch (eM) { bahan.gerbang = 'galat'; }
+    if (paket.length) bljRpc_('uj_paket_set', { p_baris: paket });
+    var salin = JSON.parse(JSON.stringify(r));
+    bljRpc_('uj_status_set', { p_baris: [{ u: String(idUjian), r: String(idRombel), k: normNama_(nama), m: String(idMapel), data: salin, bahan: bahan }], p_ms: t0 });
+  } catch (e) {}
 }
 
 // E3c: kunci ujian dibuka staf -> status di Supabase diperbarui langsung (siswa dapat melanjutkan lewat Supabase).
@@ -580,8 +600,14 @@ function ujsSinkron_() {
   if (!MATERI_MEMO_) MATERI_MEMO_ = {};
   try {
     var jad = {};
-    ujJadwalSemua_().forEach(function(j) { if (j.idUjian) { jad[String(j.idUjian)] = j; if (dalam(j.mulaiMs)) sasaran[String(j.idUjian)] = null; } });
-    munSemua_().forEach(function(w) { if (w.idUjian && jad[w.idUjian] && dalam(ujMs_(w.tanggal, w.jam))) sasaran[w.idUjian] = null; });
+    // v1.104.2: prioritas = ujian yang sedang/akan segera berlangsung; ujian yang sudah lewat > 3 jam dikerjakan belakangan
+    var skor = {}, catatSkor = function(u, ms) {
+      if (isNaN(ms)) return;
+      var d = ms >= mulai - 3 * 3600000 ? Math.abs(ms - mulai) : 6 * 3600000 + (mulai - ms);
+      if (!(u in skor) || d < skor[u]) skor[u] = d;
+    };
+    ujJadwalSemua_().forEach(function(j) { if (j.idUjian) { jad[String(j.idUjian)] = j; if (dalam(j.mulaiMs)) { sasaran[String(j.idUjian)] = null; catatSkor(String(j.idUjian), j.mulaiMs); } } });
+    munSemua_().forEach(function(w) { var ms = ujMs_(w.tanggal, w.jam); if (w.idUjian && jad[w.idUjian] && dalam(ms)) { sasaran[w.idUjian] = null; catatSkor(String(w.idUjian), ms); } });
     var pribadi = {};
     ujBaca_('AKSES').forEach(function(a) {
       var u = String(a['ID Ujian']);
@@ -591,11 +617,12 @@ function ujsSinkron_() {
       (pribadi[u] = pribadi[u] || []).push({ r: String(a['ID Rombel']), nama: a['Nama Siswa'] });
     });
     Object.keys(pribadi).forEach(function(u) { sasaran[u] = pribadi[u]; });
-    var ujianIds = Object.keys(sasaran);
+    var ujianIds = Object.keys(sasaran).sort(function(a, b) { return (a in skor ? skor[a] : 0) - (b in skor ? skor[b] : 0); });
     if (!ujianIds.length) { bljWaktu_('status ujian: tidak ada ujian dekat'); return 0; }
     var rombelMapel = {}, roster = {};
     mapelAktifSemua_().forEach(function(m) { rombelMapel[String(m.idMapel)] = String(m.idRombel); });
     for (var x = 0; x < ujianIds.length; x++) {
+      if (Date.now() - mulai > UJS.BATAS_MS) { bljWaktu_('status ujian: waktu habis, ' + (ujianIds.length - x) + ' ujian ditunda'); break; }
       var u = ujianIds[x], j = jad[u], idMapel = String(j.idMapel), idRombel = rombelMapel[idMapel];
       if (!idRombel) continue;
       var daftar = sasaran[u] || (roster[idRombel] = roster[idRombel] || bacaRoster_(idRombel)).map(function(s) { return { r: idRombel, nama: s.nama }; });
@@ -853,12 +880,13 @@ function bstPemicu_(now, jam) {
   try { kotor = JSON.parse(c.get(BST.KOTOR) || '[]'); } catch (e) {}
   var tgl = Utilities.formatDate(new Date(now), 'Asia/Jakarta', 'yyyy-MM-dd');
   var penuh = sp.getProperty(BST.PROP_TGL) !== tgl || (jam >= 6 && jam <= 21 && now - Number(sp.getProperty(BST.PROP_AKHIR) || 0) >= BST.SELANG_MS);
+  if (penuh && Date.now() - now > 150000) penuh = false;   // v1.104.2: waktu pemicu sudah banyak terpakai -> penuh di putaran berikutnya
   if (!penuh && !kotor.length) return;
   if (kotor.length) c.remove(BST.KOTOR);
   var semua = bstStafSemua_(), set = {};
   kotor.forEach(function(id) { set[id] = 1; });
   var daftar = penuh ? semua : semua.filter(function(u) { return set[u.id]; });
-  var mulai = Date.now(), baris = bstHitung_(daftar, now + 300000), n = 0;
+  var mulai = Date.now(), baris = bstHitung_(daftar, now + 260000), n = 0;
   for (var p = 0; p < baris.length; p += 20) {
     var r = bljRpc_('br_staf_set', { p_baris: baris.slice(p, p + 20), p_ms: mulai });
     if (r.kode === 200) n += Number(r.data) || 0;

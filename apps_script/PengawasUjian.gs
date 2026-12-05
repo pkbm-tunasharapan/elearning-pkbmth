@@ -213,6 +213,26 @@ function pwKonteks_(p, idSlot, idRombelSim) {
   return { p: p, s: s, m: m, ef: ef, milik: milik, kelas: kelas, jadwal: jad, namaRombel: pwNamaRuang_(String(idRombelSim), rb), idRombelSim: kr.rombel,
     kunciRuang: String(idRombelSim), unit: kr.unit };
 }
+// v1.104.2: konteks + peserta untuk layar pantau (dimuat ulang tiap 15 dtk) disimpan 2 menit per slot|ruang.
+// Slot (token) dan hak akses pengawas selalu dibaca segar; jadwal, kelas, dan daftar peserta tidak berubah selama ujian.
+function pwKonteksPantau_(p, idSlot, idRombelSim) {
+  var c = CacheService.getScriptCache(), k = 'pwcx|' + idSlot + '|' + idRombelSim + '|' + perfVersiData_(), simpan = null;
+  try { simpan = JSON.parse(c.get(k) || 'null'); } catch (e) {}
+  if (!simpan) {
+    var cx0 = pwKonteks_(p, idSlot, idRombelSim);
+    simpan = { m: cx0.m, ef: cx0.ef, kelas: cx0.kelas, jadwal: cx0.jadwal, namaRombel: cx0.namaRombel, idRombelSim: cx0.idRombelSim,
+      kunciRuang: cx0.kunciRuang, unit: cx0.unit, peserta: pwPeserta_(cx0) };
+    try { var teks = JSON.stringify(simpan); if (teks.length < 95000) c.put(k, teks, 120); } catch (e2) {}
+    cx0.peserta = simpan.peserta;
+    return cx0;
+  }
+  var s = pwSlotCari_(idSlot);
+  if (!s) throw new Error('Slot ujian tidak ditemukan.');
+  var milik = !!(simpan.ef && simpan.ef.idPengawas === p.id);
+  if (!milik && !ujtKelola_(p)) throw new Error('Anda bukan pengawas ruang ini.');
+  simpan.p = p; simpan.s = s; simpan.milik = milik;
+  return simpan;
+}
 // Peserta: siswa e-Learning tiap rombel jadwal; mode "siswa tertentu" disaring dengan nama WB terpilih.
 function pwPeserta_(cx) {
   var bm = nilSiswaBm_(), pilih = muPilihNama_(cx.m);   // v1.83.0: siswa tertentu / unit
@@ -261,7 +281,7 @@ function pwSekolah_() {
   return kep;
 }
 function pwRuang_(cx) {
-  var now = Date.now(), peserta = pwPeserta_(cx), sesi = pwIndeksSesi_(), ids = {};
+  var now = Date.now(), peserta = cx.peserta || pwPeserta_(cx), sesi = pwIndeksSesi_(), ids = {};
   cx.jadwal.forEach(function(j) { ids[String(j.idUjian)] = true; });
   var log = pwLog_(ids), lg = {};
   log.forEach(function(r) {
@@ -311,7 +331,7 @@ function pwRuang_(cx) {
 
 function waStafPengawasPantau(token, idSlot, idRombelSim) {
   var p = stafDariToken_(token);
-  var r = pwRuang_(pwKonteks_(p, idSlot, idRombelSim));
+  var r = pwRuang_(pwKonteksPantau_(p, idSlot, idRombelSim));
   delete r.log;   // riwayat per siswa sudah ada di siswa[].log
   return r;
 }
