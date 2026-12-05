@@ -185,6 +185,14 @@ Future<Map<String, dynamic>> muatBelumDinilai(String? token) async {
   return peta(await Api.instance('waStafBelumDinilai', [token]));
 }
 
+/// v1.105.0 (K2): tagihan (Tagihan Saya, daftar & rincian tagihan staf) dari salinan Supabase - hanya untuk pembukaan
+/// pertama layar. Server menolak ({lama}) bila salinan belum memuat penulisan keuangan terakhir; null -> Apps Script.
+Future<Map<String, dynamic>?> keuSupabase(String fn, Map<String, dynamic> args, String kunciDaftar) async {
+  if (teks(args['p_tanda']).isEmpty) return null;
+  final sb = await rpcBelajar(fn, args);
+  return sb != null && sb[kunciDaftar] is List ? sb : null;
+}
+
 /// Panggil RPC Supabase tanpa tanda (mis. login siswa); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;

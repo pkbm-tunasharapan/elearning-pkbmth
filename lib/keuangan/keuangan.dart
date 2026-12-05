@@ -7,6 +7,7 @@ import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
 import '../honor/honor.dart' show rp;
+import '../penanda.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -580,6 +581,7 @@ class TagihanScreen extends StatefulWidget {
 
 class _TagihanScreenState extends State<TagihanScreen> {
   int _v = 0;
+  bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
 
   Future<void> _form(Map<String, dynamic> d, [Map<String, dynamic>? x]) async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FormTagihan(data: d, x: x)));
@@ -601,7 +603,14 @@ class _TagihanScreenState extends State<TagihanScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waStafTagihanDaftar', [_t])),
+        muat: () async {
+          if (_sb) {
+            _sb = false;
+            final sb = await keuSupabase('keu_tagihan_daftar', {'p_tanda': await TandaStaf.ambil(_t)}, 'tagihan');
+            if (sb != null) return sb;
+          }
+          return peta(await Api.instance('waStafTagihanDaftar', [_t]));
+        },
         bangun: (context, d, segarkan) {
           final tg = daftar(d['tagihan']).map(peta).toList();
           final catat = d['catat'] == true;
@@ -921,6 +930,7 @@ class TagihanRinciScreen extends StatefulWidget {
 
 class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
   int _v = 0;
+  bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
   String _filter = 'Belum lunas';
   String _cari = '';
 
@@ -987,7 +997,14 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waStafTagihanRinci', [_t, widget.id])),
+        muat: () async {
+          if (_sb) {
+            _sb = false;
+            final sb = await keuSupabase('keu_tagihan_rinci', {'p_tanda': await TandaStaf.ambil(_t), 'p_id': widget.id}, 'wb');
+            if (sb != null) return sb;
+          }
+          return peta(await Api.instance('waStafTagihanRinci', [_t, widget.id]));
+        },
         bangun: (context, d, segarkan) {
           final tag = peta(d['tagihan']);
           final semua = daftar(d['wb']).map(peta).toList();

@@ -342,6 +342,7 @@ function gwRekonsiliasi_() {
     n++;
     try { gwPeriksa_(x['INVOICE']); } catch (e) {}
   });
+  if (n && typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
   return n;
 }
 

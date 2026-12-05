@@ -6,6 +6,7 @@ import '../api.dart';
 import '../honor/honor.dart' show rp;
 import '../keuangan/bayar_online.dart';
 import '../keuangan/kwitansi.dart';
+import '../penanda.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'sesi_siswa.dart';
@@ -23,6 +24,7 @@ class TagihanSiswaScreen extends StatefulWidget {
 
 class _TagihanSiswaScreenState extends State<TagihanSiswaScreen> {
   int _v = 0;
+  bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
 
   Color _warna(BuildContext c, String s) => switch (s) {
         'Lunas' => Colors.green,
@@ -113,7 +115,14 @@ class _TagihanSiswaScreenState extends State<TagihanSiswaScreen> {
       appBar: AppBar(title: const Text('Tagihan Saya')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waSiswaTagihan', [_t], const Duration(minutes: 2))),
+        muat: () async {
+          if (_sb) {
+            _sb = false;
+            final sb = await keuSupabase('keu_tagihan_saya', {'p_tanda': teks(SesiSiswa.instance.data['tandaBelajar'])}, 'tagihan');
+            if (sb != null) return sb;
+          }
+          return peta(await Api.instance('waSiswaTagihan', [_t], const Duration(minutes: 2)));
+        },
         bangun: (context, d, segarkan) {
           final tg = daftar(d['tagihan']).map(peta).toList();
           final aktif = tg.where((t) => angka(t['sisa']) > 0).toList();

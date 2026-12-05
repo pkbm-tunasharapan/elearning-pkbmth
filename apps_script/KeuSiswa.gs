@@ -52,32 +52,44 @@ function ksTfUbah_(t, baris, isi) {
 function waSiswaTagihan(token) {
   var s = siswaDariSesi_(token), w = ksWb_(s);
   try { aqrTagihan_(true); } catch (eQ) {}   // v1.67.0: tagihan aktivasi QR dibuat saat pertama dibutuhkan
-  var pb = keuBayarPeta_(), kat = keuKatPeta_();
-  var tf = ksTfBaca_().data.filter(function(x) { return x.idWb === w.id; });
+  var c = ksKonteks_(gwPopupBoleh_());
+  c.skd = function(w2) { try { return skdStatusUntuk_(w2.id, '', ''); } catch (eS) { return null; } };   // v1.99.1
+  var o = ksSayaInti_(w, c);
+  o.online = c.online; o.metode = c.metode; o.rekening = c.rekening; o.lembaga = c.lembaga;
+  return o;
+}
+// v1.105.0 (K2): data bersama Tagihan Saya, dibaca sekali - dipakai waSiswaTagihan (satu siswa) dan salinan Supabase (semua siswa).
+function ksKonteks_(popup) {
+  var tags = keuTagSemua_().data, namaTag = {};
+  tags.forEach(function(t) { namaTag[t.id] = t.nama; });
+  var at = rfAturan_(), d = gwAktif_();   // v1.89.0: DOKU atau Midtrans
+  return { pb: keuBayarPeta_(), kat: keuKatPeta_(), tf: ksTfBaca_().data, tags: tags, namaTag: namaTag, trx: keuSemua_(), gw: gwBaca_(), popup: popup,
+    online: d.aktif, metode: d.aktif ? gwMetode_(d.g) : [], rekening: at.rekening || [], lembaga: nilLembaga_().nama };
+}
+// Isi Tagihan Saya untuk satu warga belajar (tanpa online/metode/rekening/lembaga yang sama untuk semua).
+function ksSayaInti_(w, c) {
+  var pb = c.pb, kat = c.kat, namaTag = c.namaTag;
+  var tf = c.tf.filter(function(x) { return x.idWb === w.id; });
   var menungguTf = {};
   tf.forEach(function(x) { if (x.status === 'Menunggu') menungguTf[x.idTagihan] = (menungguTf[x.idTagihan] || 0) + x.jumlah; });
-  var tagihan = keuTagSemua_().data.filter(function(t) { return t.aktif && keuKena_(t, w); }).map(function(t) {
+  var tagihan = c.tags.filter(function(t) { return t.aktif && keuKena_(t, w); }).map(function(t) {
     var r = keuRinci_(t, [w], pb)[0];
     return { id: t.id, nama: t.nama, kategori: kat[t.kategori] ? kat[t.kategori].nama : t.kategori, jumlah: t.jumlah, jatuhTempo: t.jatuhTempo, keterangan: t.keterangan,
       dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status, transferDiperiksa: menungguTf[t.id] || 0 };
   }).sort(function(a, b) { return (a.sisa > 0 ? 0 : 1) - (b.sisa > 0 ? 0 : 1) || String(a.jatuhTempo || '9').localeCompare(String(b.jatuhTempo || '9')); });
-  var namaTag = {};
-  keuTagSemua_().data.forEach(function(t) { namaTag[t.id] = t.nama; });
   // v1.102.0: termasuk pembayaran tanpa tagihan yang dicatat petugas atas nama siswa (kwitansi tetap muncul)
-  var riwayat = keuSemua_().filter(function(x) { return x.idWb === w.id && x.jenis === 'Pemasukan' && keuSah_(x); }).map(function(x) {
+  var riwayat = c.trx.filter(function(x) { return x.idWb === w.id && x.jenis === 'Pemasukan' && keuSah_(x); }).map(function(x) {
     return { id: x.id, tanggal: x.tanggal, tagihan: namaTag[x.idTagihan] || (x.kategori === 'ADP' ? 'Biaya admin pembayaran online' : x.uraian), jumlah: x.jumlah,
       cara: /DOKU|Midtrans/.test(x.uraian) ? 'Online' : (x.dicatatOleh === 'Gateway otomatis' ? 'Online' : 'Petugas / transfer') };
   }).sort(function(a, b) { return b.tanggal.localeCompare(a.tanggal); }).slice(0, 100);
-  var popup = gwPopupBoleh_();   // v1.90.0: aplikasi lama hanya bisa membuka order yang punya halaman (URL)
-  var pending = gwBaca_().filter(function(o) { return o['JENIS'] === 'Tagihan' && o['ID WB'] === w.id && o['STATUS'] === 'Menunggu' && (popup || o['URL']); }).map(function(o) {
+  var popup = c.popup;   // v1.90.0: aplikasi lama hanya bisa membuka order yang punya halaman (URL)
+  var pending = c.gw.filter(function(o) { return o['JENIS'] === 'Tagihan' && o['ID WB'] === w.id && o['STATUS'] === 'Menunggu' && (popup || o['URL']); }).map(function(o) {
     return { invoice: o['INVOICE'], idTagihan: o['REF'], total: Number(o['JUMLAH']) || 0, metode: o['METODE'], url: o['URL'], kadaluarsa: o['KADALUARSA'], info: popup ? gwInfo_(o) : null };
   });
-  var at = rfAturan_(), d = gwAktif_();   // v1.89.0: DOKU atau Midtrans
   return {
-    suratDiterima: (function() { try { return skdStatusUntuk_(w.id, '', ''); } catch (eS) { return null; } })(),   // v1.99.1
+    suratDiterima: c.skd(w),
     wb: { id: w.id, nama: w.nama, rombel: w.namaRombel }, tagihan: tagihan, riwayat: riwayat, pending: pending,
-    transfer: tf.slice(-20).reverse().map(function(x) { return { id: x.id, waktu: x.waktu, idTagihan: x.idTagihan, tagihan: namaTag[x.idTagihan] || x.idTagihan, jumlah: x.jumlah, status: x.status, catatan: x.catatan }; }),
-    online: d.aktif, metode: d.aktif ? gwMetode_(d.g) : [], rekening: at.rekening || [], lembaga: nilLembaga_().nama
+    transfer: tf.slice(-20).reverse().map(function(x) { return { id: x.id, waktu: x.waktu, idTagihan: x.idTagihan, tagihan: namaTag[x.idTagihan] || x.idTagihan, jumlah: x.jumlah, status: x.status, catatan: x.catatan }; })
   };
 }
 function ksTagWb_(token, idTagihan) {

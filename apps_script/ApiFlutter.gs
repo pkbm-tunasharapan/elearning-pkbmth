@@ -38,9 +38,11 @@ function doPost(e) {
     var args = Array.isArray(body.args) ? body.args : [];
     if (!fn && body && body.signature_key && typeof refWebhook_ === 'function') {
       out = { ok: true, data: refWebhook_(body) };
+      if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: data berubah -> cache beranda dll. basi
     } else if (!fn && body && body.order && body.order.invoice_number && typeof dokuNotif_ === 'function') {   // v1.48.0: notifikasi DOKU
       out = { ok: true, data: dokuNotif_(body) };
+      if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: pembayaran masuk -> tagihan di beranda segar
     } else if (fn === 'ping') {
       out = { ok: true, data: { versi: API_FLUTTER.VERSI, waktu: waktuSekarang_() } };
@@ -3909,7 +3911,14 @@ function keuRinci_(tag, wbs, pb) {
 }
 function waStafTagihanDaftar(token) {
   var p = stafDariToken_(token), r = keuWajib_(p, 'lihat');
-  var tg = keuTagSemua_().data, wbs = keuWbSemua_(), pb = keuBayarPeta_(), kat = keuKatPeta_(), rb = honProgramRombel_();
+  var o = keuDaftarInti_();
+  o.catat = r.catat;
+  return o;
+}
+// v1.105.0 (K2): isi daftar tagihan tanpa hak pengguna (dipakai juga salinan Supabase).
+function keuDaftarInti_(tg, wbs, pb) {
+  tg = tg || keuTagSemua_().data; wbs = wbs || keuWbSemua_(); pb = pb || keuBayarPeta_();
+  var kat = keuKatPeta_(), rb = honProgramRombel_();
   var out = tg.map(function(tag) {
     var rows = keuRinci_(tag, wbs, pb), tot = { peserta: rows.length, lunas: 0, dibayar: 0, keringanan: 0, sisa: 0 };
     rows.forEach(function(x) { if (x.status === 'Lunas') tot.lunas++; tot.dibayar += x.dibayar; tot.keringanan += x.keringanan; tot.sisa += x.sisa; });
@@ -3922,7 +3931,7 @@ function waStafTagihanDaftar(token) {
   var rombel = [], program = {};
   absKelas_('').forEach(function(k) { if (!rombel.some(function(x) { return x.id === k.idRombel; })) rombel.push({ id: k.idRombel, nama: k.namaRombel }); if (k.program) program[k.program] = true; });
   rombel.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
-  return { tagihan: out, catat: r.catat, kategori: keuKategori_().filter(function(k) { return k.jenis === 'Pemasukan'; }), rombel: rombel, program: Object.keys(program).sort(), sasaran: KEU.SASARAN,
+  return { tagihan: out, kategori: keuKategori_().filter(function(k) { return k.jenis === 'Pemasukan'; }), rombel: rombel, program: Object.keys(program).sort(), sasaran: KEU.SASARAN,
     wb: wbs.filter(function(w) { return w.aktif || w.calon; }).map(function(w) { return { id: w.id, nama: w.nama + (w.calon ? ' (Calon)' : ''), rombel: w.namaRombel || (w.calon ? 'Calon' : '') }; }).sort(function(a, b) { return (a.rombel + a.nama).localeCompare(b.rombel + b.nama); }),
     transferMenunggu: ksJumlahTfMenunggu_() };
 }
@@ -4008,8 +4017,13 @@ function keuTagCari_(id) {
 }
 function waStafTagihanRinci(token, id) {
   var p = stafDariToken_(token), r = keuWajib_(p, 'lihat');
-  var tag = keuTagCari_(id), rows = keuRinci_(tag, keuWbSemua_(), keuBayarPeta_());
-  return { tagihan: tag, wb: rows, catat: r.catat, akun: kalAkun_().filter(function(a) { return a.aktif !== false; }), onlineAktif: gwAktif_().aktif, metode: gwAktif_().aktif ? gwMetode_() : [] };
+  var tag = keuTagCari_(id), rows = keuRinci_(tag, keuWbSemua_(), keuBayarPeta_()), b = keuRinciBersama_();
+  return { tagihan: tag, wb: rows, catat: r.catat, akun: b.akun, onlineAktif: b.onlineAktif, metode: b.metode };
+}
+// v1.105.0 (K2): bagian rincian tagihan yang sama untuk semua tagihan.
+function keuRinciBersama_() {
+  var g = gwAktif_();
+  return { akun: kalAkun_().filter(function(a) { return a.aktif !== false; }), onlineAktif: g.aktif, metode: g.aktif ? gwMetode_() : [] };
 }
 // d: {idTagihan, idWb, jumlah, tanggal, catatan, bukti?}
 function waStafTagihanBayar(token, d) {

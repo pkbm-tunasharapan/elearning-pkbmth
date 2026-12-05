@@ -229,7 +229,9 @@ function bsProses_(a, oleh) {
 function bsHarian_() {
   var a = bsAturan_();
   if (!a.aktif) return null;
-  return bsProses_(a, 'Pemicu harian');
+  var h = bsProses_(a, 'Pemicu harian');
+  if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
+  return h;
 }
 
 // ---------- endpoint ----------
