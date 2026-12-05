@@ -141,14 +141,13 @@ function kllHalaman_(d, jenis, q, c) {
   var hal, lanskap = false;
   if (jenis === 'cover') {
     var logo = k.logo || kluLogoBawaan_();
-    hal = [{ html: '<div style="text-align:center;padding-top:28mm">' +
+    hal = [{ html: '<div style="position:relative;height:296mm;text-align:center;padding-top:22mm;box-sizing:border-box">' +
       (logo ? '<div style="width:70mm;height:70mm;margin:0 auto 14mm;background:url(data:image/png;base64,' + logo + ') center / contain no-repeat;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>' : '') +
       '<div style="font-size:22pt;font-weight:bold;letter-spacing:1px">LAPORAN KELULUSAN</div>' +
       '<div style="font-size:15pt;font-weight:bold;margin-top:6mm">PESERTA DIDIK ' + e(judulPaket) + '</div>' +
       '<div style="font-size:13pt;margin-top:4mm">KELAS ' + d.kelasAkhir + ' · TAHUN PELAJARAN ' + e(d.tahun) + '</div>' +
-      '<div style="margin:16mm auto 0;width:120mm;border-top:2px solid #111;border-bottom:.5px solid #111;height:2px"></div>' +
-      '<div style="font-size:11pt;margin-top:10mm;line-height:1.7">Berisi:<br>1. Berita Acara Rapat Dewan Guru<br>2. Surat Keputusan Penetapan Kelulusan<br>3. Daftar Lulusan dan Nilai UPK<br>4. Biodata Lulusan</div>' +
-      '<div style="position:absolute;left:0;right:0;bottom:24mm;text-align:center">' +
+      '<div style="font-size:11pt;margin-top:22mm;line-height:1.7">Berisi:<br>1. Berita Acara Rapat Dewan Guru<br>2. Surat Keputusan Penetapan Kelulusan<br>3. Daftar Lulusan dan Nilai UPK<br>4. Biodata Lulusan</div>' +
+      '<div style="position:absolute;left:0;right:0;bottom:6mm;text-align:center">' +
       (k.yayasan ? '<div style="font-size:12pt;font-weight:bold">' + e(String(k.yayasan).toUpperCase()) + '</div>' : '') +
       '<div style="font-size:18pt;font-weight:bold">' + e(lembaga.toUpperCase()) + '</div>' +
       (k.baris || []).slice().sort(function(a, b) { return String(b).length - String(a).length; }).map(function(b) { return '<div style="font-size:8.5pt">' + e(b) + '</div>'; }).join('') +
