@@ -174,6 +174,17 @@ Future<dynamic> muatMenuSiswa(String jenis, String tanda, Future<dynamic> Functi
   return sb['data'];
 }
 
+/// v1.104.9: "belum dinilai" dari Supabase (bdn_baca, dihitung langsung dari bl_jawaban);
+/// {lama} / gagal / sesi lihat-sebagai (tanpa tanda) -> Apps Script.
+Future<Map<String, dynamic>> muatBelumDinilai(String? token) async {
+  final tanda = await TandaStaf.ambil(token);
+  if (tanda.isNotEmpty) {
+    final sb = await rpcBelajar('bdn_baca', {'p_tanda': tanda});
+    if (sb != null && sb['diskusi'] is List) return sb;
+  }
+  return peta(await Api.instance('waStafBelumDinilai', [token]));
+}
+
 /// Panggil RPC Supabase tanpa tanda (mis. login siswa); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;

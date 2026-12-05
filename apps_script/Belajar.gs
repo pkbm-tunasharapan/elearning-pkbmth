@@ -264,6 +264,7 @@ function bljIzinSegarkan_() {
     var sp = PropertiesService.getScriptProperties();
     sp.setProperty('BLJ_IZIN_MS', String(mulai));
     if (sidik) sp.setProperty('BLJ_IZIN_SIDIK', sidik);
+    try { if (typeof bdnKirim_ === 'function') bdnKirim_(); } catch (eB) {}   // v1.104.9: lingkup belum dinilai
   }
   return { kode: kode, izin: izin.izin.length, ms: Date.now() - mulai };
 }
@@ -369,6 +370,7 @@ function bljSinkron_(penuh) {
   var kode = bljRpc_('bl_sinkron', { p_acuan: kirimAcuan ? acuan : null, p_pasang: hasil.baris.concat(hapus), p_penuh: penuh, p_ms: mulai, p_izin: izin }).kode;
   if (kode === 200 && izin) {
     try { spI.setProperty('BLJ_IZIN_MS', String(mulai)); if (sidikIzin) spI.setProperty('BLJ_IZIN_SIDIK', sidikIzin); } catch (eS) {}
+    try { if (typeof bdnKirim_ === 'function') bdnKirim_(); } catch (eB) {}   // v1.104.9: lingkup belum dinilai ikut izin staf
   }
   bljWaktu_((penuh ? 'kirim penuh ' : 'kirim inkremental ') + (hasil.baris.length + hapus.length) + ' pasang (HTTP ' + kode + ')');
   if (kode === 200) {
@@ -403,7 +405,8 @@ function bljPemicu() {
   try { if (Date.now() - now < 200000 && typeof dsbPemicu_ === 'function') dsbPemicu_(now, jam); } catch (eD) {}   // v1.104.4: dasbor lembaga
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
   try { if (typeof ntPemicu_ === 'function') ntPemicu_(); } catch (eN) {}   // v1.104.7: ulangi salinan notifikasi yang gagal
-  try { if (typeof aisPemicu_ === 'function') aisPemicu_(); } catch (eI) {}   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
+  try { if (typeof aisPemicu_ === 'function') aisPemicu_(); } catch (eI) {}
+  try { if (typeof bdnPemicu_ === 'function') bdnPemicu_(); } catch (eBd) {}   // v1.104.9: penyalinan awal lingkup belum dinilai   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;
   var penuh = now - akhirPenuh > 20 * 3600000 && jam >= 1 && jam <= 4;

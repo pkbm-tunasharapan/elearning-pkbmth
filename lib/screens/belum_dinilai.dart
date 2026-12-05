@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -13,7 +14,7 @@ class BelumDinilaiScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafBelumDinilai', [Sesi.instance.token])),
+      muat: () => muatBelumDinilai(Sesi.instance.token),
       bangun: (context, d, segarkan) {
         final diskusi = daftar(d['diskusi']).map(peta).toList();
         final perTutor = daftar(d['perTutor']).map(peta).toList();

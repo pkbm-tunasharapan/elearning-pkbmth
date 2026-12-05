@@ -550,7 +550,7 @@ class _RingkasBelumDinilaiState extends State<_RingkasBelumDinilai> {
 
   Future<void> _muat() async {
     try {
-      final d = peta(await Api.instance('waStafBelumDinilai', [Sesi.instance.token]));
+      final d = await muatBelumDinilai(Sesi.instance.token);
       final n = angka(d['total']).toInt();
       _terakhir = n;
       SimpanLokal.tulis('belum-${Sesi.instance.nama}', {'n': n});
