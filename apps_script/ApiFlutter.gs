@@ -1785,14 +1785,20 @@ function waStafHonorRekap(token, bulan) {
   var p = stafDariToken_(token), hp = honPeran_(p);
   if (!hp.lihatSemua && !hp.tutor) throw new Error('Peran Anda tidak dapat melihat honor.');
   bulan = honBulanSah_(bulan || honBulanIni_());
-  var aturan = honAturan_();
   var saya = null;
   if (hp.tutor) { saya = absTutorSaya_(p); if (!saya) throw new Error('Akun Anda belum terhubung dengan data tutor di Data Induk.'); }
-  var tutor = absPetaTutor_();
-  var hadir = honKehadiran_(bulan, aturan);
-  var bayar = honPembayaran_(), batalBayar = {};
-  try { batalBayar = honPembayaranBatal_(); } catch (eB) {}
-  var t = absBaca_(HON.TAB_REKAP), out = [], dicatat = {};
+  var r = honRekapInti_(bulan, saya, hp.bayar || !!saya, {});
+  r.peran = { kelola: hp.kelola, setuju: hp.setuju, bayar: hp.bayar };
+  return r;
+}
+// Inti rekap (dipakai juga salinan Supabase). lengkap === 'dua': rekening lengkap + rekeningSamar.
+function honRekapInti_(bulan, saya, lengkap, x) {
+  var aturan = x.aturan || honAturan_();
+  var tutor = x.tutor || absPetaTutor_();
+  var hadir = x.hadir || honKehadiran_(bulan, aturan);
+  var bayar = x.bayar || honPembayaran_(), batalBayar = x.batal || {};
+  if (!x.batal) { try { batalBayar = honPembayaranBatal_(); } catch (eB) {} }
+  var t = x.tab || absBaca_(HON.TAB_REKAP), out = [], dicatat = {};
   for (var i = 1; i < t.v.length; i++) {
     var o = honBarisRekap_(t, t.v[i]);
     if (o.bulan !== bulan) continue;
@@ -1806,7 +1812,8 @@ function waStafHonorRekap(token, bulan) {
     o.sesi = (hadir[o.tutor] || {}).sesi || [];
     o.bulanan = (hadir[o.tutor] || {}).bulanan || null;
     o.berubah = !!hadir[o.tutor] && HON.KUNCI.indexOf(o.status) < 0 && (hadir[o.tutor].total !== o.total);
-    o.rekening = honRekening_(o.tutor, hp.bayar || !!saya);
+    if (lengkap === 'dua') { o.rekening = honRekening_(o.tutor, true); o.rekeningSamar = honRekening_(o.tutor, false); }
+    else o.rekening = honRekening_(o.tutor, lengkap);
     out.push(o);
   }
   // tutor yang hadir tetapi belum dihitung (pratinjau)
@@ -1814,7 +1821,7 @@ function waStafHonorRekap(token, bulan) {
     return { tutor: tt, nama: tutor[tt] ? tutor[tt].nama : tt, jumlah: hadir[tt].jumlah, total: hadir[tt].total, sesi: hadir[tt].sesi, bulanan: hadir[tt].bulanan || null };
   });
   out.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
-  return { bulan: bulan, tanggalBayar: honTanggalBayar_(bulan, aturan), aturan: aturan, rekap: out, belumDihitung: belum, peran: { kelola: hp.kelola, setuju: hp.setuju, bayar: hp.bayar } };
+  return { bulan: bulan, tanggalBayar: honTanggalBayar_(bulan, aturan), aturan: aturan, rekap: out, belumDihitung: belum };
 }
 
 // Detail tunggakan saat ini (dipanggil saat melihat satu rekap / sebelum menyetujui).
@@ -1958,9 +1965,13 @@ function waStafHonorSaya(token) {
   if (!absPeran_(p).tutor) throw new Error('Khusus tutor.');
   var s = absTutorSaya_(p);
   if (!s) throw new Error('Akun Anda belum terhubung dengan data tutor di Data Induk (email/nomor HP/nama tidak cocok). Hubungi admin.');
-  var aturan = honAturan_();
-  var bayar = honPembayaran_();
-  var t = absBaca_(HON.TAB_REKAP), rekap = [];
+  return honSayaInti_(s, {});
+}
+// Inti "Honor Saya" (dipakai juga salinan Supabase).
+function honSayaInti_(s, x) {
+  var aturan = x.aturan || honAturan_();
+  var bayar = x.bayar || honPembayaran_();
+  var t = x.tab || absBaca_(HON.TAB_REKAP), rekap = [];
   for (var i = 1; i < t.v.length; i++) {
     var o = honBarisRekap_(t, t.v[i]);
     if (o.tutor !== s.id) continue;
@@ -1973,12 +1984,12 @@ function waStafHonorSaya(token) {
   rekap.sort(function(a, b) { return b.bulan.localeCompare(a.bulan); });
   var disetujui = rekap.filter(function(o) { return HON.KUNCI.indexOf(o.status) >= 0; });
   var bulanIni = honBulanIni_();
-  var kini = honKehadiran_(bulanIni, aturan)[s.id] || { jumlah: 0, total: 0, sesi: [] };
+  var kini = (x.hadirIni || honKehadiran_(bulanIni, aturan))[s.id] || { jumlah: 0, total: 0, sesi: [] };
   return {
     tutor: s, aturan: { mode: aturan.mode, honor: honHonorTutor_(aturan, s.id), tanggalBayar: aturan.tanggalBayar, satuan: aturan.satuan, tarif: aturan.tarifBerlaku, tarifProgram: aturan.tarifProgram, batasDiskusiHari: aturan.batasDiskusiHari },
     rekening: honRekening_(s.id, true),
     saldo: { belumDibayar: disetujui.reduce(function(x, o) { return x + o.sisa; }, 0), sudahDibayar: rekap.reduce(function(x, o) { return x + o.dibayar; }, 0), ditahan: rekap.filter(function(o) { return o.status === 'Ditahan'; }).reduce(function(x, o) { return x + o.total; }, 0) },
-    tunggakan: honTunggakan_(honPetaPengguna_()[s.id], aturan, {}),
+    tunggakan: x.tunggakan || honTunggakan_(honPetaPengguna_()[s.id], aturan, {}),
     bulanIni: { bulan: bulanIni, jumlah: kini.jumlah, total: kini.total, sesi: kini.sesi, bulanan: kini.bulanan || null, tanggalBayar: honTanggalBayar_(bulanIni, aturan) },
     rekap: rekap.slice(0, 24)
   };

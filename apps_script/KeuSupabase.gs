@@ -17,7 +17,9 @@ var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 
   TULIS_LAIN: { waStafTagihanKeringanan: 1, waStafTagihanAktif: 1, waRefKonfirmasiTeruskan: 1, waStafVaCustomCek: 1 },
   // K3: fungsi yang membaca/menulis keuangan -> antrean Supabase diterapkan dulu ke Spreadsheet
   POLA_BACA: /Keu|Tagihan|Tunggakan|Kwitansi|Bayar|Aqr|VaCustom|Honor|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)/,
-  FN_ANTREAN: 'waStafKeuAntreanProses' };
+  FN_ANTREAN: 'waStafKeuAntreanProses',
+  // Honor (v1.108.0): penulis yang mengubah kehadiran/jadwal/tutor/tunggakan -> salinan honor tidak dipakai sampai disalin ulang
+  POLA_HON: /AbsenTutor|AbsenHarian|AbsenAtur|AbsenAcuan|AbsenIsi|Absensi|Pemetaan|Usulan|JadwalAturan|Induk|AjuTutor|TutorKeputusan|Nilai|Diskusi|Ujian|Libur|Pengguna/ };
 
 function ksbData_(c) {
   c = c || {};
@@ -140,6 +142,10 @@ function ksbTampil_(c) {
     t['trx:' + k] = keuDaftarTrxInti_(q, c.trx);
   });
   t['trx:menunggu'] = keuDaftarTrxInti_({ status: 'Menunggu' }, c.trx);
+  try { ksbHonor_(t); } catch (eH) {   // honor gagal: kunci honor tidak ada -> aplikasi memakai Apps Script
+    Object.keys(t).forEach(function(k) { if (/^hon/.test(k)) delete t[k]; });
+    try { pmlCatatGalat_('pemicu', 'ksbHonor_', String(eH && eH.message || eH).slice(0, 300), '', '', ''); } catch (eL) {}
+  }
   return { tampil: t, akun: akun };
 }
 function ksbTampilKirim_(c, mulai, paksa, ker) {
@@ -170,10 +176,51 @@ function ksbKotor_() {
 }
 // Dari perfSetelah_: fungsi aplikasi yang menulis.
 function ksbSetelahFn_(fn, ok) {
-  if (!ok || !fn || fn === KSB.FN_ANTREAN || !KSB.POLA_KOTOR.test(fn)) return;
+  if (!ok || !fn || fn === KSB.FN_ANTREAN) return;
+  var keu = KSB.POLA_KOTOR.test(fn), hon = !keu && KSB.POLA_HON.test(fn);
+  if (!keu && !hon) return;
   var tulis = (typeof SHEET_MEMO_TULIS !== 'undefined' && SHEET_MEMO_TULIS.test(fn)) || KSB.TULIS_LAIN[fn] === 1;
   if (!tulis) return;
-  ksbKotor_();
+  if (keu) ksbKotor_(); else ksbKotorHon_();
+}
+// Honor: penanda terpisah agar absen/jadwal tidak menahan salinan keuangan.
+function ksbKotorHon_() {
+  try {
+    if (!pndRahasia_()) return;
+    PropertiesService.getScriptProperties().setProperty('KSB_KOTOR_MS', String(Date.now()));
+    var r = bljRpc_('keu_kotor_hon', {});
+    if (!(r && r.kode === 200)) r = bljRpc_('keu_kotor_hon', {});
+  } catch (e) {}
+}
+// Honor (v1.108.0): rekap bulan ini & bulan lalu, Honor Saya & tunggakan per tutor, hak per staf.
+function ksbHonor_(t) {
+  var aturan = honAturan_(), tutor = absPetaTutor_(), bayar = honPembayaran_(), batal = {};
+  try { batal = honPembayaranBatal_(); } catch (eB) {}
+  var tab = absBaca_(HON.TAB_REKAP), hari = absHariIni_(), y = Number(hari.slice(0, 4)), m = Number(hari.slice(5, 7)), hadirIni = null;
+  [[y, m], m === 1 ? [y - 1, 12] : [y, m - 1]].forEach(function(b, i) {
+    var bl = b[0] + '-' + ('0' + b[1]).slice(-2), hadir = honKehadiran_(bl, aturan);
+    if (i === 0) hadirIni = hadir;
+    t['hon:' + bl] = honRekapInti_(bl, null, 'dua', { aturan: aturan, tutor: tutor, hadir: hadir, bayar: bayar, batal: batal, tab: tab });
+  });
+  var pengguna = honPetaPengguna_(), cache = {}, tg = {};
+  Object.keys(pengguna).forEach(function(tt) { tg[tt] = honTunggakan_(pengguna[tt], aturan, cache); });
+  t.honTg = tg;
+  var mt = false, staf = {};
+  try { mt = mtAktif_(); } catch (eM) {}
+  bacaPengguna_().forEach(function(u) {
+    if (u.status !== 'Aktif' || !u.peran || u.peran === 'Dinas Pendidikan' || (mt && u.peran !== 'Admin')) return;
+    try { if (typeof tgTambahanTutor_ === 'function' && tgTambahanTutor_(u)) return; } catch (eT) { return; }   // mode Tutor tergantung sesi: tetap lewat Apps Script
+    var p = u;
+    try { if (typeof izPeriksa_ === 'function') p = izPeriksa_(u) || u; } catch (eI) {}
+    var hp = honPeran_(p);
+    if (!hp.lihatSemua && !hp.tutor) return;
+    var s = hp.tutor ? absTutorSaya_(p) : null;
+    if (hp.tutor && !s) return;   // belum terhubung: pesan galat dari Apps Script
+    staf[String(u.id)] = [!!hp.lihatSemua, !!hp.kelola, !!hp.setuju, !!hp.bayar, s ? s.id : ''];
+    if (s && !t['honSaya:' + s.id]) t['honSaya:' + s.id] = honSayaInti_(s, { aturan: aturan, bayar: bayar, tab: tab, hadirIni: hadirIni, tunggakan: tg[s.id] || honTunggakan_(null, aturan, cache) });
+  });
+  t.honStaf = staf;
+  t.honHari = hari;
 }
 
 // keuRinci_ Apps Script untuk semua tagihan vs private.keu_rinci (Supabase).

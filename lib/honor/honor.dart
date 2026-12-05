@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../absensi/umum.dart';
 import '../api.dart';
 import '../keuangan/keuangan.dart' show pilihAkunKas;
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -188,8 +189,16 @@ class HonorSayaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    var sb = true;   // v1.108.0: buka pertama dari Supabase; segarkan -> Apps Script
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafHonorSaya', [_t], const Duration(seconds: 150))),
+      muat: () async {
+        if (sb) {
+          sb = false;
+          final r = await keuBaca(_t, 'hon_saya', {});
+          if (r != null && r['saldo'] is Map) return r;
+        }
+        return peta(await Api.instance('waStafHonorSaya', [_t], const Duration(seconds: 150)));
+      },
       bangun: (context, d, _) {
         final saldo = peta(d['saldo']);
         final tg = peta(d['tunggakan']);
@@ -280,6 +289,7 @@ class RekapHonorScreen extends StatefulWidget {
 class _RekapHonorScreenState extends State<RekapHonorScreen> {
   late String _bulan;
   int _v = 0;
+  String _kSb = '';   // v1.108.0: tiap tampilan baru sekali dari Supabase; segarkan (kunci sama) -> Apps Script
 
   @override
   void initState() {
@@ -328,7 +338,11 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
   }
 
   Future<void> _tunggakan(Map<String, dynamic> r) async {
-    final h = await jalankan(context, () async => peta(await Api.instance('waStafHonorTunggakan', [_t, teks(r['tutor'])], const Duration(seconds: 120))), teksProses: 'Memeriksa tunggakan...');
+    final h = await jalankan(context, () async {
+      final sb = await keuBaca(_t, 'hon_tunggakan', {'p_tutor': teks(r['tutor'])});   // v1.108.0; persetujuan tetap diperiksa langsung
+      if (sb != null && sb.containsKey('ada')) return sb;
+      return peta(await Api.instance('waStafHonorTunggakan', [_t, teks(r['tutor'])], const Duration(seconds: 120)));
+    }, teksProses: 'Memeriksa tunggakan...');
     if (!h.ok || !mounted) return;
     final t = h.data!;
     await showDialog<void>(
@@ -357,7 +371,15 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
       Expanded(
         child: Muatan<Map<String, dynamic>>(
           key: ValueKey('$_bulan|$_v'),
-          muat: () async => peta(await Api.instance('waStafHonorRekap', [_t, _bulan], const Duration(seconds: 150))),
+          muat: () async {
+            final k = '$_bulan|$_v';
+            if (_kSb != k) {
+              _kSb = k;
+              final r = await keuBaca(_t, 'hon_rekap', {'p_bulan': _bulan});
+              if (r != null && r['rekap'] is List) return r;
+            }
+            return peta(await Api.instance('waStafHonorRekap', [_t, _bulan], const Duration(seconds: 150)));
+          },
           bangun: (context, d, _) {
             final rekap = daftar(d['rekap']).map(peta).toList();
             final belum = daftar(d['belumDihitung']).map(peta).toList();
