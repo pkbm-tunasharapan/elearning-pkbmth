@@ -4122,8 +4122,12 @@ function waStafTunggakanWb(token, kode) {
   var wbs = keuWbSemua_(), k = String(kode || '').trim();
   var w = wbs.filter(function(x) { return x.id === k || (x.nisn && x.nisn === k); })[0];
   if (!w) throw new Error('Warga belajar tidak ditemukan.');
-  var pb = keuBayarPeta_(), out = [];
-  keuTagSemua_().data.forEach(function(tag) {
+  return keuTunggakanInti_(w, keuBayarPeta_(), keuTagSemua_().data);
+}
+// Inti tunggakan satu WB (dipakai juga salinan Supabase).
+function keuTunggakanInti_(w, pb, tags) {
+  var out = [];
+  tags.forEach(function(tag) {
     if (!tag.aktif || !keuKena_(tag, w)) return;
     var x = keuRinci_(tag, [w], pb)[0];
     x.idTagihan = tag.id; x.namaTagihan = tag.nama; x.jatuhTempo = tag.jatuhTempo;

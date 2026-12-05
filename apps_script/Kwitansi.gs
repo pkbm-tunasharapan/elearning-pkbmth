@@ -252,17 +252,19 @@ function waStafKwitansiSaya(token, ids) {
   var p = stafDariToken_(token), id = String(p.id || '');
   var milik = keuSemua_().filter(function(x) { return id && x.idPengguna === id && kwBolehCetak_(x); });
   ids = (Array.isArray(ids) ? ids : (ids ? [ids] : [])).map(String).filter(String).slice(0, KW.MAKS);
-  if (!ids.length) {
-    var kat = keuKatPeta_();
-    return { transaksi: milik.map(function(x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, uraian: x.uraian, jumlah: x.jumlah, kategori: kat[x.kategori] ? kat[x.kategori].nama : x.kategori }; })
-      .sort(function(a, b) { return b.tanggal.localeCompare(a.tanggal); }).slice(0, 200) };
-  }
+  if (!ids.length) return kwSayaDaftar_(milik, keuKatPeta_());
   var peta = {};
   milik.forEach(function(x) { peta[x.id] = x; });
   var trx = ids.map(function(i) { if (!peta[i]) throw new Error('Kwitansi ini tidak tersedia untuk Anda.'); return peta[i]; });
   var no = kwTerbitkan_(trx, null, null), c = kwKonteks_();
   try { catat_(p.peran, '-', p.nama, 'Unduh kwitansi saya', no.map(function(o) { return o.nomor; }).join(', ').slice(0, 300), 'OK'); } catch (e) {}
   return { kwitansi: trx.map(function(x, i) { return kwIsi_(x, no[i], no[i].ttd, c.kat, c.wb, c.akun, c.lembaga); }), kop: kwKop_() };
+}
+
+// Daftar kwitansi saya (dipakai juga salinan Supabase).
+function kwSayaDaftar_(milik, kat) {
+  return { transaksi: milik.map(function(x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, uraian: x.uraian, jumlah: x.jumlah, kategori: kat[x.kategori] ? kat[x.kategori].nama : x.kategori }; })
+    .sort(function(a, b) { return b.tanggal.localeCompare(a.tanggal); }).slice(0, 200) };
 }
 
 // ---------- halaman verifikasi publik (doGet ?kw=KODE) ----------

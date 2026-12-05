@@ -168,9 +168,14 @@ function waStafKeuSetorPajak(token, d) {
 // Buku pembantu pajak. q: {dari, sampai}
 function waStafKeuPajak(token, q) {
   var p = stafDariToken_(token), r = keuWajib_(p, 'lihat');
-  q = q || {};
+  var o = keuPajakInti_(q || {}, keuSemua_());
+  o.catat = r.catat;
+  return o;
+}
+// Inti buku pajak (dipakai juga salinan Supabase).
+function keuPajakInti_(q, semua) {
   var bi = keuBulanIni_(), dari = q.dari ? absTglSah_(q.dari) : bi.dari, sampai = q.sampai ? absTglSah_(q.sampai) : bi.sampai;
-  var semua = keuSemua_(), peta = {}, ap = kalAkunPeta_();
+  var peta = {}, ap = kalAkunPeta_();
   semua.forEach(function(x) { peta[x.id] = x; });
   var potong = [], setor = [], perJenis = {}, ppn = { masukan: 0, keluaran: 0, baris: [] }, belum = 0;
   var jn = function(k) { return perJenis[k] || (perJenis[k] = { jenis: k, dipungut: 0, disetor: 0 }); };
@@ -195,5 +200,5 @@ function waStafKeuPajak(token, q) {
   potong.sort(function(a, b) { return a.tanggal.localeCompare(b.tanggal); });
   setor.sort(function(a, b) { return a.tanggal.localeCompare(b.tanggal); });
   return { dari: dari, sampai: sampai, aturan: pjkAturan_(), potong: potong, setor: setor, perJenis: Object.keys(perJenis).map(function(k) { return perJenis[k]; }),
-    belumDisetor: belum, ppn: ppn, akun: kalAkun_().filter(function(a) { return a.aktif !== false; }), catat: r.catat, lembaga: nilLembaga_() };
+    belumDisetor: belum, ppn: ppn, akun: kalAkun_().filter(function(a) { return a.aktif !== false; }), lembaga: nilLembaga_() };
 }

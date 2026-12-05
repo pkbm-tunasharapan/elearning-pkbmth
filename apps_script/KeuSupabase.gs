@@ -142,6 +142,10 @@ function ksbTampil_(c) {
     t['trx:' + k] = keuDaftarTrxInti_(q, c.trx);
   });
   t['trx:menunggu'] = keuDaftarTrxInti_({ status: 'Menunggu' }, c.trx);
+  try { ksbLanjutan_(t, c); } catch (eL2) {   // gagal: kunci lanjutan tidak ada -> aplikasi memakai Apps Script
+    Object.keys(t).forEach(function(k) { if (/^(pjk:|tgk|akunKas$|kwSaya$)/.test(k)) delete t[k]; });
+    try { pmlCatatGalat_('pemicu', 'ksbLanjutan_', String(eL2 && eL2.message || eL2).slice(0, 300), '', '', ''); } catch (eL3) {}
+  }
   try { ksbHonor_(t); } catch (eH) {   // honor gagal: kunci honor tidak ada -> aplikasi memakai Apps Script
     Object.keys(t).forEach(function(k) { if (/^hon/.test(k)) delete t[k]; });
     try { pmlCatatGalat_('pemicu', 'ksbHonor_', String(eH && eH.message || eH).slice(0, 300), '', '', ''); } catch (eL) {}
@@ -191,6 +195,31 @@ function ksbKotorHon_() {
     var r = bljRpc_('keu_kotor_hon', {});
     if (!(r && r.kode === 200)) r = bljRpc_('keu_kotor_hon', {});
   } catch (e) {}
+}
+// Keuangan lanjutan (v1.109.0): buku pajak, akun kas, tunggakan per WB, kwitansi saya per staf.
+function ksbLanjutan_(t, c) {
+  var hari = absHariIni_(), y = Number(hari.slice(0, 4)), m = Number(hari.slice(5, 7));
+  [[y, m], m === 1 ? [y - 1, 12] : [y, m - 1]].forEach(function(b) {
+    var bl = b[0] + '-' + ('0' + b[1]).slice(-2), akhir = new Date(b[0], b[1], 0).getDate();
+    var q = { dari: bl + '-01', sampai: bl + '-' + ('0' + akhir).slice(-2) };
+    t['pjk:' + q.dari + '|' + q.sampai] = keuPajakInti_(q, c.trx);
+  });
+  t.akunKas = { akun: kalDaftarAkunSaldo_(c.trx), pajak: pjkAturan_() };
+  var kode = {};
+  c.wbs.forEach(function(w) {
+    t['tgk:' + w.id] = keuTunggakanInti_(w, c.pb, c.tags);
+    if (!(w.id in kode)) kode[w.id] = w.id;
+  });
+  c.wbs.forEach(function(w) { if (w.nisn && !(w.nisn in kode)) kode[w.nisn] = w.id; });
+  t.tgkKode = kode;
+  var kat = keuKatPeta_(), per = {}, mt = false, kw = {};
+  c.trx.forEach(function(x) { if (x.idPengguna && kwBolehCetak_(x)) (per[x.idPengguna] = per[x.idPengguna] || []).push(x); });
+  try { mt = mtAktif_(); } catch (eM) {}
+  bacaPengguna_().forEach(function(u) {
+    if (u.status !== 'Aktif' || !u.peran || u.peran === 'Dinas Pendidikan' || (mt && u.peran !== 'Admin')) return;
+    kw[String(u.id)] = kwSayaDaftar_(per[String(u.id)] || [], kat);
+  });
+  t.kwSaya = kw;
 }
 // Honor (v1.108.0): rekap bulan ini & bulan lalu, Honor Saya & tunggakan per tutor, hak per staf.
 function ksbHonor_(t) {

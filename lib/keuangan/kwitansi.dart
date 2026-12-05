@@ -12,6 +12,7 @@ import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
 import '../honor/honor.dart' show rp;
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
@@ -324,6 +325,7 @@ class KwitansiSayaScreen extends StatefulWidget {
 
 class _KwitansiSayaScreenState extends State<KwitansiSayaScreen> {
   final _pilih = <String>{};
+  bool _sb = true;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +335,14 @@ class _KwitansiSayaScreenState extends State<KwitansiSayaScreen> {
           TextButton.icon(onPressed: () => cetakKwitansi(context, _pilih.toList(), saya: true), icon: const Icon(Icons.print_rounded), label: Text('Cetak (${_pilih.length})')),
       ]),
       body: Muatan<Map<String, dynamic>>(
-        muat: () async => peta(await Api.instance('waStafKwitansiSaya', [Sesi.instance.token, []], const Duration(minutes: 2))),
+        muat: () async {
+          if (_sb) {   // v1.109.0: buka pertama dari Supabase; segarkan -> Apps Script
+            _sb = false;
+            final r = await keuBaca(Sesi.instance.token, 'keu_kwitansi_saya', {});
+            if (r != null && r['transaksi'] is List) return r;
+          }
+          return peta(await Api.instance('waStafKwitansiSaya', [Sesi.instance.token, []], const Duration(minutes: 2)));
+        },
         bangun: (context, d, segarkan) {
           final t = daftar(d['transaksi']).map(peta).toList();
           if (t.isEmpty) return const Kosong(pesan: 'Belum ada kwitansi atas nama Anda.', ikon: Icons.receipt_long_outlined);

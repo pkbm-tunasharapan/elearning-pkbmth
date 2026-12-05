@@ -517,7 +517,7 @@ class _FormBayarState extends State<_FormBayar> {
     if (!mounted) return;
     String? akun;   // v1.45.0: dibayar dari akun kas mana
     try {
-      final a = peta(await Api.instance('waStafKeuAkun', [_t]));
+      final a = await keuBaca(_t, 'keu_akun_kas', {}) ?? peta(await Api.instance('waStafKeuAkun', [_t]));   // v1.109.0
       if (!mounted) return;
       akun = await pilihAkunKas(context, daftar(a['akun']).map(peta).toList(), judul: 'Dibayar dari akun', awal: RegExp(r'tunai', caseSensitive: false).hasMatch(_metode.text) ? 'TUNAI' : 'BANK');
       if (akun == null) return;

@@ -737,7 +737,11 @@ class _TagihanScreenState extends State<TagihanScreen> {
 }
 
 Future<void> tampilTunggakan(BuildContext context, String kode) async {
-  final r = await jalankan(context, () async => peta(await Api.instance('waStafTunggakanWb', [_t, kode])), teksProses: 'Memeriksa tunggakan...');
+  final r = await jalankan(context, () async {
+    final sb = await keuBaca(_t, 'keu_tunggakan_wb', {'p_kode': kode});   // v1.109.0
+    if (sb != null && sb['tagihan'] is List) return sb;
+    return peta(await Api.instance('waStafTunggakanWb', [_t, kode]));
+  }, teksProses: 'Memeriksa tunggakan...');
   if (!r.ok || !context.mounted) return;
   final d = r.data!;
   final w = peta(d['wb']);
@@ -1464,6 +1468,7 @@ class AkunKasScreen extends StatefulWidget {
 
 class _AkunKasScreenState extends State<AkunKasScreen> {
   int _v = 0;
+  String _kSb = '';   // v1.109.0: tiap tampilan baru sekali dari Supabase; segarkan -> Apps Script
   bool get _catat => peta(widget.konteks['peran'])['catat'] == true;
 
   Future<void> _ubah([Map<String, dynamic>? a]) async {
@@ -1516,7 +1521,14 @@ class _AkunKasScreenState extends State<AkunKasScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waStafKeuAkun', [_t])),
+        muat: () async {
+          if (_kSb != '$_v') {
+            _kSb = '$_v';
+            final sb = await keuBaca(_t, 'keu_akun_kas', {});
+            if (sb != null && sb['akun'] is List) return sb;
+          }
+          return peta(await Api.instance('waStafKeuAkun', [_t]));
+        },
         bangun: (context, d, segarkan) {
           final akun = daftar(d['akun']).map(peta).toList();
           final total = akun.fold<num>(0, (s, a) => s + nilaiNum(a['saldo']));
@@ -1654,6 +1666,7 @@ class PajakScreen extends StatefulWidget {
 class _PajakScreenState extends State<PajakScreen> {
   DateTime _bulan = DateTime.now();
   int _v = 0;
+  String _kSb = '';   // v1.109.0
   final Set<String> _pilih = {};
   Map<String, dynamic>? _d;
 
@@ -1745,7 +1758,14 @@ class _PajakScreenState extends State<PajakScreen> {
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_bulan'),
         muat: () async {
-          final d = peta(await Api.instance('waStafKeuPajak', [_t, {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan)}]));
+          final k = '$_v|$_bulan';
+          Map<String, dynamic>? d;
+          if (_kSb != k) {   // v1.109.0
+            _kSb = k;
+            d = await keuBaca(_t, 'keu_pajak', {'p_dari': _awalBulan(_bulan), 'p_sampai': _akhirBulan(_bulan)});
+            if (d != null && d['potong'] is! List) d = null;
+          }
+          d ??= peta(await Api.instance('waStafKeuPajak', [_t, {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan)}]));
           _d = d;
           return d;
         },
