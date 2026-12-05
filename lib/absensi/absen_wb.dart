@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -29,9 +32,48 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
   String? _unit;
   String _unitAktif = '';
 
+  // v1.104.5: absensi hari ini lewat Supabase (abs_wb_baca / abs_wb_tulis, +-0,3 dtk). Supabase meneruskan ke Spreadsheet
+  // dalam hitungan detik. Bila Supabase menolak (kode buka, QR tak dikenal, daftar basi) -> Apps Script seperti biasa,
+  // dan daftar berikutnya dimuat dari Apps Script (_pakaiAps) agar catatan jalur lama langsung terlihat.
+  bool _pakaiAps = false;
+  static final _acak = Random();
+  bool get _hariIni => _tanggal == tglIso(DateTime.now());
+  String get _kunciSb => '$_tanggal|${teks(_kelas!['idRombel'])}|${teks(_kelas!['kodeMapel'])}|${_unit ?? '~'}';
+
   String _kunci(Map<String, dynamic> k) => '${teks(k['idRombel'])}|${teks(k['kodeMapel'])}';
 
+  Future<Map<String, dynamic>> _muatDaftar() async {
+    if (_hariIni && !_pakaiAps) {
+      final tanda = await TandaStaf.ambil(_t);
+      if (tanda.isNotEmpty) {
+        final sb = await rpcBelajar('abs_wb_baca', {'p_tanda': tanda, 'p_kunci': _kunciSb, 'p_umur_maks_ms': _v > 0 ? 6 * 3600000 : 15 * 60000});
+        if (sb != null) return sb;
+      }
+    }
+    _pakaiAps = false;
+    return peta(await Api.instance('waStafAbsenWbDaftar', [
+      _t,
+      {'tanggal': _tanggal, 'idRombel': teks(_kelas!['idRombel']), 'kodeMapel': teks(_kelas!['kodeMapel']), if (_unit != null) 'unit': _unit}
+    ]));
+  }
+
   Future<Map<String, dynamic>> _catat(Map<String, dynamic> d) async {
+    if (_hariIni) {
+      final tanda = await TandaStaf.ambil(_t);
+      if (tanda.isNotEmpty) {
+        final r = await rpcBelajar('abs_wb_tulis', {
+          'p_tanda': tanda,
+          'p_kunci': _kunciSb,
+          'p_id_wb': teks(d['idWb']),
+          'p_kode': teks(d['kode']),
+          'p_status': teks(d['status'], 'Hadir'),
+          'p_ket': teks(d['keterangan']),
+          'p_uid': '${DateTime.now().microsecondsSinceEpoch}-${_acak.nextInt(1 << 30)}',
+        });
+        if (r != null) return r;
+      }
+    }
+    _pakaiAps = true;
     while (true) {
       try {
         return peta(await Api.instance('waStafAbsenWbCatat', [_t, {...d, 'tanggal': _tanggal, 'idRombel': teks(_kelas!['idRombel']), 'kodeMapel': teks(_kelas!['kodeMapel']), 'kodeBuka': _kodeBuka, 'unit': _unitAktif}]));
@@ -135,10 +177,7 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
           Expanded(
             child: Muatan<Map<String, dynamic>>(
               key: ValueKey('${_kunci(_kelas!)}|$_tanggal|$_v|${_unit ?? '~'}'),
-              muat: () async => peta(await Api.instance('waStafAbsenWbDaftar', [
-                    _t,
-                    {'tanggal': _tanggal, 'idRombel': teks(_kelas!['idRombel']), 'kodeMapel': teks(_kelas!['kodeMapel']), if (_unit != null) 'unit': _unit}
-                  ])),
+              muat: _muatDaftar,
               bangun: (context, d, segarkan) {
                 final siswa = daftar(d['siswa']).map(peta).toList();
                 _unitAktif = teks(d['unit']);
@@ -178,6 +217,12 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
                             ),
                           const SizedBox(height: 6),
                           RingkasStatus(jumlah: jml),
+                          for (final g in daftar(d['galatSb']).map(peta))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text('Gagal disimpan: ${teks(g['nama'])} (${teks(g['status'])}) — ${teks(g['pesan'])}. Catat ulang.',
+                                  style: TextStyle(fontSize: 12.5, color: cs.error, fontWeight: FontWeight.w600)),
+                            ),
                           const SizedBox(height: 6),
                           Text(
                             sesi.isEmpty

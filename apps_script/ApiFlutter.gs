@@ -785,7 +785,7 @@ function absWajibWb_(p, idRombel, kodeMapel) {
 }
 
 function waStafAbsenWbDaftar(token, q) {
-  var p = stafDariToken_(token);
+  var p = stafDariToken_(token), t0 = Date.now();
   q = q || {};
   var tanggal = absTglSah_(q.tanggal || absHariIni_());
   var kelas = absWajibWb_(p, q.idRombel, q.kodeMapel);
@@ -803,11 +803,74 @@ function waStafAbsenWbDaftar(token, q) {
     }
   }
   siswa = ubSaringWb_(siswa, us.unit, catat);
-  return {
+  var out = {
     kelas: kelas, tanggal: tanggal, unit: us.unit, namaUnit: us.nama, pilihanUnit: us.pilihan,
     sesi: s ? { id: s.id, tutorHadir: sTeks_(absNilai_(ts, s.r, 'STATUS')).trim() === 'Hadir', jamTutor: absJam_(absNilai_(ts, s.r, 'JAM HADIR')) } : null,
     siswa: siswa.map(function(x) { var c = catat[x.id] || {}; return { id: x.id, nisn: x.nisn, nama: x.nama, status: c.status || '', jam: c.jam || '', oleh: c.oleh || '', ket: c.ket || '', unit: x.namaUnit || '', layanan: x.layanan || '' }; })
   };
+  absWbSbKirim_(p, q, out, t0);
+  return out;
+}
+
+// v1.104.5: daftar hari ini disimpan di Supabase (abs_wb_daftar). Aplikasi lalu mencatat absensi lewat abs_wb_tulis
+// (+-0,3 dtk; hanya siswa di daftar ini, QR aktif, di dalam jam absensi) dan Supabase meneruskannya ke tab PRESENSI WB
+// lewat antrean (absWbSalinBanyak_). Kasus lain (kode buka, tanggal lampau, QR tak dikenal) tetap lewat waStafAbsenWbCatat.
+// Kunci: tanggal|rombel|mapel|unit permintaan ('~' = unit dipilih server). t0 = sebelum tab dibaca.
+function absWbSbKirim_(p, q, out, t0) {
+  try {
+    if (globalThis.__INTIP || globalThis.__DINAS || out.tanggal !== absHariIni_() || !p.id) return;
+    if (['Tutor', 'Kepala Sekolah', 'Admin', 'Front Office'].indexOf(p.peran) < 0) return;
+    if (typeof bljKunci_ !== 'function' || !bljKunci_()) return;
+    var sim = absSim_(), data = JSON.parse(JSON.stringify(out));
+    data.siswa.forEach(function(x) { x.aqr = aqrAktif_(x.id); });
+    var kunci = [out.tanggal, out.kelas.idRombel, out.kelas.kodeMapel, q.unit === undefined || q.unit === null ? '~' : String(q.unit)].join('|');
+    bljRpc_('abs_wb_daftar_set', { p_id_pengguna: String(p.id), p_kunci: kunci, p_tanggal: out.tanggal, p_data: data,
+      p_sim: { aktif: sim.aktif !== false, buka: sim.jamBuka || '', tutup: sim.jamTutup || '' }, p_oleh: p.nama, p_peran: p.peran, p_ms: t0 });
+  } catch (e) {}
+}
+
+// Salin absensi dari Supabase (antrean 'absen_wb') ke SESI BELAJAR / PRESENSI WB, satu kunci untuk satu kiriman.
+// d: {uid, oleh, peran, tanggal, kelas, unit, idWb, nama, status, ket, jam}. Hasil (galat per uid) dikembalikan ke Supabase.
+// Gagal mendapat kunci -> melempar galat, antrean diulang 3 menit kemudian.
+function absWbSalinBanyak_(items) {
+  var hasil = [], kunci = LockService.getScriptLock();
+  kunci.waitLock(25000);
+  try {
+    var tp = absBaca_('PRESENSI WB'), sesi = {};
+    var cS = absCol_(tp, 'STATUS'), cK = absCol_(tp, 'KETERANGAN'), cO = absCol_(tp, 'DICATAT OLEH');
+    items.forEach(function(d) {
+      var galat = '';
+      try {
+        var kelas = d.kelas || {};
+        if (!d.tanggal || !kelas.idRombel || !kelas.kodeMapel || !d.idWb) throw new Error('Data absensi tidak lengkap.');
+        var ks = [d.tanggal, kelas.idRombel, kelas.kodeMapel, d.unit || ''].join('|');
+        var idSesi = sesi[ks] || (sesi[ks] = absSesiPastikan_(d.tanggal, kelas, d.oleh || '', d.unit || '').s.id);
+        var ket = String(d.ket || '').slice(0, 200), ada = false;
+        for (var i = 1; i < tp.v.length && !ada; i++) {
+          var r = tp.v[i];
+          if (sTeks_(absNilai_(tp, r, 'JADWAL')).trim() !== idSesi || sTeks_(absNilai_(tp, r, 'WARGA BELAJAR')).trim() !== String(d.idWb)) continue;
+          ada = true;
+          var lama = sTeks_(absNilai_(tp, r, 'STATUS')).trim();
+          if (cS >= 0) { tp.sh.getRange(i + 1, cS + 1).setValue(d.status); r[cS] = d.status; }
+          if (cK >= 0) { tp.sh.getRange(i + 1, cK + 1).setValue(ket); r[cK] = ket; }
+          if (cO >= 0) { tp.sh.getRange(i + 1, cO + 1).setValue(d.oleh || ''); r[cO] = d.oleh || ''; }
+          if (lama !== d.status) { try { catat_(d.peran || '', kelas.idRombel, d.oleh || '', 'Ubah absen WB', (d.nama || d.idWb) + ' ' + lama + ' → ' + d.status + ' (' + d.tanggal + ' ' + kelas.kodeMapel + ', Supabase)', 'OK'); } catch (eC) {} }
+        }
+        if (!ada) {
+          var baris = absBaris_(tp, { 'ID PRESENSI': absId_(), 'JADWAL': idSesi, 'WARGA BELAJAR': String(d.idWb), 'STATUS': d.status,
+            'KETERANGAN': ket, 'JAM': d.jam || absJamKini_(), 'DICATAT OLEH': d.oleh || '' });
+          tp.sh.appendRow(baris);
+          tp.v.push(baris);
+        }
+      } catch (e) {
+        galat = String(e && e.message || e);
+        try { pmlCatatGalat_('pemicu', 'absWbSalin', galat, e && e.stack, '', d.oleh || ''); } catch (e2) {}
+      }
+      hasil.push({ uid: d.uid, galat: galat });
+    });
+  } finally { kunci.releaseLock(); }
+  bljRpc_('abs_wb_hasil', { p_baris: hasil });
+  return hasil.length;
 }
 
 // d: {tanggal, idRombel, kodeMapel, idWb | kode(QR), status, keterangan, kodeBuka}

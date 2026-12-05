@@ -445,8 +445,9 @@ function bljAntreanProses_() {
   for (var putaran = 0; putaran < 5; putaran++) {
     var r = bljRpc_('bl_antrean_ambil', { p_maks: 50 });
     if (r.kode !== 200 || !Array.isArray(r.data) || !r.data.length) break;
-    var selesai = [];
+    var selesai = [], absWb = [];
     r.data.forEach(function(x) {
+      if (x.jenis === 'absen_wb') { absWb.push(x); return; }   // v1.104.5: absensi WB per mapel, disalin sekaligus di bawah
       try {
         if (x.jenis === 'jawaban') bljSalinJawaban_(x.data);
         else if (x.jenis === 'absensi') bljSalinAbsensi_(x.data);
@@ -467,6 +468,14 @@ function bljAntreanProses_() {
         try { pmlCatatGalat_('pemicu', 'waSbAntrean', String(e && e.message || e), e && e.stack, '', ''); } catch (e2) {}
       }
     });
+    if (absWb.length) {
+      try {
+        absWbSalinBanyak_(absWb.map(function(x) { return x.data; }));
+        absWb.forEach(function(x) { selesai.push(x.id); });
+      } catch (eW) {
+        try { pmlCatatGalat_('pemicu', 'waSbAntrean', 'absen_wb: ' + String(eW && eW.message || eW), eW && eW.stack, '', ''); } catch (e3) {}
+      }
+    }
     if (selesai.length) bljRpc_('bl_antrean_selesai', { p_ids: selesai });
     total += selesai.length;
     if (r.data.length < 50) break;
