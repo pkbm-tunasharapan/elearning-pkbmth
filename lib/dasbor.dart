@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'session.dart';
+import 'simpan_lokal.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -24,9 +25,12 @@ class _DasborLembagaState extends State<DasborLembaga> {
   bool _semuaRombel = false;
   bool _semuaBelum = false;
 
+  String get _kunciLokal => 'dasbor-${Sesi.instance.peran}-${Sesi.instance.nama}';
+
   @override
   void initState() {
     super.initState();
+    _d = SimpanLokal.baca(_kunciLokal, hariIni: true);   // v1.104.3: dasbor terakhir hari ini tampil seketika
     _ambil(false);
   }
 
@@ -37,6 +41,7 @@ class _DasborLembagaState extends State<DasborLembaga> {
     });
     try {
       final d = peta(await Api.instance('waStafDasbor', [Sesi.instance.token, paksa]));
+      SimpanLokal.tulis(_kunciLokal, d);
       if (mounted) setState(() => _d = d);
     } on ApiException catch (e) {
       if (mounted) setState(() => _galat = e.ramah);

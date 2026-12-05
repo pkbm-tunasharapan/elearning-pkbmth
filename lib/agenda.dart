@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'simpan_lokal.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Kartu "Agenda & Informasi" di beranda. Data dari server (waStafBeranda / waSiswaBeranda):
 /// {kartu: [{judul, ikon, menu, ringkas, item: [{t, s, n, w}], kosong}]}.
 class AgendaBeranda extends StatefulWidget {
-  const AgendaBeranda({super.key, required this.kunci, required this.muat, this.onPilih, this.bolehMenu = const {}, this.onPilihItem});
+  const AgendaBeranda({super.key, required this.kunci, required this.muat, this.onPilih, this.bolehMenu = const {}, this.onPilihItem, this.simpanLokal});
   final String kunci;
+  /// v1.104.3: kunci simpanan di HP (beranda staf): data terakhir tampil seketika saat aplikasi dibuka.
+  final String? simpanLokal;
   final Future<dynamic> Function(bool paksa) muat;
   final void Function(String menu)? onPilih;
   final Set<String> bolehMenu;
@@ -37,7 +40,7 @@ class _AgendaBerandaState extends State<AgendaBeranda> {
   @override
   void initState() {
     super.initState();
-    _d = AgendaBeranda._cache[widget.kunci];
+    _d = AgendaBeranda._cache[widget.kunci] ?? (widget.simpanLokal == null ? null : SimpanLokal.baca(widget.simpanLokal!, hariIni: true));
     AgendaBeranda._versi.addListener(_muat);
     _muat();
   }
@@ -56,6 +59,7 @@ class _AgendaBerandaState extends State<AgendaBeranda> {
       AgendaBeranda._paksa = false;
       final d = peta(await widget.muat(paksa));
       AgendaBeranda._cache[widget.kunci] = d;
+      if (widget.simpanLokal != null) SimpanLokal.tulis(widget.simpanLokal!, d);
       if (mounted) setState(() { _d = d; _galat = null; });
     } on ApiException catch (e) {
       if (mounted) setState(() => _galat = e.ramah);

@@ -8,6 +8,7 @@ import '../api.dart';
 import '../config.dart';
 import '../menu.dart';
 import '../profil.dart';
+import '../simpan_lokal.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -423,6 +424,7 @@ class Beranda extends StatelessWidget {
                 const SizedBox(height: 10),
                 AgendaBeranda(
                   kunci: 'staf-${s.peran}',
+                  simpanLokal: 'agenda-${s.peran}-${s.nama}',
                   // v1.92.8: beranda staf dari Supabase (dihitung massal Apps Script); tarik-segarkan / tidak tersedia -> Apps Script
                   muat: (paksa) async {
                     final tulis = Api.terakhirTulis;
@@ -532,7 +534,13 @@ class _RingkasBelumDinilai extends StatefulWidget {
 
 class _RingkasBelumDinilaiState extends State<_RingkasBelumDinilai> {
   static int? _terakhir;
-  int? _n = _terakhir;
+  int? _n = _terakhir ?? _dariHp();
+
+  // v1.104.3: angka terakhir dari HP -> tidak menampilkan "…" setiap aplikasi dibuka
+  static int? _dariHp() {
+    final v = SimpanLokal.baca('belum-${Sesi.instance.nama}')?['n'];
+    return v is num ? v.toInt() : null;
+  }
 
   @override
   void initState() {
@@ -545,6 +553,7 @@ class _RingkasBelumDinilaiState extends State<_RingkasBelumDinilai> {
       final d = peta(await Api.instance('waStafBelumDinilai', [Sesi.instance.token]));
       final n = angka(d['total']).toInt();
       _terakhir = n;
+      SimpanLokal.tulis('belum-${Sesi.instance.nama}', {'n': n});
       if (mounted) setState(() => _n = n);
     } catch (_) {}
   }

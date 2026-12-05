@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'config.dart';
+import 'simpan_lokal.dart';
 
 /// v1.92.0 (migrasi Modul 1): penanda "ada yang baru?" di Supabase.
 /// Sebelum memanggil waRuangCek / waStafRuangCek / waNotifCek ke Apps Script, aplikasi membaca penanda waktu
@@ -136,14 +137,30 @@ class TandaStaf {
   static Future<String> ambil(String? token) async {
     if (token == null || token.isEmpty) return '';
     if (token == _token && _tanda.isNotEmpty) return _tanda;
+    // v1.104.3: tanda tersimpan di HP dipakai selama masih berlaku > 1 hari (st1.<kedaluwarsa ms>....),
+    // jadi beranda tidak menunggu satu panggilan Apps Script lagi setiap aplikasi dibuka.
+    final simpan = SimpanLokal.baca('tandaStaf');
+    if (simpan != null && simpan['token'] == token && _masihBerlaku(teks(simpan['tanda']))) {
+      _token = token;
+      _tanda = teks(simpan['tanda']);
+      return _tanda;
+    }
     try {
       final r = peta(await Api.instance('waStafTandaBelajar', [token]));
       _token = token;
       _tanda = teks(r['tanda']);
+      if (_tanda.isNotEmpty) SimpanLokal.tulis('tandaStaf', {'token': token, 'tanda': _tanda});
     } catch (_) {
       _tanda = '';
     }
     return _tanda;
+  }
+
+  static bool _masihBerlaku(String tanda) {
+    final b = tanda.split('.');
+    if (b.length < 4 || b[0] != 'st1') return false;
+    final exp = int.tryParse(b[1]) ?? 0;
+    return exp - DateTime.now().millisecondsSinceEpoch > const Duration(days: 1).inMilliseconds;
   }
 }
 

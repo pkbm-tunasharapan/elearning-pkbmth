@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'pengguna/lihat_sebagai.dart';
 import 'referral/sesi_mitra.dart';
+import 'simpan_lokal.dart';
 import 'siswa/sesi_siswa.dart';
 
 /// Menyimpan token sesi staf dan profil (nama, peran, daftar mapel).
@@ -12,6 +16,7 @@ class Sesi extends ChangeNotifier {
   static final Sesi instance = Sesi._();
 
   static const _kunciToken = 'stafToken';
+  static const _kunciProfil = 'stafProfil';   // v1.104.3: profil terakhir -> layar pembuka tidak menunggu server
 
   String? token;
   Map<String, dynamic> profil = {};
@@ -76,22 +81,60 @@ class Sesi extends ChangeNotifier {
       }
       keluar(lokal: true, pesan: 'Sesi berakhir. Silakan masuk kembali.');
     };
+    var periksaNanti = false;
     try {
+      await SimpanLokal.siapkan();
       final sp = await SharedPreferences.getInstance();
       token = sp.getString(_kunciToken);
       if (token != null) {
+        // v1.104.3: profil tersimpan langsung dipakai (beranda tampil seketika); kebenarannya diperiksa di belakang.
+        Map<String, dynamic> simpan = {};
         try {
-          profil = peta(await Api.instance('waStafProfil', [token]));
-        } catch (_) {
-          token = null;
-          profil = {};
-          await sp.remove(_kunciToken);
+          simpan = peta(jsonDecode(sp.getString(_kunciProfil) ?? '{}'));
+        } catch (_) {}
+        if (teks(simpan['nama']).isNotEmpty && teks(simpan['peran']).isNotEmpty) {
+          profil = simpan;
+          periksaNanti = true;
+        } else {
+          try {
+            profil = peta(await Api.instance('waStafProfil', [token]));
+            await _simpanProfil();
+          } catch (_) {
+            token = null;
+            profil = {};
+            await sp.remove(_kunciToken);
+          }
         }
       }
     } finally {
       siap = true;
       notifyListeners();
     }
+    if (periksaNanti) unawaited(_periksaProfil());
+  }
+
+  /// Profil dari server menggantikan profil tersimpan. Sesi habis -> keluar; tidak ada jaringan -> tetap pakai simpanan.
+  Future<void> _periksaProfil() async {
+    final t = token;
+    if (t == null) return;
+    try {
+      final p = peta(await Api.instance('waStafProfil', [t]));
+      if (token != t || ModeLihat.instance.aktif) return;
+      if (teks(p['nama']).isEmpty) return;
+      profil = p;
+      await _simpanProfil();
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.sesiHabis && token == t) await keluar(lokal: true, pesan: 'Sesi berakhir. Silakan masuk kembali.');
+    } catch (_) {}
+  }
+
+  Future<void> _simpanProfil() async {
+    if (token == null || profil.isEmpty || ModeLihat.instance.aktif) return;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(_kunciProfil, jsonEncode(profil));
+    } catch (_) {}
   }
 
   /// Masuk dengan nama + kode akses. Mengembalikan pesan galat, atau null bila berhasil.
@@ -104,6 +147,8 @@ class Sesi extends ChangeNotifier {
     profil = peta(await Api.instance('waStafProfil', [token]));
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_kunciToken, token!);
+    await SimpanLokal.hapusSemua();   // v1.104.3: simpanan tampilan akun sebelumnya
+    await _simpanProfil();
     pesanKeluar = null;
     notifyListeners();
     return null;
@@ -119,6 +164,8 @@ class Sesi extends ChangeNotifier {
     profil = peta(await Api.instance('waStafProfil', [token]));
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_kunciToken, token!);
+    await SimpanLokal.hapusSemua();   // v1.104.3: simpanan tampilan akun sebelumnya
+    await _simpanProfil();
     pesanKeluar = null;
     notifyListeners();
     return null;
@@ -134,6 +181,8 @@ class Sesi extends ChangeNotifier {
     profil = peta(await Api.instance('waStafProfil', [token]));
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_kunciToken, token!);
+    await SimpanLokal.hapusSemua();   // v1.104.3: simpanan tampilan akun sebelumnya
+    await _simpanProfil();
     pesanKeluar = null;
     notifyListeners();
     return null;
@@ -149,6 +198,7 @@ class Sesi extends ChangeNotifier {
   Future<void> segarkanProfil() async {
     if (token == null) return;
     profil = peta(await Api.instance('waStafProfil', [token]));
+    await _simpanProfil();
     notifyListeners();
   }
 
@@ -164,6 +214,8 @@ class Sesi extends ChangeNotifier {
     pesanKeluar = pesan;
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_kunciToken);
+    await sp.remove(_kunciProfil);
+    await SimpanLokal.hapusSemua();
     notifyListeners();
     if (!lokal && t != null) {
       try {
