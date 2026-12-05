@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'pengguna/lihat_sebagai.dart';
+import 'referral/sesi_mitra.dart';
 import 'siswa/sesi_siswa.dart';
 
 /// Menyimpan token sesi staf dan profil (nama, peran, daftar mapel).
@@ -66,6 +67,11 @@ class Sesi extends ChangeNotifier {
       // v1.38.7: siswa -> perbarui sesi diam-diam (kunci perangkat); staf -> masuk kembali seperti biasa
       if (SesiSiswa.instance.masuk && token == null) {
         SesiSiswa.instance.segarkan(paksa: true);
+        return;
+      }
+      // v1.104.0: mitra promotor -> masuk lagi dengan nomor HP + PIN
+      if (SesiMitra.instance.masuk && token == null) {
+        SesiMitra.instance.keluar(lokal: true, pesan: 'Sesi berakhir. Silakan masuk kembali.');
         return;
       }
       keluar(lokal: true, pesan: 'Sesi berakhir. Silakan masuk kembali.');

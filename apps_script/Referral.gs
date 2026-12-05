@@ -104,6 +104,12 @@ function rfAkun_(token) {
     return { kunci: 'staf|' + p.id, nama: p.nama, peran: p.peran, staf: p, info: { id: p.id, email: p.email || '', peran: p.peran } };
   } catch (e) { galatStaf = String((e && e.message) || e); }
   if (/Dinas/.test(galatStaf)) throw new Error('Fitur referral tidak tersedia untuk akun Dinas Pendidikan.');
+  // v1.104.0: mitra promotor (orang luar, akun khusus referral)
+  if (typeof mitraDariToken_ === 'function') {
+    var mt = null;
+    try { mt = mitraDariToken_(token); } catch (eM) { if (String(eM && eM.message) === 'MAINTENANCE') throw eM; }
+    if (mt) return { kunci: 'mitra|' + mt.id, nama: mt.nama, peran: MTR.PERAN, mitra: mt, info: { id: mt.id, hp: mt.hp, peran: MTR.PERAN } };
+  }
   var s = siswaDariSesi_(token);
   return { kunci: 'siswa|' + s.idRombel + '|' + normNama_(s.nama), nama: s.nama, peran: 'Siswa', siswa: s,
     info: { idRombel: s.idRombel, rombel: s.namaRombel || '', peran: 'Siswa' } };
@@ -355,6 +361,7 @@ function waRefRekening(token, d) {
   var bank = String(d.bank || '').trim().slice(0, 40), nomor = String(d.nomor || '').replace(/[^\d]/g, '').slice(0, 30), an = String(d.atasNama || '').trim().slice(0, 60);
   var hp = String(d.hp || '').replace(/[^\d+]/g, '').slice(0, 16);
   if (!bank || nomor.length < 6 || an.length < 3) throw new Error('Lengkapi nama bank/e-wallet, nomor (min 6 angka), dan atas nama.');
+  if (a.mitra && !mtrNamaCocok_(an, a.nama)) throw new Error('Rekening mitra promotor harus atas nama Anda sendiri (' + a.nama + ').');   // v1.104.0
   var ada = rfBaca_('PROMOTOR').filter(function(x) { return x['KUNCI'] === a.kunci; })[0];
   var o = { 'KUNCI': a.kunci, 'NAMA': a.nama, 'PERAN': a.peran, 'METODE': metode, 'BANK': bank, 'NOMOR': nomor, 'ATAS NAMA': an, 'HP': hp, 'DIPERBARUI': rfWaktu_() };
   if (ada) rfUbah_('PROMOTOR', ada._baris, o); else rfTambah_('PROMOTOR', o);
@@ -489,7 +496,7 @@ function waStafRefAdmin(token, q) {
   rfBaca_('SALDO').forEach(function(s) { saldo[s['PROMOTOR KUNCI']] = (saldo[s['PROMOTOR KUNCI']] || 0) + (Number(s['JUMLAH']) || 0); nama[s['PROMOTOR KUNCI']] = s['PROMOTOR NAMA']; });
   var promotor = Object.keys(saldo).map(function(k) { return { kunci: k, nama: nama[k], saldo: saldo[k], rekening: rfRekening_(k) }; }).sort(function(a, b) { return b.saldo - a.saldo; });
   return { daftar: semua, hitung: hitung, tarik: tarik, promotor: promotor, aturan: rfAturanPublik_(rfAturan_()),
-    peran: { berkas: r.berkas, bayar: r.bayar, bendahara: r.bendahara, admin: r.admin, sa: !!r.q.sa } };
+    peran: { berkas: r.berkas, bayar: r.bayar, bendahara: r.bendahara, admin: r.admin, sa: !!r.q.sa, mitra: !!(r.admin || r.q.ks) } };
 }
 
 function waStafRefVerifBerkas(token, id, keputusan, catatan) {

@@ -199,7 +199,8 @@ function rlWbObj_(idWb) {
 function waRlStatus(kodeStatus) {
   var x = rlCariStatus_(kodeStatus), tahap = rlTahap_(x), at = rlAturan_();
   var o = { id: x['ID'], nama: x['NAMA'], tahap: tahap, waktu: x['WAKTU'], promotor: rlNamaDepan_(x['PROMOTOR NAMA']), kelas: x['KELAS TUJUAN'], program: x['PROGRAM'],
-    catatan: tahap === 'Ditolak' ? (x['CATATAN PUTUSAN'] || x['CATATAN PROMOTOR']) : '' };
+    catatan: tahap === 'Ditolak' ? (x['CATATAN PUTUSAN'] || x['CATATAN PROMOTOR']) : '',
+    tunai: !/^mitra\|/.test(String(x['PROMOTOR KUNCI'] || '')) };   // v1.104.0: pendaftar lewat mitra promotor wajib transfer
   // rincian biaya hanya setelah disetujui
   if (['Menunggu Pembayaran', 'Konfirmasi Bayar', 'Verifikasi Bayar', 'Diterima'].indexOf(tahap) >= 0) {
     o.tagihan = rlTagihanRinci_(x);
@@ -249,6 +250,7 @@ function waRlKonfirmasi(kodeStatus, d) {
   var jml = Math.round(keuAngka_(d.jumlah));
   if (!(jml > 0) || jml > sisa) throw new Error('Jumlah pembayaran 1 s.d. ' + honRp_(sisa) + '.');
   var metode = d.metode === 'Tunai' ? 'Tunai' : 'Transfer';
+  if (metode === 'Tunai' && /^mitra\|/.test(String(x['PROMOTOR KUNCI'] || ''))) throw new Error('Pembayaran tunai tidak tersedia untuk pendaftaran ini. Silakan transfer ke rekening lembaga lalu unggah buktinya.');
   var f = '';
   if (metode === 'Transfer') {
     if (!d.bukti) throw new Error('Unggah foto bukti transfer.');

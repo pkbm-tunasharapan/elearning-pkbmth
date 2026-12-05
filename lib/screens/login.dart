@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../api.dart';
 import '../config.dart';
 import '../session.dart';
+import '../referral/mitra.dart';
 import '../siswa/daftar_siswa.dart';
 import 'daftar_tutor.dart';
 import '../siswa/sesi_siswa.dart';
@@ -212,6 +213,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 label: Text(_siswa ? 'Belum punya akun? Daftar siswa baru' : 'Calon tutor? Daftar dengan kode undangan'),
                               ),
                             ],
+                            // v1.104.0: mitra promotor (bukan tutor/staf/siswa)
+                            TextButton.icon(
+                              onPressed: _sibuk ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MitraMasukScreen())),
+                              icon: const Icon(Icons.handshake_rounded),
+                              label: const Text('Mitra promotor? Masuk atau daftar'),
+                            ),
                           ]),
                         ),
                       );

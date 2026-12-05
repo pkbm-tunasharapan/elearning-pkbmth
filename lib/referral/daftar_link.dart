@@ -338,11 +338,15 @@ class _KonfirmasiBayarState extends State<_KonfirmasiBayar> {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
         Text('Sisa tagihan ${rpRef(_sisa)}. Konfirmasi dikirim ke promotor Anda untuk diteruskan ke bendahara.', style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 12),
-        SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'Transfer', label: Text('Transfer')), ButtonSegment(value: 'Tunai', label: Text('Tunai ke promotor/sekretariat'))],
-          selected: {_metode},
-          onSelectionChanged: (s) => setState(() => _metode = s.first),
-        ),
+        // v1.104.0: pendaftar lewat mitra promotor wajib transfer ke rekening lembaga
+        if (widget.d['tunai'] != false)
+          SegmentedButton<String>(
+            segments: const [ButtonSegment(value: 'Transfer', label: Text('Transfer')), ButtonSegment(value: 'Tunai', label: Text('Tunai ke promotor/sekretariat'))],
+            selected: {_metode},
+            onSelectionChanged: (s) => setState(() => _metode = s.first),
+          )
+        else
+          const Text('Pembayaran hanya lewat transfer ke rekening lembaga.', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         TextField(controller: _jumlah, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah yang dibayar (Rp)', isDense: true)),
         if (_metode == 'Transfer') ...[

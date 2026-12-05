@@ -7,6 +7,7 @@ import '../api.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'daftar_link.dart';
+import 'mitra.dart';
 import 'referral.dart';
 
 String? get _t => Sesi.instance.token;
@@ -179,13 +180,14 @@ class _ReferralAdminScreenState extends State<ReferralAdminScreen> {
                 const ButtonSegment(value: 3, label: Text('Link'), tooltip: 'Pendaftaran lewat link', icon: Icon(Icons.link_rounded)),
                 const ButtonSegment(value: 0, label: Text('Lama'), tooltip: 'Pendaftaran lama', icon: Icon(Icons.how_to_reg_rounded)),
                 ButtonSegment(value: 1, label: Text('Tarik${menungguTarik > 0 ? ' ($menungguTarik)' : ''}'), tooltip: 'Penarikan saldo', icon: const Icon(Icons.outbox_rounded)),
+                if (peran['mitra'] == true) const ButtonSegment(value: 4, label: Text('Mitra'), tooltip: 'Mitra promotor', icon: Icon(Icons.handshake_rounded)),   // v1.104.0
                 if (peran['admin'] == true) const ButtonSegment(value: 2, label: Text('Atur'), tooltip: 'Pengaturan', icon: Icon(Icons.tune_rounded)),
               ],
               selected: {_tab},
               onSelectionChanged: (s) => setState(() => _tab = s.first),
             ),
           ),
-          Expanded(child: switch (_tab) { 3 => AdminPendaftaranLinkScreen(token: _t ?? ''), 0 => _pendaftaran(d), 1 => _penarikan(d), _ => const _PengaturanReferral() }),
+          Expanded(child: switch (_tab) { 3 => AdminPendaftaranLinkScreen(token: _t ?? ''), 4 => const AdminMitraScreen(), 0 => _pendaftaran(d), 1 => _penarikan(d), _ => const _PengaturanReferral() }),
         ]);
       },
     );

@@ -14,6 +14,8 @@ import 'pemeliharaan/sistem.dart';
 import 'profil.dart';
 import 'promosi.dart';
 import 'referral/daftar_link.dart';
+import 'referral/mitra.dart';
+import 'referral/sesi_mitra.dart';
 import 'ruang.dart';
 import 'screens/mapel_detail.dart';
 import 'siswa/mapel_siswa.dart';
@@ -31,6 +33,7 @@ void main() {
   Api.instance.muatCache();   // v1.65.0: cache jawaban baca dari HP
   Sesi.instance.muat();
   SesiSiswa.instance.muat();
+  SesiMitra.instance.muat();   // v1.104.0
   runApp(const AplikasiStaf());
 }
 
@@ -144,19 +147,22 @@ class _AplikasiStafState extends State<AplikasiStaf> {
       darkTheme: Gaya.tema(Brightness.dark),
       builder: (context, child) => PitaModeLihat(child: child ?? const SizedBox.shrink()),   // v1.81.0
       home: ListenableBuilder(
-        listenable: Listenable.merge([Sesi.instance, SesiSiswa.instance, ModeLihat.instance]),
+        listenable: Listenable.merge([Sesi.instance, SesiSiswa.instance, SesiMitra.instance, ModeLihat.instance]),
         builder: (context, _) {
           // v1.93.0: halaman publik pendaftaran lewat link referral (web): ?daftar=KODE / ?pendaftaran=KODESTATUS
           if (kIsWeb) {
             final kd = kodeDaftarDariUrl(), ks = kodeStatusDariUrl();
             if (kd.isNotEmpty) return LinkPendaftaranScreen(kode: kd);
             if (ks.isNotEmpty) return StatusPendaftaranScreen(kodeStatus: ks);
+            if (mitraDaftarDariUrl()) return const DaftarMitraScreen();   // v1.104.0: ?mitra=daftar
           }
           final s = Sesi.instance;
           final ss = SesiSiswa.instance;
-          if (!s.siap || !ss.siap) return const _Pembuka();
+          final sm = SesiMitra.instance;
+          if (!s.siap || !ss.siap || !sm.siap) return const _Pembuka();
           // v1.39.0: masa tenggang PIN habis / PIN di-reset -> wajib buat PIN dulu
           if (ss.masuk) return ss.wajibPin && !ModeLihat.instance.aktif ? const BuatPinScreen(wajib: true) : BerandaSiswa(key: ValueKey('s${ss.token}'));
+          if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}'));   // v1.104.0
           return s.masuk ? HomeScreen(key: ValueKey('h${s.token}')) : const LoginScreen();   // v1.83.1: ganti akun (mode lihat) -> beranda baru
         },
       ),
