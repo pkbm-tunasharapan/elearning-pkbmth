@@ -3603,7 +3603,14 @@ function keuSah_(x) { return x.status === 'Disetujui'; }
 // ---------- konteks & daftar ----------
 function waStafKeuKonteks(token) {
   var p = stafDariToken_(token), r = keuWajib_(p, 'lihat');
-  var semua = keuSemua_(), per = {}, total = 0, menunggu = 0;
+  var o = keuKonteksInti_();
+  o.peran = { catat: r.catat, putus: r.putus, lihat: r.lihat };
+  return o;
+}
+// v1.107.0 (K4): ringkasan keuangan tanpa hak pengguna (dipakai juga salinan Supabase).
+function keuKonteksInti_(semua) {
+  semua = semua || keuSemua_();
+  var per = {}, total = 0, menunggu = 0;
   KEU.SUMBER.forEach(function(s) { per[s] = 0; });
   semua.forEach(function(x) {
     if (x.status === 'Menunggu') menunggu++;
@@ -3614,7 +3621,7 @@ function waStafKeuKonteks(token) {
     per[s] = (per[s] || 0) + v;
   });
   return {
-    peran: { catat: r.catat, putus: r.putus, lihat: r.lihat }, kategori: keuKategori_(), sumber: KEU.SUMBER, sumberKat: KEU.SUMBER_KAT,
+    kategori: keuKategori_(), sumber: KEU.SUMBER, sumberKat: KEU.SUMBER_KAT,
     saldo: { total: total, per: per }, menunggu: menunggu, tahun: absSim_().tahun, bulanIni: keuBulanIni_(),
     akun: kalDaftarAkunSaldo_(semua), jenisAkun: KAL.JENIS_AKUN, pajak: pjkAturan_(),
     // v1.102.0: pilihan pihak transaksi (siswa / tutor & staf) agar kwitansi muncul di akun yang bersangkutan
@@ -3628,10 +3635,16 @@ function waStafKeuKonteks(token) {
 function waStafKeuDaftar(token, q) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'lihat');
+  var o = keuDaftarTrxInti_(q);
+  o.transaksi = o.transaksi.slice(0, 500);
+  return o;
+}
+// v1.107.0 (K4): tanpa batas 500 (salinan Supabase menyaring jenis lalu memotong sendiri).
+function keuDaftarTrxInti_(q, semua) {
   q = q || {};
   var bi = keuBulanIni_(), dari = q.dari ? absTglSah_(q.dari) : bi.dari, sampai = q.sampai ? absTglSah_(q.sampai) : bi.sampai;
   var cari = String(q.cari || '').toLowerCase().trim(), kat = keuKatPeta_(), wb = {};
-  var out = keuSemua_().filter(function(x) {
+  var out = (semua ? semua.map(function(x) { var c = {}; Object.keys(x).forEach(function(k) { c[k] = x[k]; }); return c; }) : keuSemua_()).filter(function(x) {
     if (q.status === 'Menunggu') { if (x.status !== 'Menunggu') return false; }
     else if (x.tanggal < dari || x.tanggal > sampai) return false;
     if (q.status && q.status !== 'Menunggu' && x.status !== q.status) return false;
@@ -3652,7 +3665,7 @@ function waStafKeuDaftar(token, q) {
     if (keuSah_(x) && x.jenis !== 'Mutasi') { if (x.jenis === 'Pengeluaran') keluar += x.jumlah; else masuk += x.jumlah; }
   });
   out.sort(function(a, b) { return (b.tanggal + b.dicatatPada).localeCompare(a.tanggal + a.dicatatPada); });
-  return { dari: dari, sampai: sampai, transaksi: out.slice(0, 500), masuk: masuk, keluar: keluar };
+  return { dari: dari, sampai: sampai, transaksi: out, masuk: masuk, keluar: keluar };
 }
 
 // ---------- catat / ubah / batal / putus ----------
@@ -3797,11 +3810,15 @@ function waStafKeuKategoriSimpan(token, d) {
 function waStafKeuLaporan(token, q) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'lihat');
+  return keuLaporanInti_(q);
+}
+// v1.107.0 (K4): buku kas tanpa hak pengguna (dipakai juga salinan Supabase).
+function keuLaporanInti_(q, semua0) {
   q = q || {};
   var bi = keuBulanIni_(), dari = q.dari ? absTglSah_(q.dari) : bi.dari, sampai = q.sampai ? absTglSah_(q.sampai) : bi.sampai;
   // v1.45.0: q.akun = buku pembantu satu akun ('-' = belum ditentukan); tanpa q.akun = buku kas umum (mutasi tidak dihitung).
   var akunF = q.akun ? (q.akun === '-' ? '' : String(q.akun)) : null;
-  var kat = keuKatPeta_(), ap = kalAkunPeta_(), semua = keuSemua_(), awal = 0, masuk = 0, keluar = 0, baris = [], perKat = {}, perSum = {}, menunggu = 0, mutasi = [], pa = {};
+  var kat = keuKatPeta_(), ap = kalAkunPeta_(), semua = semua0 ? semua0.slice() : keuSemua_(), awal = 0, masuk = 0, keluar = 0, baris = [], perKat = {}, perSum = {}, menunggu = 0, mutasi = [], pa = {};
   var nAkun = function(k) { return k ? (ap[k] ? ap[k].nama : k) : KAL.TANPA_AKUN.nama; };
   var pj = { ppnMasukan: 0, ppnKeluaran: 0, dipungut: 0, disetor: 0, titipan: 0 };   // v1.46.0
   var akunRow = function(k) { return pa[k] || (pa[k] = { kode: k, nama: nAkun(k), awal: 0, masuk: 0, keluar: 0, mutasiMasuk: 0, mutasiKeluar: 0 }); };

@@ -112,7 +112,7 @@ function ksbStaf_() {
     var p = u;
     try { if (typeof izPeriksa_ === 'function') p = izPeriksa_(u) || u; } catch (eI) {}
     var r = keuPeran_(p);
-    if (r.lihat) out[String(u.id)] = [true, !!r.catat, u.nama, p.peran];   // K3: nama & peran pencatat
+    if (r.lihat) out[String(u.id)] = [true, !!r.catat, u.nama, p.peran, !!r.putus];   // K3: nama & peran pencatat; K4: putus
   });
   return out;
 }
@@ -130,6 +130,16 @@ function ksbTampil_(c) {
   t.tf = {};   // K3: bukti transfer yang menunggu verifikasi
   c.tf.forEach(function(x) { if (x.status === 'Menunggu') t.tf[x.id] = { idTagihan: x.idTagihan, idWb: x.idWb, jumlah: x.jumlah }; });
   t.staf = ksbStaf_();
+  // K4 (v1.107.0): ringkasan keuangan, buku kas & daftar transaksi bulan ini dan bulan lalu (rentang persis seperti aplikasi)
+  t.konteks = keuKonteksInti_(c.trx);
+  var hari = absHariIni_(), y = Number(hari.slice(0, 4)), m = Number(hari.slice(5, 7));
+  [[y, m], m === 1 ? [y - 1, 12] : [y, m - 1]].forEach(function(b) {
+    var bl = b[0] + '-' + ('0' + b[1]).slice(-2), akhir = new Date(b[0], b[1], 0).getDate();
+    var q = { dari: bl + '-01', sampai: bl + '-' + ('0' + akhir).slice(-2) }, k = q.dari + '|' + q.sampai;
+    t['lap:' + k] = keuLaporanInti_(q, c.trx);
+    t['trx:' + k] = keuDaftarTrxInti_(q, c.trx);
+  });
+  t['trx:menunggu'] = keuDaftarTrxInti_({ status: 'Menunggu' }, c.trx);
   return { tampil: t, akun: akun };
 }
 function ksbTampilKirim_(c, mulai, paksa, ker) {

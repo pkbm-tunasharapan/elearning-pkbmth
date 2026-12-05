@@ -219,6 +219,13 @@ Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, 
   return Map<String, dynamic>.from(j);
 }
 
+/// v1.107.0 (K4): ringkasan, daftar transaksi & buku kas dari salinan Supabase; null -> Apps Script.
+Future<Map<String, dynamic>?> keuBaca(String? token, String fn, Map<String, dynamic> args) async {
+  final tanda = await TandaStaf.ambil(token);
+  if (tanda.isEmpty) return null;
+  return rpcBelajar(fn, {'p_tanda': tanda, ...args});
+}
+
 /// Panggil RPC Supabase tanpa tanda (mis. login siswa); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;

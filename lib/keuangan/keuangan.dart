@@ -44,6 +44,7 @@ class KeuanganScreen extends StatefulWidget {
 
 class _KeuanganScreenState extends State<KeuanganScreen> {
   int _v = 0;
+  String _kSb = '';   // v1.107.0 (K4): tiap tampilan baru sekali dari Supabase; segarkan (kunci sama) -> Apps Script
 
   Future<void> _buka(Widget w) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
@@ -54,7 +55,14 @@ class _KeuanganScreenState extends State<KeuanganScreen> {
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_v),
-      muat: () async => peta(await Api.instance('waStafKeuKonteks', [_t])),
+      muat: () async {
+        if (_kSb != '$_v') {
+          _kSb = '$_v';
+          final sb = await keuBaca(_t, 'keu_konteks', {});
+          if (sb != null && sb['saldo'] is Map) return sb;
+        }
+        return peta(await Api.instance('waStafKeuKonteks', [_t]));
+      },
       bangun: (context, d, segarkan) {
         final peran = peta(d['peran']);
         final saldo = peta(d['saldo']);
@@ -159,6 +167,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   String _jenis = '';
   late bool _menunggu = widget.hanyaMenunggu;
   int _v = 0;
+  String _kSb = '';   // v1.107.0 (K4)
 
   Map<String, dynamic> get _peran => peta(widget.konteks['peran']);
 
@@ -254,10 +263,16 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
           : null,
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_bulan|$_jenis|$_menunggu'),
-        muat: () async => peta(await Api.instance('waStafKeuDaftar', [
-              _t,
-              _menunggu ? {'status': 'Menunggu'} : {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan), if (_jenis.isNotEmpty) 'jenis': _jenis}
-            ])),
+        muat: () async {
+          final q = _menunggu ? {'status': 'Menunggu'} : {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan), if (_jenis.isNotEmpty) 'jenis': _jenis};
+          final k = '$_v|$_bulan|$_jenis|$_menunggu';
+          if (_kSb != k) {
+            _kSb = k;
+            final sb = await keuBaca(_t, 'keu_trx_daftar', {'p_q': q});
+            if (sb != null && sb['transaksi'] is List) return sb;
+          }
+          return peta(await Api.instance('waStafKeuDaftar', [_t, q]));
+        },
         bangun: (context, d, segarkan) {
           final trx = daftar(d['transaksi']).map(peta).toList();
           return RefreshIndicator(
@@ -1133,6 +1148,7 @@ class _LaporanKasScreenState extends State<LaporanKasScreen> {
   String _sumber = '';
   String _akun = '';   // '' = buku kas umum; kode = buku pembantu akun; '-' = belum ditentukan
   Map<String, dynamic>? _d;
+  String _kSb = '';   // v1.107.0 (K4)
 
   @override
   Widget build(BuildContext context) {
@@ -1145,6 +1161,16 @@ class _LaporanKasScreenState extends State<LaporanKasScreen> {
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_bulan|$_sumber|$_akun'),
         muat: () async {
+          final k = '$_bulan|$_sumber|$_akun';
+          if (_kSb != k && _sumber.isEmpty && _akun.isEmpty) {
+            _kSb = k;
+            final sb = await keuBaca(_t, 'keu_laporan', {'p_dari': _awalBulan(_bulan), 'p_sampai': _akhirBulan(_bulan)});   // v1.107.0 (K4)
+            if (sb != null && sb['baris'] is List) {
+              _d = sb;
+              return sb;
+            }
+          }
+          _kSb = k;
           final d = peta(await Api.instance('waStafKeuLaporan', [_t, {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan), if (_sumber.isNotEmpty) 'sumber': _sumber, if (_akun.isNotEmpty) 'akun': _akun}]));
           _d = d;
           return d;
