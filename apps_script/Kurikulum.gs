@@ -203,7 +203,9 @@ function kurBarisKeObjek_(v, idx) {
 }
 
 function kurBaca_(idMapel) {
-  var v = kurSheet_().getDataRange().getValues();
+  // v1.113.1: hitung status ujian massal (UJS_MEMO_) -> tab Kurikulum dibaca sekali per putaran, bukan per mapel (+-1,3 dtk/baca)
+  var v = (typeof UJS_MEMO_ !== 'undefined' && UJS_MEMO_ && UJS_MEMO_.kur) || kurSheet_().getDataRange().getValues();
+  if (typeof UJS_MEMO_ !== 'undefined' && UJS_MEMO_) UJS_MEMO_.kur = v;
   var out = [];
   for (var i = 1; i < v.length; i++) {
     if (sTeks_(v[i][KUR.K.mapel]).trim() !== String(idMapel)) continue;

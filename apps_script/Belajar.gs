@@ -216,7 +216,15 @@ function bljAcuan_(now) {
 
 // Izin staf per mapel untuk Supabase: lihat (wajibMapel_), nilai (ndBolehNilai_), saring siswa unit (pgoSaringSiswaBm_).
 // Hanya baris yang PASTI diizinkan; selebihnya aplikasi memakai jalur Apps Script (pemeriksaan lengkap).
+// v1.113.1: memo baca sheet selama perhitungan (hanya membaca; staf x mapel memanggil pemeriksa yang membaca tab
+// yang sama ribuan kali; di pemicu memo tidak aktif sehingga tiap panggilan membaca ulang sheet: 115-200 dtk).
 function bljIzin_() {
+  var memoLama = SHEET_MEMO_, materiLama = MATERI_MEMO_;
+  if (!SHEET_MEMO_) SHEET_MEMO_ = {};
+  if (!MATERI_MEMO_) MATERI_MEMO_ = {};
+  try { return bljIzinHitung_(); } finally { SHEET_MEMO_ = memoLama; MATERI_MEMO_ = materiLama; }
+}
+function bljIzinHitung_() {
   var staf = [], izin = [], mapel = mapelAktifSemua_(), peta = ndPetaPengampu_(), enr = {};
   bacaEnrollment_().forEach(function(e) { enr[e.idPengguna + '|' + e.idMapel] = true; });
   var roster = {};
@@ -991,7 +999,7 @@ function ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket) {
   var kode = m.kode[String(idRombel) + '|' + nama];
   bahan.kodeHash = kode ? sha256_(kode) : '';
   bahan.pinHash = ''; bahan.pinGaram = '';
-  var pr = pinPeta_()[pinKunci_(nama, pinTglSiswa_(idRombel, nama))];
+  var pr = (m.pin || (m.pin = pinPeta_()))[pinKunci_(nama, pinTglSiswa_(idRombel, nama))];   // v1.113.1: sekali per putaran
   if (pr && pr.status === 'Aktif' && pr.hash) { bahan.pinHash = pr.hash; bahan.pinGaram = pr.garam; }
   var g = '';
   if (js.mode === 'Kertas') g = 'kertas';

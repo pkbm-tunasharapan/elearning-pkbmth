@@ -48,12 +48,21 @@ function cariBarisSesiUjian_(idUjian, idRombel, nama) {
 // dipanggil pakai waMulaiUjian di titik ini, Waktu Mulai/timer akan
 // ke-reset padahal dia belum tentu jadi mulai.
 function waStatusUjianAsli_(idUjian, idRombel, idMapel, nama) {
-  var found = getMateriById_(idUjian);
+  // v1.113.1: hitung status massal (UJS_MEMO_) -> bagian yang sama untuk semua siswa satu ujian dihitung sekali
+  // (sebelumnya tab Soal Ujian disalin utuh per siswa: +-150 ms/siswa).
+  var kU = 'asli|' + idUjian, per = UJS_MEMO_ && UJS_MEMO_[kU];
+  if (!per) {
+    var f0 = getMateriById_(idUjian), maks0 = 0;
+    if (f0 && f0.row[f0.cols.jenis - 1] === 'Ujian') getSoalLengkapUntukUjian_(idUjian).forEach(function(s) { maks0 += s.poin; });
+    per = { found: f0, jumlahSoal: f0 ? hitungJumlahSoalUjian_(idUjian) : 0, nilaiMaks: maks0 };
+    if (UJS_MEMO_) UJS_MEMO_[kU] = per;
+  }
+  var found = per.found;
   if (!found || found.row[found.cols.jenis - 1] !== 'Ujian') {
     return { sukses: false, pesan: 'Ujian tidak ditemukan (mungkin sudah dihapus/diubah tutor).' };
   }
   var mRow = found.row, mCols = found.cols;
-  var jumlahSoal = hitungJumlahSoalUjian_(idUjian);
+  var jumlahSoal = per.jumlahSoal;
   var durasiMenit = (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0;
 
   var out = {
@@ -64,8 +73,7 @@ function waStatusUjianAsli_(idUjian, idRombel, idMapel, nama) {
     selesai: false, nilaiTotal: '', nilaiMaks: 0
   };
 
-  var soalLengkap = getSoalLengkapUntukUjian_(idUjian);
-  soalLengkap.forEach(function(s) { out.nilaiMaks += s.poin; });
+  out.nilaiMaks = per.nilaiMaks;
 
   var sesi = cariBarisSesiUjian_(idUjian, idRombel, nama);
   if (sesi) {
