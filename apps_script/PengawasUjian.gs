@@ -570,7 +570,40 @@ function pwSetelahKunci_(idUjian, idRombel, nama) {
   } else if (rs.berat && !tryout) {
     out.kirimOtomatis = true; out.berat = true;
   }
+  pwNotifKunci_(j, idUjian, idRombel, nama, rs.kunci, rs.kunciTotal);   // v1.113.2 (tidak pernah melempar galat)
   return out;
+}
+
+// v1.113.2: tiap siswa terkunci -> notifikasi ke pengawas ruangnya, supaya pengawas banyak ruang tidak perlu membuka
+// ruang satu per satu. Aksi 'pengawas_ujian' membuka menu Pengawas Ujian (sudah ada di aplikasi).
+function pwNotifKunciPenerima_(j, idRombel) {
+  if (!j || !j.slot || !j.masa) return [];
+  var tugas = pwTugasMasa_(j.masa);
+  if (!tugas.length) return [];
+  var ids = {}, sim = {};
+  try {
+    var m = muCari_(j.masa);
+    muKelas_(m).forEach(function(k) { if (String(k.idRombel) === String(idRombel) && String(k.idMapel) === String(j.idMapel)) sim[k.idRombelSim] = 1; });
+    Object.keys(sim).forEach(function(r) {
+      pwRuangRombel_(m, r).forEach(function(kr) { var ef = pwEfektif_(tugas, j.slot, kr); if (ef && ef.idPengawas) ids[ef.idPengawas] = 1; });
+    });
+  } catch (e) {}
+  if (!Object.keys(ids).length) {   // ruang tidak dapat dipastikan -> semua pengawas slot ini
+    tugas.forEach(function(r) { if ((r['SLOT'] === String(j.slot) || r['SLOT'] === '*') && r['ID PENGAWAS']) ids[r['ID PENGAWAS']] = 1; });
+  }
+  return Object.keys(ids);
+}
+function pwNotifKunci_(j, idUjian, idRombel, nama, kunciKe, kunciTotal) {
+  try {
+    var staf = pwNotifKunciPenerima_(j, idRombel);
+    if (!staf.length) return '';
+    var mp = {};
+    try { mp = ujtPetaMapel_()[String(j.idMapel)] || {}; } catch (eM) {}
+    return npKirim_('ujian_terkunci', { judul: 'Siswa terkunci saat ujian',
+      isi: nama + ' (' + (mp.namaRombel || idRombel) + ', ' + (mp.namaMapel || 'ujian') + ') terkunci' + (kunciKe ? ' (kunci ke-' + kunciKe + ')' : '') +
+        '. Buka menu Pengawas Ujian untuk membuka kuncinya.',
+      aksi: 'pengawas_ujian', staf: staf, ref: 'kunci|' + pwKunciSiswa_(idUjian, idRombel, nama) + '|' + kunciTotal });
+  } catch (e) { return ''; }
 }
 function pwBerat_(idUjian, idRombel, nama) {
   var k = pwKunciSiswa_(idUjian, idRombel, nama);

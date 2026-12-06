@@ -41,6 +41,8 @@ var NP = {
     // v1.53.0: hanya untuk pengguna yang bisa membuka menu Pengajuan Tutor (fitur)
     { kode: 'ujian_minta_buka', nama: 'Pengawas meminta kunci ujian dibuka', grup: 'Ujian', sasaran: 'peran', peran: ['Koordinator Kurikulum', 'Kepala Sekolah', 'Admin'], fitur: 'pengawasUjian' },
     { kode: 'ujian_pelanggaran_berat', nama: 'Pelanggaran berat saat ujian (perlu ditinjau)', grup: 'Ujian', sasaran: 'peran', peran: ['Kepala Sekolah', 'Admin'], fitur: 'masaUjian' },
+    // v1.113.2: hanya ke pengawas ruang siswa (per ID staf); kolom peran = sakelar aktif/nonaktif
+    { kode: 'ujian_terkunci', nama: 'Siswa terkunci saat ujian (ke pengawas ruangnya)', grup: 'Ujian', sasaran: 'peran', peran: ['Tutor'], hanyaStaf: true },
     { kode: 'ujian_dispensasi_minta', nama: 'Pengajuan ikut ujian (kehadiran kurang dari syarat)', grup: 'Ujian', sasaran: 'peran', peran: ['Kepala Sekolah'], fitur: 'dispensasi' },
     { kode: 'remedial_diajukan', nama: 'Pengajuan remedial siswa (tutor mapel + pemantau)', grup: 'Ujian', sasaran: 'peran', peran: ['Admin', 'Kepala Sekolah'] },
     { kode: 'remedial_lewat', nama: 'Remedial belum diputuskan tutor lebih dari 2 hari', grup: 'Ujian', sasaran: 'peran', peran: ['Admin', 'Kepala Sekolah'] },
