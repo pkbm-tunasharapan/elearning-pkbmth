@@ -9,7 +9,10 @@
 // - Aturan notifikasi, izin peran, atau data pengguna berubah -> semua profil basi (nt_basi_semua).
 // - Kunci perangkat TIDAK disalin: Supabase hanya menyimpan sha256-nya.
 // ============================================================================
-var NTS = { PROP_EV: 'NT_EV_GAGAL', PROP_BC: 'NT_BC_GAGAL', PROP_SIAP: 'NT_SIAP_V1', PROP_VERSI: 'NT_VERSI' };
+var NTS = { PROP_EV: 'NT_EV_GAGAL', PROP_BC: 'NT_BC_GAGAL', PROP_SIAP: 'NT_SIAP_V1', PROP_VERSI: 'NT_VERSI', PROP_HITUNG: 'NT_HITUNG' };
+// v1.113.0: profil berlaku 7 hari di Supabase (1 hari bila ID WB/tutor belum ada); pengingat PIN dihitung nt_cek dari
+// {reset, tenggat}. Perubahan pengguna/izin/aturan -> profil perangkat yang tersalin dihitung ulang di sini (ntPemicu_),
+// bukan lagi ditandai basi sehingga setiap perangkat memanggil waNotifCek.
 
 function ntHash_(kunci) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(kunci), Utilities.Charset.UTF_8)
@@ -39,9 +42,21 @@ function ntProfil_(kunci, a, pin) {
   return {
     h: ntHash_(kunci), jenis: a.jenis, id: String(a.id || ''),
     wb: a.jenis === 'siswa' ? String(ctx.wb() || '') : '', tutor: a.jenis === 'staf' ? String(ctx.tutor() || '') : '',
-    rombel: String(a.rombel || ''), peran: String(a.peran || ''), ok: ok, aktif: aktif, pin: pin || null,
+    rombel: String(a.rombel || ''), peran: String(a.peran || ''), ok: ok, aktif: aktif, pin: ntPinProfil_(a, pin),
     tanggal: absHariIni_(), pk: a.jenis === 'siswa' ? ntPinKunci_(a.rombel, a.nama) : ''
   };
+}
+
+// Pengingat PIN + {reset, tenggat} supaya nt_cek bisa menghitung teks & sisa hari tiap hari tanpa Apps Script.
+function ntPinProfil_(a, pin) {
+  if (!pin) return null;
+  var o = {};
+  Object.keys(pin).forEach(function(k) { o[k] = pin[k]; });
+  try {
+    var st = pinStatusCepat_(a.nama, a.rombel);
+    if (st && st.tenggat) { o.reset = !!st.reset; o.tenggat = String(st.tenggat); }
+  } catch (e) {}
+  return o;
 }
 
 // Dipanggil waNotifCek. paksa = aplikasi baru melapor nt_cek {lama}. Klien lama: paling banyak sekali sehari per versi.
@@ -60,10 +75,44 @@ function ntPerangkatHapus_(kunci) {
 function ntVersiNaik_() {
   try { PropertiesService.getScriptProperties().setProperty(NTS.PROP_VERSI, String(Date.now())); } catch (e) {}
 }
-// Aturan / izin / pengguna berubah: semua profil dihitung ulang saat pemeriksaan berikutnya.
-function ntBasiSemua_() {
+// Aturan / izin / pengguna berubah: profil perangkat yang tersalin dihitung ulang oleh ntPemicu_ (paling lambat
+// +-10 menit). cakupan 'staf' (pengguna, izin) atau 'semua' (aturan notifikasi).
+function ntBasiSemua_(cakupan) {
   ntVersiNaik_();
-  try { bljRpc_('nt_basi_semua', {}); } catch (e) {}
+  try {
+    var sp = PropertiesService.getScriptProperties(), lama = sp.getProperty(NTS.PROP_HITUNG);
+    if (lama !== 'semua') sp.setProperty(NTS.PROP_HITUNG, cakupan === 'semua' ? 'semua' : 'staf');
+  } catch (e) {}
+}
+
+// Hitung ulang profil semua perangkat yang ada di Supabase (nt_perangkat). true bila berhasil.
+function ntHitungSemua_(cakupan) {
+  var r = bljRpc_('nt_perangkat_hash', {});
+  if (!ntOk_(r) || !Array.isArray(r.data)) return false;
+  var ada = {};
+  r.data.forEach(function(h) { ada[String(h)] = 1; });
+  var sh = bcSheet_(BC.SH_PR, BC.H_PR), n = sh.getLastRow();
+  if (n < 2) return true;
+  var v = sh.getRange(2, 1, n - 1, BC.H_PR.length).getValues(), lihat = {}, baris = [], hapus = [];
+  for (var i = v.length - 1; i >= 0; i--) {   // terbaru dulu; kunci ganda cukup sekali
+    var kunci = sTeks_(v[i][0]);
+    if (kunci.length < 40 || lihat[kunci]) continue;
+    lihat[kunci] = 1;
+    var jenis = sTeks_(v[i][1]);
+    if (cakupan !== 'semua' && jenis !== 'staf') continue;
+    var h = ntHash_(kunci);
+    if (!ada[h]) continue;
+    var a = bcPeranKini_({ jenis: jenis, id: sTeks_(v[i][2]), nama: sTeks_(v[i][3]), rombel: sTeks_(v[i][4]), peran: sTeks_(v[i][5]) });
+    if (!a) { hapus.push(h); continue; }
+    var pin = null;
+    try { pin = pinPengingat_(a); } catch (eP) {}
+    baris.push(ntProfil_(kunci, a, pin));
+  }
+  for (var j = 0; j < baris.length; j += 100) {
+    if (!ntOk_(bljRpc_('nt_perangkat_set', { p_baris: baris.slice(j, j + 100) }))) return false;
+  }
+  hapus.forEach(function(x) { bljRpc_('nt_perangkat_hapus', { p_hash: x }); });
+  return true;
 }
 // PIN siswa dibuat / di-reset: pengingat PIN perangkatnya dihitung ulang.
 function ntBasiPin_(rombel, nama) {
@@ -114,6 +163,13 @@ function ntBcKirim_() {
 function ntPemicu_() {
   var sp = PropertiesService.getScriptProperties(), siap = sp.getProperty(NTS.PROP_SIAP) === '1';
   if (!pndRahasia_()) return;
+  var hitung = sp.getProperty(NTS.PROP_HITUNG);
+  if (hitung) {
+    sp.deleteProperty(NTS.PROP_HITUNG);   // dihapus dulu: perubahan selama proses berjalan memasang tanda baru
+    var berhasil = false;
+    try { berhasil = ntHitungSemua_(hitung); } catch (eH) {}
+    if (!berhasil && sp.getProperty(NTS.PROP_HITUNG) !== 'semua') sp.setProperty(NTS.PROP_HITUNG, hitung);
+  }
   if (!siap || sp.getProperty(NTS.PROP_EV) === '1') { if (ntEventUlang_()) sp.deleteProperty(NTS.PROP_EV); else return; }
   if (!siap || sp.getProperty(NTS.PROP_BC) === '1') {
     try { CacheService.getScriptCache().remove(BC.CACHE); } catch (e) {}

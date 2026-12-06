@@ -104,7 +104,7 @@ function waAdminNotifAturanSimpan(token, d) {
   });
   PropertiesService.getScriptProperties().setProperty(NP.PROP, JSON.stringify(simpan));
   try { npPastikanPemicu_(true); } catch (e) {}
-  try { ntBasiSemua_(); } catch (eN) {}   // v1.104.7: profil notifikasi perangkat dihitung ulang
+  try { ntBasiSemua_('semua'); } catch (eN) {}   // v1.104.7: profil notifikasi perangkat dihitung ulang
   catat_(p.peran, '', p.nama, 'Atur notifikasi', Object.keys(simpan).length + ' jenis', 'OK');
   return waAdminNotifAturan(token);
 }
