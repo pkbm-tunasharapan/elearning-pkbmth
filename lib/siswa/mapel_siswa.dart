@@ -974,17 +974,11 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
         icon: const Icon(Icons.language_rounded, size: 36),
         title: const Text('Ujian lewat browser'),
         content: const SingleChildScrollView(
-          child: Text('Aturan selama ujian:
-'
-              '• Ujian berjalan di layar penuh. Jangan keluar dari layar penuh.
-'
-              '• Jangan pindah tab, membuka aplikasi/jendela lain, atau memperkecil browser.
-'
-              '• Salin teks, klik kanan, dan cetak dinonaktifkan.
-'
-              '• Satu perangkat/browser untuk satu ujian. Jangan menghapus data browser selama ujian.
-
-'
+          child: Text('Aturan selama ujian:\n'
+              '• Ujian berjalan di layar penuh. Jangan keluar dari layar penuh.\n'
+              '• Jangan pindah tab, membuka aplikasi/jendela lain, atau memperkecil browser.\n'
+              '• Salin teks, klik kanan, dan cetak dinonaktifkan.\n'
+              '• Satu perangkat/browser untuk satu ujian. Jangan menghapus data browser selama ujian.\n\n'
               'Setiap pelanggaran tercatat dan dilaporkan ke pengawas; pelanggaran berulang mengunci ujian, sama seperti di aplikasi Android.'),
         ),
         actions: [
