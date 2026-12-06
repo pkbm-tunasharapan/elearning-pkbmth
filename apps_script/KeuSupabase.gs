@@ -146,6 +146,10 @@ function ksbTampil_(c) {
     Object.keys(t).forEach(function(k) { if (/^(pjk:|tgk|akunKas$|kwSaya$)/.test(k)) delete t[k]; });
     try { pmlCatatGalat_('pemicu', 'ksbLanjutan_', String(eL2 && eL2.message || eL2).slice(0, 300), '', '', ''); } catch (eL3) {}
   }
+  try { ksbArusVa_(t, c); } catch (eA) {   // v1.110.0: gagal -> kunci arus/VA tidak ada -> aplikasi memakai Apps Script
+    Object.keys(t).forEach(function(k) { if (/^(arus|va)/.test(k)) delete t[k]; });
+    try { pmlCatatGalat_('pemicu', 'ksbArusVa_', String(eA && eA.message || eA).slice(0, 300), '', '', ''); } catch (eA2) {}
+  }
   try { ksbHonor_(t); } catch (eH) {   // honor gagal: kunci honor tidak ada -> aplikasi memakai Apps Script
     Object.keys(t).forEach(function(k) { if (/^hon/.test(k)) delete t[k]; });
     try { pmlCatatGalat_('pemicu', 'ksbHonor_', String(eH && eH.message || eH).slice(0, 300), '', '', ''); } catch (eL) {}
@@ -220,6 +224,39 @@ function ksbLanjutan_(t, c) {
     kw[String(u.id)] = kwSayaDaftar_(per[String(u.id)] || [], kat);
   });
   t.kwSaya = kw;
+}
+// v1.110.0: Laporan Arus (tanpa rincian transaksi) untuk periode bawaan layar Arus + daftar Custom Transaction (VA).
+// Lampiran arus (tagihan, referral, honor, menunggu) tidak bergantung periode -> satu kunci arusLamp.
+function ksbArusVa_(t, c) {
+  var trx = c.trx.slice(), lamp = keuArusLampiran_(trx, c), hari = absHariIni_(), y = Number(hari.slice(0, 4)), m = Number(hari.slice(5, 7));
+  var tp = /(\d{4})/.exec(String((t.konteks || {}).tahun || '')), ta = tp ? Number(tp[1]) : (m >= 7 ? y : y - 1);
+  var akhirBl = function(th, bl) { return th + '-' + ('0' + bl).slice(-2) + '-' + ('0' + new Date(th, bl, 0).getDate()).slice(-2); };
+  var per = [[y + '-' + ('0' + m).slice(-2) + '-01', akhirBl(y, m)]];
+  var pm = m === 1 ? [y - 1, 12] : [y, m - 1];
+  per.push([pm[0] + '-' + ('0' + pm[1]).slice(-2) + '-01', akhirBl(pm[0], pm[1])]);
+  per.push([ta + '-07-01', ta + '-12-31'], [(ta + 1) + '-01-01', (ta + 1) + '-06-30'], [ta + '-07-01', (ta + 1) + '-06-30']);   // semester ganjil/genap, tahun pelajaran
+  per.push([y + '-01-01', y + '-12-31'], [y + '-01-01', y + '-06-30'], [y + '-07-01', y + '-12-31']);   // tahun anggaran, tahap I/II
+  var ada = {};
+  per.forEach(function(q) {
+    var k = q[0] + '|' + q[1];
+    if (ada[k]) return;
+    ada[k] = true;
+    var o = keuArusInti_({ dari: q[0], sampai: q[1] }, trx, lamp);
+    delete o.tagihan; delete o.referral; delete o.honor; delete o.menungguDaftar;
+    o.baris = [];
+    t['arus:' + k] = o;
+  });
+  t.arusLamp = lamp;
+  t.vaDaftar = vcDaftarInti_({ wbs: c.wbs, tags: c.tags, pb: c.pb, gw: c.gw });
+  var mt = false, st = {};
+  try { mt = mtAktif_(); } catch (eM) {}
+  bacaPengguna_().forEach(function(u) {
+    if (u.status !== 'Aktif' || !u.peran || (mt && u.peran !== 'Admin')) return;
+    var p = u;
+    try { if (typeof izPeriksa_ === 'function') p = izPeriksa_(u) || u; } catch (eI) {}
+    if (VC.PERAN.indexOf(String(p.peran || '')) >= 0) st[String(u.id)] = p.peran;
+  });
+  t.vaStaf = st;
 }
 // Honor (v1.108.0): rekap bulan ini & bulan lalu, Honor Saya & tunggakan per tutor, hak per staf.
 function ksbHonor_(t) {

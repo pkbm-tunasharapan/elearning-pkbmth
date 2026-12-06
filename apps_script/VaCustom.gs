@@ -76,12 +76,19 @@ function vcStatus_(x, tagPeta, pb, wbPeta, gwPeta) {
 function waStafVaCustomDaftar(token) {
   var p = stafDariToken_(token);
   vcWajibPeran_(p);
+  var o = vcDaftarInti_();
+  o.peran = p.peran;
+  return o;
+}
+// v1.110.0: isi daftar tanpa hak pengguna (dipakai juga salinan Supabase). c (opsional) = {wbs, tags, pb, gw}.
+function vcDaftarInti_(c) {
+  c = c || {};
   var kat = keuKategori_().filter(function(k) { return k.jenis === 'Pemasukan' && k.kode !== 'ADP'; });   // ADP = biaya admin dari pembayar (otomatis)
   var katPeta = {}; kat.forEach(function(k) { katPeta[k.kode] = k; });
-  var wbs = keuWbSemua_(), wbPeta = {}; wbs.forEach(function(w) { wbPeta[w.id] = w; });
-  var tagPeta = {}; keuTagSemua_().data.forEach(function(t) { tagPeta[t.id] = t; });
-  var pb = keuBayarPeta_(), gwPeta = {};
-  gwBaca_().forEach(function(o) { if (o['JENIS'] === VC.JENIS_GW || o['JENIS'] === 'Tagihan') gwPeta[o['INVOICE']] = o; });
+  var wbs = c.wbs || keuWbSemua_(), wbPeta = {}; wbs.forEach(function(w) { wbPeta[w.id] = w; });
+  var tagPeta = {}; (c.tags || keuTagSemua_().data).forEach(function(t) { tagPeta[t.id] = t; });
+  var pb = c.pb || keuBayarPeta_(), gwPeta = {};
+  (c.gw || gwBaca_()).forEach(function(o) { if (o['JENIS'] === VC.JENIS_GW || o['JENIS'] === 'Tagihan') gwPeta[o['INVOICE']] = o; });
   var semua = keuKatPeta_();
   var data = vcBaca_().data.map(function(x) {
     var s = vcStatus_(x, tagPeta, pb, wbPeta, gwPeta), o = x.invoice ? gwPeta[x.invoice] : null, w = wbPeta[x.idWb];
@@ -96,7 +103,7 @@ function waStafVaCustomDaftar(token) {
     kategori: kat.map(function(k) { return { kode: k.kode, nama: k.nama }; }), data: data,
     wb: wbs.filter(function(w) { return w.aktif; }).map(function(w) { return { id: w.id, nama: w.nama, rombel: w.namaRombel || '-' }; })
       .sort(function(a, b) { return a.nama.localeCompare(b.nama); }),
-    online: d.aktif, metode: d.aktif ? vcMetode_(d.g) : [], lembaga: nilLembaga_().nama, peran: p.peran
+    online: d.aktif, metode: d.aktif ? vcMetode_(d.g) : [], lembaga: nilLembaga_().nama
   };
 }
 

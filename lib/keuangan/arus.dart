@@ -4,6 +4,7 @@ import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
 import '../honor/honor.dart' show rp;
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../widgets.dart';
 
@@ -123,8 +124,18 @@ class _LaporanArusScreenState extends State<LaporanArusScreen> {
     );
   }
 
+  final _sbSudah = <String>{};   // v1.110.0: tiap periode sekali dari Supabase (tanpa rincian); segarkan -> Apps Script
+
   Future<Map<String, dynamic>> _muat() async {
     final p = _periode;
+    final k = '${tglIso(p.dari)}|${tglIso(p.sampai)}';
+    if (!_rinci && _sbSudah.add(k)) {
+      final sb = await keuBaca(_t, 'keu_arus', {'p_dari': tglIso(p.dari), 'p_sampai': tglIso(p.sampai), 'p_judul': p.judul});
+      if (sb != null && sb['perBulan'] is List) {
+        _d = sb;
+        return sb;
+      }
+    }
     final d = peta(await Api.instance('waStafKeuArus', [
       _t,
       {'dari': tglIso(p.dari), 'sampai': tglIso(p.sampai), 'rinci': _rinci, 'judul': p.judul}

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../berkas.dart';
 import '../honor/honor.dart' show rp;
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../widgets.dart';
 import 'bayar_online.dart';
@@ -38,6 +39,7 @@ class VaCustomScreen extends StatefulWidget {
 
 class _VaCustomScreenState extends State<VaCustomScreen> {
   int _v = 0;
+  bool _sb = true;
   String _tab = 'belum';
   String _cari = '';
   Map<String, dynamic> _d = const {};
@@ -167,7 +169,14 @@ class _VaCustomScreenState extends State<VaCustomScreen> {
       floatingActionButton: FloatingActionButton.extended(onPressed: _d.isEmpty ? null : _buat, icon: const Icon(Icons.add_rounded), label: const Text('Buat transaksi')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waStafVaCustomDaftar', [_t], const Duration(seconds: 120))),
+        muat: () async {
+          if (_sb) {   // v1.110.0: buka pertama dari Supabase; segarkan / setelah aksi -> Apps Script
+            _sb = false;
+            final sb = await keuBaca(_t, 'keu_va_daftar', {});
+            if (sb != null && sb['data'] is List) return sb;
+          }
+          return peta(await Api.instance('waStafVaCustomDaftar', [_t], const Duration(seconds: 120)));
+        },
         bangun: (context, d, segarkan) {
           if (!identical(_d, d)) WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && !identical(_d, d)) setState(() => _d = d);
