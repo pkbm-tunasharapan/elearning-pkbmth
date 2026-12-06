@@ -367,7 +367,7 @@ function bljSinkron_(penuh) {
   try { sidikIzin = bljIzinSidik_(); } catch (eSi) { sidikIzin = null; }
   if (penuh || (sidikIzin && sidikIzin !== spI.getProperty('BLJ_IZIN_SIDIK'))) { try { izin = bljIzin_(); } catch (eI) { izin = null; } }
   if (penuh) { try { ujAwasPenuh_(); } catch (eU) {} }   // E1: perangkat & tambahan waktu ujian
-  var kode = bljRpc_('bl_sinkron', { p_acuan: kirimAcuan ? acuan : null, p_pasang: hasil.baris.concat(hapus), p_penuh: penuh, p_ms: mulai, p_izin: izin }).kode;
+  var kode = bljKirimPotong_(kirimAcuan ? acuan : null, izin, hasil.baris.concat(hapus), penuh, mulai);
   if (kode === 200 && izin) {
     try { spI.setProperty('BLJ_IZIN_MS', String(mulai)); if (sidikIzin) spI.setProperty('BLJ_IZIN_SIDIK', sidikIzin); } catch (eS) {}
     try { if (typeof bdnKirim_ === 'function') bdnKirim_(); } catch (eB) {}   // v1.104.9: lingkup belum dinilai ikut izin staf
@@ -384,6 +384,29 @@ function bljSinkron_(penuh) {
   return kode;
 }
 function bljSinkronPenuh_() { return bljSinkron_(true); }
+
+// v1.113.1: kirim bl_sinkron dalam beberapa panggilan. Kunci publik dibatasi 3 detik per statement; satu panggilan
+// berisi izin + acuan + ratusan pasang melebihinya (HTTP 500), status tidak pernah tersimpan dan sinkron penuh
+// terulang tiap pemicu. Izin dan acuan dikirim sendiri-sendiri, pasang per BLJ_POTONG; hanya panggilan terakhir
+// membawa p_penuh (pembersihan baris 'sheet' yang diubah < p_ms; tiap potongan menyetel diubah = now() >= p_ms).
+// Berhenti pada kegagalan pertama (kode bukan 200) supaya status tidak ditulis.
+var BLJ_POTONG = 150;
+function bljKirimPotong_(acuan, izin, pasang, penuh, mulai) {
+  var kirim = [];
+  if (izin) kirim.push({ p_acuan: null, p_pasang: [], p_izin: izin });
+  if (acuan) kirim.push({ p_acuan: acuan, p_pasang: [], p_izin: null });
+  for (var i = 0; i < pasang.length; i += BLJ_POTONG) kirim.push({ p_acuan: null, p_pasang: pasang.slice(i, i + BLJ_POTONG), p_izin: null });
+  if (!kirim.length) kirim.push({ p_acuan: null, p_pasang: [], p_izin: null });
+  var kode = 0;
+  for (var k = 0; k < kirim.length; k++) {
+    var isi = kirim[k];
+    isi.p_penuh = !!penuh && k === kirim.length - 1;
+    isi.p_ms = mulai;
+    kode = bljRpc_('bl_sinkron', isi).kode;
+    if (kode !== 200) { Logger.log('[blj] potongan ' + (k + 1) + '/' + kirim.length + ' gagal (HTTP ' + kode + ')'); return kode; }
+  }
+  return kode;
+}
 
 // Pemicu waktu (tiap BLJ.PEMICU_MENIT menit). Bila tidak ada perubahan, selesai tanpa membaca tab:
 //   - sinkron PENUH sekali sehari pukul 01-04 WIB (atau bila status di cache hilang)
