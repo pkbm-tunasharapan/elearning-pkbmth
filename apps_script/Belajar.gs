@@ -390,21 +390,33 @@ function bljSinkronPenuh_() { return bljSinkron_(true); }
 // terulang tiap pemicu. Izin dan acuan dikirim sendiri-sendiri, pasang per BLJ_POTONG; hanya panggilan terakhir
 // membawa p_penuh (pembersihan baris 'sheet' yang diubah < p_ms; tiap potongan menyetel diubah = now() >= p_ms).
 // Berhenti pada kegagalan pertama (kode bukan 200) supaya status tidak ditulis.
-var BLJ_POTONG = 150;
+// Potongan pasang yang gagal (mis. 500 karena batas waktu) dibelah dua dan dicoba ulang, sampai BLJ_POTONG_MIN.
+var BLJ_POTONG = 60, BLJ_POTONG_MIN = 8;
 function bljKirimPotong_(acuan, izin, pasang, penuh, mulai) {
-  var kirim = [];
-  if (izin) kirim.push({ p_acuan: null, p_pasang: [], p_izin: izin });
-  if (acuan) kirim.push({ p_acuan: acuan, p_pasang: [], p_izin: null });
-  for (var i = 0; i < pasang.length; i += BLJ_POTONG) kirim.push({ p_acuan: null, p_pasang: pasang.slice(i, i + BLJ_POTONG), p_izin: null });
-  if (!kirim.length) kirim.push({ p_acuan: null, p_pasang: [], p_izin: null });
-  var kode = 0;
-  for (var k = 0; k < kirim.length; k++) {
-    var isi = kirim[k];
-    isi.p_penuh = !!penuh && k === kirim.length - 1;
+  var antre = [];
+  if (izin) antre.push({ p_acuan: null, p_pasang: [], p_izin: izin });
+  if (acuan) antre.push({ p_acuan: acuan, p_pasang: [], p_izin: null });
+  for (var i = 0; i < pasang.length; i += BLJ_POTONG) antre.push({ p_acuan: null, p_pasang: pasang.slice(i, i + BLJ_POTONG), p_izin: null });
+  if (!antre.length) antre.push({ p_acuan: null, p_pasang: [], p_izin: null });
+  var kode = 0, n = 0, belah = 0;
+  while (antre.length) {
+    var isi = antre.shift();
+    isi.p_penuh = !!penuh && !antre.length;
     isi.p_ms = mulai;
     kode = bljRpc_('bl_sinkron', isi).kode;
-    if (kode !== 200) { Logger.log('[blj] potongan ' + (k + 1) + '/' + kirim.length + ' gagal (HTTP ' + kode + ')'); return kode; }
+    n++;
+    if (kode === 200) continue;
+    var ps = isi.p_pasang;
+    if (kode === 500 && ps.length > BLJ_POTONG_MIN) {
+      var t = Math.ceil(ps.length / 2);
+      antre.unshift({ p_acuan: null, p_pasang: ps.slice(0, t), p_izin: null }, { p_acuan: null, p_pasang: ps.slice(t), p_izin: null });
+      belah++;
+      continue;
+    }
+    Logger.log('[blj] potongan ke-' + n + ' gagal (HTTP ' + kode + ', ' + ps.length + ' pasang, ' + belah + ' belah)');
+    return kode;
   }
+  Logger.log('[blj] ' + n + ' potongan terkirim (' + belah + ' belah)');
   return kode;
 }
 
