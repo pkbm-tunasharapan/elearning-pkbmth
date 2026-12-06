@@ -282,3 +282,19 @@ Future<Map<String, dynamic>?> profilStafSb(String? token, String jenis) async {
   final d = r?['data'];
   return d is Map ? Map<String, dynamic>.from(d) : null;
 }
+
+/// v1.113.0: hasil layar staf yang lambat (masa ujian) yang disimpan bersama di Supabase (staf_simpan).
+/// Kunci = argumen sesudah token, sama dengan Apps Script. Null bila tidak ada/basi/tidak berhak/gagal -> Apps Script.
+Future<({dynamic data, int umurMs})?> stafSimpan(String? token, String fn, List<Object?> args, {int maksUmurMs = 0}) async {
+  final r = await keuBaca(token, 'staf_simpan_baca', {'p_fn': fn, 'p_kunci': args.map((x) => x == null ? '' : '$x').join('|')});
+  if (r == null || r['data'] == null) return null;
+  final umur = (r['umurMs'] is num) ? (r['umurMs'] as num).toInt() : 0;
+  if (maksUmurMs > 0 && umur > maksUmurMs) return null;
+  return (data: r['data'], umurMs: umur);
+}
+
+/// Teks "N menit lalu" untuk umur simpanan.
+String umurSimpanTeks(int ms) {
+  final m = (ms / 60000).floor();
+  return m < 1 ? 'baru saja' : m < 60 ? '$m menit lalu' : '${(m / 60).floor()} jam lalu';
+}

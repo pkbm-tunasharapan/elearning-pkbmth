@@ -1236,8 +1236,20 @@ var BM_KOTOR = {
   kelayakan: /Kelayakan|Dispensasi|Absen|Nilai|Ujian|Ujt|Masa|Libur|Tuntas|Pemetaan|Materi|Diskusi|Izin|Jadwal|Induk|Siswa|Rombel|SyaratBayar|Aturan/,
   pencapaian: /Nilai|Ujian|Ujt|Masa|Remedial|Jawaban|Pemetaan|Materi|Diskusi|Absen|Rapor|Leger/,
   // v1.112.0: profil staf (staf_profil): pengguna, peran/izin, enrollment, mapel, jadwal tatap muka, pengajuan & tugas tambahan tutor
-  stafProfil: /Pengguna|Peran|Izin|Enrollment|Pengampu|Mapel|Rombel|Jadwal|Tutor|Tugas|Maintenance|Dinas|Kurikulum|Reset|KodeAkses/
+  stafProfil: /Pengguna|Peran|Izin|Enrollment|Pengampu|Mapel|Rombel|Jadwal|Tutor|Tugas|Maintenance|Dinas|Kurikulum|Reset|KodeAkses/,
+  // v1.113.0: layar masa ujian staf (staf_simpan)
+  masaStaf: /Masa|Ujian|Ujt|Jadwal|Pengawas|Kelayakan|Dispensasi|Kartu|Foto|Induk|Siswa|Rombel|SyaratBayar|Materi|Soal|Kisi|Nilai|Libur|Unit|Pakta|Token|KodeAkses|Pin|Bank|Kurikulum|Mapel|Enrollment|Absen|Kaldik|Agenda|Kalender|Pengguna|Peran|Izin/
 };
+// v1.113.0: hasil layar masa ujian staf disimpan bersama di Supabase (staf_simpan, kunci = argumen sesudah token).
+// Dibaca lewat staf_simpan_baca oleh staf yang pernah lolos fungsi yang sama; basi lewat BM_KOTOR.masaStaf / umur.
+var SS_FN = { waStafMasaDaftar: 'masa', waStafMasaDraf: 'masa', waStafMasaRinci: 'masa', waStafMasaKesiapan: 'masa',
+  waStafMasaKartu: 'masa', waStafMasaRekapNilai: 'masa' };
+function ssSimpan_(fn, args, hasil) {
+  var p = globalThis.__STAF_P, kel = SS_FN[fn];
+  if (!p || !p.id || !kel || hasil === null || hasil === undefined || typeof hasil !== 'object') return;
+  var kunci = (args || []).slice(1).map(function(x) { return x === null || x === undefined ? '' : String(x); }).join('|');
+  bljRpc_('staf_simpan_set', { p_kelompok: kel, p_fn: fn, p_kunci: kunci, p_data: hasil, p_id: String(p.id) });
+}
 // v1.112.0: hasil waStafProfil (mode utama) & waStafProfilAkun disalin ke Supabase; dibaca aplikasi lewat staf_profil_baca.
 var SP_FN = { waStafProfil: 'utama', waStafProfilAkun: 'akun', waStafProfilAkunSimpan: 'akun' };
 function spSimpan_(fn, hasil) {

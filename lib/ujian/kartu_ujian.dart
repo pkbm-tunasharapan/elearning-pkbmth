@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../berkas.dart';
-import '../penanda.dart' show muatMenuSiswa;
+import '../penanda.dart' show muatMenuSiswa, stafSimpan;
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
@@ -220,8 +220,12 @@ class _KartuUjianSiswaState extends State<KartuUjianSiswaScreen> {
 // ───────────────────────── petugas: cetak per masa ─────────────────────────
 
 Future<void> cetakKartuMasa(BuildContext context, String idMasa) async {
-  final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKartu', [Sesi.instance.token, idMasa, ''], const Duration(minutes: 5))),
-      teksProses: 'Menyusun kartu peserta...');
+  // v1.113.0: susunan kartu <= 15 menit tanpa perubahan data sesudahnya diambil dari Supabase
+  final r = await jalankan(context, () async {
+    final sb = await stafSimpan(Sesi.instance.token, 'waStafMasaKartu', [idMasa, ''], maksUmurMs: 15 * 60000);
+    if (sb != null && sb.data is Map) return peta(sb.data);
+    return peta(await Api.instance('waStafMasaKartu', [Sesi.instance.token, idMasa, ''], const Duration(minutes: 5)));
+  }, teksProses: 'Menyusun kartu peserta...');
   if (!r.ok || !context.mounted) return;
   final d = r.data!;
   final rombel = daftar(d['rombel']).map(peta).toList();

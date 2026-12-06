@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
+import '../penanda.dart' show stafSimpan, umurSimpanTeks;
 import '../session.dart';
 import '../widgets.dart';
 import '../zip_sederhana.dart';
@@ -77,8 +78,22 @@ class MasaUjianScreen extends StatefulWidget {
 
 class _MasaUjianScreenState extends State<MasaUjianScreen> {
   int _ulang = 0;
+  bool _awal = true;
 
   Future<Map<String, dynamic>> _muat() async {
+    // v1.113.0: pembukaan pertama dari simpanan Supabase (bila segar); sesudah perubahan -> Apps Script
+    if (_awal) {
+      _awal = false;
+      final a = await stafSimpan(_t, 'waStafMasaDaftar', const []);
+      if (a != null && a.data is Map) {
+        final d = peta(a.data);
+        try {
+          final dr = await stafSimpan(_t, 'waStafMasaDraf', const []);
+          d['_draf'] = dr != null && dr.data is Map ? peta(dr.data) : peta(await Api.instance('waStafMasaDraf', [_t]));
+        } catch (_) {}
+        return d;
+      }
+    }
     final d = peta(await Api.instance('waStafMasaDaftar', [_t], const Duration(seconds: 90)));
     try {
       d['_draf'] = peta(await Api.instance('waStafMasaDraf', [_t]));
@@ -564,13 +579,17 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
   @override
   void initState() {
     super.initState();
-    _muat();
+    _muat(awal: true);
   }
 
-  Future<void> _muat() async {
+  Future<void> _muat({bool awal = false}) async {
     setState(() => _galat = null);
     try {
-      final d = peta(await Api.instance('waStafMasaRinci', [_t, widget.id], const Duration(seconds: 90)));
+      // v1.113.0: pembukaan pertama dari simpanan Supabase (bila segar)
+      final sb = awal ? await stafSimpan(_t, 'waStafMasaRinci', [widget.id]) : null;
+      final d = sb != null && sb.data is Map
+          ? peta(sb.data)
+          : peta(await Api.instance('waStafMasaRinci', [_t, widget.id], const Duration(seconds: 90)));
       if (!mounted) return;
       setState(() {
         _d = d;
@@ -713,9 +732,14 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
   Future<void> _kesiapan() async {
     if (_berubah && !await _simpanSlot()) return;
     if (!mounted) return;
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKesiapan', [_t, widget.id], const Duration(minutes: 3))), teksProses: 'Memeriksa kesiapan ujian...');
-    if (!r.ok || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _KesiapanScreen(data: r.data!, idMasa: widget.id)));
+    // v1.113.0: hasil pemeriksaan terakhir (<= 30 menit, tanpa perubahan data sesudahnya) dari Supabase; "Periksa ulang" -> Apps Script
+    final sb = _berubah ? null : await stafSimpan(_t, 'waStafMasaKesiapan', [widget.id]);
+    if (!mounted) return;
+    if (sb != null && sb.data is Map) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _KesiapanScreen(data: peta(sb.data), idMasa: widget.id, umurMs: sb.umurMs)));
+      return;
+    }
+    await _kesiapanBaru(context, widget.id);
   }
 
   Future<void> _tetapkan() async {
@@ -1232,10 +1256,23 @@ class _DialogUsulanState extends State<_DialogUsulan> {
   }
 }
 
+/// Periksa kesiapan lewat Apps Script lalu buka layarnya (ganti layar lama bila [ganti]).
+Future<void> _kesiapanBaru(BuildContext context, String idMasa, {bool ganti = false}) async {
+  final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKesiapan', [_t, idMasa], const Duration(minutes: 3))), teksProses: 'Memeriksa kesiapan ujian...');
+  if (!r.ok || !context.mounted) return;
+  final rute = MaterialPageRoute<void>(builder: (_) => _KesiapanScreen(data: r.data!, idMasa: idMasa));
+  if (ganti) {
+    await Navigator.of(context).pushReplacement(rute);
+  } else {
+    await Navigator.of(context).push(rute);
+  }
+}
+
 class _KesiapanScreen extends StatelessWidget {
-  const _KesiapanScreen({required this.data, required this.idMasa});
+  const _KesiapanScreen({required this.data, required this.idMasa, this.umurMs});
   final Map<String, dynamic> data;
   final String idMasa;
+  final int? umurMs;   // v1.113.0: diisi bila dari simpanan Supabase
 
   Color _warna(String s) => switch (s) {
         'Siap' => Colors.green.shade700,
@@ -1262,6 +1299,15 @@ class _KesiapanScreen extends StatelessWidget {
         IconButton(tooltip: 'Cetak PDF', onPressed: isi.isEmpty && data['cek'] is! Map ? null : () => cetakKesiapanBank(context, idMasa, data), icon: const Icon(Icons.print_rounded)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (umurMs != null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.history_rounded),
+              title: Text('Hasil pemeriksaan ${umurSimpanTeks(umurMs!)}'),
+              subtitle: const Text('Belum ada perubahan data ujian sejak itu.'),
+              trailing: TextButton(onPressed: () => _kesiapanBaru(context, idMasa, ganti: true), child: const Text('Periksa ulang')),
+            ),
+          ),
         // v1.97.1: daftar periksa pelaksanaan (jadwal, token, pengawas, kode akses, login, PIN, kelayakan)
         if (data['cek'] is Map) ...[
           const JudulBagian('Daftar periksa pelaksanaan'),

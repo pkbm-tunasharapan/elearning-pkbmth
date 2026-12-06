@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../berkas.dart';
+import '../penanda.dart' show stafSimpan;
 import '../session.dart';
 import '../widgets.dart';
 
@@ -27,11 +28,20 @@ class RekapNilaiMasaScreen extends StatefulWidget {
 
 class _RekapNilaiMasaScreenState extends State<RekapNilaiMasaScreen> {
   String _rombel = '';
+  bool _awal = true;
 
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafMasaRekapNilai', [_t, widget.idMasa], const Duration(minutes: 3))),
+      muat: () async {
+        // v1.113.0: pembukaan pertama dari simpanan Supabase (bila segar); segarkan -> Apps Script
+        if (_awal) {
+          _awal = false;
+          final sb = await stafSimpan(_t, 'waStafMasaRekapNilai', [widget.idMasa]);
+          if (sb != null && sb.data is Map) return peta(sb.data);
+        }
+        return peta(await Api.instance('waStafMasaRekapNilai', [_t, widget.idMasa], const Duration(minutes: 3)));
+      },
       bangun: (context, d, segarkan) {
         final ms = peta(d['masa']);
         final rombel = daftar(d['rombel']).map(peta).toList();
