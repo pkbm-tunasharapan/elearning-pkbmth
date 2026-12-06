@@ -24,6 +24,7 @@ import 'screens/login.dart';
 import 'session.dart';
 import 'siswa/beranda_siswa.dart';
 import 'siswa/pin_siswa.dart';
+import 'siswa/akun_otp.dart';
 import 'siswa/sesi_siswa.dart';
 import 'theme.dart';
 
@@ -161,7 +162,12 @@ class _AplikasiStafState extends State<AplikasiStaf> {
           final sm = SesiMitra.instance;
           if (!s.siap || !ss.siap || !sm.siap) return const _Pembuka();
           // v1.39.0: masa tenggang PIN habis / PIN di-reset -> wajib buat PIN dulu
-          if (ss.masuk) return ss.wajibPin && !ModeLihat.instance.aktif ? const BuatPinScreen(wajib: true) : BerandaSiswa(key: ValueKey('s${ss.token}'));
+          if (ss.masuk) {
+            if (ss.wajibPin && !ModeLihat.instance.aktif) return const BuatPinScreen(wajib: true);
+            // v1.114.0: masa tenggang email habis -> wajib menambahkan email (verifikasi OTP)
+            if (ss.wajibEmail && !ModeLihat.instance.aktif) return const EmailAkunScreen(wajib: true);
+            return BerandaSiswa(key: ValueKey('s${ss.token}'));
+          }
           if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}'));   // v1.104.0
           return s.masuk ? HomeScreen(key: ValueKey('h${s.token}')) : const LoginScreen();   // v1.83.1: ganti akun (mode lihat) -> beranda baru
         },

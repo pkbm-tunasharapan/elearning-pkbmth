@@ -12,13 +12,15 @@
 // ============================================================================
 var MU = {
   TAB: 'MASA UJIAN',
-  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF'],
+  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT'],
   TAB_SLOT: 'SLOT UJIAN',
   HDR_SLOT: ['ID', 'MASA', 'TANGGAL', 'JAM', 'DURASI', 'KODE MAPEL', 'NAMA MAPEL', 'JUMLAH SOAL', 'MUDAH', 'SEDANG', 'SULIT', 'CATATAN', 'TOKEN', 'ROMBEL', 'MODE'],
   // v1.63.0: UPK = Ujian Pendidikan Kesetaraan (ujian kelulusan, kelas akhir: 6 / 9 / 12). Tidak masuk rapor.
   JENIS: ['UTS', 'UAS', 'UPK', 'LAIN', 'TRYOUT'],
   NAMA_JENIS: { UTS: 'UTS', UAS: 'UAS', UPK: 'Ujian Pendidikan Kesetaraan (UPK)', LAIN: 'Ujian Lainnya', TRYOUT: 'Tryout' },
   MODE: ['Online', 'Offline'],   // Offline = ujian tulis (naskah dicetak dari bank soal, nilai diinput tutor)
+  // v1.114.0: perangkat ujian online: 'APK' (hanya aplikasi Android) atau 'APK+Web' (juga lewat browser)
+  PERANGKAT: ['APK', 'APK+Web'],
   MAKS_SLOT: 120, MAKS_HARI: 31
 };
 
@@ -66,7 +68,7 @@ function muObj_(r) {
     // v1.87.1: tempat pelaksanaan: 'Full online' (dari mana saja) atau 'Di unit' (unit tertentu; kosong = unit masing-masing)
     tempat: r['TEMPAT'] === 'Di unit' || r['TEMPAT'] === 'Full online' ? r['TEMPAT'] : '',
     unitTempat: String(r['UNIT TEMPAT'] || '').split(',').map(function(x) { return x.trim(); }).filter(String),
-    sesiNonaktif: r['SESI NONAKTIF'] || '', baris: r._baris };
+    sesiNonaktif: r['SESI NONAKTIF'] || '', perangkat: r['PERANGKAT'] === 'APK+Web' ? 'APK+Web' : 'APK', baris: r._baris };
 }
 
 // v1.87.1: teks tempat pelaksanaan. pendek=true untuk baris agenda / keterangan TTM.
@@ -182,7 +184,7 @@ function waStafMasaSimpan(token, d) {
   var unitTempat = tempat === 'Di unit' ? (d.unitTempat || []).map(String).filter(function(x, i, a) { return x && a.indexOf(x) === i; }) : [];
   var isi = { 'NAMA': nama, 'JENIS': jenis, 'SEMESTER': smt, 'DARI': dari, 'SAMPAI': sampai, 'PESERTA': JSON.stringify(peserta), 'CAKUPAN': cakupan, 'KKM': kkm,
     'CATATAN': String(d.catatan || '').slice(0, 300), 'MODE': modeM, 'PISAH UNIT': d.pisahUnit === true ? 'Ya' : '',
-    'TEMPAT': tempat, 'UNIT TEMPAT': unitTempat.join(',') };
+    'TEMPAT': tempat, 'UNIT TEMPAT': unitTempat.join(','), 'PERANGKAT': d.perangkat === 'APK+Web' ? 'APK+Web' : 'APK' };
   var sh = muTab_(MU.TAB, MU.HDR);
   if (d.id) {
     var m = muCari_(d.id);
@@ -469,6 +471,30 @@ function muGerbang_(j, idRombel, nama) {
   if (w && m.peserta.mode === 'siswa' && m.peserta.siswa.indexOf(w.id) >= 0) return '';
   if (w && m.peserta.mode === 'unit' && (m.peserta.unit || []).indexOf(ubUnitEf_(w.id, ubPetaSiswa_())) >= 0) return '';   // v1.83.0
   return 'Anda tidak terdaftar sebagai peserta ' + m.nama + '.';
+}
+
+// v1.114.0: ujian jadwal j boleh dikerjakan lewat web (browser)? Hanya ujian Masa Ujian online dengan perangkat 'APK+Web'.
+var MU_WEB_MEMO_ = {};   // per eksekusi (hitungan massal status ujian memanggil ini untuk tiap siswa)
+function muBolehWeb_(j) {
+  if (!j || !j.masa || j.mode === 'Kertas') return false;
+  var k = String(j.masa);
+  if (!MU_WEB_MEMO_.hasOwnProperty(k)) { try { MU_WEB_MEMO_[k] = muCari_(k).perangkat === 'APK+Web'; } catch (e) { MU_WEB_MEMO_[k] = false; } }
+  return MU_WEB_MEMO_[k];
+}
+// Ubah perangkat ujian kapan saja (juga setelah ditetapkan). perangkat: 'APK' | 'APK+Web'
+function waStafMasaPerangkatSimpan(token, id, perangkat) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var m = muCari_(id), nilai = perangkat === 'APK+Web' ? 'APK+Web' : 'APK';
+  if (m.status === 'Batal') throw new Error('Masa ujian ini sudah dibatalkan.');
+  muTab_(MU.TAB, MU.HDR).getRange(m.baris, MU.HDR.indexOf('PERANGKAT') + 1).setValue(nilai);
+  MU_WEB_MEMO_ = {};
+  // status ujian siswa di Supabase memuat izin web -> semua ujian masa ini dihitung ulang
+  var n = 0;
+  ujJadwalSemua_().forEach(function(j) { if (j.masa === m.id) { try { ujsBasi_(j.idUjian, null, null, true); n++; } catch (e) {} } });
+  catat_(p.peran, '', p.nama, 'Ubah perangkat masa ujian', m.id + ' ' + m.nama + ' -> ' + nilai, 'OK');
+  return { sukses: true, perangkat: nilai, jadwal: n,
+    pesan: nilai === 'APK+Web' ? 'Ujian ' + m.nama + ' kini bisa dikerjakan lewat aplikasi Android atau browser (web).' : 'Ujian ' + m.nama + ' kini hanya lewat aplikasi Android.' };
 }
 
 // ============================================================================

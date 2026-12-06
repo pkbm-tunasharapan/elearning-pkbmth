@@ -10,6 +10,7 @@ import '../api.dart';
 import '../penanda.dart';
 import '../theme.dart';
 import '../ujian_aman.dart';
+import '../ujian/jaga_web_stub.dart' if (dart.library.js_interop) '../ujian/jaga_web_web.dart';
 import '../widgets.dart';
 import '../ruang.dart';
 import 'bukti_hadir.dart';
@@ -905,6 +906,8 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
   // v1.53.0: token slot dari pengawas (Masa Ujian serentak)
   bool _perluToken = false;
   String _token = '';
+  // v1.114.0: masa ujian 'APK+Web' -> boleh dikerjakan lewat browser
+  bool _bolehWeb = false;
 
   Future<String?> _mintaKode() async {
     final c = TextEditingController(text: _s.kodeAkses);
@@ -936,8 +939,11 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
               decoration: const InputDecoration(labelText: 'Token ujian dari pengawas', helperText: '6 huruf/angka yang diumumkan pengawas ruang'),
             ),
           const SizedBox(height: 12),
-          const Text('Selama ujian jangan keluar dari aplikasi. Setiap kali keluar, alarm akan berbunyi keras (juga saat ponsel senyap) dan tercatat sebagai pelanggaran.',
-              style: TextStyle(fontSize: 12.5)),
+          Text(
+              kIsWeb
+                  ? 'Selama ujian tetap di layar penuh dan jangan pindah tab, membuka jendela lain, atau memperkecil browser. Setiap kejadian tercatat sebagai pelanggaran.'
+                  : 'Selama ujian jangan keluar dari aplikasi. Setiap kali keluar, alarm akan berbunyi keras (juga saat ponsel senyap) dan tercatat sebagai pelanggaran.',
+              style: const TextStyle(fontSize: 12.5)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
@@ -960,8 +966,47 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
     return _s.kodeAkses;
   }
 
+  /// v1.114.0: aturan ujian lewat web; tombol lanjut sekaligus meminta layar penuh (harus dari ketukan pengguna).
+  Future<bool> _aturanWeb() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        icon: const Icon(Icons.language_rounded, size: 36),
+        title: const Text('Ujian lewat browser'),
+        content: const SingleChildScrollView(
+          child: Text('Aturan selama ujian:
+'
+              '• Ujian berjalan di layar penuh. Jangan keluar dari layar penuh.
+'
+              '• Jangan pindah tab, membuka aplikasi/jendela lain, atau memperkecil browser.
+'
+              '• Salin teks, klik kanan, dan cetak dinonaktifkan.
+'
+              '• Satu perangkat/browser untuk satu ujian. Jangan menghapus data browser selama ujian.
+
+'
+              'Setiap pelanggaran tercatat dan dilaporkan ke pengawas; pelanggaran berulang mengunci ujian, sama seperti di aplikasi Android.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
+          FilledButton.icon(
+            onPressed: () {
+              JagaWeb.mintaLayarPenuh();
+              Navigator.pop(d, true);
+            },
+            icon: const Icon(Icons.fullscreen_rounded),
+            label: const Text('Setuju, layar penuh'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _mulai() async {
-    if (kIsWeb) {
+    if (kIsWeb && _bolehWeb) {
+      if (!await _aturanWeb() || !mounted) return;
+    } else if (kIsWeb) {
       await showDialog<void>(
         context: context,
         builder: (d) => AlertDialog(
@@ -1092,6 +1137,7 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
           bangun: (context, d, segarkan) {
             final uj = peta(d['uj']);
             _perluToken = uj['perluToken'] == true;
+            _bolehWeb = uj['bolehWeb'] == true;
             _jadwalkanBuka(uj);
             final selesai = d['selesai'] == true;
             final pk = _pakta;
@@ -1191,10 +1237,14 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: const Color(0xFFE9A23B).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
-                child: const Row(children: [
-                  Icon(Icons.info_rounded, color: Color(0xFFE9A23B)),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Selama ujian jangan keluar dari aplikasi. Berpindah aplikasi dicatat dan bisa mengunci ujian.', style: TextStyle(fontSize: 12.5))),
+                child: Row(children: [
+                  const Icon(Icons.info_rounded, color: Color(0xFFE9A23B)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(kIsWeb && _bolehWeb
+                      ? 'Ujian ini boleh lewat browser: tetap di layar penuh, jangan pindah tab atau membuka jendela lain. Pelanggaran dicatat dan bisa mengunci ujian.'
+                      : kIsWeb
+                          ? 'Ujian ini hanya lewat aplikasi TH.E-Course di ponsel Android.'
+                          : 'Selama ujian jangan keluar dari aplikasi. Berpindah aplikasi dicatat dan bisa mengunci ujian.', style: const TextStyle(fontSize: 12.5))),
                 ]),
               ),
             ]),
@@ -1230,6 +1280,10 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
   int _akhirMs = 0;
   int _tambah = 0;
   bool _kirim = false;
+  // v1.114.0: selisih jam server - jam HP (hitung mundur memakai jam server; jam HP yang disetel manual tidak berpengaruh)
+  int _selisih = 0;
+  bool _penuh = true;   // web: sedang layar penuh?
+  int get _kiniMs => DateTime.now().millisecondsSinceEpoch + _selisih;
 
   @override
   void initState() {
@@ -1237,9 +1291,11 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
     WidgetsBinding.instance.addObserver(this);
     final durasi = angka(widget.data['durasiMenit']);
     final mulai = angka(widget.data['waktuMulaiMs']);
+    final srv = angka(widget.data['sekarangMs']).toInt();
+    if (srv > 0) _selisih = srv - DateTime.now().millisecondsSinceEpoch;
     _tambah = angka(widget.data['tambahMenit']);
     if (durasi > 0) {
-      _akhirMs = (mulai > 0 ? mulai : DateTime.now().millisecondsSinceEpoch) + durasi * 60000;
+      _akhirMs = (mulai > 0 ? mulai : _kiniMs) + durasi * 60000;
       _hitung(_akhirMs);
       _jam = Timer.periodic(const Duration(seconds: 1), (_) => _hitung(_akhirMs));
     }
@@ -1248,6 +1304,13 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
     UjianAman.pendengar = (jenis) {
       if (mounted && !_kirim && (jenis == 'layar_terbagi' || jenis == 'jendela_lain')) _laporPelanggaran(jenis);
     };
+    // v1.114.0: ujian lewat browser -> penjaga web (pindah tab, fokus, layar penuh, ukuran jendela)
+    if (kIsWeb) {
+      _penuh = JagaWeb.layarPenuh;
+      JagaWeb.mulai((jenis) {
+        if (mounted && !_kirim) _laporPelanggaran(jenis);
+      });
+    }
     // v1.53.0: detak ke server (status tersambung di layar pengawas) + menerima tambahan waktu dari pengawas
     _kirimDetak();
     _detak = Timer.periodic(const Duration(seconds: 60), (_) => _kirimDetak());
@@ -1311,16 +1374,29 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
       if (d['terkunci'] == true) {
         _tanganiKunci(d, 'Ujian terkunci karena pelanggaran berulang.');
       } else if (angka(d['percobaan']) > 0) {
-        kabar(context, 'Peringatan: ${jenis == 'jendela_lain' ? 'jendela aplikasi lain terdeteksi di atas layar ujian' : 'layar terbagi / jendela mengambang terdeteksi'} '
-            '(${angka(d['percobaan'])}/${angka(d['batasPercobaan'])}). Tutup aplikasi lain.', galat: true);
+        kabar(context, 'Peringatan: ${_namaPelanggaran(jenis)} '
+            '(${angka(d['percobaan'])}/${angka(d['batasPercobaan'])}).${kIsWeb ? '' : ' Tutup aplikasi lain.'}', galat: true);
       }
     }).catchError((_) {});
   }
 
+  String _namaPelanggaran(String jenis) => switch (jenis) {
+        'jendela_lain' => 'jendela aplikasi lain terdeteksi di atas layar ujian',
+        'layar_terbagi' => 'layar terbagi / jendela mengambang terdeteksi',
+        'web_tab' => 'Anda pindah tab atau meninggalkan halaman ujian',
+        'web_fokus' => 'jendela lain dibuka di atas halaman ujian',
+        'web_layar_penuh' => 'Anda keluar dari layar penuh',
+        'web_ukuran' => 'jendela browser diperkecil',
+        _ => 'pelanggaran terdeteksi',
+      };
+
   void _hitung(int akhirMs) {
-    final s = ((akhirMs - DateTime.now().millisecondsSinceEpoch) / 1000).floor();
+    final s = ((akhirMs - _kiniMs) / 1000).floor();
     if (!mounted) return;
-    setState(() => _sisaDetik = s < 0 ? 0 : s);
+    setState(() {
+      _sisaDetik = s < 0 ? 0 : s;
+      if (kIsWeb) _penuh = JagaWeb.layarPenuh;
+    });
     if (s <= 0 && !_kirim) _kirimJawaban(otomatis: true);
   }
 
@@ -1330,6 +1406,10 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
     AlarmUjian.henti(segera: true);
     UjianAman.aman(false);
     UjianAman.pendengar = null;
+    if (kIsWeb) {
+      JagaWeb.henti();
+      JagaWeb.keluarLayarPenuh();
+    }
     _jam?.cancel();
     _detak?.cancel();
     _halaman.dispose();
@@ -1338,6 +1418,7 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (kIsWeb) return;   // v1.114.0: di browser ditangani JagaWeb (visibilitychange/blur)
     if (state == AppLifecycleState.resumed) {
       AlarmUjian.henti();
       return;
@@ -1443,6 +1524,26 @@ class _KerjakanUjianScreenState extends State<KerjakanUjianScreen> with WidgetsB
           ],
         ),
         body: Column(children: [
+          // v1.114.0: ujian web di luar layar penuh -> ajakan kembali (permintaan layar penuh harus dari ketukan)
+          if (kIsWeb && !_penuh)
+            Material(
+              color: cs.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                child: Row(children: [
+                  Icon(Icons.fullscreen_exit_rounded, color: cs.onErrorContainer),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Ujian harus di layar penuh.', style: TextStyle(color: cs.onErrorContainer, fontWeight: FontWeight.w700))),
+                  FilledButton(
+                    onPressed: () {
+                      JagaWeb.mintaLayarPenuh();
+                      setState(() => _penuh = true);
+                    },
+                    child: const Text('Layar penuh'),
+                  ),
+                ]),
+              ),
+            ),
           SizedBox(
             height: 56,
             child: ListView.separated(

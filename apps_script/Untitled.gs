@@ -405,6 +405,7 @@ function ujStatus_(j, idRombel, nama) {
     mulaiMs: j.mulaiMs, masukSampaiMs: j.masukSampaiMs, teksMulai: ujTeksWaktu_(j.mulaiMs), masukMenit: UJ.MASUK_MENIT,
     fase: fase, bolehMulai: bolehMulai, berlangsung: berlangsung, terkunci: terkunci, sekarangMs: now,
     perluToken: !!(j.slot && !berlangsung && !akses), tambahMenit: pwTambah_(j.idUjian, idRombel, nama),
+    bolehWeb: muBolehWeb_(j),   // v1.114.0: boleh dikerjakan lewat browser
     sudahMengerjakan: hasil.ada,
     nilai: hasil.terbaik ? { nilai: hasil.terbaik.nilai, maks: hasil.terbaik.maks, persen: hasil.terbaik.persen } : null,
     lulus: !!(hasil.terbaik && hasil.terbaik.persen >= j.kkm),
@@ -482,6 +483,11 @@ function waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tok
     }
   } catch (ePin) {}
   var j = ujJadwalSiswa_(ujJadwalDariUjian_(idUjian), idRombel, nama);   // v1.83.0: jadwal khusus unit
+  // v1.114.0: aplikasi web mengirim perangkat berawalan "web-"; hanya masa ujian 'APK+Web' yang mengizinkannya
+  if (/^web-/.test(String(perangkat || '')) && !muBolehWeb_(j)) {
+    try { catat_('Siswa', idRombel, nama, 'Mulai ujian', 'ujian ' + idUjian + ' - lewat web (tidak diizinkan)', 'GAGAL'); } catch (eW) {}
+    return { sukses: false, pesan: 'Ujian ini hanya dapat dikerjakan lewat aplikasi TH.E-Course di ponsel Android.' };
+  }
   var g = { pesan: '' };
   if (j) {
     // v1.70.0: gerbang Kelayakan Ujian (ketuntasan sesi + absensi + keuangan) menggantikan syarat kehadiran & syarat bayar lama.
@@ -533,6 +539,7 @@ function waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tok
   if (tw) { r.tambahMenit = tw; r.durasiMenit = (Number(r.durasiMenit) || j.durasi) + tw; }
   r.jenisSitting = ujJenisSitting_(idUjian, idRombel, nama);
   try { catat_('Siswa', idRombel, nama, 'Mulai ujian', 'ujian ' + idUjian + (g.lanjutMs ? ' (lanjut)' : ' (' + r.jenisSitting + ')'), 'OK'); } catch (e) {}
+  r.sekarangMs = Date.now();   // v1.114.0: hitung mundur memakai jam server (jam HP yang salah tidak berpengaruh)
   return r;
 }
 

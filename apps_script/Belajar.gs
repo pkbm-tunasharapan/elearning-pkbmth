@@ -1017,6 +1017,7 @@ function ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket) {
   var kl = String(jDasar.idUjian) + '|' + nama;
   bahan.nilaiLama = m.lamaJ.hasOwnProperty(kl) ? m.lamaJ[kl] : null;
   bahan.masa = !!js.masa;
+  bahan.bolehWeb = muBolehWeb_(js);   // v1.114.0: uj_mulai menolak perangkat web- bila false
   // E3b: sanksi bertingkat (pwRingkasSanksi_ dari log pelanggaran)
   if (!m.log) {
     m.log = {};
@@ -1146,7 +1147,7 @@ function ujsCerminLapor_(d) {
       getSheet(CONFIG.SHEETS.PERCOBAAN_UJIAN).appendRow([d.idUjian, d.idRombel, d.nama, 'Berlangsung', Number(d.percobaan), !!d.terkunci, '', new Date(Number(d.waktuMs)), '']);
     }
   } finally { kunci.releaseLock(); }
-  var jenis = d.jenis === 'layar_terbagi' ? 'Layar terbagi / jendela mengambang' : (d.jenis === 'jendela_lain' ? 'Jendela aplikasi lain di atas layar ujian' : 'Keluar aplikasi');
+  var jenis = pwNamaJenis_(d.jenis);
   try { pwCatat_(d.idUjian, d.idRombel, d.nama, jenis + (d.terkunci ? ' - ujian terkunci' : ''), 'Pelanggaran ke-' + d.percobaan + ' dari batas ' + d.batas); } catch (ePw) {}
   if (d.terkunci) { try { pwSetelahKunci_(d.idUjian, d.idRombel, d.nama); } catch (eSx) {} }
   try { catat_('Siswa', d.idRombel, d.nama, 'Pindah tab saat ujian', 'ujian ' + d.idUjian + ' (Supabase)', 'GAGAL'); } catch (e) {}

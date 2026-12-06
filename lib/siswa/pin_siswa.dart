@@ -108,7 +108,7 @@ class _BuatPinScreenState extends State<BuatPinScreen> {
           const SizedBox(height: 8),
           Text(
             'Setelah PIN dibuat, masuk aplikasi dengan nama lengkap dan PIN ini (kata sandi TH- tanggal lahir tidak berlaku lagi). '
-            'PIN juga diminta saat memulai ujian. Jangan beri tahu PIN kepada siapa pun. Lupa PIN? Minta tutor atau admin me-reset.',
+            'PIN juga diminta saat memulai ujian. Jangan beri tahu PIN kepada siapa pun. Lupa PIN? Tekan "Lupa PIN?" di layar masuk untuk reset lewat email, atau minta tutor/admin me-reset.',
             textAlign: TextAlign.center,
             style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
           ),

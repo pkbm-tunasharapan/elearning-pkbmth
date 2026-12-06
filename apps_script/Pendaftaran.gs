@@ -105,11 +105,12 @@ function escHtml_(t) {
 }
 
 // OTP hanya dikirim saat pendaftaran awal.
-function kirimOtpEmail_(email, kode, nama) {
+// v1.114.0: keperluan (opsional) = kalimat pembuka lain, mis. reset PIN / verifikasi email akun.
+function kirimOtpEmail_(email, kode, nama, keperluan) {
   if (MailApp.getRemainingDailyQuota() < 1) throw new Error('KUOTA_EMAIL');
   var menit = Math.round(PEND.OTP_DETIK / 60);
   var sapaan = nama ? String(nama).trim() : 'Siswa';
-  var kalimat = 'Terima kasih telah mendaftar di Belajar Mandiri PKBM Tunas Harapan. Masukkan kode verifikasi berikut untuk menyelesaikan pendaftaran akun Anda.';
+  var kalimat = keperluan || 'Terima kasih telah mendaftar di Belajar Mandiri PKBM Tunas Harapan. Masukkan kode verifikasi berikut untuk menyelesaikan pendaftaran akun Anda.';
   var judul = kode + ' adalah kode verifikasi Belajar Mandiri PKBM Tunas Harapan';
 
   var teks = 'Halo, ' + sapaan + '\n\n' +
@@ -510,7 +511,7 @@ function waLaporPindahTabInti_(idUjian, idRombel, nama, kodeAkses, jenis) {
     return { percobaan: 0, terkunci: false, batasPercobaan: CONFIG.BATAS_PERCOBAAN_PINDAH_TAB };
   }
   var r = waLaporPindahTabAsli_(idUjian, idRombel, nama);
-  try { pwCatat_(idUjian, idRombel, nama, (jenis === 'layar_terbagi' ? 'Layar terbagi / jendela mengambang' : (jenis === 'jendela_lain' ? 'Jendela aplikasi lain di atas layar ujian' : 'Keluar aplikasi')) + (r.terkunci ? ' - ujian terkunci' : ''), 'Pelanggaran ke-' + r.percobaan + ' dari batas ' + r.batasPercobaan); } catch (ePw) {}
+  try { pwCatat_(idUjian, idRombel, nama, pwNamaJenis_(jenis) + (r.terkunci ? ' - ujian terkunci' : ''), 'Pelanggaran ke-' + r.percobaan + ' dari batas ' + r.batasPercobaan); } catch (ePw) {}
   if (r.terkunci) {   // v1.55.0: sanksi bertingkat
     try { var sx = pwSetelahKunci_(idUjian, idRombel, nama); r.kunciKe = sx.kunciKe; r.kirimOtomatis = sx.kirimOtomatis; r.perluPimpinan = sx.perluPimpinan; } catch (eSx) {}
   }

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ujian/jaga_web_stub.dart' if (dart.library.js_interop) 'ujian/jaga_web_web.dart';
+
 /// v1.54.0: pengamanan ujian di APK Android.
 /// - [aman]: FLAG_SECURE (layar ujian tidak bisa di-screenshot, direkam, atau dilihat di daftar aplikasi terbaru).
 /// - [perangkat]: "ID perangkat|merek model"; satu siswa hanya boleh memakai satu perangkat per ujian.
@@ -36,6 +38,21 @@ class UjianAman {
 
   static Future<String> perangkat() async {
     if (_id != null) return _id!;
+    // v1.114.0: browser -> "web-<acak>|Web Chrome (Windows)". Server hanya menerima awalan web- untuk masa ujian APK+Web.
+    if (kIsWeb) {
+      try {
+        final sp = await SharedPreferences.getInstance();
+        var acak = sp.getString('uj_perangkat_web') ?? '';
+        if (acak.isEmpty) {
+          final r = Random.secure();
+          acak = 'web-${List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join()}';
+          await sp.setString('uj_perangkat_web', acak);
+        }
+        return _id = '$acak|${JagaWeb.namaBrowser()}';
+      } catch (_) {
+        return _id = 'web-sementara|${JagaWeb.namaBrowser()}';
+      }
+    }
     var hasil = '';
     if (!kIsWeb) {
       try {

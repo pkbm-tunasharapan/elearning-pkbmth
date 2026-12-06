@@ -264,6 +264,7 @@ class _FormMasaState extends State<_FormMasa> {
   final Set<String> _unit = {};   // v1.83.0
   String _tempat = '';   // v1.87.1: 'Full online' | 'Di unit' ('' = belum ditentukan)
   final Set<String> _unitTempat = {};
+  String _perangkat = 'APK';   // v1.114.0: 'APK' | 'APK+Web'
 
   @override
   void initState() {
@@ -289,6 +290,7 @@ class _FormMasaState extends State<_FormMasa> {
       _unit.addAll(daftar(ps['unit']).map((e) => '$e'));
       _tempat = teks(m['tempat']);
       _unitTempat.addAll(daftar(m['unitTempat']).map((e) => '$e'));
+      _perangkat = teks(m['perangkat']) == 'APK+Web' ? 'APK+Web' : 'APK';
     }
   }
 
@@ -324,6 +326,7 @@ class _FormMasaState extends State<_FormMasa> {
             'pisahUnit': _pisahUnit,
             'tempat': _cara == 'Offline' ? 'Di unit' : _tempat,
             'unitTempat': _unitTempat.toList(),
+            'perangkat': _perangkat,
             'peserta': {'mode': _mode, 'rombel': _rombel.toList(), 'siswa': _siswa.toList(), 'unit': _unit.toList()},
           }
         ])), teksProses: 'Menyimpan masa ujian...');
@@ -410,6 +413,12 @@ class _FormMasaState extends State<_FormMasa> {
                 ),
             ]),
           ),
+        if (_cara == 'Online') ...[
+          const SizedBox(height: 12),
+          const Text('Perangkat ujian online', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          PilihPerangkatUjian(nilai: _perangkat, ubah: (v) => setState(() => _perangkat = v)),
+        ],
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _pisahUnit,
@@ -865,6 +874,29 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
     if (id != null) _muat();
   }
 
+  // v1.114.0: perangkat ujian (APK saja / APK + web), bisa diubah kapan saja
+  Future<void> _ubahPerangkat() async {
+    var pilih = teks(_masa['perangkat']) == 'APK+Web' ? 'APK+Web' : 'APK';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, atur) => AlertDialog(
+          title: const Text('Perangkat ujian'),
+          content: SizedBox(width: 420, child: PilihPerangkatUjian(nilai: pilih, ubah: (v) => atur(() => pilih = v))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waStafMasaPerangkatSimpan', [_t, widget.id, pilih]), teksProses: 'Menyimpan...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teks(peta(r.data)['pesan'], 'Perangkat ujian tersimpan.'));
+    _muat();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_galat != null) return Scaffold(appBar: AppBar(title: const Text('Masa ujian')), body: PesanGalat(pesan: _galat!, ulangi: _muat));
@@ -908,6 +940,14 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 Text('Peserta: ${_pesertaTeks(m)} · KKM ${m['kkm']}${teks(m['cakupan']).isEmpty ? '' : ' · Cakupan ${teks(m['cakupan']) == 'UTS' ? 'sesi sebelum UTS' : 'seluruh semester'}'}'),
                 if (!draft) Text('${_d!['jumlahJadwal'] ?? 0} jadwal kelas · ditetapkan ${teks(m['ditetapkanOleh'])} ${teks(m['ditetapkanPada'])}', style: const TextStyle(fontSize: 12.5)),
                 if (teks(m['catatan']).isNotEmpty) Text(teks(m['catatan']), style: const TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic)),
+                // v1.114.0: perangkat ujian online, bisa diubah kapan saja (juga setelah ditetapkan)
+                if (teks(m['mode'], 'Online') == 'Online')
+                  Row(children: [
+                    Icon(teks(m['perangkat']) == 'APK+Web' ? Icons.devices_rounded : Icons.phone_android_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(teks(m['perangkat']) == 'APK+Web' ? 'Perangkat: aplikasi Android + browser (web)' : 'Perangkat: aplikasi Android saja')),
+                    TextButton(onPressed: _ubahPerangkat, child: const Text('Ubah')),
+                  ]),
               ]),
             ),
           ),
@@ -1620,4 +1660,34 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
       ),
     );
   }
+}
+
+
+/// v1.114.0: pilihan perangkat ujian online (APK saja / APK + web) beserta penjelasan aturan pengamanannya.
+class PilihPerangkatUjian extends StatelessWidget {
+  const PilihPerangkatUjian({super.key, required this.nilai, required this.ubah});
+  final String nilai;
+  final ValueChanged<String> ubah;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'APK', label: Text('APK saja'), icon: Icon(Icons.phone_android_rounded)),
+            ButtonSegment(value: 'APK+Web', label: Text('APK + Web'), icon: Icon(Icons.devices_rounded)),
+          ],
+          selected: {nilai},
+          onSelectionChanged: (v) => ubah(v.first),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+              nilai == 'APK+Web'
+                  ? 'Siswa boleh mengerjakan lewat aplikasi Android atau browser (laptop/HP). Di browser: wajib layar penuh; pindah tab, '
+                      'jendela lain, keluar layar penuh, dan memperkecil jendela dicatat sebagai pelanggaran dengan sanksi yang sama. '
+                      'Browser tidak bisa mencegah tangkapan layar, jadi pengawasan langsung tetap dianjurkan.'
+                  : 'Paling aman: hanya aplikasi Android (layar ujian tidak bisa di-screenshot, keluar aplikasi membunyikan alarm).',
+              style: const TextStyle(fontSize: 12)),
+        ),
+      ]);
 }

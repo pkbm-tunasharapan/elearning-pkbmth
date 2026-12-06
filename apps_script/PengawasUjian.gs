@@ -727,3 +727,16 @@ function pwSiswaUnitCocok_(idRombelEl, nama, unit) {
   var u = w && typeof ubUnitEf_ === 'function' ? (ubUnitEf_(w.id) || '-') : (l && l.unit ? l.unit : '-');
   return u === unit;
 }
+
+// v1.114.0: nama jenis pelanggaran untuk log pengawas (APK + ujian lewat web)
+function pwNamaJenis_(jenis) {
+  return ({
+    layar_terbagi: 'Layar terbagi / jendela mengambang',
+    jendela_lain: 'Jendela aplikasi lain di atas layar ujian',
+    web_tab: 'Web: pindah tab / meninggalkan halaman ujian',
+    web_fokus: 'Web: jendela lain dibuka di atas halaman ujian',
+    web_layar_penuh: 'Web: keluar dari layar penuh',
+    web_ukuran: 'Web: jendela browser diperkecil / layar terbagi',
+    web_tempel: 'Web: menempel teks dari luar (salin-tempel)'
+  })[String(jenis || '')] || 'Keluar aplikasi';
+}

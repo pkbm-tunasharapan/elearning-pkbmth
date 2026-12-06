@@ -7,6 +7,7 @@ import '../api.dart';
 import '../config.dart';
 import '../session.dart';
 import '../referral/mitra.dart';
+import '../siswa/akun_otp.dart';
 import '../siswa/daftar_siswa.dart';
 import 'daftar_tutor.dart';
 import '../siswa/sesi_siswa.dart';
@@ -95,6 +96,16 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
+  }
+
+  Future<void> _lupaPin() async {
+    final nama = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => LupaPinScreen(nama: _nama.text.trim())));
+    if (nama == null || !mounted) return;
+    setState(() {
+      _nama.text = nama;
+      _kode.clear();
+      _galat = null;
+    });
   }
 
   @override
@@ -197,7 +208,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ]),
                                     ),
                             ),
-                            const SizedBox(height: 18),
+                            // v1.114.0: lupa PIN -> reset sendiri lewat kode OTP ke email akun
+                            if (_siswa)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _sibuk ? null : _lupaPin,
+                                  child: const Text('Lupa PIN?'),
+                                ),
+                              )
+                            else
+                              const SizedBox(height: 18),
                             FilledButton(
                               onPressed: _sibuk ? null : _masuk,
                               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),

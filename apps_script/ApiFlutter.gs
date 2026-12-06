@@ -21,6 +21,8 @@ var API_FLUTTER = {
     waSiswaPencapaian: true,
     // PIN warga belajar (PinSiswa.gs)
     waSiswaPinBuat: true,
+    // v1.114.0: lupa PIN mandiri & email wajib lewat OTP email (AkunOtpSiswa.gs)
+    waSiswaLupaPinKirim: true, waSiswaLupaPinSimpan: true, waSiswaEmailStatus: true, waSiswaEmailKirim: true, waSiswaEmailVerifikasi: true,
     // login siswa lewat Supabase: tukar tanda belajar dengan token sesi Apps Script (Belajar.gs)
     waSesiDariTanda: true,
     // cek NISN/NIK saat mendaftar (IdentitasSiswa.gs)

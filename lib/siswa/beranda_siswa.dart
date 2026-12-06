@@ -18,6 +18,7 @@ import 'kartu_siswa.dart';
 import 'mapel_siswa.dart';
 import 'pencapaian_siswa.dart';
 import 'pin_siswa.dart';
+import 'akun_otp.dart';
 import 'sesi_siswa.dart';
 import 'tagihan_siswa.dart';
 import '../kotak_notif.dart';
@@ -111,6 +112,7 @@ class _BerandaIsi extends StatelessWidget {
               ]),
             ),
             const SpandukPin(),
+            const SpandukEmail(),   // v1.114.0
             const KartuUlangTahun(padding: EdgeInsets.fromLTRB(16, 8, 16, 0)),
             // aksi cepat
             Padding(

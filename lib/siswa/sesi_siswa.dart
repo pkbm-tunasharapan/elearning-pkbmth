@@ -42,6 +42,50 @@ class SesiSiswa extends ChangeNotifier {
     return null;
   }
 
+  /// v1.114.0: status email akun {ada, perlu, wajib, sisaHari, emailMasked}. Diperiksa saat aplikasi dibuka / masuk
+  /// (bukan di tengah pemakaian, agar layar wajib email tidak muncul saat ujian berjalan). Bila email sudah ada,
+  /// tidak diperiksa lagi.
+  Map<String, dynamic> email = {};
+  bool get wajibEmail => email['wajib'] == true;
+  bool get perluEmail => email['perlu'] == true;
+  bool _cekEmail = false;
+
+  String get _kunciEmail => 'siswaEmail|$idRombel|${nama.toLowerCase()}';
+
+  Future<void> cekEmail() async {
+    if (_cekEmail || !masuk || ModeLihat.instance.aktif) return;
+    _cekEmail = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final simpan = sp.getString(_kunciEmail);
+      if (simpan != null) {
+        final lama = peta(jsonDecode(simpan));
+        if (lama['ada'] == true) {
+          email = lama;
+          return;
+        }
+      }
+      if (token.isEmpty) await _ambilTokenAps();
+      if (token.isEmpty) return;
+      final r = peta(await Api.instance('waSiswaEmailStatus', [token]));
+      if (r.isEmpty || !masuk) return;
+      email = r;
+      await sp.setString(_kunciEmail, jsonEncode(r));
+      notifyListeners();
+    } catch (_) {
+    } finally {
+      _cekEmail = false;
+    }
+  }
+
+  /// Dipanggil setelah email diverifikasi OTP.
+  Future<void> emailTerverifikasi(Map<String, dynamic> r) async {
+    email = {...r, 'ada': true, 'perlu': false, 'wajib': false};
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(_kunciEmail, jsonEncode(email));
+    notifyListeners();
+  }
+
   /// Kode akses ujian disimpan di HP agar tidak perlu diketik ulang tiap ujian.
   String kodeAkses = '';
 
@@ -53,6 +97,7 @@ class SesiSiswa extends ChangeNotifier {
       if (mentah != null) {
         data = peta(jsonDecode(mentah));
         await segarkan(paksa: true);
+        unawaited(cekEmail());   // v1.114.0
       }
     } finally {
       siap = true;
@@ -131,6 +176,7 @@ class SesiSiswa extends ChangeNotifier {
       // token Apps Script (menu yang belum pindah) diambil di latar belakang, tersebar 0-60 detik agar login
       // serentak tidak menumpuk di Apps Script
       unawaited(Future<void>.delayed(Duration(milliseconds: Random().nextInt(60000)), _ambilTokenAps));
+      unawaited(cekEmail());   // v1.114.0
       return null;
     }
     final r = peta(await Api.instance('waLogin', [nama.trim(), kataSandi.trim().toUpperCase()]));
@@ -143,6 +189,7 @@ class SesiSiswa extends ChangeNotifier {
     await sp.setString(_kunci, jsonEncode(r));
     await sp.setInt('siswaPulihAps', DateTime.now().millisecondsSinceEpoch);   // token baru: perpanjangan berikutnya 4 jam lagi
     notifyListeners();
+    unawaited(cekEmail());   // v1.114.0
     return null;
   }
 
@@ -166,6 +213,7 @@ class SesiSiswa extends ChangeNotifier {
     final t = token;
     Api.instance.bersihkanCache();   // v1.65.0
     data = {};
+    email = {};
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_kunci);
     notifyListeners();
