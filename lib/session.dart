@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'penanda.dart' show profilStafSb;
 import 'pengguna/lihat_sebagai.dart';
 import 'referral/sesi_mitra.dart';
 import 'simpan_lokal.dart';
@@ -118,7 +119,12 @@ class Sesi extends ChangeNotifier {
     final t = token;
     if (t == null) return;
     try {
-      final p = peta(await Api.instance('waStafProfil', [t]));
+      // v1.112.0: salinan profil di Supabase (bukan mode Tutor); basi/tidak ada -> Apps Script seperti dulu.
+      // Sesi Apps Script yang habis tetap ketahuan pada panggilan Apps Script berikutnya (beranda).
+      final sb = profil['modeTutor'] == true ? null : await profilStafSb(t, 'utama');
+      final p = (sb != null && teks(sb['nama']).isNotEmpty && teks(sb['peran']).isNotEmpty)
+          ? sb
+          : peta(await Api.instance('waStafProfil', [t]));
       if (token != t || ModeLihat.instance.aktif) return;
       if (teks(p['nama']).isEmpty) return;
       profil = p;

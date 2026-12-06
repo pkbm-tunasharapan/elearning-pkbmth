@@ -65,6 +65,8 @@ function doPost(e) {
       out = { ok: true, data: hasilFn };
       // menu siswa yang lambat (kalender, kelayakan, pencapaian, kisi): simpan hasilnya di Supabase (br_menu)
       if (!globalThis.__INTIP && typeof bmSimpan_ === 'function' && BM_FN[fn]) { try { bmSimpan_(fn, args, hasilFn); } catch (eBm) {} }
+      // v1.112.0: profil staf di Supabase (staf_profil) -> pembukaan aplikasi berikutnya tidak memanggil Apps Script
+      if (!globalThis.__INTIP && globalThis.__API_V && typeof spSimpan_ === 'function' && SP_FN[fn]) { try { spSimpan_(fn, hasilFn); } catch (eSp) {} }
       // beranda staf di Supabase: staf yang baru menyimpan sesuatu dihitung ulang
       if (/^waStaf/.test(fn) && !memoBolehFn_(fn) && globalThis.__STAF_P && !globalThis.__INTIP && typeof bstKotor_ === 'function') bstKotor_(globalThis.__STAF_P.id);
     }
@@ -193,7 +195,10 @@ function waProfilSiswaSimpan(token, data) {
 }
 
 function waStafProfilAkun(token) {
-  var p = stafDariToken_(token);
+  return spAkun_(stafDariToken_(token));
+}
+
+function spAkun_(p) {
   var pr = profilCari_('P|' + p.id) || {};
   var kontak = String(p.hp || '').trim();
   return {

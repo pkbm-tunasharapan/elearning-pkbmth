@@ -274,3 +274,11 @@ bool takAdaBaru(Map<String, int> penanda, Map<String, int> syarat) {
   }
   return true;
 }
+
+/// v1.112.0: profil staf dari salinan Supabase (staf_profil, ditulis Apps Script sesudah waStafProfil / waStafProfilAkun).
+/// jenis 'utama' (profil & menu, bukan mode Tutor) atau 'akun' (email, HP, foto). Null bila tidak ada/basi/gagal -> Apps Script.
+Future<Map<String, dynamic>?> profilStafSb(String? token, String jenis) async {
+  final r = await keuBaca(token, 'staf_profil_baca', {'p_jenis': jenis});
+  final d = r?['data'];
+  return d is Map ? Map<String, dynamic>.from(d) : null;
+}

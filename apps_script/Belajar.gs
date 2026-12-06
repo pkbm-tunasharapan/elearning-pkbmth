@@ -1234,8 +1234,20 @@ var BM_KOTOR = {
   kisi: /Kisi|Ujian|Ujt|Masa|Jadwal|Materi|Pemetaan/,
   kartu: /Masa|Ujian|Ujt|Pengawas|Unit|Kelayakan|Dispensasi|Kartu|Foto|Induk|Siswa|Rombel|Pakta|Jadwal|Libur|SyaratBayar/,
   kelayakan: /Kelayakan|Dispensasi|Absen|Nilai|Ujian|Ujt|Masa|Libur|Tuntas|Pemetaan|Materi|Diskusi|Izin|Jadwal|Induk|Siswa|Rombel|SyaratBayar|Aturan/,
-  pencapaian: /Nilai|Ujian|Ujt|Masa|Remedial|Jawaban|Pemetaan|Materi|Diskusi|Absen|Rapor|Leger/
+  pencapaian: /Nilai|Ujian|Ujt|Masa|Remedial|Jawaban|Pemetaan|Materi|Diskusi|Absen|Rapor|Leger/,
+  // v1.112.0: profil staf (staf_profil): pengguna, peran/izin, enrollment, mapel, jadwal tatap muka, pengajuan & tugas tambahan tutor
+  stafProfil: /Pengguna|Peran|Izin|Enrollment|Pengampu|Mapel|Rombel|Jadwal|Tutor|Tugas|Maintenance|Dinas|Kurikulum|Reset|KodeAkses/
 };
+// v1.112.0: hasil waStafProfil (mode utama) & waStafProfilAkun disalin ke Supabase; dibaca aplikasi lewat staf_profil_baca.
+var SP_FN = { waStafProfil: 'utama', waStafProfilAkun: 'akun', waStafProfilAkunSimpan: 'akun' };
+function spSimpan_(fn, hasil) {
+  var p = globalThis.__STAF_P, jenis = SP_FN[fn];
+  if (!p || !p.id || !jenis || !hasil || typeof hasil !== 'object' || Array.isArray(hasil)) return;
+  if (jenis === 'utama' && (hasil.modeTutor || !hasil.nama || !hasil.peran)) return;   // mode Tutor tetap lewat Apps Script
+  var data = hasil;
+  if (fn === 'waStafProfilAkunSimpan') { if (hasil.sukses !== true) return; data = spAkun_(p); }
+  bljRpc_('staf_profil_simpan', { p_id: String(p.id), p_jenis: jenis, p_data: data });
+}
 // Dari perfSetelah_: fungsi staf/admin yang menulis -> jenis menu terkait ditandai basi (paling sering 1x/30 dtk per jenis).
 function bmSetelahFn_(fn, ok) {
   if (!ok || !/^wa(Staf|Admin)/.test(String(fn || ''))) return;

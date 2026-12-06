@@ -96,7 +96,7 @@ class ProfilAkun extends ChangeNotifier {
       final r = siswa
           ? (await rpcBelajar('br_profil_baca', {'p_tanda': teks(SesiSiswa.instance.data['tandaBelajar']), 'p_nama': SesiSiswa.instance.nama}) ??
               await Api.instance('waProfilSiswa', [SesiSiswa.instance.token]))
-          : await Api.instance('waStafProfilAkun', [Sesi.instance.token]);
+          : (await profilStafSb(Sesi.instance.token, 'akun') ?? await Api.instance('waStafProfilAkun', [Sesi.instance.token]));   // v1.112.0
       if (id != _identitas) return;
       final d = peta(r);
       _milik = id;   // v1.78.1: juga saat sesi habis -> tidak diulang sampai sesi diperbarui (token berganti)
@@ -212,7 +212,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     try {
       final r = p.siswa
           ? await Api.instance('waProfilSiswa', [SesiSiswa.instance.token])
-          : await Api.instance('waStafProfilAkun', [Sesi.instance.token]);
+          : (await profilStafSb(Sesi.instance.token, 'akun') ?? await Api.instance('waStafProfilAkun', [Sesi.instance.token]));   // v1.112.0
       if (peta(r)['sesiHabis'] == true) {
         // v1.78.1: server menjawab sesi habis sebagai data
         _galat = 'Sesi Anda sudah berakhir. Keluar lalu masuk kembali untuk mengubah profil.';
