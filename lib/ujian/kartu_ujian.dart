@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../berkas.dart';
+import '../penanda.dart' show muatMenuSiswa;
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
@@ -102,8 +103,15 @@ Future<String> htmlKartuUjian(List<Map<String, dynamic>> kartu, Map<String, dyna
 
 // ───────────────────────── layar siswa ─────────────────────────
 
-class KartuUjianSiswaScreen extends StatelessWidget {
+class KartuUjianSiswaScreen extends StatefulWidget {
   const KartuUjianSiswaScreen({super.key});
+
+  @override
+  State<KartuUjianSiswaScreen> createState() => _KartuUjianSiswaState();
+}
+
+class _KartuUjianSiswaState extends State<KartuUjianSiswaScreen> {
+  bool _awal = true;   // v1.111.0: buka pertama dari simpanan Supabase (br_menu); tarik-segarkan -> Apps Script
 
   Future<void> _unduh(BuildContext context, Map<String, dynamic> d) async {
     final html = await htmlKartuUjian([d], peta(d['kop']), teks(d['dicetak']));
@@ -117,7 +125,12 @@ class KartuUjianSiswaScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Kartu Ujian')),
       body: Muatan<Map<String, dynamic>>(
-        muat: () async => peta(await Api.instance('waSiswaKartuUjian', [SesiSiswa.instance.token], const Duration(minutes: 2))),
+        muat: () async {
+          Future<dynamic> lama() => Api.instance('waSiswaKartuUjian', [SesiSiswa.instance.token], const Duration(minutes: 2));
+          if (!_awal) return peta(await lama());
+          _awal = false;
+          return peta(await muatMenuSiswa('kartu', teks(SesiSiswa.instance.data['tandaBelajar']), lama));
+        },
         bangun: (context, d, segarkan) {
           final masa = daftar(d['masa']).map(peta).toList();
           final bisaCetak = masa.any((m) => m['terkunci'] != true);

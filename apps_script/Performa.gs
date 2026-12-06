@@ -50,6 +50,7 @@ function perfSetelah_(fn, ms, ok) {
     else if (ok && PERF.POLA_DATA.test(fn)) perfGantiVersi_();
   } catch (e) {}
   try { if (typeof ksbSetelahFn_ === 'function') ksbSetelahFn_(fn, ok); } catch (eKsb) {}   // v1.105.0 (K2): salinan keuangan Supabase basi
+  try { if (typeof bmSetelahFn_ === 'function') bmSetelahFn_(fn, ok); } catch (eBm) {}   // v1.111.0: simpanan menu siswa basi
   if (!PERF.AKTIF || fn === 'waStafHangatkan') return;
   try {
     var bobot = 1;

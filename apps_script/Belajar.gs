@@ -1226,7 +1226,25 @@ function berandaProfil() {
 // ---------------------------------------------------------------- menu siswa lambat -> simpanan Supabase (br_menu)
 // Kalender, kelayakan, pencapaian (periode bawaan), dan kisi-kisi dihitung Apps Script +-9 dtk. Hasil terakhir per siswa
 // disimpan di Supabase; aplikasi menampilkannya seketika lalu meminta hitung ulang di latar belakang bila sudah lama.
-var BM_FN = { waSiswaKalender: 'kalender', waSiswaKelayakan: 'kelayakan', waSiswaPencapaian: 'pencapaian', waSiswaKisi: 'kisi' };
+var BM_FN = { waSiswaKalender: 'kalender', waSiswaKelayakan: 'kelayakan', waSiswaPencapaian: 'pencapaian', waSiswaKisi: 'kisi', waSiswaKartuUjian: 'kartu' };
+// v1.111.0: simpanan dipakai sampai ada penulisan staf yang terkait (br_menu_kotor) atau lewat batas umur
+// (kalender & kisi 6 jam, lainnya 30 mnt; kelayakan & kartu juga basi saat keuangan berubah) - dulu dihitung ulang tiap 10 mnt.
+var BM_KOTOR = {
+  kalender: /Agenda|Kalender|Kaldik|Libur|Jadwal|Masa|Ujian|Ujt|Unit|Tahun|Sesi|Rombel|Pemetaan/,
+  kisi: /Kisi|Ujian|Ujt|Masa|Jadwal|Materi|Pemetaan/,
+  kartu: /Masa|Ujian|Ujt|Pengawas|Unit|Kelayakan|Dispensasi|Kartu|Foto|Induk|Siswa|Rombel|Pakta|Jadwal|Libur|SyaratBayar/,
+  kelayakan: /Kelayakan|Dispensasi|Absen|Nilai|Ujian|Ujt|Masa|Libur|Tuntas|Pemetaan|Materi|Diskusi|Izin|Jadwal|Induk|Siswa|Rombel|SyaratBayar|Aturan/,
+  pencapaian: /Nilai|Ujian|Ujt|Masa|Remedial|Jawaban|Pemetaan|Materi|Diskusi|Absen|Rapor|Leger/
+};
+// Dari perfSetelah_: fungsi staf/admin yang menulis -> jenis menu terkait ditandai basi (paling sering 1x/30 dtk per jenis).
+function bmSetelahFn_(fn, ok) {
+  if (!ok || !/^wa(Staf|Admin)/.test(String(fn || ''))) return;
+  if (!((typeof SHEET_MEMO_TULIS !== 'undefined' && SHEET_MEMO_TULIS.test(fn)) || (typeof KSB !== 'undefined' && KSB.TULIS_LAIN[fn] === 1))) return;
+  var c = CacheService.getScriptCache(), jenis = Object.keys(BM_KOTOR).filter(function(j) { return BM_KOTOR[j].test(fn) && !c.get('bmKotor|' + j); });
+  if (!jenis.length) return;
+  var r = bljRpc_('br_menu_kotor_set', { p_jenis: jenis });
+  if (r && r.kode === 200) jenis.forEach(function(j) { c.put('bmKotor|' + j, '1', 30); });
+}
 function bmSimpan_(fn, args, hasil) {
   var jenis = BM_FN[fn];
   if (!jenis || !hasil || typeof hasil !== 'object') return;
