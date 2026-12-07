@@ -1099,7 +1099,15 @@ class _TabSiswaState extends State<_TabSiswa> {
   Future<void> _bukaKunci(Map<String, dynamic> x) async {
     final ok = await konfirmasi(context, 'Buka kunci ujian?', '${teks(x['nama'])} bisa mengerjakan "${teks(x['judul'])}" lagi dari awal.', ya: 'Buka kunci');
     if (!ok || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafBukaKunci', [_t, widget.idMapel, teks(x['idUjian']), teks(x['nama'])]), teksProses: 'Membuka kunci...');
+    final r = await jalankan(context, () async {
+      // v1.119.0: buka kunci langsung di Supabase; data belum siap -> Apps Script
+      final sb = await keuBaca(_t, 'uj_staf_buka_kunci', {'p_id_mapel': widget.idMapel, 'p_id_ujian': teks(x['idUjian']), 'p_nama': teks(x['nama'])});
+      if (sb != null) {
+        if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        return true;
+      }
+      return Api.instance('waStafBukaKunci', [_t, widget.idMapel, teks(x['idUjian']), teks(x['nama'])]);
+    }, teksProses: 'Membuka kunci...');
     if (r.ok && mounted) setState(() => _versi++);
   }
 
@@ -1110,7 +1118,11 @@ class _TabSiswaState extends State<_TabSiswa> {
       key: ValueKey(_versi),
       muat: () => Future.wait([
         Api.instance('waStafKodeAksesDaftar', [_t, widget.idMapel]),
-        Api.instance('waStafUjianTerkunci', [_t, widget.idMapel]),
+        () async {
+          final sb = await keuBaca(_t, 'uj_staf_terkunci', {'p_id_mapel': widget.idMapel});
+          if (sb != null && sb['daftar'] is List) return sb['daftar'];
+          return Api.instance('waStafUjianTerkunci', [_t, widget.idMapel]);
+        }(),
       ]),
       bangun: (context, d, _) {
         final siswa = daftar(peta(d[0])['siswa']).map(peta).toList();

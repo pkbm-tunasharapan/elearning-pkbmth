@@ -28,6 +28,7 @@ function ulKirim_() {
     Object.keys(UL_TANDA_).forEach(function(k) { kunci[k] = 1; });
     dariCache.forEach(function(k) { kunci[k] = 1; });
     var daftar = Object.keys(kunci);
+    try { ulLembarKirimTanda_(); } catch (eL) {}   // UL4
     if (!daftar.length) return 0;
     var siswa = daftar.map(function(k) { var b = k.split('|'); return { u: b[0], r: b[1], nama: b.slice(2).join('|') }; });
     var ok = 0;
@@ -126,7 +127,8 @@ function ulSalinPenuh_() {
   for (var i = 0; i < sesi.length; i += UL.POTONG) kirim({ p_siswa: [], p_sesi: sesi.slice(i, i + UL.POTONG), p_hasil: [], p_akses: [] });
   for (var j = 0; j < hasil.length; j += UL.POTONG) kirim({ p_siswa: [], p_sesi: [], p_hasil: hasil.slice(j, j + UL.POTONG), p_akses: [] });
   for (var q = 0; q < akses.length; q += UL.POTONG) kirim({ p_siswa: [], p_sesi: [], p_hasil: [], p_akses: akses.slice(q, q + UL.POTONG) });
-  var info = 'sesi ' + sesi.length + ', hasil ' + hasil.length + ', akses ' + akses.length + ', potongan gagal ' + gagal + ', ' + (Date.now() - t0) + ' ms';
+  var lb = ['AJU', 'PERM', 'JDW', 'REF'].map(function(tab) { var k = ulLembarKirim_(tab); if (k !== 200) gagal++; return tab + ':' + k; }).join(' ');
+  var info = 'sesi ' + sesi.length + ', hasil ' + hasil.length + ', akses ' + akses.length + ', lembar ' + lb + ', potongan gagal ' + gagal + ', ' + (Date.now() - t0) + ' ms';
   if (!gagal) PropertiesService.getScriptProperties().setProperty(UL.PROP_PENUH, String(Date.now()));
   return info;
 }
@@ -134,6 +136,10 @@ function ulSalinPenuh_() {
 // Dipanggil bljPemicu: kirim tanda tertunda; salinan penuh sekali sehari 01-04 WIB.
 function ulPemicu_(now, jam) {
   ulKirim_();
+  try {   // UL4: peta mapel/enrollment/pimpinan + jadwal terhitung tiap jam (perubahan di luar fungsi ujian)
+    var sp = PropertiesService.getScriptProperties(), aRef = Number(sp.getProperty('UL_REF') || 0);
+    if (now - aRef > 3600000) { ulLembarKirim_('REF'); ulLembarKirim_('JDW'); sp.setProperty('UL_REF', String(now)); }
+  } catch (eR) {}
   var akhir = Number(PropertiesService.getScriptProperties().getProperty(UL.PROP_PENUH) || 0);
   if (jam >= 1 && jam <= 4 && now - akhir > 20 * 3600000) ulSalinPenuh_();
 }
@@ -141,4 +147,81 @@ function ulPemicu_(now, jam) {
 // Editor: salinan penuh sekarang (pertama kali / setelah perbaikan data).
 function ulImporPenuh() {
   Logger.log('ul_salin penuh: ' + ulSalinPenuh_());
+}
+
+// ---------------------------------------------------------------- UL4: lembar ujian (AJU, PERM, JDW, REF) -> uj_lembar
+var UL_LEMBAR_ = {};
+function ulLembarTandai_(kunci) {
+  if (kunci === 'AJU' || kunci === 'PERM') UL_LEMBAR_[kunci] = 1;
+  else if (kunci === 'JADWAL') UL_LEMBAR_.JDW = 1;
+}
+
+function ulLembarBaris_(tab) {
+  if (tab === 'AJU' || tab === 'PERM') {
+    return ujBacaSegar_(tab).filter(function(r) { return r['ID']; }).map(function(r) {
+      var o = { _k: String(r['ID']) };
+      UJ.H[tab].forEach(function(h) { o[h] = r[h] === undefined || r[h] === null ? '' : String(r[h]); });
+      return o;
+    });
+  }
+  if (tab === 'JDW') {
+    return ujJadwalSemua_().filter(function(j) { return j.idUjian; }).map(function(j) {
+      return { _k: String(j.idUjian), idUjian: String(j.idUjian), idMapel: String(j.idMapel), kunci: j.kunci, smt: j.smt, jenis: j.jenis,
+        tanggal: j.tanggal, jam: j.jam, durasi: j.durasi, kkm: j.kkm, mulaiMs: j.mulaiMs || 0, masukSampaiMs: j.masukSampaiMs || 0,
+        judul: j.judulKhusus || ujJudul_(j.jenis, j.smt), mode: j.mode || '', teks: j.mulaiMs ? ujTeksWaktu_(j.mulaiMs) : '' };
+    });
+  }
+  if (tab === 'REF') {
+    var mapel = {}, enrol = {};
+    mapelAktifSemua_().forEach(function(m) { mapel[String(m.idMapel)] = { namaMapel: m.namaMapel, namaRombel: m.namaRombel, idRombel: String(m.idRombel) }; });
+    bacaEnrollment_().forEach(function(e) { (enrol[e.idPengguna] = enrol[e.idPengguna] || []).push(String(e.idMapel)); });
+    return [{ _k: 'mapel', peta: mapel }, { _k: 'enrol', peta: enrol }, { _k: 'pimpinan', peta: ujPimpinanAda_() }];
+  }
+  return [];
+}
+
+function ulLembarKirim_(tab) {
+  try { return bljRpc_('ul_lembar_set', { p_tab: tab, p_baris: ulLembarBaris_(tab), p_penuh: true }).kode; } catch (e) { return 0; }
+}
+
+function ulLembarKirimTanda_() {
+  var t = Object.keys(UL_LEMBAR_);
+  UL_LEMBAR_ = {};
+  t.forEach(function(tab) { ulLembarKirim_(tab); });
+  return t.length;
+}
+
+// UL4: salinan tindakan pengajuan/permohonan/akses yang dijalankan di Supabase (antrean 'ujian_staf' aksi 'lembar').
+// Baris ditulis per ID (aman diulang), lalu notifikasi & catatan aktivitas seperti fungsi Apps Script aslinya.
+function ujsCerminStafLain_(d) {
+  if (d.aksi !== 'lembar') return;
+  var u = d.upd || {};
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(30000);
+  try {
+    ['AJU', 'PERM', 'AKSES'].forEach(function(tab) {
+      var baris = u[tab] || [];
+      if (!baris.length) return;
+      var ada = {};
+      ujBacaSegar_(tab).forEach(function(r) { if (r['ID']) ada[String(r['ID'])] = r._baris; });
+      baris.forEach(function(o) {
+        var id = String(o['ID'] || '');
+        if (!id) return;
+        var isi = {};
+        UJ.H[tab].forEach(function(h) { if (o[h] !== undefined && o[h] !== null) isi[h] = o[h]; });
+        if (ada[id]) ujUbah_(tab, ada[id], isi);
+        else { ujTambah_(tab, isi); ada[id] = -1; }
+      });
+    });
+    var cabut = u.CABUT || [];
+    if (cabut.length) {
+      var peta = {};
+      cabut.forEach(function(id) { peta[String(id)] = 1; });
+      ujBacaSegar_('AKSES').forEach(function(a) { if (peta[String(a['ID'])] && a['Status'] === 'Terbuka') ujUbah_('AKSES', a._baris, { 'Status': 'Dicabut' }); });
+    }
+  } finally { kunci.releaseLock(); }
+  (d.notif || []).forEach(function(n) {
+    try { if (n.fn === 'remedialPutus') sbNotifRemedialPutus_(n.aju, !!n.setuju, n.teks); } catch (e) {}
+  });
+  if (d.catat) { try { catat_(d.catat.peran, d.catat.id, d.catat.nama, d.catat.aksi, (d.catat.detail || '') + ' (Supabase)', 'OK'); } catch (e2) {} }
 }

@@ -524,6 +524,7 @@ function bljAntreanProses0_() {
             else if (x.jenis === 'ujian_perangkat') ujsCerminPerangkat_(x.data);
             else if (x.jenis === 'ujian_lapor') ujsCerminLapor_(x.data);
             else if (x.jenis === 'ujian_habis') ujsCerminHabis_(x.data);   // UL3: sitting kedaluwarsa ditutup Supabase
+            else if (x.jenis === 'ujian_staf') ujsCerminStaf_(x.data);     // UL4: tindakan staf ujian di Supabase
             else if (x.jenis === 'ujian_pw' && typeof pwSbTindakan_ === 'function') pwSbTindakan_(x.data);   // v1.115.0
           } finally { UJS_DIAM_ = false; }
         }
@@ -645,6 +646,7 @@ function ujsBuka_(idUjian, idRombel, nama) {
 
 // Dipanggil ujTambah_/ujUbah_. Tab per siswa -> basi siswa itu; jadwal/permohonan -> basi seluruh ujian.
 function ujsBerubah_(kunci, o, baris) {
+  try { if (typeof ulLembarTandai_ === 'function') ulLembarTandai_(kunci); } catch (eUl) {}   // UL4: AJU/PERM/JADWAL -> uj_lembar
   if (UJS_MEMO_) delete UJS_MEMO_['uj_' + kunci];
   var perSiswa = kunci === 'AKSES' || kunci === 'AJU' || kunci === 'HASIL';
   if (!perSiswa && kunci !== 'JADWAL' && kunci !== 'PERM') return;
@@ -1160,6 +1162,19 @@ function ujsCerminHabis_(d) {
     if (sesi && String(sesi.row[sesi.cols.status - 1]) === 'Berlangsung') ujAkhiriKadaluarsa_(j, d.idRombel, d.nama, sesi);
   } finally { kunci.releaseLock(); }
   try { catat_('Sistem', d.idRombel, d.nama, 'Waktu ujian habis', 'ujian ' + d.idUjian + ' ditutup, nilai 0 (Supabase)', 'OK'); } catch (e) {}
+}
+
+// UL4: salinan tindakan staf ujian yang dijalankan di Supabase -> sheet (idempoten).
+function ujsCerminStaf_(d) {
+  if (d.aksi === 'buka_kunci') {
+    var kunci = LockService.getScriptLock();
+    kunci.waitLock(20000);
+    try {
+      var b = cariBarisSesiUjian_(d.idUjian, d.idRombel, d.nama);
+      if (b) { b.sheet.getRange(b.rowIndex, b.cols.terkunci).setValue(false); b.sheet.getRange(b.rowIndex, b.cols.percobaan).setValue(0); }
+    } finally { kunci.releaseLock(); }
+    try { catat_(d.olehPeran || 'Staf', d.olehId, d.oleh, 'Buka kunci ujian siswa', d.nama + ' (ujian ' + d.idUjian + ', Supabase)', 'OK'); } catch (e) {}
+  } else if (typeof ujsCerminStafLain_ === 'function') ujsCerminStafLain_(d);
 }
 
 // E3b: salinan laporan pindah tab dari Supabase -> Percobaan Ujian, log pelanggaran, sanksi (notifikasi pimpinan).

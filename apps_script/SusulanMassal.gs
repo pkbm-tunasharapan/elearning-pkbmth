@@ -177,6 +177,7 @@ function waAdminSusulanMulai(token, d) {
     ssmSimpan_(s);
     s.aksesUjian = ssmBuatAksesUjian_(s, p, now);
     ssmSimpan_(s);
+    try { if (typeof ulSalinPenuh_ === 'function') ulSalinPenuh_(); } catch (eUl) {}   // UL: akses massal -> Supabase seketika
     try {
       catat_(p.peran, '', p.nama, 'Buka susulan massal',
         (rombel.length ? s.namaRombel.join(', ') : 'Semua rombel') + ' · sampai ' + taWaktuTeks_(sampaiMs) + ' · ' + s.aksesUjian + ' akses ujian' + (alasan ? ' · ' + alasan : ''), 'OK');
@@ -198,6 +199,7 @@ function waAdminSusulanAkhiri(token) {
     var dicabut = ssmCabutAkses_(s.id);
     s.diakhiri = now; s.diakhiriOleh = p.nama;
     ssmSimpan_(s);
+    try { if (typeof ulSalinPenuh_ === 'function') ulSalinPenuh_(); } catch (eUl) {}   // UL
     try { catat_(p.peran, '', p.nama, 'Akhiri susulan massal', s.id + ' · ' + dicabut + ' akses ujian dicabut', 'OK'); } catch (e) {}
     return waAdminSusulanBaca(token);
   } finally {

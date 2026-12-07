@@ -1,9 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
+
+/// v1.119.0: tindakan pengajuan/permohonan ujian langsung di Supabase; null (belum siap / mode tutor) -> Apps Script.
+Future<dynamic> _ujSb(String? t, String fn, Map<String, dynamic> args, Future<dynamic> Function() cadangan) async {
+  if (!Sesi.instance.modeTutor) {
+    final sb = await keuBaca(t, fn, args);
+    if (sb != null) {
+      if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+      return sb;
+    }
+  }
+  return cadangan();
+}
 
 String? get _t => Sesi.instance.token;
 
@@ -455,7 +468,8 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
     final judul = keputusan == 'tolak' ? 'Tolak pengajuan' : (adaRemedial && adaSusulan ? 'Setujui (remedial dibuka, susulan diteruskan ke admin)' : (adaRemedial ? 'Setujui remedial' : 'Teruskan ke admin'));
     final cat = await _mintaCatatan(judul, wajib: keputusan == 'tolak');
     if (cat == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafAjuTutorProses', [_t, _pilih.toList(), keputusan, cat, jadwal]), teksProses: 'Memproses...');
+    final r = await jalankan(context, () => _ujSb(_t, 'uj_aju_proses', {'p_ids': _pilih.toList(), 'p_keputusan': keputusan, 'p_catatan': cat, 'p_jadwal': jadwal},
+        () => Api.instance('waStafAjuTutorProses', [_t, _pilih.toList(), keputusan, cat, jadwal])), teksProses: 'Memproses...');
     if (r.ok && mounted) {
       final dib = angka(peta(r.data)['remedialDibuka']);
       kabar(context, '${angka(peta(r.data)['diproses'])} pengajuan diproses${dib > 0 ? ' · $dib akses remedial dibuka' : ''}.');
@@ -469,7 +483,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
     if (aksi == 'tolak') {
       final c = await _mintaCatatan('Tolak permohonan', wajib: true);
       if (c == null) return;
-      panggil = () => Api.instance('waAdminUjianTolak', [_t, id, c]);
+      panggil = () => _ujSb(_t, 'uj_perm_aksi', {'p_aksi': 'tolak', 'p_id_perm': id, 'p_isi': {'catatan': c}}, () => Api.instance('waAdminUjianTolak', [_t, id, c]));
     } else if (aksi == 'disposisi') {
       if (!mounted) return;
       final tujuan = await showDialog<String>(
@@ -481,11 +495,13 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
       if (tujuan == null) return;
       final c = await _mintaCatatan('Catatan disposisi');
       if (c == null) return;
-      panggil = () => Api.instance('waAdminUjianDisposisi', [_t, id, tujuan, c]);
+      panggil = () => _ujSb(_t, 'uj_perm_aksi', {'p_aksi': 'disposisi', 'p_id_perm': id, 'p_isi': {'tujuan': tujuan, 'catatan': c}},
+          () => Api.instance('waAdminUjianDisposisi', [_t, id, tujuan, c]));
     } else if (aksi == 'Setuju' || aksi == 'Tolak') {
       final c = await _mintaCatatan(aksi == 'Setuju' ? 'Setujui permohonan' : 'Tolak permohonan', wajib: aksi == 'Tolak');
       if (c == null) return;
-      panggil = () => Api.instance('waPimpinanUjianPutusan', [_t, id, aksi, c]);
+      panggil = () => _ujSb(_t, 'uj_perm_aksi', {'p_aksi': 'putusan', 'p_id_perm': id, 'p_isi': {'putusan': aksi, 'catatan': c}},
+          () => Api.instance('waPimpinanUjianPutusan', [_t, id, aksi, c]));
     } else if (aksi == 'buka') {
       Map<String, dynamic> dd;
       if (teks(x['jenis']) == 'Perubahan') {
@@ -498,7 +514,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
         if (b == null) return;
         dd = {'mulaiTanggal': a.$1, 'mulaiJam': a.$2, 'selesaiTanggal': b.$1, 'selesaiJam': b.$2};
       }
-      panggil = () => Api.instance('waAdminUjianBukaAkses', [_t, id, dd]);
+      panggil = () => _ujSb(_t, 'uj_perm_aksi', {'p_aksi': 'buka', 'p_id_perm': id, 'p_isi': dd}, () => Api.instance('waAdminUjianBukaAkses', [_t, id, dd]));
     }
     if (panggil == null || !mounted) return;
     final r = await jalankan(context, panggil, teksProses: 'Memproses...');
@@ -513,7 +529,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
-      muat: () async => peta(await Api.instance('waStafUjianKotak', [_t])),
+      muat: () async => peta(await _ujSb(_t, 'uj_staf_kotak', {}, () => Api.instance('waStafUjianKotak', [_t]))),
       bangun: (context, d, _) {
         final peran = teks(d['peran']);
         final aju = daftar(d['aju']).map(peta).toList();
