@@ -11,6 +11,7 @@ import 'jadwal/agenda_lembaga.dart';
 import 'referral/referral_admin.dart';
 import 'screens/admin_lain.dart' show PengajuanTutorScreen;
 import 'screens/ujian.dart' show KotakUjianScreen;
+import 'screens/pendaftaran.dart' show PersetujuanDaftarScreen;
 import 'siswa/aktivasi_qr.dart';
 import 'siswa/pencapaian_siswa.dart';
 import 'ujian/kelayakan.dart';
@@ -76,6 +77,8 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
       if (!siswa) layar = const TransferTagihanScreen();
     case 'referral_admin':
       if (!siswa) layar = _bungkus('Kelola Referral', const ReferralAdminScreen());
+    case 'daftar_mandiri':   // v1.123.0
+      if (!siswa) layar = const PersetujuanDaftarScreen();
     case 'data_induk':   // v1.93.0: siswa baru lewat link referral lunas pendaftaran -> atur unit, rombel, label
       if (!siswa) layar = _bungkus('Data Induk', const DataIndukScreen());
     case 'kotak_ujian':

@@ -162,9 +162,13 @@ class SesiSiswa extends ChangeNotifier {
   /// v1.40.2: saran nama dari server bila nama salah ketik tetapi tanggal lahir cocok ("Maksud Anda: ...?").
   String saranNama = '';
 
+  /// v1.123.0: pendaftaran mandiri belum disetujui / ditolak (login ditolak dengan pemberitahuan khusus).
+  bool belumAktif = false;
+
   /// Mengembalikan pesan galat, atau null bila berhasil.
   Future<String?> masukSiswa(String nama, String kataSandi) async {
     saranNama = '';
+    belumAktif = false;
     // Login di Supabase (cepat untuk ratusan siswa serentak). Hanya jalur berhasil; selain itu waLogin seperti biasa.
     final sb = await rpcTanpaTanda('siswa_masuk', {'p_nama': nama.trim(), 'p_sandi': kataSandi.trim().toUpperCase()});
     if (sb != null && sb['sukses'] == true && teks(sb['tandaBelajar']).isNotEmpty) {
@@ -181,6 +185,7 @@ class SesiSiswa extends ChangeNotifier {
     }
     final r = peta(await Api.instance('waLogin', [nama.trim(), kataSandi.trim().toUpperCase()]));
     if (r['sukses'] != true) {
+      belumAktif = r['menunggu'] == true;
       saranNama = teks(r['saran']);
       return teks(r['pesan'], 'Nama atau kata sandi tidak cocok.');
     }

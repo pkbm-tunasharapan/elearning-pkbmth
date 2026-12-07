@@ -2926,5 +2926,35 @@ tes('data induk: warga belajar disimpan -> langsung masuk tab Siswa (login); sim
   } finally { Object.assign(g, asli); }
 });
 
+tes('v1.123.0: pendaftaran mandiri siswa baru menunggu persetujuan; login hanya pemberitahuan', () => {
+  const asli = { pdmBaca_: g.pdmBaca_, waLoginAsli_: g.waLoginAsli_, catat_: g.catat_, idsSaranLogin_: g.idsSaranLogin_, cariSiswa_: g.cariSiswa_,
+    pdmAjukan_: g.pdmAjukan_, getSheet: g.getSheet, buatKodeAkses_: g.buatKodeAkses_ };
+  try {
+    let baris = [];
+    g.pdmBaca_ = () => baris;
+    g.catat_ = () => {};
+    g.waLoginAsli_ = () => ({ sukses: false });
+    g.idsSaranLogin_ = () => '';
+    sama(g.waLogin('Siti Uji', 'TH-31121998').menunggu, undefined);
+    baris = [{ ID: 'PDM-1', NAMA: 'SITI UJI', 'TANGGAL LAHIR': '1998-12-31', STATUS: 'Menunggu', CATATAN: '' }];
+    const h = g.waLogin('siti  uji', 'TH-31121998');
+    sama([h.sukses, h.menunggu, h.pesan], [false, true, 'Status akun Anda belum aktif. Silakan cek email Anda untuk membaca status pendaftaran Anda.']);
+    baris[0].STATUS = 'Ditolak'; baris[0].CATATAN = 'data ganda';
+    sama(/tidak disetujui: data ganda/.test(g.waLogin('Siti Uji', 'TH-31121998').pesan), true);
+    baris[0].STATUS = 'Disetujui';
+    sama(g.pdmStatusLogin_('Siti Uji', '1998-12-31'), null);
+    g.cariSiswa_ = () => null;
+    g.buatKodeAkses_ = () => { throw new Error('kode akses tidak boleh dibuat'); };
+    g.getSheet = () => { throw new Error('tab Siswa tidak boleh ditulis'); };
+    let diajukan = null;
+    g.pdmAjukan_ = (d) => { diajukan = d; return { sukses: true, menunggu: true }; };
+    const sesi = 'sesi-uji-pdm';
+    g.CacheService.getScriptCache().put('otpdaftar_' + sesi, JSON.stringify({ h: g.hashOtp_(sesi, '123456'), a: 0, kirim: 1, t: Date.now(),
+      d: { nama: 'SITI UJI', tgl: '1998-12-31', email: 's@contoh.id', idRombel: 'ROM-1', nisn: '', baru: true } }), 600);
+    const v = g.waDaftarVerifikasi(sesi, '123456');
+    sama([v.menunggu, diajukan && diajukan.nama], [true, 'SITI UJI']);
+  } finally { Object.assign(g, asli); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

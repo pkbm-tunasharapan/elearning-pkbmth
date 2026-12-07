@@ -339,6 +339,11 @@ function waDaftarMulai(data) {
   if (adaDaftar && adaDaftar.email) {
     return { sukses: false, pesan: 'Nama dan tanggal lahir ini sudah terdaftar. Silakan langsung masuk di halaman siswa.' };
   }
+  // v1.123.0: pendaftaran mandiri yang masih menunggu persetujuan / ditolak
+  if (!adaDaftar) {
+    var pdm = pdmCari_(nama, tgl);
+    if (pdm && pdm['STATUS'] === 'Menunggu') return { sukses: false, pesan: 'Pendaftaran dengan nama dan tanggal lahir ini sedang menunggu persetujuan Admin / Kepala Sekolah. Silakan cek email Anda.' };
+  }
   // Pembatas pengiriman email (tanpa kode kelas, form ini terbuka untuk umum):
   // per email, per nama, dan total per jam supaya kuota harian tidak habis dan email orang lain tidak dibanjiri.
   if (bacaHitung_('otpglobal') >= PEND.EMAIL_MAKS_GLOBAL_JAM) {
@@ -360,7 +365,7 @@ function waDaftarMulai(data) {
   }
   hitung_('otpglobal', 3600);
   CacheService.getScriptCache().put('otpdaftar_' + sesi, JSON.stringify({
-    h: hashOtp_(sesi, otp), a: 0, kirim: 1, t: Date.now(), d: { nama: nama, tgl: tgl, email: email, idRombel: idRombel, nisn: nisnInduk }
+    h: hashOtp_(sesi, otp), a: 0, kirim: 1, t: Date.now(), d: { nama: nama, tgl: tgl, email: email, idRombel: idRombel, nisn: nisnInduk, baru: !idt }
   }), PEND.OTP_DETIK);
   catat_('Calon siswa', idRombel, nama, 'Daftar - OTP dikirim', maskEmail_(email), 'OK');
   return { sukses: true, sesi: sesi, emailMasked: maskEmail_(email) };
@@ -408,6 +413,11 @@ function waDaftarVerifikasi(sesi, kodeOtp) {
       cache.remove('otpdaftar_' + sesi);
       return { sukses: false, pesan: 'Nama dan tanggal lahir ini sudah terdaftar. Silakan langsung masuk.', ulang: true };
     }
+    // v1.123.0: siswa BARU (tidak cocok Data Induk / tab Siswa) -> menunggu persetujuan Admin / KS (PendaftaranPersetujuan.gs)
+    if (!adaV && o.d.baru === true) {
+      cache.remove('otpdaftar_' + sesi);
+      return pdmAjukan_(o.d);
+    }
     kodeAkses = buatKodeAkses_(CONFIG.PANJANG_KODE_AKSES);
     var sheet = getSheet(CONFIG.SHEETS.SISWA);
     var b = adaV ? adaV.baris : sheet.getLastRow() + 1;
@@ -442,6 +452,10 @@ function waLogin(nama, kataSandi) {
   }
   var res = waLoginAsli_(nama, tgl);
   if (!res || !res.sukses) {
+    // v1.123.0: pendaftaran mandiri belum disetujui / ditolak -> pemberitahuan, bukan salah sandi
+    var pdmL = null;
+    try { pdmL = pdmStatusLogin_(nama, tgl); } catch (eP) {}
+    if (pdmL) { catat_('Calon siswa', '', nama, 'Masuk', 'Akun belum aktif (pendaftaran mandiri)', 'GAGAL'); return pdmL; }
     hitung_(kunciGagalMasuk, PEND.GAGAL_MASUK_DETIK);
     catat_('Siswa', '', nama, 'Masuk', 'Nama atau kata sandi tidak cocok', 'GAGAL');
     // v1.40.2 (lapis 3): tanggal lahir cocok dengan tepat satu siswa bernama mirip -> sarankan namanya

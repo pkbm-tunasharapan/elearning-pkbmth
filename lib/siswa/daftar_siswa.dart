@@ -349,6 +349,7 @@ class _DaftarSiswaScreenState extends State<DaftarSiswaScreen> {
   }
 
   Widget _langkah3() {
+    if (_hasil['menunggu'] == true) return _langkah3Menunggu();
     final kode = teks(_hasil['kodeAkses']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Icon(Icons.verified_rounded, color: Colors.green, size: 72),
@@ -385,6 +386,40 @@ class _DaftarSiswaScreenState extends State<DaftarSiswaScreen> {
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         onPressed: () => Navigator.pop(context, {'nama': teks(_hasil['nama']), 'kataSandi': teks(_hasil['kataSandi'])}),
         child: const Text('Masuk ke TH.E-Course'),
+      ),
+    ]);
+  }
+
+  /// v1.123.0: siswa baru -> menunggu persetujuan Admin / Kepala Sekolah.
+  Widget _langkah3Menunggu() {
+    final cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Icon(Icons.hourglass_top_rounded, color: cs.primary, size: 72),
+      const SizedBox(height: 8),
+      const Text('Pendaftaran terkirim', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Text(teks(_hasil['nama']), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      Text('Kelas: ${teks(_hasil['namaRombel'])}', textAlign: TextAlign.center),
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFFFF4DB), borderRadius: BorderRadius.circular(14)),
+        child: Text(
+          '${teks(_hasil['pesan'], 'Pendaftaran Anda menunggu persetujuan Admin / Kepala Sekolah.')}
+'
+          'Hasilnya dikirim ke email ${teks(_hasil['emailMasked'], 'Anda')}. Akun Anda belum aktif sampai disetujui; '
+          'Kode Akses dikirim lewat email setelah disetujui.',
+          style: const TextStyle(color: Colors.black87, height: 1.4),
+        ),
+      ),
+      const SizedBox(height: 12),
+      const Text('Setelah disetujui, masuk dengan nama lengkap dan kata sandi:'),
+      _kotakBesar(teks(_hasil['kataSandi'])),
+      const SizedBox(height: 16),
+      FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Selesai'),
       ),
     ]);
   }

@@ -67,6 +67,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final g = _siswa
           ? await SesiSiswa.instance.masukSiswa(_nama.text, angkaLahir.length == 6 ? angkaLahir : 'TH-$angkaLahir')
           : await Sesi.instance.masukKode(_nama.text, _kode.text);
+      // v1.123.0: akun dari pendaftaran mandiri belum disetujui -> hanya pemberitahuan
+      if (mounted && g != null && _siswa && SesiSiswa.instance.belumAktif) {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AkunBelumAktifScreen(pesan: g, nama: _nama.text.trim())));
+        return;
+      }
       if (mounted && g != null) setState(() => _galat = g);
       // v1.40.2: nama salah ketik tetapi tanggal lahir cocok -> tawarkan nama yang terdaftar
       final saran = _siswa ? SesiSiswa.instance.saranNama : '';
@@ -438,6 +443,41 @@ class _TombolGoogle extends StatelessWidget {
         const SizedBox(width: 12),
         const Text('Masuk dengan Google'),
       ]),
+    );
+  }
+}
+
+
+/// v1.123.0: siswa yang pendaftaran mandirinya belum disetujui Admin / Kepala Sekolah (atau ditolak).
+class AkunBelumAktifScreen extends StatelessWidget {
+  const AkunBelumAktifScreen({super.key, required this.pesan, required this.nama});
+  final String pesan, nama;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Akun belum aktif')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(24), children: [
+            Icon(Icons.hourglass_top_rounded, size: 72, color: cs.primary),
+            const SizedBox(height: 12),
+            if (nama.isNotEmpty) Text(nama.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 8),
+            Card(
+              color: cs.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(pesan, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: cs.onSecondaryContainer)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Kembali')),
+          ]),
+        ),
+      ),
     );
   }
 }
