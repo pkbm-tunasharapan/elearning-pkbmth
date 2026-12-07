@@ -9,10 +9,12 @@
 //   (perfVersiData_), dan sesudah penugasan / penetapan / pembatalan masa (pwSbKotor_ menandai salinan basi;
 //   selama basi aplikasi kembali ke Apps Script sampai salinan baru terkirim).
 // - Log pelanggaran/tindakan: setiap pwCatat_ ikut dikirim ke pw_log (kunci = MD5 baris -> tidak dobel).
+// - v1.117.0: penugasan pengawas (layar pengelola) dibaca/disimpan di Supabase (pw_penugasan_baca/simpan); kerangka
+//   (masa, slot, rombel, penugasan) dikirim lewat pw_kerangka_set; simpanan disalin ke spreadsheet lewat antrean (aksi 'penugasan').
 // - v1.115.0 tahap 2: tindakan pengawas (buka kunci, tambah waktu, izin perangkat, minta pimpinan, token, berita acara)
 //   dijalankan di Supabase (pw_aksi, pw_ba_simpan); salinannya ke spreadsheet lewat antrean 'ujian_pw' (pwSbTindakan_).
 // ============================================================================
-var PWSB = { CK_OK: 'pw_sb_ok', CK_KOTOR: 'pw_sb_kotor', PROP_VERSI: 'PW_SB_VERSI', DETIK_AKTIF: 3000, DETIK_SEPI: 9000 };
+var PWSB = { CK_OK: 'pw_sb_ok', CK_KOTOR: 'pw_sb_kotor', CK_KR_KOTOR: 'pw_sb_kr_kotor', PROP_KR: 'PW_SB_KR', PROP_VERSI: 'PW_SB_VERSI', DETIK_AKTIF: 3000, DETIK_SEPI: 9000 };
 var PW_SB_BUF_ = [], PW_SB_TUNDA_ = false;
 
 function pwSbWaktu_(v) {
@@ -97,7 +99,7 @@ function pwSbRuang_() {
     });
   }
   var staf = bacaPengguna_().filter(function(u) { return u.status === 'Aktif' && u.peran; })
-    .map(function(u) { return { id: u.id, nama: u.nama, peran: u.peran, kelola: ujtKelola_(u), pimpinan: PW.PIMPINAN.indexOf(u.peran) >= 0 }; });
+    .map(function(u) { return { id: u.id, nama: u.nama, peran: u.peran, label: u.peranKustom || u.peran, kelola: ujtKelola_(u), pimpinan: PW.PIMPINAN.indexOf(u.peran) >= 0 }; });
   return { ruang: ruang, log: log, ba: ba, staf: staf };
 }
 
@@ -108,13 +110,15 @@ function pwSbKirim_() {
   for (var i = 0; i < d.log.length; i += 500) bljRpc_('pw_set', { p_ruang: null, p_masa: null, p_penuh: false, p_staf: null, p_log: d.log.slice(i, i + 500), p_ba: null, p_basi: false });
   var r = bljRpc_('pw_set', { p_ruang: d.ruang, p_masa: null, p_penuh: true, p_staf: d.staf, p_log: null, p_ba: d.ba, p_basi: false });
   var ok = r && r.kode === 200;
+  var nKr = 0;
+  if (ok && pwSbKerangkaPerlu_()) { try { nKr = pwSbKerangkaKirim_(); } catch (eK) {} }   // v1.117.0: kerangka layar penugasan (sesudah pw_staf terkirim)
   if (ok) {
     var c = CacheService.getScriptCache();
     c.put(PWSB.CK_OK, '1', d.ruang.length ? PWSB.DETIK_AKTIF : PWSB.DETIK_SEPI);
     c.remove(PWSB.CK_KOTOR);
     try { PropertiesService.getScriptProperties().setProperty(PWSB.PROP_VERSI, String(perfVersiData_())); } catch (e) {}
   }
-  return { sukses: ok, ruang: d.ruang.length, log: d.log.length, staf: d.staf.length };
+  return { sukses: ok, ruang: d.ruang.length, log: d.log.length, staf: d.staf.length, kerangka: nKr };
 }
 
 // Dipanggil bljPemicu (tiap 10 menit): kirim ulang bila kedaluwarsa, ditandai basi, atau data siswa berubah.
@@ -123,6 +127,36 @@ function pwSbPemicu_() {
   try { v = String(perfVersiData_()); } catch (e) {}
   var perlu = !c.get(PWSB.CK_OK) || !!c.get(PWSB.CK_KOTOR) || PropertiesService.getScriptProperties().getProperty(PWSB.PROP_VERSI) !== v;
   if (perlu) pwSbKirim_();
+  else if (c.get(PWSB.CK_KR_KOTOR)) { try { pwSbKerangkaKirim_(); } catch (eK) {} }
+}
+
+// ---------- v1.117.0: penugasan pengawas (layar pengelola) ----------
+// Kerangka tiap masa yang belum lewat 2 hari (Draft maupun Ditetapkan): slot, rombel, penugasan dari spreadsheet.
+function pwSbKerangkaKirim_() {
+  var batas = ujtTambahHari_(absHariIni_(), -2), out = [];
+  muSemua_().filter(function(m) { return m.sampai >= batas; }).forEach(function(m) {
+    try { var k = pwKerangka_(m); out.push({ masa: m.id, data: { masa: k.masa, slot: k.slot, rombel: k.rombel }, tugas: k.tugas }); } catch (e) {}
+  });
+  var r = bljRpc_('pw_kerangka_set', { p_kerangka: out, p_basi_masa: null });
+  if (r && r.kode === 200) {
+    try { CacheService.getScriptCache().remove(PWSB.CK_KR_KOTOR); } catch (e2) {}
+    try { PropertiesService.getScriptProperties().setProperty(PWSB.PROP_KR, String(perfVersiData_()) + '|' + Date.now()); } catch (e3) {}
+  }
+  return out.length;
+}
+// Kirim ulang kerangka hanya bila ditandai basi, data siswa berubah, atau sudah 6 jam (Supabase menganggap basi sesudah 12 jam).
+function pwSbKerangkaPerlu_() {
+  if (CacheService.getScriptCache().get(PWSB.CK_KR_KOTOR)) return true;
+  var v = String(PropertiesService.getScriptProperties().getProperty(PWSB.PROP_KR) || '').split('|');
+  var versi = '';
+  try { versi = String(perfVersiData_()); } catch (e) {}
+  return v[0] !== versi || !(Number(v[1]) > Date.now() - 6 * 3600000);
+}
+// Slot / peserta / penugasan masa berubah lewat Apps Script: kerangka masa itu basi (aplikasi memakai Apps Script) sampai dikirim ulang.
+function pwSbKerangkaBasi_(idMasa) {
+  try { CacheService.getScriptCache().put(PWSB.CK_KR_KOTOR, '1', 21600); } catch (e) {}
+  if (typeof bljRpc_ !== 'function') return;
+  try { bljRpc_('pw_kerangka_set', { p_kerangka: null, p_basi_masa: String(idMasa || '') }); } catch (e2) {}
 }
 
 // ---------- tahap 2: salinan tindakan pengawas dari Supabase ke spreadsheet (antrean 'ujian_pw') ----------
@@ -133,6 +167,10 @@ function pwSbTindakan_(d) {
     var s = pwSlotCari_(d.slot);
     if (s) pwTab_(MU.TAB_SLOT, MU.HDR_SLOT).getRange(s.baris, MU.HDR_SLOT.indexOf('TOKEN') + 1).setNumberFormat('@').setValue(String(d.token || ''));
     catat_(d.olehPeran || 'Staf', '', oleh, 'Ganti token ujian', d.slot + ' ' + (d.mapel || '') + ' (Supabase)', 'OK');
+    return;
+  }
+  if (d.aksi === 'penugasan') {   // v1.117.0: penugasan disimpan di Supabase -> tulis ke spreadsheet (tanpa menandai basi)
+    pwTugasTulis_({ nama: oleh || 'Supabase', peran: d.olehPeran || 'Staf' }, muCari_(d.masa), d.tugas || [], true);
     return;
   }
   if (d.aksi === 'ba') {

@@ -191,12 +191,14 @@ function waStafMasaSimpan(token, d) {
     if (m.status !== 'Draft') throw new Error('Masa ujian yang sudah ditetapkan tidak bisa diubah. Batalkan penetapannya dulu.');
     Object.keys(isi).forEach(function(k) { sh.getRange(m.baris, MU.HDR.indexOf(k) + 1).setValue(isi[k]); });
     try { var m2 = muCari_(m.id), b2 = sbMasaBayar_(m2); if (b2.aktif) sbTulisTagihan_(m2, b2.nominal, b2.kategori, p); } catch (eB) {}   // v1.57.0
+    if (typeof pwSbKerangkaBasi_ === 'function') pwSbKerangkaBasi_(m.id);   // v1.117.0: peserta/rombel bisa berubah
     catat_(p.peran, '', p.nama, 'Ubah masa ujian', m.id + ' ' + nama, 'OK');
     return { sukses: true, id: m.id };
   }
   var id = 'MU-' + absId_().toUpperCase();
   isi['ID'] = id; isi['STATUS'] = 'Draft'; isi['DIBUAT OLEH'] = p.nama; isi['DIBUAT PADA'] = ujNow_();
   sh.appendRow(MU.HDR.map(function(h) { return isi[h] === undefined ? '' : isi[h]; }));
+  if (typeof pwSbKerangkaBasi_ === 'function') pwSbKerangkaBasi_(id);   // v1.117.0: kerangka masa baru dikirim pada pemicu berikutnya
   catat_(p.peran, '', p.nama, 'Masa ujian baru', id + ' ' + nama + ' ' + dari + '–' + sampai, 'OK');
   return { sukses: true, id: id };
 }
@@ -291,7 +293,7 @@ function muSlotTulis_(p, m, slot) {
     var r0 = sh.getLastRow() + 1;
     sh.getRange(r0, 1, baris.length, MU.HDR_SLOT.length).setNumberFormat('@').setValues(baris);
   }
-  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
+  if (typeof pwSbKerangkaBasi_ === 'function') pwSbKerangkaBasi_(m.id);   // v1.117.0: slot hanya berubah saat Draft -> cukup kerangka penugasan
   catat_(p.peran, '', p.nama, 'Slot masa ujian', m.id + ': ' + baris.length + ' slot', 'OK');
   return { jumlah: baris.length, ids: baris.map(function(b) { return b[0]; }) };
 }

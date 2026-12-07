@@ -1265,7 +1265,12 @@ class _PenugasanPengawasScreenState extends State<PenugasanPengawasScreen> {
 
   Future<void> _muat() async {
     try {
-      final d = peta(await Api.instance('waStafMasaPengawas', [_t, widget.idMasa], const Duration(seconds: 90)));
+      // v1.117.0: penugasan dibaca dari Supabase; salinan basi / belum ada -> Apps Script seperti dulu
+      final sb = await keuBaca(_t, 'pw_penugasan_baca', {'p_masa': widget.idMasa});
+      if (sb != null && teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+      final d = sb != null && sb['rombel'] is List && sb['staf'] is List
+          ? sb
+          : peta(await Api.instance('waStafMasaPengawas', [_t, widget.idMasa], const Duration(seconds: 90)));
       _isi.clear();
       _ruangSlot.clear();
       for (final r in daftar(d['rombel']).map(peta)) {
@@ -1297,7 +1302,15 @@ class _PenugasanPengawasScreenState extends State<PenugasanPengawasScreen> {
         if (idP.isNotEmpty) tugas.add({'slot': s, 'rombel': r, 'ruang': _ruangSlot['$r|$s'] ?? '', 'idPengawas': idP});
       });
     });
-    final r = await jalankan(context, () => Api.instance('waStafMasaPengawasSimpan', [_t, widget.idMasa, tugas]), teksProses: 'Menyimpan penugasan...');
+    final r = await jalankan(context, () async {
+      // v1.117.0: simpan di Supabase (langsung berlaku di daftar tugas pengawas); basi -> Apps Script
+      final sb = await keuBaca(_t, 'pw_penugasan_simpan', {'p_masa': widget.idMasa, 'p_tugas': tugas});
+      if (sb != null) {
+        if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        return sb;
+      }
+      return Api.instance('waStafMasaPengawasSimpan', [_t, widget.idMasa, tugas]);
+    }, teksProses: 'Menyimpan penugasan...');
     if (r.ok && mounted) {
       kabar(context, 'Penugasan pengawas disimpan.');
       Navigator.pop(context);

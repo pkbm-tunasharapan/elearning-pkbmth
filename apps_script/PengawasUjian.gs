@@ -129,19 +129,24 @@ function pwRombelSlot_(m, slot, kelas) {
   return out;
 }
 
-function waStafMasaPengawas(token, idMasa) {
-  var p = stafDariToken_(token);
-  muWajib_(p);
-  var m = muCari_(idMasa), slot = muSlot_(m.id).sort(function(a, b) { return (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam); });
+// v1.117.0: kerangka layar penugasan (masa, slot, rombel + penugasan); juga disalin ke Supabase (pw_kerangka).
+function pwKerangka_(m) {
+  var slot = muSlot_(m.id).sort(function(a, b) { return (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam); });
   var kelas = muKelas_(m), rb = honProgramRombel_(), per = pwRombelSlot_(m, slot, kelas), rombel = {};
   slot.forEach(function(s) { Object.keys(per[s.id]).forEach(function(r) { (rombel[r] = rombel[r] || []).push(s.id); }); });
   return {
     masa: m,
     slot: slot.map(function(s) { return { id: s.id, tanggal: s.tanggal, jam: s.jam, durasi: s.durasi, namaMapel: s.namaMapel }; }),
     rombel: Object.keys(rombel).map(function(r) { return { id: r, nama: pwNamaRuang_(r, rb), slot: rombel[r] }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); }),
-    tugas: pwTugasMasa_(m.id).map(function(r) { return { slot: r['SLOT'], rombel: r['ROMBEL'], ruang: r['RUANG'], idPengawas: r['ID PENGAWAS'], namaPengawas: r['NAMA PENGAWAS'] }; }),
-    staf: pwStaf_()
+    tugas: pwTugasMasa_(m.id).map(function(r) { return { slot: r['SLOT'], rombel: r['ROMBEL'], ruang: r['RUANG'], idPengawas: r['ID PENGAWAS'], namaPengawas: r['NAMA PENGAWAS'] }; })
   };
+}
+function waStafMasaPengawas(token, idMasa) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var k = pwKerangka_(muCari_(idMasa));
+  k.staf = pwStaf_();
+  return k;
 }
 // tugas: [{slot:'*'|idSlot, rombel, ruang, idPengawas}] - mengganti seluruh penugasan masa ini.
 function waStafMasaPengawasSimpan(token, idMasa, tugas) {
@@ -150,7 +155,8 @@ function waStafMasaPengawasSimpan(token, idMasa, tugas) {
   return { sukses: true, jumlah: pwTugasTulis_(p, muCari_(idMasa), tugas) };
 }
 // v1.82.1: inti simpan penugasan pengawas (dipakai layar pengawas & impor templat slot). Hasil: jumlah baris.
-function pwTugasTulis_(p, m, tugas) {
+// dariSupabase (v1.117.0): salinan simpanan Supabase (antrean) -> salinan Supabase sudah benar, jangan ditandai basi.
+function pwTugasTulis_(p, m, tugas, dariSupabase) {
   var staf = {}, baris = [], unik = {};
   pwStaf_().forEach(function(u) { staf[u.id] = u; });
   (Array.isArray(tugas) ? tugas : []).forEach(function(t) {
@@ -169,8 +175,12 @@ function pwTugasTulis_(p, m, tugas) {
     pwTugasMasa_(m.id).map(function(r) { return r._baris; }).sort(function(a, b) { return b - a; }).forEach(function(b) { sh.deleteRow(b); });
     if (baris.length) sh.getRange(sh.getLastRow() + 1, 1, baris.length, PW.HDR.length).setNumberFormat('@').setValues(baris);
   } finally { kunci.releaseLock(); }
-  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
-  catat_(p.peran, '', p.nama, 'Atur pengawas ujian', m.id + ' ' + m.nama + ': ' + baris.length + ' penugasan', 'OK');
+  if (!dariSupabase) {
+    // v1.115.0: salinan pengawas di Supabase basi; v1.117.0: masa Draft tidak ada di ruang pantau -> cukup kerangkanya
+    if (typeof pwSbKerangkaBasi_ === 'function') pwSbKerangkaBasi_(m.id);
+    if (m.status === 'Ditetapkan' && typeof pwSbKotor_ === 'function') pwSbKotor_();
+  }
+  catat_(p.peran, '', p.nama, 'Atur pengawas ujian', m.id + ' ' + m.nama + ': ' + baris.length + ' penugasan' + (dariSupabase ? ' (Supabase)' : ''), 'OK');
   return baris.length;
 }
 
