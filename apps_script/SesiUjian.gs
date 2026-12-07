@@ -18,6 +18,17 @@
 // supaya kode yang sama bisa dipakai ulang untuk auto-submit kalau timer
 // UTS/UAS habis sementara siswa tidak sempat mengonfirmasi apa-apa lagi.
 
+// v1.118.2: durasi efektif siswa = durasi jadwalnya (jadwal khusus unit bisa berbeda dari item ujian yang dipakai bersama);
+// tanpa jadwal -> kolom durasi item materi.
+function ujDurasiSiswa_(idUjian, idRombel, nama, durasiMateri) {
+  try {
+    if (typeof ujJadwalDariUjian_ === 'function' && typeof ujJadwalSiswa_ === 'function') {
+      var j = ujJadwalSiswa_(ujJadwalDariUjian_(idUjian), idRombel, nama);
+      if (j && Number(j.durasi) > 0) return Number(j.durasi);
+    }
+  } catch (e) {}
+  return durasiMateri;
+}
 function sesiCols_() {
   var headers = CONFIG.HEADERS.PERCOBAAN_UJIAN;
   var col = {};
@@ -63,7 +74,7 @@ function waStatusUjianAsli_(idUjian, idRombel, idMapel, nama) {
   }
   var mRow = found.row, mCols = found.cols;
   var jumlahSoal = per.jumlahSoal;
-  var durasiMenit = (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0;
+  var durasiMenit = ujDurasiSiswa_(idUjian, idRombel, nama, (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0);   // v1.118.2
 
   var out = {
     sukses: true, judul: mRow[mCols.judul - 1], konten: mRow[mCols.konten - 1] || '',
@@ -132,7 +143,7 @@ function waMulaiUjianAsli_(idUjian, idRombel, idMapel, nama, kodeAkses) {
   }
 
   return {
-    sukses: true, soal: soal, durasiMenit: (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0,
+    sukses: true, soal: soal, durasiMenit: ujDurasiSiswa_(idUjian, idRombel, nama, (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0),
     waktuMulaiMs: now.getTime()
   };
 }
@@ -190,7 +201,7 @@ function waSubmitUjianAsli_(payload) {
   if (!sesi) {
     return { sukses: false, pesan: 'Ujian ini belum dimulai. Tekan Mulai Ujian terlebih dahulu.' };
   }
-  var durasiMenitSrv = (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0;
+  var durasiMenitSrv = ujDurasiSiswa_(idUjian, idRombel, nama, (mCols.durasiMenit && mRow[mCols.durasiMenit - 1]) ? Number(mRow[mCols.durasiMenit - 1]) : 0);   // v1.118.2
   if (durasiMenitSrv > 0) {
     var mulaiSrv = sesi.row[sesi.cols.waktuMulai - 1];
     var mulaiMsSrv = mulaiSrv instanceof Date ? mulaiSrv.getTime() : new Date(mulaiSrv).getTime();

@@ -695,6 +695,12 @@ function ujTandaiMateri_(daftar) {
     m.ujianTerjadwal = true;
     m.jadwalTeks = ujTeksWaktu_(j.mulaiMs) + ' · ' + j.durasi + ' menit';
     m.batasWaktu = j.tanggal + ' ' + j.jam;
+    // v1.118.2: daftar materi dipakai bersama satu rombel lintas unit; bila ada jadwal khusus unit, jangan tampilkan jam unit lain
+    var ws = typeof munSemua_ === 'function' ? munSemua_().filter(function (w) { return w.idUjian === String(m.id); }) : [];
+    if (ws.length) {
+      m.jadwalTeks = 'Jadwal mengikuti unit masing-masing (buka untuk melihat jam Anda)';
+      ws.forEach(function (w) { var b = w.tanggal + ' ' + w.jam; if (b > m.batasWaktu) m.batasWaktu = b; });
+    }
   });
   return daftar;
 }
