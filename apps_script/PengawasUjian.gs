@@ -51,7 +51,9 @@ function pwTambah_(idUjian, idRombel, nama) {
 
 // ---------- catatan pelanggaran / tindakan ----------
 function pwCatat_(idUjian, idRombel, nama, jenis, detail, oleh) {
-  pwTab_(PW.TAB_LG, PW.HDR_LG).appendRow([pwTeks_(pwWaktu_()), pwTeks_(idUjian), pwTeks_(idRombel), pwTeks_(nama), pwTeks_(jenis), pwTeks_(String(detail || '').slice(0, 300)), pwTeks_(oleh || 'Sistem')]);
+  var w = pwWaktu_();
+  pwTab_(PW.TAB_LG, PW.HDR_LG).appendRow([pwTeks_(w), pwTeks_(idUjian), pwTeks_(idRombel), pwTeks_(nama), pwTeks_(jenis), pwTeks_(String(detail || '').slice(0, 300)), pwTeks_(oleh || 'Sistem')]);
+  if (typeof pwSbLog_ === 'function') pwSbLog_(idUjian, idRombel, nama, jenis, detail, oleh || 'Sistem', w);   // v1.115.0
 }
 
 // ---------- token slot ----------
@@ -166,6 +168,7 @@ function pwTugasTulis_(p, m, tugas) {
     pwTugasMasa_(m.id).map(function(r) { return r._baris; }).sort(function(a, b) { return b - a; }).forEach(function(b) { sh.deleteRow(b); });
     if (baris.length) sh.getRange(sh.getLastRow() + 1, 1, baris.length, PW.HDR.length).setNumberFormat('@').setValues(baris);
   } finally { kunci.releaseLock(); }
+  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
   catat_(p.peran, '', p.nama, 'Atur pengawas ujian', m.id + ' ' + m.nama + ': ' + baris.length + ' penugasan', 'OK');
   return baris.length;
 }
@@ -422,6 +425,7 @@ function waStafPengawasBeritaAcaraSimpan(token, idSlot, idRombelSim, isi) {
   var row = [lama ? lama['ID'] : 'BA-' + absId_().toUpperCase(), cx.m.id, cx.s.id, cx.kunciRuang, p.id, p.nama, pwWaktu_(), d.siswa.length, hadir, tidak, pel, ket.slice(0, 2000), ttd];
   if (lama) sh.getRange(lama._baris, 1, 1, row.length).setNumberFormat('@').setValues([row]);
   else sh.appendRow(row.map(function(v) { return typeof v === 'number' ? v : pwTeks_(v); }));
+  if (typeof pwSbBa_ === 'function') pwSbBa_(cx.s.id, cx.kunciRuang, row[6]);   // v1.115.0
   catat_(p.peran, p.id, p.nama, 'Berita acara ujian', cx.m.nama + ' · ' + cx.s.namaMapel + ' · ' + cx.namaRombel, 'OK');
   return { sukses: true, waktu: row[6] };
 }

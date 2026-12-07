@@ -443,6 +443,7 @@ function bljPemicu() {
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}
   var jam = Number(Utilities.formatDate(new Date(now), 'Asia/Jakarta', 'H'));
   try { ujsPemicu_(now, jam); } catch (eU) {}   // E2: status ujian siswa di Supabase
+  try { if (typeof pwSbPemicu_ === 'function') pwSbPemicu_(); } catch (eP) {}   // v1.115.0: pengawas ujian di Supabase
   try { brsPemicu_(now, jam); } catch (eR) {}   // R1: beranda siswa di Supabase
   try { bstPemicu_(now, jam); } catch (eT) {}   // beranda staf di Supabase
   // K1/K2 v1.105.0: cermin keuangan + tampilan tagihan (sebelum dasbor: salinan tagihan harus sering segar)
@@ -492,6 +493,11 @@ function waSbAntrean() {
 }
 
 function bljAntreanProses_() {
+  // v1.115.0: log pengawas dari satu putaran antrean dikirim sekali ke Supabase
+  PW_SB_TUNDA_ = true;
+  try { return bljAntreanProses0_(); } finally { PW_SB_TUNDA_ = false; if (typeof pwSbLogKirim_ === 'function') pwSbLogKirim_(); }
+}
+function bljAntreanProses0_() {
   var total = 0;
   for (var putaran = 0; putaran < 5; putaran++) {
     var r = bljRpc_('bl_antrean_ambil', { p_maks: 50 });

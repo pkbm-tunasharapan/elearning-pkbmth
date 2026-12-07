@@ -8,11 +8,25 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../berkas.dart';
 import '../config.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'panduan_pengawas.dart';
 
 String? get _t => Sesi.instance.token;
+
+// v1.115.0: daftar tugas & pantau ruang dibaca dari Supabase (cepat); salinan basi / gagal -> Apps Script seperti dulu.
+Future<Map<String, dynamic>> _tugasPengawas() async {
+  final sb = await keuBaca(_t, 'pw_tugas', {});
+  if (sb != null && sb['tugas'] is List) return sb;
+  return peta(await Api.instance('waStafPengawasTugas', [_t], const Duration(seconds: 90)));
+}
+
+Future<Map<String, dynamic>> _pantauRuang(String idSlot, String idRuang) async {
+  final sb = await keuBaca(_t, 'pw_pantau', {'p_slot': idSlot, 'p_ruang': idRuang});
+  if (sb != null && sb['siswa'] is List) return sb;
+  return peta(await Api.instance('waStafPengawasPantau', [_t, idSlot, idRuang], const Duration(seconds: 60)));
+}
 
 const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const _hariNama = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -67,7 +81,7 @@ class _PengawasScreenState extends State<PengawasScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('pw$_v'),
-        muat: () async => peta(await Api.instance('waStafPengawasTugas', [_t], const Duration(seconds: 90))),
+        muat: _tugasPengawas,
         bangun: (c, d, segar) {
           final kelola = d['kelola'] == true;
           final now = angka(d['sekarangMs'], DateTime.now().millisecondsSinceEpoch);
@@ -179,7 +193,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     _sibuk = true;
     final ke = ++_muatKe;
     try {
-      final d = peta(await Api.instance('waStafPengawasPantau', [_t, widget.idSlot, widget.idRombel], const Duration(seconds: 60)));
+      final d = await _pantauRuang(widget.idSlot, widget.idRombel);
       if (!mounted || ke != _muatKe) return;
       _periksaBaru(d);
       final srv = angka(d['sekarangMs']);

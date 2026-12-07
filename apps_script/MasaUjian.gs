@@ -291,6 +291,7 @@ function muSlotTulis_(p, m, slot) {
     var r0 = sh.getLastRow() + 1;
     sh.getRange(r0, 1, baris.length, MU.HDR_SLOT.length).setNumberFormat('@').setValues(baris);
   }
+  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
   catat_(p.peran, '', p.nama, 'Slot masa ujian', m.id + ': ' + baris.length + ' slot', 'OK');
   return { jumlah: baris.length, ids: baris.map(function(b) { return b[0]; }) };
 }
@@ -410,6 +411,7 @@ function waStafMasaTetapkan(token, id) {
       if (m.peserta.mode !== 'siswa') info.push('Tatap muka peserta yang berbenturan dengan hari ujian otomatis ditiadakan (diganti ujian masa).');
     }
   } finally { kunci.releaseLock(); }
+  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
   catat_(p.peran, '', p.nama, 'Tetapkan masa ujian', m.id + ' ' + m.nama + ': ' + hasil.length + ' jadwal, ' + lewat.length + ' dilewati, ' + diganti + ' diganti', 'OK');
   return { ditetapkan: hasil, lewat: lewat, info: info };
 }
@@ -456,6 +458,7 @@ function waStafMasaBatal(token, id, alasan) {
   var sh = muTab_(MU.TAB, MU.HDR);
   sh.getRange(m.baris, MU.HDR.indexOf('STATUS') + 1).setValue('Draft');
   sh.getRange(m.baris, MU.HDR.indexOf('CATATAN') + 1).setValue(('Dibatalkan ' + p.nama + ' ' + ujNow_() + ': ' + alasan + (lepas ? ' (' + lepas + ' materi/diskusi diaktifkan kembali)' : '') + (pulih ? ' (' + pulih + ' ujian kalender dipulihkan)' : '')).slice(0, 300));
+  if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
   catat_(p.peran, '', p.nama, 'Batal masa ujian', m.id + ' ' + m.nama + ' (' + rc.hapusJadwal.length + ' jadwal, ' + rc.hapusWin.length + ' jadwal unit, ' + rc.pindah.length + ' dipindah): ' + alasan, 'OK');
   return { sukses: true, dihapus: rc.hapusJadwal.length + rc.hapusWin.length };
 }
