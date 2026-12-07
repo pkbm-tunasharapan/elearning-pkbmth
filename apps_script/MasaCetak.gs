@@ -32,7 +32,10 @@ function waStafMasaCetak(token, idMasa) {
         var ef = pwEfektif_(tugas, s.id, k);
         return { kunci: k, rombel: pwNamaRuang_(k, rb), ruang: ef ? ef.ruang || '' : '', pengawas: ef ? ef.namaPengawas || '' : '', idPengawas: ef ? ef.idPengawas || '' : '' };
       }).sort(function(a, b) { return a.rombel.localeCompare(b.rombel, 'id', { numeric: true }); });
-      return { id: s.id, tanggal: s.tanggal, jam: s.jam, selesai: msJamSelesai_(s.jam, s.durasi), durasi: s.durasi, mapel: s.namaMapel, kode: s.kode,
+      // v1.118.2: slot jendela waktu -> kolom Waktu "Dibuka 10:00–22:00 / Dikerjakan 45 menit" (tanpa ubah aplikasi)
+      var jw = !!s.tutup;
+      return { id: s.id, tanggal: s.tanggal, jam: jw ? 'Dibuka ' + s.jam : s.jam, selesai: jw ? s.tutup : msJamSelesai_(s.jam, s.durasi),
+        durasi: jw ? 'Dikerjakan ' + s.durasi : s.durasi, mapel: s.namaMapel, kode: s.kode, buka: s.jam, tutup: s.tutup || '', menit: s.durasi,
         mode: muModeSlot_(m, s) === 'Offline' ? 'Tulis (offline)' : 'Online (aplikasi)', ruang: ruang };
     }),
     kop: kop, dibuat: absWaktu_(), oleh: p.nama
