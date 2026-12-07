@@ -125,7 +125,13 @@ String htmlJadwalUjian(Map<String, dynamic> d) {
   final tulis = slot.any((s) => teks(s['mode']).toLowerCase().contains('tulis'));
   final online = slot.any((s) => !teks(s['mode']).toLowerCase().contains('tulis'));
   if (online) {
-    b.write('<h3>Ketentuan peserta${tulis ? ' ujian online (aplikasi)' : ''}</h3><ol>${ketentuanOnline.map((x) => '<li>$x</li>').join()}</ol>');
+    // v1.118.1: slot jendela waktu (punya jam tutup) -> ketentuan batas masuk disesuaikan
+    final sOnline = slot.where((s) => !teks(s['mode']).toLowerCase().contains('tulis')).toList();
+    final jw = sOnline.where((s) => teks(s['tutup']).isNotEmpty).length;
+    const kJendela = 'Untuk mapel bertanda <b>Dibuka</b> (jendela waktu), ujian boleh dimulai kapan saja dalam rentang yang tertulis, '
+        'asalkan sisa waktunya masih cukup untuk durasi pengerjaan; semua harus selesai paling lambat jam tutup. Waktu pengerjaan dihitung sejak menekan Mulai.';
+    final kOn = jw == 0 ? ketentuanOnline : (jw == sOnline.length ? [kJendela, ...ketentuanOnline.skip(1)] : [ketentuanOnline.first, kJendela, ...ketentuanOnline.skip(1)]);
+    b.write('<h3>Ketentuan peserta${tulis ? ' ujian online (aplikasi)' : ''}</h3><ol>${kOn.map((x) => '<li>$x</li>').join()}</ol>');
   }
   if (tulis) {
     b.write('<h3>Ketentuan peserta${online ? ' ujian tulis (kertas)' : ''}</h3><ol>${ketentuanTulis.map((x) => '<li>$x</li>').join()}</ol>');
