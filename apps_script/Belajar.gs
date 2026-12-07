@@ -443,6 +443,7 @@ function bljPemicu() {
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}
   var jam = Number(Utilities.formatDate(new Date(now), 'Asia/Jakarta', 'H'));
   try { ujsPemicu_(now, jam); } catch (eU) {}   // E2: status ujian siswa di Supabase
+  try { if (typeof ulPemicu_ === 'function') ulPemicu_(now, jam); } catch (eUl) {}   // UL1: sesi/hasil/akses ujian -> Supabase
   try { if (typeof pwSbPemicu_ === 'function') pwSbPemicu_(); } catch (eP) {}   // v1.115.0: pengawas ujian di Supabase
   try { brsPemicu_(now, jam); } catch (eR) {}   // R1: beranda siswa di Supabase
   try { bstPemicu_(now, jam); } catch (eT) {}   // beranda staf di Supabase
@@ -495,7 +496,10 @@ function waSbAntrean() {
 function bljAntreanProses_() {
   // v1.115.0: log pengawas dari satu putaran antrean dikirim sekali ke Supabase
   PW_SB_TUNDA_ = true;
-  try { return bljAntreanProses0_(); } finally { PW_SB_TUNDA_ = false; if (typeof pwSbLogKirim_ === 'function') pwSbLogKirim_(); }
+  try { return bljAntreanProses0_(); } finally {
+    PW_SB_TUNDA_ = false; if (typeof pwSbLogKirim_ === 'function') pwSbLogKirim_();
+    try { if (typeof ulKirim_ === 'function') ulKirim_(); } catch (eUl) {}   // UL1: sesudah salinan ke sheet selesai
+  }
 }
 function bljAntreanProses0_() {
   var total = 0;
@@ -512,6 +516,7 @@ function bljAntreanProses0_() {
         else if (x.jenis === 'masuk') catat_('Siswa', x.data.idRombel, x.data.nama, 'Masuk', (x.data.cara ? x.data.cara + ' ' : '') + '(Supabase)', 'OK');
         else if (x.jenis === 'pelanggaran') pwCatat_(x.data.idUjian, x.data.idRombel, x.data.nama, x.data.jenis, x.data.detail, x.data.oleh);
         else if (x.jenis.indexOf('ujian_') === 0) {   // E3a: status di Supabase sudah benar -> jangan tandai basi
+          try { if (x.data && x.data.idUjian && typeof ulTandai_ === 'function') ulTandai_(x.data.idUjian, x.data.idRombel, x.data.nama); } catch (eUl) {}   // UL1
           UJS_DIAM_ = true;
           try {
             if (x.jenis === 'ujian_mulai') ujsCerminMulai_(x.data);
@@ -604,6 +609,7 @@ var UJS = { SELANG_MS: 25 * 60000, JENDELA_LALU_MS: 24 * 3600000, JENDELA_DEPAN_
 
 // paksa = true: selalu kirim (pembungkus mulai/kirim/pindah tab, sesudah SEMUA penulisan selesai)
 function ujsBasi_(idUjian, idRombel, nama, paksa) {
+  try { if (typeof ulTandai_ === 'function') ulTandai_(idUjian, idRombel, nama); } catch (eUl) {}   // UL1: salin sesi/hasil/akses
   if (!idUjian || UJS_DIAM_ || !bljKunci_()) return;
   var k = String(idUjian) + '|' + (idRombel == null ? '*' : String(idRombel)) + '|' + (nama == null ? '*' : normNama_(nama));
   if (UJS_BASI_[k] && !paksa) return;
@@ -630,6 +636,7 @@ function ujsSegarSatu_(r, idUjian, idRombel, idMapel, nama, t0) {
 // E3c: kunci ujian dibuka staf -> status di Supabase diperbarui langsung (siswa dapat melanjutkan lewat Supabase).
 // Bila baris tidak segar / gagal, tandai basi (aplikasi memakai Apps Script).
 function ujsBuka_(idUjian, idRombel, nama) {
+  try { if (typeof ulTandai_ === 'function') ulTandai_(idUjian, idRombel, nama); } catch (eUl) {}   // UL1
   if (!idUjian || !bljKunci_()) return;
   var r = bljRpc_('uj_status_buka', { p_kunci: String(idUjian) + '|' + String(idRombel) + '|' + normNama_(nama) });
   if (!(r.kode === 200 && r.data === true)) ujsBasi_(idUjian, idRombel, nama, true);

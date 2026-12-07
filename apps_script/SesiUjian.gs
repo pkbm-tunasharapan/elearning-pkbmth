@@ -45,12 +45,16 @@ function cariBarisSesiUjian_(idUjian, idRombel, nama) {
   var values = (UJS_MEMO_ && UJS_MEMO_.sesi) || sheet.getDataRange().getValues();   // E2: hitung status massal
   if (UJS_MEMO_) UJS_MEMO_.sesi = values;
   var cols = sesiCols_();
+  var kn = normNama_(nama), longgar = -1;
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
-    if (String(row[cols.idUjian - 1]) === String(idUjian) && String(row[cols.idRombel - 1]) === String(idRombel) && row[cols.nama - 1] === nama) {
-      return { sheet: sheet, cols: cols, rowIndex: i + 1, row: row };
+    if (String(row[cols.idUjian - 1]) === String(idUjian) && String(row[cols.idRombel - 1]) === String(idRombel)) {
+      if (row[cols.nama - 1] === nama) return { sheet: sheet, cols: cols, rowIndex: i + 1, row: row };
+      if (longgar < 0 && normNama_(row[cols.nama - 1]) === kn) longgar = i;
     }
   }
+  // v1.119.0: nama beda huruf besar/spasi (nama login vs daftar rombel) -> baris yang sama, bukan "belum hadir"
+  if (longgar >= 0) return { sheet: sheet, cols: cols, rowIndex: longgar + 1, row: values[longgar] };
   return null;
 }
 

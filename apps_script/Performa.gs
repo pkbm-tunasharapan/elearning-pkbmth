@@ -51,6 +51,7 @@ function perfSetelah_(fn, ms, ok) {
   } catch (e) {}
   try { if (typeof ksbSetelahFn_ === 'function') ksbSetelahFn_(fn, ok); } catch (eKsb) {}   // v1.105.0 (K2): salinan keuangan Supabase basi
   try { if (typeof bmSetelahFn_ === 'function') bmSetelahFn_(fn, ok); } catch (eBm) {}   // v1.111.0: simpanan menu siswa basi
+  try { if (typeof UL_TANDA_ !== 'undefined' && Object.keys(UL_TANDA_).length) ulKirim_(); } catch (eUl) {}   // UL1: data ujian berubah -> Supabase
   if (!PERF.AKTIF || fn === 'waStafHangatkan') return;
   try {
     var bobot = 1;
