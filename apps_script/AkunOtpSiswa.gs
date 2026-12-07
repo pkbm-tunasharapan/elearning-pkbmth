@@ -2,8 +2,8 @@
 // AKUN SISWA DENGAN OTP EMAIL (v1.114.0)
 // ----------------------------------------------------------------------------
 // 1) Lupa PIN mandiri: di layar masuk siswa mengisi nama + tanggal lahir -> kode OTP 6 angka dikirim ke email
-//    akun -> kode + PIN baru -> PIN langsung aktif (tanpa menunggu tutor). Tanpa email terdaftar: tetap lewat
-//    Reset PIN oleh tutor/admin.
+//    akun -> kode + PIN baru -> PIN langsung aktif (tanpa menunggu tutor). v1.114.1: pilihan kedua "verifikasi
+//    tanggal lahir" (tanpa email; untuk kuota email habis / akun tanpa email), maks. 2x per siswa per 24 jam.
 // 2) Email wajib: siswa yang belum punya email diminta menambahkan email (diverifikasi OTP). Masa tenggang
 //    APO.HARI_TENGGANG hari sejak pertama kali terlihat (dicatat di kolom "Tenggat Email" tab Profil Akun),
 //    setelah itu aplikasi mewajibkannya. Tidak diwajibkan saat kuota email harian hampir habis.
@@ -12,7 +12,8 @@
 // ============================================================================
 var APO = {
   OTP_DETIK: 600, MAKS_SALAH: 5, MAKS_KIRIM_SISWA_JAM: 4, MAKS_KIRIM_GLOBAL_JAM: 60, MAKS_CARI_JAM: 10,
-  SISA_KUOTA_MIN: 15, HARI_TENGGANG: 7, KOLOM_TENGGAT: 8, CK: 'apo_'
+  SISA_KUOTA_MIN: 15, HARI_TENGGANG: 7, KOLOM_TENGGAT: 8, CK: 'apo_',
+  MAKS_TGL_HARI: 2   // v1.114.1: reset PIN lewat verifikasi tanggal lahir (tanpa email), per siswa per 24 jam
 };
 
 function apoTgl_(t) {
@@ -32,7 +33,7 @@ function apoIdNama_(nama) { return normNama_(nama).replace(/[^a-z0-9]/g, '').sli
 
 // Kirim OTP & simpan sesinya. d: {jenis: 'pin'|'email', idRombel, nama, tgl?, email}
 function apoKirim_(d, keperluan) {
-  if (!apoKuotaCukup_()) return { sukses: false, pesan: 'Pengiriman email hari ini sudah mencapai batas. Coba lagi besok atau hubungi tutor.' };
+  if (!apoKuotaCukup_()) return { sukses: false, kuotaHabis: true, bolehTgl: d.jenis === 'pin', pesan: d.jenis === 'pin' ? 'Pengiriman email hari ini sudah mencapai batas. Gunakan "Verifikasi tanggal lahir" di bawah, atau coba lagi besok.' : 'Pengiriman email hari ini sudah mencapai batas. Coba lagi besok atau hubungi tutor.' };
   if (bacaHitung_('apoglobal') >= APO.MAKS_KIRIM_GLOBAL_JAM) return { sukses: false, pesan: 'Terlalu banyak permintaan kode saat ini. Coba lagi beberapa saat lagi.' };
   if (hitung_('apokirim_' + d.jenis + '_' + apoIdNama_(d.nama), 3600) > APO.MAKS_KIRIM_SISWA_JAM) {
     return { sukses: false, pesan: 'Terlalu sering meminta kode. Coba lagi satu jam lagi.' };
@@ -49,6 +50,7 @@ function apoPeriksa_(sesi, kode, jenis) {
   if (!raw) return { pesan: 'Kode sudah kedaluwarsa. Minta kode baru.' };
   var o = JSON.parse(raw);
   if (!o.d || o.d.jenis !== jenis) return { pesan: 'Kode tidak berlaku untuk permintaan ini. Minta kode baru.' };
+  if (o.t) { c.remove(k); return { d: o.d, t: true }; }   // sesi verifikasi tanggal lahir: tanpa kode
   if (o.a >= APO.MAKS_SALAH) { c.remove(k); return { pesan: 'Terlalu banyak kode salah. Minta kode baru.' }; }
   if (hashOtp_(sesi, String(kode || '').replace(/\D/g, '')) !== o.h) {
     o.a++;
@@ -72,7 +74,11 @@ function apoCariSiswa_(nama, tgl) {
 }
 
 // ---------- lupa PIN (tanpa sesi; dipanggil dari layar masuk) ----------
-function waSiswaLupaPinKirim(nama, tglLahir) {
+// metode: 'email' (bawaan, kode OTP ke email) | 'tgl' (v1.114.1: cukup nama + tanggal lahir cocok; antisipasi
+// kuota email habis / akun tanpa email). Keamanan 'tgl' setara masuk pertama dengan tanggal lahir, dibatasi
+// APO.MAKS_TGL_HARI kali per siswa per 24 jam dan dicatat di Log.
+function waSiswaLupaPinKirim(nama, tglLahir, metode) {
+  var lewatTgl = String(metode || '') === 'tgl';
   nama = String(nama || '').replace(/\s+/g, ' ').trim();
   var tgl = apoTgl_(tglLahir);
   if (!nama || !tgl) return { sukses: false, pesan: 'Isi nama lengkap dan tanggal lahir (ddmmyyyy).' };
@@ -83,9 +89,18 @@ function waSiswaLupaPinKirim(nama, tglLahir) {
   if (!r || r.status !== 'Aktif' || !r.hash) {
     return { sukses: false, pesan: 'Akun ini belum punya PIN aktif. Masuk dengan tanggal lahir 8 angka (ddmmyyyy), lalu buat PIN.' };
   }
+  if (lewatTgl) {
+    if (hitung_('apotgl_' + apoIdNama_(s.nama) + '_' + tgl, 86400) > APO.MAKS_TGL_HARI) {
+      return { sukses: false, pesan: 'Reset PIN lewat tanggal lahir sudah ' + APO.MAKS_TGL_HARI + ' kali hari ini. Coba lagi besok, gunakan email, atau minta tutor me-reset PIN.' };
+    }
+    var sesiT = Utilities.getUuid();
+    CacheService.getScriptCache().put(APO.CK + sesiT, JSON.stringify({ t: 1, a: 0, d: { jenis: 'pin', idRombel: s.idRombel, nama: s.nama, tgl: tgl, email: '' } }), APO.OTP_DETIK);
+    try { catat_('Siswa', s.idRombel, s.nama, 'Lupa PIN - verifikasi tanggal lahir', 'cocok', 'OK'); } catch (eT) {}
+    return { sukses: true, sesi: sesiT, metode: 'tgl', menit: Math.round(APO.OTP_DETIK / 60) };
+  }
   var email = apoEmail_(s.idRombel, s.nama);
   if (!email) {
-    return { sukses: false, tanpaEmail: true, pesan: 'Akun ini belum punya email, jadi PIN tidak bisa di-reset sendiri. Minta tutor atau admin me-reset PIN Anda, lalu tambahkan email setelah masuk.' };
+    return { sukses: false, tanpaEmail: true, bolehTgl: true, pesan: 'Akun ini belum punya email. Gunakan "Verifikasi tanggal lahir" di bawah, atau minta tutor/admin me-reset PIN. Tambahkan email setelah masuk.' };
   }
   var h = apoKirim_({ jenis: 'pin', idRombel: s.idRombel, nama: s.nama, tgl: tgl, email: email },
     'Ada permintaan reset PIN untuk akun Belajar Mandiri Anda. Masukkan kode berikut di aplikasi untuk membuat PIN baru.');
@@ -100,14 +115,14 @@ function waSiswaLupaPinSimpan(sesi, kode, pin) {
   var lemah = pinLemah_(pin, d.tgl);
   if (lemah) {
     // kode sudah dipakai untuk memeriksa; kembalikan sesi agar siswa cukup memilih PIN lain
-    CacheService.getScriptCache().put(APO.CK + sesi, JSON.stringify({ h: hashOtp_(sesi, String(kode || '').replace(/\D/g, '')), a: 0, d: d }), APO.OTP_DETIK);
+    CacheService.getScriptCache().put(APO.CK + sesi, JSON.stringify(c.t ? { t: 1, a: 0, d: d } : { h: hashOtp_(sesi, String(kode || '').replace(/\D/g, '')), a: 0, d: d }), APO.OTP_DETIK);
     return { sukses: false, pinLemah: true, pesan: lemah };
   }
   if (!apoCariSiswa_(d.nama, d.tgl)) return { sukses: false, pesan: 'Data siswa tidak ditemukan. Hubungi tutor.' };
   var garam = Utilities.getUuid();
   pinTulis_(pinKunci_(d.nama, d.tgl), { nama: d.nama, idRombel: d.idRombel, tgl: d.tgl, hash: pinHash_(pin, garam), garam: garam, status: 'Aktif' });
   CacheService.getScriptCache().remove(pinKunciGagal_(d.nama));
-  try { catat_('Siswa', d.idRombel, d.nama, 'Reset PIN mandiri (OTP email)', maskEmail_(d.email), 'OK'); } catch (e) {}
+  try { catat_('Siswa', d.idRombel, d.nama, c.t ? 'Reset PIN mandiri (tanggal lahir)' : 'Reset PIN mandiri (OTP email)', c.t ? '-' : maskEmail_(d.email), 'OK'); } catch (e) {}
   return { sukses: true, nama: d.nama, pesan: 'PIN baru tersimpan. Masuk dengan nama dan PIN baru Anda.' };
 }
 

@@ -45,6 +45,9 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
   final _ulang = TextEditingController();
   String _sesi = '', _emailMasked = '';
   bool _sibuk = false, _lihat = false;
+
+  /// v1.114.1: true = diverifikasi lewat tanggal lahir (tanpa kode email).
+  bool _lewatTgl = false;
   String? _galat;
 
   @override
@@ -55,7 +58,7 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
     super.dispose();
   }
 
-  Future<void> _kirim() async {
+  Future<void> _kirim({bool lewatTgl = false}) async {
     final tgl = _tgl.text.replaceAll(RegExp(r'\D'), '');
     if (_nama.text.trim().isEmpty || tgl.length != 8) {
       setState(() => _galat = 'Isi nama lengkap dan tanggal lahir 8 angka (ddmmyyyy), contoh 03032009.');
@@ -66,14 +69,15 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
       _galat = null;
     });
     try {
-      final r = peta(await Api.instance('waSiswaLupaPinKirim', [_nama.text.trim(), tgl]));
+      final r = peta(await Api.instance('waSiswaLupaPinKirim', [_nama.text.trim(), tgl, lewatTgl ? 'tgl' : 'email']));
       if (!mounted) return;
       if (r['sukses'] != true) {
-        setState(() => _galat = teks(r['pesan'], 'Kode belum bisa dikirim. Coba lagi.'));
+        setState(() => _galat = teks(r['pesan'], lewatTgl ? 'Verifikasi belum berhasil. Coba lagi.' : 'Kode belum bisa dikirim. Coba lagi.'));
         return;
       }
       setState(() {
         _sesi = teks(r['sesi']);
+        _lewatTgl = teks(r['metode']) == 'tgl';
         _emailMasked = teks(r['emailMasked']);
         _kode.clear();
       });
@@ -87,7 +91,7 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
   Future<void> _simpan() async {
     final kode = _kode.text.trim(), pin = _pin.text.trim();
     String? g;
-    if (kode.length != 6) g = 'Isi kode 6 angka dari email.';
+    if (!_lewatTgl && kode.length != 6) g = 'Isi kode 6 angka dari email.';
     if (g == null && pin.length != 6) g = 'PIN baru harus 6 angka.';
     if (g == null && pin != _ulang.text.trim()) g = 'Ulangi PIN tidak sama. Ketik ulang dengan teliti.';
     if (g != null) {
@@ -106,7 +110,10 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
         setState(() {
           _galat = pesan;
           // kode kedaluwarsa / terlalu banyak salah -> kembali ke langkah minta kode
-          if (r['pinLemah'] != true && (pesan.contains('kedaluwarsa') || pesan.contains('Minta kode baru'))) _sesi = '';
+          if (r['pinLemah'] != true && (pesan.contains('kedaluwarsa') || pesan.contains('Minta kode baru'))) {
+            _sesi = '';
+            _lewatTgl = false;
+          }
         });
         return;
       }
@@ -126,19 +133,25 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Lupa PIN')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
-        Icon(Icons.mark_email_read_rounded, size: 56, color: cs.primary),
+        Icon(_lewatTgl ? Icons.cake_rounded : Icons.mark_email_read_rounded, size: 56, color: cs.primary),
         const SizedBox(height: 12),
         Text(
-          langkah2 ? 'Kode dikirim ke $_emailMasked' : 'Reset PIN lewat email',
+          !langkah2
+              ? 'Reset PIN'
+              : _lewatTgl
+                  ? 'Tanggal lahir cocok'
+                  : 'Kode dikirim ke $_emailMasked',
           textAlign: TextAlign.center,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
         const SizedBox(height: 8),
         Text(
-          langkah2
-              ? 'Buka email Anda (periksa juga folder Spam), lalu masukkan kode 6 angka dan PIN baru. Kode berlaku 10 menit.'
-              : 'Isi nama lengkap dan tanggal lahir. Kode verifikasi dikirim ke email yang terdaftar di akun Anda. '
-                  'Belum punya email di akun? Minta tutor atau admin me-reset PIN.',
+          !langkah2
+              ? 'Isi nama lengkap dan tanggal lahir, lalu pilih cara verifikasi: kode ke email yang terdaftar di akun, '
+                  'atau verifikasi tanggal lahir (bila belum punya email atau email tidak masuk).'
+              : _lewatTgl
+                  ? 'Buat PIN baru dalam 10 menit.'
+                  : 'Buka email Anda (periksa juga folder Spam), lalu masukkan kode 6 angka dan PIN baru. Kode berlaku 10 menit.',
           textAlign: TextAlign.center,
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
         ),
@@ -152,9 +165,11 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
           const SizedBox(height: 12),
           _kolomAngka(_tgl, 'Tanggal lahir (ddmmyyyy)', panjang: 8, bantu: 'Contoh lahir 3 Maret 2009: 03032009'),
         ] else ...[
-          _kolomAngka(_kode, 'Kode dari email (6 angka)', fokus: true),
-          const SizedBox(height: 12),
-          _kolomAngka(_pin, 'PIN baru (6 angka)', rahasia: !_lihat),
+          if (!_lewatTgl) ...[
+            _kolomAngka(_kode, 'Kode dari email (6 angka)', fokus: true),
+            const SizedBox(height: 12),
+          ],
+          _kolomAngka(_pin, 'PIN baru (6 angka)', rahasia: !_lihat, fokus: _lewatTgl),
           const SizedBox(height: 12),
           _kolomAngka(_ulang, 'Ulangi PIN baru', rahasia: !_lihat),
           Align(
@@ -177,10 +192,24 @@ class _LupaPinScreenState extends State<LupaPinScreen> {
               : Icon(langkah2 ? Icons.check_rounded : Icons.send_rounded),
           label: Text(langkah2 ? 'Simpan PIN baru' : 'Kirim kode ke email'),
         ),
-        if (langkah2)
+        if (!langkah2) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _sibuk ? null : () => _kirim(lewatTgl: true),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.cake_rounded),
+            label: const Text('Verifikasi tanggal lahir (tanpa email)'),
+          ),
+        ],
+        if (langkah2 && !_lewatTgl)
           TextButton(
             onPressed: _sibuk ? null : _kirim,
             child: const Text('Tidak menerima kode? Kirim ulang'),
+          ),
+        if (langkah2 && !_lewatTgl)
+          TextButton(
+            onPressed: _sibuk ? null : () => _kirim(lewatTgl: true),
+            child: const Text('Email tidak masuk? Verifikasi tanggal lahir'),
           ),
       ]),
     );
