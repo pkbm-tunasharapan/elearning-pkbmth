@@ -78,8 +78,8 @@ function pwSbRuang_() {
         ruang.push({ slot: s.id, ruang: r, masa: m.id, idPengawas: ef ? ef.idPengawas : '', tanggal: s.tanggal, data: {
           tugas: { masa: m.id, namaMasa: m.nama, jenis: m.jenis, slot: s.id, tanggal: s.tanggal, jam: s.jam, durasi: s.durasi, mapel: s.namaMapel,
             rombel: r, namaRombel: namaRuang, ruang: ef ? ef.ruang : '', offline: muModeSlot_(m, s) === 'Offline', pengawas: ef ? ef.namaPengawas : '',
-            mulaiMs: mulai, akhirMs: mulai + s.durasi * 60000 },
-          slot: { id: s.id, tanggal: s.tanggal, jam: s.jam, durasi: s.durasi, mapel: s.namaMapel, token: s.token || '',
+            mulaiMs: mulai, akhirMs: ujBatasJadwal_(mulai, s.durasi, s.id, s.tanggal).akhirMs, tutup: s.tutup || '' },
+          slot: { id: s.id, tanggal: s.tanggal, jam: s.jam, durasi: s.durasi, mapel: s.namaMapel, token: s.token || '', tutup: s.tutup || '',
             mulaiMs: j0 ? j0.mulaiMs : mulai, masukSampaiMs: j0 ? j0.masukSampaiMs : 0, akhirMs: j0 ? j0.akhirMs : 0 },
           masa: { id: m.id, nama: m.nama, jenis: m.jenis, smt: m.smt }, namaRombel: namaRuang,
           offline: jad.some(function(j) { return j.mode === 'Kertas'; }), ruang: ef ? ef.ruang : '', pengawas: ef ? ef.namaPengawas : '',

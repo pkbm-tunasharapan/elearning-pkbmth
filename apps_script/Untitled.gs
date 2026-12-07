@@ -130,7 +130,7 @@ function ujKunciJadwal_(idMapel, smt, jenis) { return String(idMapel) + '|' + sm
 function ujJadwalObj_(r) {
   var durasi = parseInt(r['Durasi Menit'], 10) || 0;
   var mulaiMs = ujMs_(r['Tanggal'], r['Jam Mulai']);
-  return {
+  var o = {
     baris: r._baris, kunci: r['Kunci'], idMapel: r['ID Mapel'], smt: parseInt(r['Semester'], 10) || 0, jenis: r['Jenis'],
     idUjian: r['ID Ujian'], tanggal: ujTgl_(r['Tanggal']), jam: ujJam_(r['Jam Mulai']), durasi: durasi,
     kkm: parseFloat(r['KKM']) || 0, jumlah: parseInt(r['Jumlah Soal'], 10) || 0,
@@ -140,8 +140,33 @@ function ujJadwalObj_(r) {
     // v1.52.0: Tryout / Ujian Lainnya dari Masa Ujian memakai cakupan bank soal UTS atau UAS
     jenisPool: r['Jenis'] === 'UTS' || r['Jenis'] === 'UAS' ? r['Jenis'] : (r['Cakupan'] === 'UTS' ? 'UTS' : (r['Cakupan'] === 'UAS' ? 'UAS' : r['Jenis'])),
     dibuatOleh: r['Dibuat Oleh'], dibuatPada: r['Dibuat Pada'], diubahOleh: r['Diubah Oleh'], diubahPada: r['Diubah Pada'], catatan: r['Catatan'],
-    mulaiMs: mulaiMs, masukSampaiMs: mulaiMs + UJ.MASUK_MENIT * 60000, akhirMs: mulaiMs + durasi * 60000
+    mulaiMs: mulaiMs, masukSampaiMs: mulaiMs + UJ.MASUK_MENIT * 60000, akhirMs: mulaiMs + durasi * 60000, tutup: ''
   };
+  if (o.slot) {   // v1.118.0: jadwal dari masa ujian -> ikut jendela waktu slotnya (bila ada)
+    var bt = ujBatasJadwal_(mulaiMs, durasi, o.slot, o.tanggal);
+    o.masukSampaiMs = bt.masukSampaiMs; o.akhirMs = bt.akhirMs; o.tutup = bt.tutup;
+  }
+  return o;
+}
+
+// v1.118.0: JENDELA WAKTU. Slot masa ujian yang punya JAM TUTUP: siswa boleh MULAI kapan saja sejak jam mulai sampai
+// (jam tutup - durasi), sehingga semua selesai paling lambat jam tutup. Tanpa jam tutup: batas masuk biasa (MASUK_MENIT).
+var UJ_TUTUP_ = null;
+function ujTutupSlot_(idSlot) {
+  if (!idSlot) return '';
+  if (!UJ_TUTUP_) {
+    UJ_TUTUP_ = {};
+    try { muBaca_(MU.TAB_SLOT, MU.HDR_SLOT).forEach(function(r) { var t = ujJam_(r['TUTUP']); if (t) UJ_TUTUP_[String(r['ID'])] = t; }); } catch (e) {}
+  }
+  return UJ_TUTUP_[String(idSlot)] || '';
+}
+function ujBatasJadwal_(mulaiMs, durasi, idSlot, tanggal) {
+  var biasa = { masukSampaiMs: mulaiMs + UJ.MASUK_MENIT * 60000, akhirMs: mulaiMs + durasi * 60000, tutup: '' };
+  var t = ujTutupSlot_(idSlot);
+  if (!t || isNaN(mulaiMs)) return biasa;
+  var tutupMs = ujMs_(tanggal, t);
+  if (isNaN(tutupMs) || tutupMs - durasi * 60000 < biasa.masukSampaiMs) return biasa;
+  return { masukSampaiMs: tutupMs - durasi * 60000, akhirMs: tutupMs, tutup: t };
 }
 
 function ujJadwalSemua_() { return ujBaca_('JADWAL').map(ujJadwalObj_); }

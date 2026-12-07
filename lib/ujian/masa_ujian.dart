@@ -53,6 +53,20 @@ Future<String?> _pilihJam(BuildContext context, String awal) async {
   return t == null ? null : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 }
 
+// v1.118.0: jendela waktu slot. Batas masuk biasa = 15 menit pertama (UJ.MASUK_MENIT di server).
+const int _masukMenit = 15;
+int _menit(String j) {
+  final p = j.split(':');
+  return p.length < 2 ? -1 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+}
+String _jamDari(int n) => '${(n ~/ 60).toString().padLeft(2, '0')}:${(n % 60).toString().padLeft(2, '0')}';
+/// Pesan galat bila jam tutup terlalu cepat; null bila sah / kosong.
+String? _cekTutup(String jam, int durasi, String tutup) {
+  if (tutup.isEmpty) return null;
+  final min = _menit(jam) + durasi + _masukMenit;
+  return _menit(tutup) < min ? 'Jam tutup paling cepat ${_jamDari(min)} (jam mulai + durasi + $_masukMenit menit).' : null;
+}
+
 String _pesertaTeks(Map<String, dynamic> m) {
   final ps = peta(m['peserta']);
   switch (teks(ps['mode'])) {
@@ -690,7 +704,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                      '${teks(x['tanggal'])} ${teks(x['jam'])} · ${teks(x['namaMapel'])} · ${teks(x['teksRombel'], 'Semua rombel')}'
+                      '${teks(x['tanggal'])} ${teks(x['jam'])}${teks(x['tutup']).isEmpty ? '' : '–${teks(x['tutup'])} (jendela)'} · ${teks(x['namaMapel'])} · ${teks(x['teksRombel'], 'Semua rombel')}'
                       '${teks(x['namaPengawas']).isEmpty ? '' : ' · ${teks(x['namaPengawas'])}'}${teks(x['ruang']).isEmpty ? '' : ' · ${teks(x['ruang'])}'}',
                       style: const TextStyle(fontSize: 12.5)),
                 ),
@@ -721,6 +735,31 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
     await _muat();
   }
 
+  // v1.118.0: jendela waktu massal - semua slot (atau slot satu tanggal) dibuka serentak, mis. 10:00-22:00.
+  Future<void> _jendelaMassal() async {
+    final tgl = {for (final s in _slot) teks(s['tanggal'])}.toList()..sort();
+    final h = await showDialog<Map<String, String>>(context: context, builder: (_) => _DialogJendela(tanggal: tgl));
+    if (h == null || !mounted) return;
+    final kena = _slot.where((s) => h['tanggal']!.isEmpty || teks(s['tanggal']) == h['tanggal']).toList();
+    if (h['tutup']!.isNotEmpty) {
+      for (final s in kena) {
+        final g = _cekTutup(h['jam']!, angka(s['durasi']).toInt(), h['tutup']!);
+        if (g != null) return kabar(context, '${teks(s['namaMapel'], teks(s['kode']))} (${s['durasi']} menit): $g', galat: true);
+      }
+    }
+    setState(() {
+      for (final s in kena) {
+        if (h['tutup']!.isNotEmpty) s['jam'] = h['jam'];
+        s['tutup'] = h['tutup'];
+      }
+      _urut();
+      _berubah = true;
+    });
+    kabar(context, h['tutup']!.isEmpty
+        ? 'Jendela waktu dihapus dari ${kena.length} slot. Tekan "Simpan slot".'
+        : '${kena.length} slot dibuka ${h['jam']}–${h['tutup']}. Tekan "Simpan slot".');
+  }
+
   Future<bool> _simpanSlot() async {
     final r = await jalankan(context, () => Api.instance('waStafMasaSlotSimpan', [
           _t,
@@ -728,7 +767,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
           _slot
               .map((s) => {
                     'tanggal': s['tanggal'], 'jam': s['jam'], 'durasi': s['durasi'], 'kode': s['kode'], 'jumlah': s['jumlah'], 'mudah': s['mudah'], 'sedang': s['sedang'], 'sulit': s['sulit'],
-                    'rombel': daftar(s['rombel']), 'mode': teks(s['mode']),
+                    'rombel': daftar(s['rombel']), 'mode': teks(s['mode']), 'tutup': teks(s['tutup']),
                   })
               .toList(),
         ], const Duration(seconds: 90)), teksProses: 'Menyimpan slot...');
@@ -955,6 +994,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (draft) OutlinedButton.icon(onPressed: _usulan, icon: const Icon(Icons.auto_awesome_outlined), label: const Text('Usulkan jadwal')),
             if (draft) OutlinedButton.icon(onPressed: () => _ubahSlot(), icon: const Icon(Icons.add_rounded), label: const Text('Tambah slot')),
+            if (draft && _slot.isNotEmpty) OutlinedButton.icon(onPressed: _jendelaMassal, icon: const Icon(Icons.schedule_rounded), label: const Text('Atur jendela waktu')),
             if (draft) OutlinedButton.icon(onPressed: _unduhTemplat, icon: const Icon(Icons.download_rounded), label: const Text('Unduh templat slot & pengawas')),
             if (draft) OutlinedButton.icon(onPressed: _unggahTemplat, icon: const Icon(Icons.upload_file_rounded), label: const Text('Unggah templat slot & pengawas')),
             OutlinedButton.icon(onPressed: _kesiapan, icon: const Icon(Icons.fact_check_outlined), label: const Text('Cek kesiapan ujian')),
@@ -1006,10 +1046,12 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 margin: const EdgeInsets.symmetric(vertical: 3),
                 child: ListTile(
                   dense: true,
-                  leading: Text(teks(s['jam']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  leading: Text(teks(s['tutup']).isEmpty ? teks(s['jam']) : '${teks(s['jam'])}\n–${teks(s['tutup'])}',
+                      textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
                   title: Text(teks(s['namaMapel'], teks(s['kode']))),
                   subtitle: Text('${s['durasi']} menit · ${s['jumlah']} soal (${s['mudah'] ?? '-'}/${s['sedang'] ?? '-'}/${s['sulit'] ?? '-'})'
                       ' · ${teks(s['mode']).isEmpty ? teks(m['mode'], 'Online') : teks(s['mode'])}'
+                      '${teks(s['tutup']).isEmpty ? '' : '\nJendela waktu: mulai kapan saja ${teks(s['jam'])}–${_jamDari(_menit(teks(s['tutup'])) - angka(s['durasi']).toInt())}, selesai paling lambat ${teks(s['tutup'])}'}'
                       '${daftar(s['rombel']).isEmpty ? '' : '\n${_namaRombelSlot(s)}'}'),
                   onTap: draft ? () => _ubahSlot(s) : null,
                   trailing: draft
@@ -1120,6 +1162,7 @@ class _DialogSlotState extends State<_DialogSlot> {
   // v1.63.0: rombel slot (kosong = semua rombel peserta yang punya mapel) & mode ('' = ikut masa)
   late final Set<String> _rombelSlot = {for (final r in daftar(widget.slot?['rombel'])) '$r'};
   late String _modeSlot = teks(widget.slot?['mode']);
+  late String _tutup = teks(widget.slot?['tutup']);   // v1.118.0: '' = tanpa jendela waktu
 
   @override
   void dispose() {
@@ -1205,6 +1248,24 @@ class _DialogSlotState extends State<_DialogSlot> {
           ]),
           const SizedBox(height: 6),
           const Text('Komposisi mudah/sedang/sulit memakai aturan bawaan.', style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: Text(_tutup.isEmpty ? 'Jendela waktu: tidak (siswa masuk $_masukMenit menit pertama)' : 'Jendela waktu: $_jam – $_tutup',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ),
+            OutlinedButton(
+              onPressed: () async {
+                final dur = int.tryParse(_durasi.text.trim()) ?? 90;
+                final j = await _pilihJam(context, _tutup.isEmpty ? _jamDari((_menit(_jam) + dur + 60).clamp(0, 1439).toInt()) : _tutup);
+                if (j != null) setState(() => _tutup = j);
+              },
+              child: Text(_tutup.isEmpty ? 'Atur jam tutup' : _tutup),
+            ),
+            if (_tutup.isNotEmpty) IconButton(tooltip: 'Tanpa jendela waktu', icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _tutup = '')),
+          ]),
+          const Text('Opsional. Dengan jam tutup, siswa boleh mulai kapan saja dari jam mulai sampai (jam tutup − durasi) dan semua selesai paling lambat jam tutup. '
+              'Slot berjendela boleh tumpang tindih jamnya; siswa mengerjakan bergantian.', style: TextStyle(fontSize: 11.5)),
         ]),
       ),
       actions: [
@@ -1215,6 +1276,8 @@ class _DialogSlotState extends State<_DialogSlot> {
             final m = mapel.firstWhere((x) => teks(x['kode']) == _kode, orElse: () => {});
             final jml = int.tryParse(_jumlah.text.trim()) ?? 40;
             final sama = widget.slot != null && angka(widget.slot!['jumlah']) == jml;
+            final gT = _cekTutup(_jam, int.tryParse(_durasi.text.trim()) ?? 90, _tutup);
+            if (gT != null) return kabar(context, gT, galat: true);
             Navigator.pop(context, {
               'tanggal': _tgl,
               'jam': _jam,
@@ -1224,11 +1287,69 @@ class _DialogSlotState extends State<_DialogSlot> {
               'namaMapel': teks(m['nama'], _kode),
               'rombel': _rombelSlot.toList(),
               'mode': _modeSlot,
+              'tutup': _tutup,
               // komposisi lama hanya dipakai bila jumlah soal tidak berubah
               if (sama) ...{'mudah': widget.slot!['mudah'], 'sedang': widget.slot!['sedang'], 'sulit': widget.slot!['sulit']},
             });
           },
           child: const Text('Pakai'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DialogJendela extends StatefulWidget {
+  const _DialogJendela({required this.tanggal});
+  final List<String> tanggal;
+
+  @override
+  State<_DialogJendela> createState() => _DialogJendelaState();
+}
+
+class _DialogJendelaState extends State<_DialogJendela> {
+  String _tgl = '';
+  String _jam = '10:00';
+  String _tutup = '22:00';
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Atur jendela waktu'),
+      content: SizedBox(
+        width: 420,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Semua mapel dibuka serentak dalam satu rentang. Siswa boleh mulai tiap mapel kapan saja selama sisa waktunya cukup untuk durasi mapel itu, '
+              'dan semua selesai paling lambat jam tutup. Aturan biasa tetap berlaku untuk slot tanpa jendela waktu.', style: TextStyle(fontSize: 12.5)),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _tgl,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Berlaku untuk'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Semua slot')),
+              for (final t in widget.tanggal) DropdownMenuItem(value: t, child: Text('Slot tanggal ${_hari(t)}, $t')),
+            ],
+            onChanged: (v) => setState(() => _tgl = v ?? ''),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            const Text('Buka '),
+            OutlinedButton(onPressed: () async { final j = await _pilihJam(context, _jam); if (j != null) setState(() => _jam = j); }, child: Text(_jam)),
+            const Text('  tutup '),
+            OutlinedButton(onPressed: () async { final j = await _pilihJam(context, _tutup); if (j != null) setState(() => _tutup = j); }, child: Text(_tutup)),
+          ]),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, {'tanggal': _tgl, 'jam': '', 'tutup': ''}), child: const Text('Hapus jendela')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(
+          onPressed: () {
+            if (_menit(_tutup) <= _menit(_jam)) return kabar(context, 'Jam tutup harus setelah jam buka.', galat: true);
+            Navigator.pop(context, {'tanggal': _tgl, 'jam': _jam, 'tutup': _tutup});
+          },
+          child: const Text('Terapkan'),
         ),
       ],
     );

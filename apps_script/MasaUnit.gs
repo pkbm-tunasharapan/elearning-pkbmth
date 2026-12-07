@@ -34,8 +34,10 @@ function munTerapkan_(j, w) {
   Object.keys(j).forEach(function(k) { o[k] = j[k]; });
   o.tanggal = w.tanggal; o.jam = w.jam; o.durasi = w.durasi; o.mode = w.mode; o.masa = w.masa; o.slot = w.slot; o.jadwalUnit = w.id;
   o.mulaiMs = ujMs_(w.tanggal, w.jam);
-  o.masukSampaiMs = o.mulaiMs + UJ.MASUK_MENIT * 60000;
-  o.akhirMs = o.mulaiMs + w.durasi * 60000;
+  var bt = ujBatasJadwal_(o.mulaiMs, w.durasi, w.slot, w.tanggal);   // v1.118.0: jendela waktu slot
+  o.masukSampaiMs = bt.masukSampaiMs;
+  o.akhirMs = bt.akhirMs;
+  o.tutup = bt.tutup;
   return o;
 }
 
@@ -166,6 +168,7 @@ function muSlotRapat_(slot, petaKode, nmRombel) {
     var l = per[k].filter(function(s) { return menit(s.jam) !== null; }).sort(function(a, b) { return menit(a.jam) - menit(b.jam); });
     for (var i = 1; i < l.length; i++) {
       var a = l[i - 1], b = l[i], aman = menit(a.jam) + (Number(a.durasi) || 0) + jeda;
+      if (a.tutup || b.tutup) continue;   // v1.118.0: slot jendela waktu - siswa mengatur sendiri urutan mengerjakan
       if (menit(b.jam) < aman) {
         var r = k.split('|')[0], hh = ('0' + Math.floor(aman / 60)).slice(-2) + ':' + ('0' + (aman % 60)).slice(-2);
         out.push({ rombel: nmRombel[r] || r, tanggal: a.tanggal, pesan: (nmRombel[r] || r) + ' ' + a.tanggal + ': ' + (a.namaMapel || a.kode) + ' ' + a.jam + ' (' + a.durasi + ' mnt) lalu ' +
@@ -191,6 +194,7 @@ function muSlotBentrok_(slot, petaKode, nmRombel) {
       var b = l[i];
       for (var j = 0; j < i; j++) {
         var a = l[j];
+        if (a.tutup && b.tutup) continue;   // v1.118.0: antar slot jendela waktu boleh tumpang tindih (dikerjakan bergantian)
         if (menit(b.jam) < menit(a.jam) + (Number(a.durasi) || 0)) {
           var r = k.split('|')[0];
           out.push({ rombel: nmRombel[r] || r, tanggal: a.tanggal, a: a, b: b, pesan: (nmRombel[r] || r) + ' ' + a.tanggal + ': ' + (a.namaMapel || a.kode) + ' ' + a.jam +

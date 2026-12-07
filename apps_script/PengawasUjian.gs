@@ -201,7 +201,7 @@ function waStafPengawasTugas(token) {
         var mulai = ujMs_(s.tanggal, s.jam);
         out.push({ masa: m.id, namaMasa: m.nama, jenis: m.jenis, slot: s.id, tanggal: s.tanggal, jam: s.jam, durasi: s.durasi, mapel: s.namaMapel,
           rombel: r, namaRombel: pwNamaRuang_(r, rb), ruang: ef ? ef.ruang : '', offline: muModeSlot_(m, s) === 'Offline', pengawas: ef ? ef.namaPengawas : '', milik: milik,
-          mulaiMs: mulai, akhirMs: mulai + s.durasi * 60000, beritaAcara: ba[s.id + '|' + r] || '' });
+          mulaiMs: mulai, akhirMs: ujBatasJadwal_(mulai, s.durasi, s.id, s.tanggal).akhirMs, tutup: s.tutup || '', beritaAcara: ba[s.id + '|' + r] || '' });
       });
     });
   });

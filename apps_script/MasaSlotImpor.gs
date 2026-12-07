@@ -11,7 +11,7 @@
 // ============================================================================
 var MSI = {
   LEMBAR: 'SLOT', LEMBAR_REF: 'PILIHAN', WARNA: 'FF0F766E', BARIS_KOSONG: 120, CACHE_DETIK: 1200,
-  KOLOM: ['NO', 'TANGGAL', 'JAM MULAI', 'DURASI (MENIT)', 'MAPEL', 'ROMBEL', 'JUMLAH SOAL', 'MODE', 'PENGAWAS', 'RUANG'],
+  KOLOM: ['NO', 'TANGGAL', 'JAM MULAI', 'DURASI (MENIT)', 'MAPEL', 'ROMBEL', 'JUMLAH SOAL', 'MODE', 'PENGAWAS', 'RUANG', 'JAM TUTUP'],
   SEMUA: 'Semua rombel', PAKET: 'Semua rombel paket ', IKUT: 'Ikut masa'
 };
 
@@ -58,7 +58,7 @@ function waStafMasaSlotTemplat(token, id) {
     [{ v: 'Masa ujian', s: 2 }, { v: m.nama + ' (' + m.jenis + ') · ' + m.dari + ' s.d. ' + m.sampai + ' · mode ' + m.mode + ' · ID ' + m.id }],
     [{ v: 'Diunduh', s: 2 }, { v: absWaktu_() + ' oleh ' + p.nama }],
     [{ v: 'Satu baris = satu slot (satu mapel, satu tanggal & jam), serentak untuk rombel yang dicakup. Slot & pengawas yang ada ikut tertulis; isi berkas ini MENGGANTIKAN seluruh slot dan penugasan pengawas masa ini.', s: 6 }],
-    [{ v: 'TANGGAL TTTT-BB-HH (mis. ' + m.dari + '), di dalam masa ujian. JAM MULAI JJ:MM. DURASI ' + UJ.DURASI_MIN + '–' + UJ.DURASI_MAKS + ' menit (kosong = 90). JUMLAH SOAL 5–' + KM.MAKS_SOAL_PER_UJIAN + ' (kosong = ' + UJ.JUMLAH_BAWAAN + '). MODE: Ikut masa / Online / Offline.', s: 6 }],
+    [{ v: 'TANGGAL TTTT-BB-HH (mis. ' + m.dari + '), di dalam masa ujian. JAM MULAI JJ:MM. DURASI ' + UJ.DURASI_MIN + '–' + UJ.DURASI_MAKS + ' menit (kosong = 90). JUMLAH SOAL 5–' + KM.MAKS_SOAL_PER_UJIAN + ' (kosong = ' + UJ.JUMLAH_BAWAAN + '). MODE: Ikut masa / Online / Offline. JAM TUTUP (opsional) JJ:MM = jendela waktu: siswa boleh mulai kapan saja dari JAM MULAI sampai (JAM TUTUP - DURASI); kosong = aturan biasa (masuk ' + UJ.MASUK_MENIT + ' menit pertama). Slot berjendela boleh tumpang tindih jamnya.', s: 6 }],
     [{ v: 'ROMBEL: "' + MSI.SEMUA + '" / kosong, "' + MSI.PAKET + 'A/B/C", atau nama rombel dipisah koma (C10, C11). PENGAWAS & RUANG berlaku untuk semua rombel di baris itu; pengawas beda per rombel = baris terpisah per rombel. Satu mapel hanya sekali per rombel.', s: 6 }],
     [],
     MSI.KOLOM.map(function(k) { return { v: k, s: 3 }; })
@@ -68,7 +68,7 @@ function waStafMasaSlotTemplat(token, id) {
     n++;
     b.push([{ v: n, n: true, s: 4 }, { v: s.tanggal, s: 5 }, { v: s.jam, s: 5 }, { v: s.durasi, n: true, s: 7 }, { v: nmMapel[s.kode] || s.kode, s: 5 },
       { v: rombelTeks, s: 5 }, { v: s.jumlah, n: true, s: 7 }, { v: s.mode || MSI.IKUT, s: 5 },
-      { v: ef && ef.idPengawas ? (lbStaf[ef.idPengawas] || ef.namaPengawas || '') : '', s: 5 }, { v: ef ? ef.ruang || '' : '', s: 5 }]);
+      { v: ef && ef.idPengawas ? (lbStaf[ef.idPengawas] || ef.namaPengawas || '') : '', s: 5 }, { v: ef ? ef.ruang || '' : '', s: 5 }, { v: s.tutup || '', s: 5 }]);
   };
   r.slot.forEach(function(s) {
     var kunci = Object.keys(per[s.id] || {}), efs = kunci.map(function(k) { return pwEfektif_(tugas, s.id, k); });
@@ -103,7 +103,7 @@ function waStafMasaSlotTemplat(token, id) {
     return '<dataValidation type="list" allowBlank="1" showErrorMessage="' + (x[3] ? '1' : '0') + '" sqref="' + x[0] + '9:' + x[0] + akhir + '">' +
       '<formula1>' + MSI.LEMBAR_REF + '!$' + x[1] + '$2:$' + x[1] + '$' + Math.max(2, x[2] + 1) + '</formula1></dataValidation>';
   });
-  var xml = nxlSheetXml_(b, [5, 14, 12, 15, 34, 30, 13, 13, 28, 20], ['A1:J1']).replace('</worksheet>', '<dataValidations count="' + val.length + '">' + val.join('') + '</dataValidations></worksheet>');
+  var xml = nxlSheetXml_(b, [5, 14, 12, 15, 34, 30, 13, 13, 28, 20, 12], ['A1:K1']).replace('</worksheet>', '<dataValidations count="' + val.length + '">' + val.join('') + '</dataValidations></worksheet>');
   var nama = 'Templat_Slot_' + String(m.nama || m.id).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40) + '.xlsx';
   var blob = oflZip_([{ nama: MSI.LEMBAR, xml: xml }, { nama: MSI.LEMBAR_REF, xml: nxlSheetXml_(ref, [40, 26, 14, 30], []) }], nxlStylesXml_(MSI.WARNA), nama);
   return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()) };
@@ -172,6 +172,10 @@ function msiRencana_(baris, m, mapel, staf) {
       pw = pStaf[norm(tP)] || (mId ? pStaf[norm(mId[1])] : null);
       if (!pw) e.push(ganda[norm(tP)] ? 'nama pengawas "' + tP + '" ganda, pilih dari daftar (dengan ID)' : 'pengawas "' + tP + '" tidak ditemukan / tidak aktif');
     }
+    var tTp = sel(row, 'JAM TUTUP'), tutup = String(tTp || '').trim() ? msiJam_(tTp) : '';   // v1.118.0: jendela waktu (opsional)
+    if (String(tTp || '').trim() && !tutup) e.push('jam tutup "' + tTp + '" tidak dikenali (JJ:MM)');
+    else if (tutup && jam && dur >= UJ.DURASI_MIN && muMenit_(tutup) < muMenit_(jam) + dur + UJ.MASUK_MENIT)
+      e.push('jam tutup paling cepat ' + muJamDari_(muMenit_(jam) + dur + UJ.MASUK_MENIT) + ' (jam mulai + durasi + ' + UJ.MASUK_MENIT + ' menit)');
     var ruang = String(sel(row, 'RUANG') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (mp && !e.length) {
       var bentrok = (tabrak[mp.kode] || []).some(function(lain) { return !lain.r.length || !rombel.length || lain.r.some(function(x) { return rombel.indexOf(x) >= 0; }); });
@@ -181,7 +185,7 @@ function msiRencana_(baris, m, mapel, staf) {
     (tabrak[mp.kode] = tabrak[mp.kode] || []).push({ r: rombel, no: no });
     if (pw || ruang) out.adaPengawas = true;
     out.slot.push({ baris: no, tanggal: tgl, jam: jam, durasi: dur, kode: mp.kode, namaMapel: mp.nama, jumlah: jml, komposisi: ujKomposisi_(jml, {}), rombel: rombel,
-      teksRombel: teksRombel, mode: mode, idPengawas: pw ? pw.id : '', namaPengawas: pw ? pw.nama : '', ruang: ruang });
+      teksRombel: teksRombel, mode: mode, tutup: tutup, idPengawas: pw ? pw.id : '', namaPengawas: pw ? pw.nama : '', ruang: ruang });
   }
   return out;
 }

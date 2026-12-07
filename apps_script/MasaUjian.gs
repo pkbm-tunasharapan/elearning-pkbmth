@@ -14,7 +14,7 @@ var MU = {
   TAB: 'MASA UJIAN',
   HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT'],
   TAB_SLOT: 'SLOT UJIAN',
-  HDR_SLOT: ['ID', 'MASA', 'TANGGAL', 'JAM', 'DURASI', 'KODE MAPEL', 'NAMA MAPEL', 'JUMLAH SOAL', 'MUDAH', 'SEDANG', 'SULIT', 'CATATAN', 'TOKEN', 'ROMBEL', 'MODE'],
+  HDR_SLOT: ['ID', 'MASA', 'TANGGAL', 'JAM', 'DURASI', 'KODE MAPEL', 'NAMA MAPEL', 'JUMLAH SOAL', 'MUDAH', 'SEDANG', 'SULIT', 'CATATAN', 'TOKEN', 'ROMBEL', 'MODE', 'TUTUP'],
   // v1.63.0: UPK = Ujian Pendidikan Kesetaraan (ujian kelulusan, kelas akhir: 6 / 9 / 12). Tidak masuk rapor.
   JENIS: ['UTS', 'UAS', 'UPK', 'LAIN', 'TRYOUT'],
   NAMA_JENIS: { UTS: 'UTS', UAS: 'UAS', UPK: 'Ujian Pendidikan Kesetaraan (UPK)', LAIN: 'Ujian Lainnya', TRYOUT: 'Tryout' },
@@ -87,12 +87,17 @@ function muTeksTempat_(m, pendek, modeJadwal) {
 // v1.63.0: slot berlaku untuk rombel SIM ini? (slot.rombel kosong = semua rombel peserta)
 function muSlotKena_(s, idRombelSim) { return !s.rombel || !s.rombel.length || s.rombel.indexOf(String(idRombelSim)) >= 0; }
 function muModeSlot_(m, s) { return (s.mode || m.mode) === 'Offline' ? 'Offline' : 'Online'; }
+// v1.118.0: "HH:mm" <-> menit sejak 00:00
+function muMenit_(j) { var m = /^(\d{1,2}):(\d{2})/.exec(String(j || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
+function muJamDari_(n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + (n % 60)).slice(-2); }
 function muSlotObj_(r) {
   return { id: r['ID'], masa: r['MASA'], tanggal: ujTgl_(r['TANGGAL']), jam: ujJam_(r['JAM']), durasi: parseInt(r['DURASI'], 10) || 0, kode: r['KODE MAPEL'],
     namaMapel: r['NAMA MAPEL'], jumlah: parseInt(r['JUMLAH SOAL'], 10) || 0,
     komposisi: { mudah: parseInt(r['MUDAH'], 10) || 0, sedang: parseInt(r['SEDANG'], 10) || 0, sulit: parseInt(r['SULIT'], 10) || 0 }, token: r['TOKEN'] || '',
     rombel: String(r['ROMBEL'] || '').split(',').map(function(x) { return x.trim(); }).filter(String),   // v1.63.0: kosong = semua rombel peserta
-    mode: r['MODE'] === 'Offline' || r['MODE'] === 'Online' ? r['MODE'] : '', baris: r._baris };
+    mode: r['MODE'] === 'Offline' || r['MODE'] === 'Online' ? r['MODE'] : '',
+    tutup: ujJam_(r['TUTUP']) || '',   // v1.118.0: jendela waktu - siswa boleh mulai kapan saja sampai (tutup - durasi)
+    baris: r._baris };
 }
 function muSemua_() { return muBaca_(MU.TAB, MU.HDR).map(muObj_); }
 function muCari_(id) {
@@ -273,7 +278,12 @@ function muSlotTulis_(p, m, slot) {
     var jml = parseInt(s.jumlah, 10) || UJ.JUMLAH_BAWAAN;
     if (jml < 5 || jml > KM.MAKS_SOAL_PER_UJIAN) throw new Error(label + ': jumlah soal 5–' + KM.MAKS_SOAL_PER_UJIAN + '.');
     var komp = ujKomposisi_(jml, s);
-    baris.push(['SL-' + absId_().toUpperCase(), m.id, tgl, jam, dur, kode, nm[kode] || kode, jml, komp.mudah, komp.sedang, komp.sulit, String(s.catatan || '').slice(0, 200), '', rombelS.join(','), modeS]);
+    // v1.118.0: jam tutup (opsional) -> jendela waktu; harus memberi waktu mulai minimal batas masuk biasa + durasi penuh
+    var tutup = String(s.tutup || '').trim() ? ujJam_(s.tutup) : '';
+    if (String(s.tutup || '').trim() && !tutup) throw new Error(label + ': jam tutup tidak valid.');
+    if (tutup && muMenit_(tutup) < muMenit_(jam) + dur + UJ.MASUK_MENIT)
+      throw new Error(label + ': jam tutup paling cepat ' + muJamDari_(muMenit_(jam) + dur + UJ.MASUK_MENIT) + ' (jam mulai + durasi + ' + UJ.MASUK_MENIT + ' menit).');
+    baris.push(['SL-' + absId_().toUpperCase(), m.id, tgl, jam, dur, kode, nm[kode] || kode, jml, komp.mudah, komp.sedang, komp.sulit, String(s.catatan || '').slice(0, 200), '', rombelS.join(','), modeS, tutup]);
   });
   // v1.104.1: tolak slot yang jamnya tumpang tindih untuk rombel yang sama (mis. dua mapel sama-sama 16:30)
   var pk = {}, nmR = {};
@@ -282,7 +292,7 @@ function muSlotTulis_(p, m, slot) {
     var rb = honProgramRombel_();
     Object.keys(rb).forEach(function(r) { nmR[r] = rb[r].nama; });
   } catch (eK) {}
-  var cek = baris.map(function(b) { return { tanggal: b[2], jam: b[3], durasi: b[4], kode: b[5], namaMapel: b[6], rombel: b[13] ? b[13].split(',') : [] }; });
+  var cek = baris.map(function(b) { return { tanggal: b[2], jam: b[3], durasi: b[4], kode: b[5], namaMapel: b[6], rombel: b[13] ? b[13].split(',') : [], tutup: b[15] }; });
   var bt = muSlotBentrok_(cek, pk, nmR);
   if (bt.length) throw new Error('Jadwal bentrok (rombel yang sama, jam tumpang tindih):\n' + bt.slice(0, 5).map(function(x) { return '• ' + x.pesan; }).join('\n') +
     (bt.length > 5 ? '\n…dan ' + (bt.length - 5) + ' lainnya.' : '') + '\nGeser jam salah satu slot.');
