@@ -22,6 +22,20 @@ Future<Map<String, dynamic>> _tugasPengawas() async {
   return peta(await Api.instance('waStafPengawasTugas', [_t], const Duration(seconds: 90)));
 }
 
+/// v1.115.0 (tahap 2): tindakan pengawas di Supabase; {galat} -> pesan ke pengawas; salinan basi -> Apps Script.
+Future<dynamic> _pwAksi(String aksi, String idSlot, String idRuang, String fnAppsScript, List<Object?> argsAppsScript,
+    {Map<String, dynamic>? s, String alasan = '', int menit = 0}) async {
+  final sb = await keuBaca(_t, 'pw_aksi', {
+    'p_aksi': aksi, 'p_slot': idSlot, 'p_ruang': idRuang, 'p_id_ujian': teks(s?['idUjian']), 'p_id_rombel': teks(s?['idRombel']),
+    'p_nama': teks(s?['nama']), 'p_alasan': alasan, 'p_menit': menit,
+  });
+  if (sb != null) {
+    if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+    return sb;
+  }
+  return Api.instance(fnAppsScript, argsAppsScript);
+}
+
 Future<Map<String, dynamic>> _pantauRuang(String idSlot, String idRuang) async {
   final sb = await keuBaca(_t, 'pw_pantau', {'p_slot': idSlot, 'p_ruang': idRuang});
   if (sb != null && sb['siswa'] is List) return sb;
@@ -254,7 +268,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     final a = await _mintaAlasan('Minta pimpinan membuka kunci ${teks(s['nama'])}?',
         'Ini kunci ke-${angka(s['kunciKe'])}. Koordinator Kurikulum, Kepala Sekolah, dan Admin akan menerima notifikasi untuk membukanya.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafPengawasMintaBuka', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a]),
+    final r = await jalankan(context, () => _pwAksi('minta', widget.idSlot, widget.idRombel, 'waStafPengawasMintaBuka', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
         teksProses: 'Mengirim permintaan...');
     if (r.ok && mounted) { kabar(context, 'Permintaan terkirim ke pimpinan.'); _muat(); }
   }
@@ -299,7 +313,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
   Future<void> _bukaKunci(Map<String, dynamic> s) async {
     final a = await _mintaAlasan('Buka kunci ${teks(s['nama'])}?', 'Siswa bisa melanjutkan ujian dengan sisa waktunya. Hitungan pelanggaran kembali ke 0, tetapi riwayatnya tetap tercatat.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafPengawasBukaKunci', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a]), teksProses: 'Membuka kunci...');
+    final r = await jalankan(context, () => _pwAksi('buka', widget.idSlot, widget.idRombel, 'waStafPengawasBukaKunci', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a), teksProses: 'Membuka kunci...');
     if (r.ok && mounted) { kabar(context, 'Kunci dibuka. Minta siswa menekan "Lanjutkan ujian".'); _muat(); }
   }
 
@@ -308,7 +322,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     final a = await _mintaAlasan('Tambah waktu ${teks(s['nama'])}', 'Waktu tambahan langsung diterima aplikasi siswa dalam ±1 menit. Total tambahan maksimal 60 menit.',
         menit: true, padaMenit: (n) => menit = n);
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafPengawasTambahWaktu', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], menit, a]),
+    final r = await jalankan(context, () => _pwAksi('tambah', widget.idSlot, widget.idRombel, 'waStafPengawasTambahWaktu', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], menit, a], s: s, alasan: a, menit: menit),
         teksProses: 'Menambah waktu...');
     if (r.ok && mounted) { kabar(context, 'Waktu ditambah $menit menit.'); _muat(); }
   }
@@ -317,7 +331,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     final a = await _mintaAlasan('Izinkan perangkat baru untuk ${teks(s['nama'])}?',
         'Perangkat terdaftar (${teks(s['perangkat'], '-')}) dilepas. Perangkat berikutnya yang dipakai siswa untuk melanjutkan ujian akan terdaftar. Gunakan hanya bila ponsel siswa rusak, mati, atau bermasalah.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafPengawasIzinPerangkat', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a]),
+    final r = await jalankan(context, () => _pwAksi('perangkat', widget.idSlot, widget.idRombel, 'waStafPengawasIzinPerangkat', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
         teksProses: 'Mengizinkan perangkat baru...');
     if (r.ok && mounted) { kabar(context, 'Siswa bisa melanjutkan dari perangkat baru.'); _muat(); }
   }
@@ -328,7 +342,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
       return;
     }
     if (!mounted) return;
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafPengawasToken', [_t, widget.idSlot, widget.idRombel])), teksProses: 'Membuat token baru...');
+    final r = await jalankan(context, () async => peta(await _pwAksi('token', widget.idSlot, widget.idRombel, 'waStafPengawasToken', [_t, widget.idSlot, widget.idRombel])), teksProses: 'Membuat token baru...');
     if (!r.ok || !mounted) return;
     final baru = teks(r.data!['token']);
     final d = _d;
@@ -688,7 +702,8 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
 
   Future<void> _muat() async {
     try {
-      final d = peta(await Api.instance('waStafPengawasBeritaAcara', [_t, widget.idSlot, widget.idRombel], const Duration(seconds: 90)));
+      final sb = await keuBaca(_t, 'pw_ba_baca', {'p_slot': widget.idSlot, 'p_ruang': widget.idRombel});   // v1.115.0
+      final d = sb != null && sb['siswa'] is List ? sb : peta(await Api.instance('waStafPengawasBeritaAcara', [_t, widget.idSlot, widget.idRombel], const Duration(seconds: 90)));
       final ba = peta(d['beritaAcara']);
       if (!mounted) return;
       setState(() {
@@ -714,7 +729,15 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
     final ttd = await _ttd();
     if (!mounted) return;
     if (ttd.isEmpty) return kabar(context, 'Bubuhkan tanda tangan di kotak tanda tangan.', galat: true);
-    final r = await jalankan(context, () => Api.instance('waStafPengawasBeritaAcaraSimpan', [_t, widget.idSlot, widget.idRombel, {'keterangan': ket, 'ttd': ttd}]),
+    final r = await jalankan(context, () async {
+      // v1.115.0: simpan di Supabase; salinan basi -> Apps Script
+      final sb = await keuBaca(_t, 'pw_ba_simpan', {'p_slot': widget.idSlot, 'p_ruang': widget.idRombel, 'p_keterangan': ket, 'p_ttd': ttd});
+      if (sb != null) {
+        if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        return sb;
+      }
+      return Api.instance('waStafPengawasBeritaAcaraSimpan', [_t, widget.idSlot, widget.idRombel, {'keterangan': ket, 'ttd': ttd}]);
+    },
         teksProses: 'Menyimpan berita acara...');
     if (!r.ok || !mounted) return;
     kabar(context, 'Berita acara tersimpan.');

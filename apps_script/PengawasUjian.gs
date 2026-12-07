@@ -50,8 +50,9 @@ function pwTambah_(idUjian, idRombel, nama) {
 }
 
 // ---------- catatan pelanggaran / tindakan ----------
-function pwCatat_(idUjian, idRombel, nama, jenis, detail, oleh) {
-  var w = pwWaktu_();
+// waktu (opsional, v1.115.0): waktu tindakan dari Supabase agar baris log sama persis (tidak dobel di pw_log)
+function pwCatat_(idUjian, idRombel, nama, jenis, detail, oleh, waktu) {
+  var w = waktu || pwWaktu_();
   pwTab_(PW.TAB_LG, PW.HDR_LG).appendRow([pwTeks_(w), pwTeks_(idUjian), pwTeks_(idRombel), pwTeks_(nama), pwTeks_(jenis), pwTeks_(String(detail || '').slice(0, 300)), pwTeks_(oleh || 'Sistem')]);
   if (typeof pwSbLog_ === 'function') pwSbLog_(idUjian, idRombel, nama, jenis, detail, oleh || 'Sistem', w);   // v1.115.0
 }

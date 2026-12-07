@@ -518,6 +518,7 @@ function bljAntreanProses0_() {
             else if (x.jenis === 'ujian_kirim') ujsCerminKirim_(x.data);
             else if (x.jenis === 'ujian_perangkat') ujsCerminPerangkat_(x.data);
             else if (x.jenis === 'ujian_lapor') ujsCerminLapor_(x.data);
+            else if (x.jenis === 'ujian_pw' && typeof pwSbTindakan_ === 'function') pwSbTindakan_(x.data);   // v1.115.0
           } finally { UJS_DIAM_ = false; }
         }
         selesai.push(x.id);

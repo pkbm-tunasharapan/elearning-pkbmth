@@ -9,8 +9,8 @@
 //   (perfVersiData_), dan sesudah penugasan / penetapan / pembatalan masa (pwSbKotor_ menandai salinan basi;
 //   selama basi aplikasi kembali ke Apps Script sampai salinan baru terkirim).
 // - Log pelanggaran/tindakan: setiap pwCatat_ ikut dikirim ke pw_log (kunci = MD5 baris -> tidak dobel).
-// - Tindakan pengawas (buka kunci, tambah waktu, token, izin perangkat, berita acara) masih lewat Apps Script
-//   (tahap 2); hasilnya sudah tercermin di tabel ujian Supabase.
+// - v1.115.0 tahap 2: tindakan pengawas (buka kunci, tambah waktu, izin perangkat, minta pimpinan, token, berita acara)
+//   dijalankan di Supabase (pw_aksi, pw_ba_simpan); salinannya ke spreadsheet lewat antrean 'ujian_pw' (pwSbTindakan_).
 // ============================================================================
 var PWSB = { CK_OK: 'pw_sb_ok', CK_KOTOR: 'pw_sb_kotor', PROP_VERSI: 'PW_SB_VERSI', DETIK_AKTIF: 3000, DETIK_SEPI: 9000 };
 var PW_SB_BUF_ = [], PW_SB_TUNDA_ = false;
@@ -91,10 +91,13 @@ function pwSbRuang_() {
     });
     var slotAda = {};
     ruang.forEach(function(x) { slotAda[x.slot] = true; });
-    pwBaca_(PW.TAB_BA, PW.HDR_BA).forEach(function(x) { if (slotAda[x['SLOT']]) ba.push({ slot: x['SLOT'], ruang: x['ROMBEL'], waktu: pwSbWaktu_(x['WAKTU']) }); });
+    pwBaca_(PW.TAB_BA, PW.HDR_BA).forEach(function(x) {
+      if (slotAda[x['SLOT']]) ba.push({ slot: x['SLOT'], ruang: x['ROMBEL'], waktu: pwSbWaktu_(x['WAKTU']), idPengawas: String(x['ID PENGAWAS'] || ''),
+        pengawas: String(x['NAMA PENGAWAS'] || ''), keterangan: String(x['KETERANGAN'] || ''), ttd: String(x['TTD'] || '') });
+    });
   }
   var staf = bacaPengguna_().filter(function(u) { return u.status === 'Aktif' && u.peran; })
-    .map(function(u) { return { id: u.id, kelola: ujtKelola_(u), pimpinan: PW.PIMPINAN.indexOf(u.peran) >= 0 }; });
+    .map(function(u) { return { id: u.id, nama: u.nama, peran: u.peran, kelola: ujtKelola_(u), pimpinan: PW.PIMPINAN.indexOf(u.peran) >= 0 }; });
   return { ruang: ruang, log: log, ba: ba, staf: staf };
 }
 
@@ -120,4 +123,58 @@ function pwSbPemicu_() {
   try { v = String(perfVersiData_()); } catch (e) {}
   var perlu = !c.get(PWSB.CK_OK) || !!c.get(PWSB.CK_KOTOR) || PropertiesService.getScriptProperties().getProperty(PWSB.PROP_VERSI) !== v;
   if (perlu) pwSbKirim_();
+}
+
+// ---------- tahap 2: salinan tindakan pengawas dari Supabase ke spreadsheet (antrean 'ujian_pw') ----------
+// Supabase sudah memperbarui tabel ujian & log; di sini hanya spreadsheet, log aktivitas, dan notifikasi.
+function pwSbTindakan_(d) {
+  var oleh = String(d.oleh || ''), a = String(d.alasan || ''), w = String(d.waktu || pwWaktu_());
+  if (d.aksi === 'token') {
+    var s = pwSlotCari_(d.slot);
+    if (s) pwTab_(MU.TAB_SLOT, MU.HDR_SLOT).getRange(s.baris, MU.HDR_SLOT.indexOf('TOKEN') + 1).setNumberFormat('@').setValue(String(d.token || ''));
+    catat_(d.olehPeran || 'Staf', '', oleh, 'Ganti token ujian', d.slot + ' ' + (d.mapel || '') + ' (Supabase)', 'OK');
+    return;
+  }
+  if (d.aksi === 'ba') {
+    var sh = pwTab_(PW.TAB_BA, PW.HDR_BA);
+    var lama = pwBaca_(PW.TAB_BA, PW.HDR_BA).filter(function(r) { return r['SLOT'] === d.slot && r['ROMBEL'] === d.ruang; })[0];
+    var row = [lama ? lama['ID'] : 'BA-' + absId_().toUpperCase(), d.masa, d.slot, d.ruang, d.olehId, oleh, w, Number(d.terdaftar) || 0, Number(d.hadir) || 0,
+      Number(d.tidak) || 0, Number(d.pelanggaran) || 0, String(d.keterangan || '').slice(0, 2000), String(d.ttd || '')];
+    if (lama) sh.getRange(lama._baris, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+    else sh.appendRow(row.map(function(v) { return typeof v === 'number' ? v : pwTeks_(v); }));
+    catat_(d.olehPeran || 'Staf', d.olehId, oleh, 'Berita acara ujian', (d.namaMasa || '') + ' · ' + (d.mapel || '') + ' · ' + (d.namaRombel || '') + ' (Supabase)', 'OK');
+    return;
+  }
+  var u = String(d.idUjian), r = String(d.idRombel), nama = String(d.nama);
+  if (d.aksi === 'buka') {
+    var kunci = LockService.getScriptLock();
+    kunci.waitLock(20000);
+    try {
+      var b = cariBarisSesiUjian_(u, r, nama);
+      if (b) { b.sheet.getRange(b.rowIndex, b.cols.terkunci).setValue(false); b.sheet.getRange(b.rowIndex, b.cols.percobaan).setValue(0); }
+    } finally { kunci.releaseLock(); }
+    pwCatat_(u, r, nama, 'Kunci dibuka pengawas', a, oleh, w);
+    catat_(d.olehPeran || 'Staf', d.olehId, oleh, 'Pengawas buka kunci ujian', nama + ' (ujian ' + u + '): ' + a + ' (Supabase)', 'OK');
+  } else if (d.aksi === 'tambah') {
+    var n = Number(d.menit) || 0;
+    pwTab_(PW.TAB_TW, PW.HDR_TW).appendRow([pwTeks_(w), pwTeks_(u), pwTeks_(r), pwTeks_(nama), n, pwTeks_(a), pwTeks_(oleh)]);
+    try { CacheService.getScriptCache().remove('pw_tw'); } catch (e) {}
+    PW_TW_ = null;
+    pwCatat_(u, r, nama, 'Tambah waktu ' + n + ' menit', a, oleh, w);
+    catat_(d.olehPeran || 'Staf', d.olehId, oleh, 'Pengawas tambah waktu ujian', nama + ' +' + n + ' menit (ujian ' + u + '): ' + a + ' (Supabase)', 'OK');
+  } else if (d.aksi === 'perangkat') {
+    var k = pwKunciSiswa_(u, r, nama), shP = pwTab_(PW.TAB_PD, PW.HDR_PD), kol = PW.HDR_PD.indexOf('STATUS') + 1;
+    pwBaca_(PW.TAB_PD, PW.HDR_PD).forEach(function(x) {
+      if (x['STATUS'] === 'Aktif' && pwKunciSiswa_(x['ID UJIAN'], x['ID ROMBEL'], x['NAMA SISWA']) === k) shP.getRange(x._baris, kol).setValue('Direset');
+    });
+    try { CacheService.getScriptCache().remove('pw_pd_' + k); } catch (e2) {}
+    pwCatat_(u, r, nama, 'Perangkat baru diizinkan pengawas', a, oleh, w);
+    catat_(d.olehPeran || 'Staf', d.olehId, oleh, 'Pengawas izinkan perangkat baru', nama + ' (ujian ' + u + '): ' + a + ' (Supabase)', 'OK');
+  } else if (d.aksi === 'minta') {
+    pwCatat_(u, r, nama, 'Permintaan buka kunci ke pimpinan', a, oleh, w);
+    try {
+      npKirim_('ujian_minta_buka', { judul: 'Permintaan buka kunci ujian', isi: oleh + ' meminta kunci ' + nama + ' (' + (d.namaRombel || '') + ', ' + (d.mapel || '') + ', kunci ke-' + (d.kunciKe || 0) + ') dibuka: ' + a +
+        '. Buka di menu Pengawas Ujian.', aksi: 'pengawas_ujian', ref: 'mb|' + pwKunciSiswa_(u, r, nama) + '|' + (d.kunciTotal || 0) });
+    } catch (eN) {}
+  }
 }
