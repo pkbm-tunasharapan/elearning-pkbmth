@@ -523,6 +523,7 @@ function bljAntreanProses0_() {
             else if (x.jenis === 'ujian_kirim') ujsCerminKirim_(x.data);
             else if (x.jenis === 'ujian_perangkat') ujsCerminPerangkat_(x.data);
             else if (x.jenis === 'ujian_lapor') ujsCerminLapor_(x.data);
+            else if (x.jenis === 'ujian_habis') ujsCerminHabis_(x.data);   // UL3: sitting kedaluwarsa ditutup Supabase
             else if (x.jenis === 'ujian_pw' && typeof pwSbTindakan_ === 'function') pwSbTindakan_(x.data);   // v1.115.0
           } finally { UJS_DIAM_ = false; }
         }
@@ -1146,6 +1147,19 @@ function ujsCerminKirim_(d) {
   if (d.berat) { try { pwCatat_(d.idUjian, d.idRombel, d.nama, 'Jawaban dikirim otomatis (pelanggaran berat)', 'Nilai sementara ' + d.nilai + ', menunggu tinjauan'); } catch (eW) {} }
   try { catat_('Siswa', d.idRombel, d.nama, 'Kirim ujian', 'ujian ' + d.idUjian + ' · nilai ' + d.nilai + ' (Supabase)', 'OK'); } catch (e) {}
   if (selisih) { try { catat_('Sistem', d.idRombel, d.nama, 'Selisih nilai ujian Supabase', 'ujian ' + d.idUjian + ': ' + selisih, 'GAGAL'); } catch (e2) {} }
+}
+
+// UL3: sitting kedaluwarsa yang ditutup Supabase (nilai 0) -> Percobaan Ujian, Hasil, Jawaban (sama dengan ujAkhiriKadaluarsa_).
+function ujsCerminHabis_(d) {
+  var j = ujJadwalSiswa_(ujJadwalDariUjian_(d.idUjian), d.idRombel, d.nama);
+  if (!j) return;
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var sesi = cariBarisSesiUjian_(d.idUjian, d.idRombel, d.nama);
+    if (sesi && String(sesi.row[sesi.cols.status - 1]) === 'Berlangsung') ujAkhiriKadaluarsa_(j, d.idRombel, d.nama, sesi);
+  } finally { kunci.releaseLock(); }
+  try { catat_('Sistem', d.idRombel, d.nama, 'Waktu ujian habis', 'ujian ' + d.idUjian + ' ditutup, nilai 0 (Supabase)', 'OK'); } catch (e) {}
 }
 
 // E3b: salinan laporan pindah tab dari Supabase -> Percobaan Ujian, log pelanggaran, sanksi (notifikasi pimpinan).
