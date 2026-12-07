@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // 1) Lupa PIN mandiri: di layar masuk siswa mengisi nama + tanggal lahir -> kode OTP 6 angka dikirim ke email
 //    akun -> kode + PIN baru -> PIN langsung aktif (tanpa menunggu tutor). v1.114.1: pilihan kedua "verifikasi
-//    tanggal lahir" (tanpa email; untuk kuota email habis / akun tanpa email), maks. 2x per siswa per 24 jam.
+//    tanggal lahir" (tanpa email), v1.114.2: HANYA saat kuota email harian habis; maks. 2x per siswa per 24 jam.
 // 2) Email wajib: siswa yang belum punya email diminta menambahkan email (diverifikasi OTP). Masa tenggang
 //    APO.HARI_TENGGANG hari sejak pertama kali terlihat (dicatat di kolom "Tenggat Email" tab Profil Akun),
 //    setelah itu aplikasi mewajibkannya. Tidak diwajibkan saat kuota email harian hampir habis.
@@ -90,6 +90,10 @@ function waSiswaLupaPinKirim(nama, tglLahir, metode) {
     return { sukses: false, pesan: 'Akun ini belum punya PIN aktif. Masuk dengan tanggal lahir 8 angka (ddmmyyyy), lalu buat PIN.' };
   }
   if (lewatTgl) {
+    // v1.114.2: hanya saat kuota email harian habis (selain itu wajib OTP email)
+    if (apoKuotaCukup_()) {
+      return { sukses: false, bolehTgl: false, pesan: 'Verifikasi tanggal lahir hanya tersedia saat pengiriman email sedang penuh. Gunakan "Kirim kode ke email".' };
+    }
     if (hitung_('apotgl_' + apoIdNama_(s.nama) + '_' + tgl, 86400) > APO.MAKS_TGL_HARI) {
       return { sukses: false, pesan: 'Reset PIN lewat tanggal lahir sudah ' + APO.MAKS_TGL_HARI + ' kali hari ini. Coba lagi besok, gunakan email, atau minta tutor me-reset PIN.' };
     }
@@ -100,7 +104,10 @@ function waSiswaLupaPinKirim(nama, tglLahir, metode) {
   }
   var email = apoEmail_(s.idRombel, s.nama);
   if (!email) {
-    return { sukses: false, tanpaEmail: true, bolehTgl: true, pesan: 'Akun ini belum punya email. Gunakan "Verifikasi tanggal lahir" di bawah, atau minta tutor/admin me-reset PIN. Tambahkan email setelah masuk.' };
+    var habis = !apoKuotaCukup_();
+    return { sukses: false, tanpaEmail: true, bolehTgl: habis, kuotaHabis: habis, pesan: habis
+      ? 'Akun ini belum punya email dan pengiriman email hari ini sedang penuh. Gunakan "Verifikasi tanggal lahir" di bawah, atau minta tutor/admin me-reset PIN.'
+      : 'Akun ini belum punya email, jadi PIN tidak bisa di-reset sendiri. Minta tutor atau admin me-reset PIN Anda, lalu tambahkan email setelah masuk.' };
   }
   var h = apoKirim_({ jenis: 'pin', idRombel: s.idRombel, nama: s.nama, tgl: tgl, email: email },
     'Ada permintaan reset PIN untuk akun Belajar Mandiri Anda. Masukkan kode berikut di aplikasi untuk membuat PIN baru.');
