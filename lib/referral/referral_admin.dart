@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../absensi/umum.dart';
 import '../api.dart';
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../widgets.dart';
 import 'daftar_link.dart';
@@ -352,6 +353,8 @@ class _PengaturanReferralState extends State<_PengaturanReferral> {
   String? _galat;
   final _biaya = TextEditingController();
   final _cashback = TextEditingController();
+  final _bonus = TextEditingController();   // v1.122.0: n% biaya pendidikan (Supabase)
+  Map<String, dynamic>? _bonusSb;
   final _min = TextEditingController();
   final _alamat = TextEditingController();
   final _serverKey = TextEditingController();
@@ -379,7 +382,7 @@ class _PengaturanReferralState extends State<_PengaturanReferral> {
 
   @override
   void dispose() {
-    for (final c in [_biaya, _cashback, _min, _alamat, _serverKey, _clientKey, _merchant, _biayaPersen, _biayaTetap, _dokuClient, _dokuSecret, _dokuMasa, _biayaKanal, _metodeBayar, _metodeBayarMt, for (final r in _rek) ...r.values]) {
+    for (final c in [_biaya, _cashback, _bonus, _min, _alamat, _serverKey, _clientKey, _merchant, _biayaPersen, _biayaTetap, _dokuClient, _dokuSecret, _dokuMasa, _biayaKanal, _metodeBayar, _metodeBayarMt, for (final r in _rek) ...r.values]) {
       c.dispose();
     }
     super.dispose();
@@ -417,6 +420,9 @@ class _PengaturanReferralState extends State<_PengaturanReferral> {
   Future<void> _muat() async {
     try {
       final d = peta(await Api.instance('waStafRefAturan', [_t]));
+      final b = await keuBaca(_t, 'rf_aturan_baca', {});
+      _bonusSb = b;
+      if (b != null) _bonus.text = _persenTeks(b['bonusPersen']);
       _isi(d);
       if (mounted) setState(() { _d = d; _galat = null; });
     } on ApiException catch (e) {
@@ -463,7 +469,23 @@ class _PengaturanReferralState extends State<_PengaturanReferral> {
     );
   }
 
+  static String _persenTeks(dynamic v) {
+    final n = v is num ? v.toDouble() : double.tryParse('$v') ?? 10;
+    return n == n.roundToDouble() ? '${n.toInt()}' : '$n';
+  }
+
   Future<void> _simpan() async {
+    final b = _bonusSb;
+    if (b != null && b['bolehUbah'] == true) {
+      final v = double.tryParse(_bonus.text.replaceAll(',', '.').trim());
+      if (v == null || v < 0 || v > 100) return kabar(context, 'Bonus biaya pendidikan 0–100%.', galat: true);
+      if (_persenTeks(v) != _persenTeks(b['bonusPersen'])) {
+        final h = await keuBaca(_t, 'rf_aturan_simpan', {'p_persen': v});
+        if (!mounted) return;
+        if (h == null || h['galat'] != null) return kabar(context, h == null ? 'Bonus referral gagal disimpan (Supabase tidak terjangkau).' : teks(h['galat']), galat: true);
+        _bonusSb = h;
+      }
+    }
     final r = await jalankan(context, () async => peta(await Api.instance('waAdminRefAturanSimpan', [
           _t,
           {
@@ -499,6 +521,22 @@ class _PengaturanReferralState extends State<_PengaturanReferral> {
       TextField(controller: _biaya, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Biaya pendaftaran (Rp)', isDense: true)),
       const SizedBox(height: 8),
       TextField(controller: _cashback, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Cashback per peserta terverifikasi (Rp)', isDense: true)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _bonus,
+        enabled: _bonusSb?['bolehUbah'] == true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Bonus biaya pendidikan untuk promotor (%)',
+          isDense: true,
+          suffixText: '%',
+          helperMaxLines: 4,
+          helperText: _bonusSb == null
+              ? 'Pengaturan bonus belum dapat dimuat (Supabase tidak terjangkau).'
+              : 'Berlaku bila promotor memakai biaya pendidikan bawaan: n% dari setiap pembayaran biaya pendidikan. '
+                  'Bila biaya di atas bawaan, promotor hanya mendapat selisihnya. Pembayaran dialokasikan ke pendaftaran dulu.',
+        ),
+      ),
       const SizedBox(height: 8),
       TextField(controller: _min, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Minimal penarikan (Rp)', isDense: true)),
       const SizedBox(height: 8),

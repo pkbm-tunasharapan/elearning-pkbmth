@@ -15,7 +15,8 @@
 //                                                                                          TAHAP: Konfirmasi Bayar / Verifikasi Bayar
 //  5. Biaya pendaftaran lunas -> peserta Aktif, saldo promotor = cashback + selisih di atas biaya resmi, kwitansi tersedia
 //     di halaman status, Admin diminta mengatur unit, rombel, dan label.                   TAHAP: Diterima
-//     Biaya pendidikan lunas -> selisih biaya pendidikan di atas bawaan masuk saldo promotor.
+//     v1.122.0: kredit saldo dihitung Supabase (ReferralSupabase.gs), bertahap per pembayaran: pendaftaran dulu, lalu pendidikan;
+//     biaya pendidikan bawaan -> n% (Admin, bawaan 10%) dari yang dibayar; di atas bawaan -> hanya selisih di atas bawaan.
 // Biaya pendidikan dikenakan bila (tahun daftar - tahun lahir) > 21, ATAU mendaftar setelah bulan Agustus tahun daftar.
 // ============================================================================
 var RL = {
@@ -266,7 +267,8 @@ function waRlKonfirmasi(kodeStatus, d) {
 // ---------------- promotor ----------------
 function waRefLinkSaya(token) {
   var a = rfAkun_(token), kode = rlKodeUntuk_(a), at = rlAturan_();
-  return { kode: kode, link: rlLinkWeb_(false) + '?daftar=' + kode, linkBeta: rlLinkWeb_(true) + '?daftar=' + kode, resmiDaftar: at.resmiDaftar, didik: at.didik, cashback: at.cashback };
+  return { kode: kode, link: rlLinkWeb_(false) + '?daftar=' + kode, linkBeta: rlLinkWeb_(true) + '?daftar=' + kode, resmiDaftar: at.resmiDaftar, didik: at.didik, cashback: at.cashback,
+    bonusPersen: rfSbPersen_() };
 }
 function rlMilikLink_(token, id) {
   var m = rfMilik_(token, id);
@@ -293,7 +295,8 @@ function waRefTinjau(token, id) {
   var w = rlWajibDidik_(d.tanggalLahir, String(x['WAKTU']).slice(0, 10));
   var o = rlRingkas_(x, true);
   o.paket = paket;
-  o.bawaan = { daftar: at.resmiDaftar, pendidikan: w.wajib ? (at.didik[paket] || 0) : 0, wajibPendidikan: w.wajib, alasan: w.alasan, cashback: at.cashback };
+  o.bawaan = { daftar: at.resmiDaftar, pendidikan: w.wajib ? (at.didik[paket] || 0) : 0, wajibPendidikan: w.wajib, alasan: w.alasan, cashback: at.cashback,
+    bonusPersen: rfSbPersen_() };   // v1.122.0
   o.kelasAkhir = ['6', '9', '12'].indexOf(String(x['KELAS TUJUAN'])) >= 0;
   return o;
 }
@@ -516,30 +519,22 @@ function rlSetelahBayar_(idTagihan, idWb) {
       });
       ubah['KONFIRMASI'] = JSON.stringify(kon);
     } catch (eK) {}
+    // v1.122.0: saldo promotor dihitung Supabase (ReferralSupabase.gs). sb = keadaan kredit lama sebelum migrasi (sekali).
+    if (!kred.sb) kred.sb = { daftar: !!kred.daftar, pendidikan: !!kred.pendidikan };
+    try { rfSbKirim_([rfSbBaris_(x, tag, kred)]); } catch (eS) { try { pmlCatatGalat_('server', 'rlSetelahBayar_', 'rfSbKirim_: ' + String(eS && eS.message || eS), '', '', ''); } catch (eL) {} }
     if (daftar && daftar.sisa <= 0 && !kred.daftar) {
       var selisih = Math.max(0, (Number(x['BIAYA DAFTAR']) || 0) - at.resmiDaftar);
-      if (at.cashback > 0) rfTambah_('SALDO', { 'ID': absId_(), 'WAKTU': rfWaktu_(), 'PROMOTOR KUNCI': x['PROMOTOR KUNCI'], 'PROMOTOR NAMA': x['PROMOTOR NAMA'], 'JENIS': 'Cashback',
-        'JUMLAH': at.cashback, 'REF': x['ID'], 'KETERANGAN': 'Cashback pendaftaran ' + x['NAMA'] });
-      if (selisih > 0) rfTambah_('SALDO', { 'ID': absId_(), 'WAKTU': rfWaktu_(), 'PROMOTOR KUNCI': x['PROMOTOR KUNCI'], 'PROMOTOR NAMA': x['PROMOTOR NAMA'], 'JENIS': 'Selisih biaya',
-        'JUMLAH': selisih, 'REF': x['ID'], 'KETERANGAN': 'Selisih biaya pendaftaran ' + x['NAMA'] + ' (di atas resmi ' + honRp_(at.resmiDaftar) + ')' });
       kred.daftar = rfWaktu_();
       ubah['CASHBACK'] = at.cashback + selisih;
       ubah['STATUS BAYAR'] = 'Lunas'; ubah['JUMLAH BAYAR'] = daftar.dibayar; ubah['TAHAP'] = 'Diterima';
       rlWbStatus_(idWb, 'Aktif');
-      rfNotif_(x['PROMOTOR KUNCI'], 'Saldo bertambah ' + honRp_(at.cashback + selisih), 'Biaya pendaftaran ' + x['NAMA'] + ' lunas. Cashback ' + honRp_(at.cashback) + (selisih ? ' + selisih ' + honRp_(selisih) : '') + '.');
+      rfNotif_(x['PROMOTOR KUNCI'], 'Biaya pendaftaran lunas: ' + x['NAMA'], 'Cashback ' + honRp_(at.cashback) + (selisih ? ' + selisih ' + honRp_(selisih) : '') + ' masuk saldo Anda.');
       npKirim_('referral_atur', { judul: 'Atur siswa baru: ' + x['NAMA'], isi: 'Biaya pendaftaran lunas (kelas tujuan ' + x['KELAS TUJUAN'] + ', ' + x['PROGRAM'] + '). Atur unit, pemetaan rombel, dan label layanannya.',
         aksi: 'data_induk', ref: 'rlatur|' + x['ID'] });
       rlEmail_(x, 'Pembayaran pendaftaran diterima', 'Pembayaran biaya pendaftaran Anda telah diterima. Kwitansi dapat diunduh di halaman status pendaftaran. ' +
         'Petugas akan segera mengatur kelas Anda dan memberi tahu cara masuk ke aplikasi.', []);
     }
-    if (didik && didik.sisa <= 0 && !kred.pendidikan) {
-      var paket = rlPaket_(x['PROGRAM']), bawaan = at.didik[paket] || 0;
-      var selP = Math.max(0, (Number(x['BIAYA PENDIDIKAN']) || 0) - bawaan);
-      if (selP > 0) rfTambah_('SALDO', { 'ID': absId_(), 'WAKTU': rfWaktu_(), 'PROMOTOR KUNCI': x['PROMOTOR KUNCI'], 'PROMOTOR NAMA': x['PROMOTOR NAMA'], 'JENIS': 'Selisih biaya',
-        'JUMLAH': selP, 'REF': x['ID'], 'KETERANGAN': 'Selisih biaya pendidikan ' + x['NAMA'] + ' (di atas bawaan ' + honRp_(bawaan) + ')' });
-      kred.pendidikan = rfWaktu_();
-      if (selP > 0) rfNotif_(x['PROMOTOR KUNCI'], 'Saldo bertambah ' + honRp_(selP), 'Biaya pendidikan ' + x['NAMA'] + ' lunas.');
-    }
+    if (didik && didik.sisa <= 0 && !kred.pendidikan) kred.pendidikan = rfWaktu_();   // penanda lunas saja; kredit oleh Supabase
     if (!kred.daftar && !adaTf && rlTahap_(x) === 'Verifikasi Bayar') ubah['TAHAP'] = 'Menunggu Pembayaran';
     ubah['SALDO DIKREDIT'] = JSON.stringify(kred);
     ubah['DIPERBARUI'] = rfWaktu_();

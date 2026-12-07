@@ -57,6 +57,9 @@ function ksbSinkron_(paksa) {
   });
   try { hasil.tampil = ksbTampilKirim_(c, mulai, paksa, d.keringanan); }
   catch (eT) { hasil.tampil = 'gagal'; try { pmlCatatGalat_('pemicu', 'ksbTampil_', String(eT && eT.message || eT), eT && eT.stack, '', ''); } catch (eL) {} }
+  try {   // v1.122.0: kredit saldo promotor referral (dihitung Supabase dari salinan keuangan ini)
+    hasil.referral = rfSbSinkron_(['wb', 'tagihan', 'transaksi', 'keringanan'].some(function(k) { return typeof hasil[k] === 'number'; }));
+  } catch (eR) { try { pmlCatatGalat_('pemicu', 'rfSbSinkron_', String(eR && eR.message || eR).slice(0, 300), eR && eR.stack, '', ''); } catch (eL) {} }
   sp.setProperty(KSB.PROP_AKHIR, String(Date.now()));
   return hasil;
 }

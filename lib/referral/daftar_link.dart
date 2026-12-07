@@ -52,7 +52,8 @@ Future<void> bagikanLinkSaya(BuildContext context, String token) async {
         Text('Kode: ${teks(d['kode'])}', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
         Text('Biaya resmi: pendaftaran ${rpRef(d['resmiDaftar'])} · pendidikan Paket A ${rpRef(peta(d['didik'])['A'])}, B ${rpRef(peta(d['didik'])['B'])}, '
-            'C ${rpRef(peta(d['didik'])['C'])} (bila dikenakan). Saldo Anda: cashback ${rpRef(d['cashback'])} + selisih di atas biaya resmi.',
+            'C ${rpRef(peta(d['didik'])['C'])} (bila dikenakan). Saldo Anda: cashback ${rpRef(d['cashback'])} + selisih pendaftaran di atas biaya resmi saat pendaftaran lunas; '
+            'biaya pendidikan bawaan → ${_persenRef(d['bonusPersen'])}% dari setiap pembayaran biaya pendidikan, di atas bawaan → hanya selisihnya.',
             style: const TextStyle(fontSize: 12.5)),
         const SizedBox(height: 14),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -520,12 +521,12 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
               Padding(padding: const EdgeInsets.only(top: 6), child: Text('Rapor belum diunggah (dianjurkan untuk kelas akhir).', style: TextStyle(color: cs.error, fontSize: 12.5))),
             if (tahap == 'Menunggu Promotor') ...[
               const JudulBagian('Biaya & teknis pembayaran', sub: 'Hanya terlihat oleh Anda dan petugas; tidak ditampilkan kepada pendaftar sebelum disetujui'),
-              TextField(controller: _daftar, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Biaya pendaftaran (min. ${rpRef(bw['daftar'])}) · wajib lunas', isDense: true)),
+              TextField(controller: _daftar, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Biaya pendaftaran (min. ${rpRef(bw['daftar'])}) · wajib lunas', isDense: true)),
               const SizedBox(height: 10),
               if (bw['wajibPendidikan'] == true) ...[
                 Text('Biaya pendidikan dikenakan: ${teks(bw['alasan'])}.', style: const TextStyle(fontSize: 12.5)),
                 const SizedBox(height: 6),
-                TextField(controller: _didik, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Biaya pendidikan Paket ${teks(d['paket'])} (min. ${rpRef(bw['pendidikan'])})', isDense: true)),
+                TextField(controller: _didik, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Biaya pendidikan Paket ${teks(d['paket'])} (min. ${rpRef(bw['pendidikan'])})', isDense: true)),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -539,7 +540,7 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
               ] else
                 Text('Biaya pendidikan tidak dikenakan (${teks(bw['alasan'])}).', style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 10),
-              Text('Saldo Anda saat biaya pendaftaran lunas: cashback ${rpRef(bw['cashback'])} + selisih di atas biaya resmi.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              PenjelasanBonusRef(bawaan: bw, biayaDaftar: _angkaDari(_daftar), biayaPendidikan: _angkaDari(_didik)),
               const SizedBox(height: 10),
               TextField(controller: _catatan, maxLines: 2, decoration: const InputDecoration(labelText: 'Catatan untuk pimpinan (opsional)', isDense: true)),
               const SizedBox(height: 10),
@@ -741,6 +742,48 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
               Text('Persetujuan oleh Admin atau Kepala Sekolah.', style: TextStyle(color: cs.onSurfaceVariant)),
           ]);
         },
+      ),
+    );
+  }
+}
+
+
+String _persenRef(dynamic v) {
+  final n = v is num ? v.toDouble() : double.tryParse('$v') ?? 10;
+  return n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
+}
+
+/// v1.122.0: penjelasan saldo promotor sesuai biaya yang sedang diisi (aturan dihitung di Supabase).
+class PenjelasanBonusRef extends StatelessWidget {
+  const PenjelasanBonusRef({super.key, required this.bawaan, required this.biayaDaftar, required this.biayaPendidikan});
+  final Map<String, dynamic> bawaan;
+  final num biayaDaftar, biayaPendidikan;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final resmi = angka(bawaan['daftar']), bwDidik = angka(bawaan['pendidikan']), cb = angka(bawaan['cashback']);
+    final persen = _persenRef(bawaan['bonusPersen']);
+    final selD = biayaDaftar > resmi ? biayaDaftar - resmi : 0;
+    final wajib = bawaan['wajibPendidikan'] == true;
+    final baris = <String>[
+      'Pendaftaran lunas: cashback ${rpRef(cb)}${selD > 0 ? ' + selisih ${rpRef(selD)}' : ''}.',
+      if (wajib && biayaPendidikan > bwDidik)
+        'Biaya pendidikan di atas bawaan: Anda mendapat selisihnya, ${rpRef(biayaPendidikan - bwDidik)}, tanpa bonus $persen%. '
+            'Bila dicicil, pembayaran menutup biaya bawaan ${rpRef(bwDidik)} dulu; selisih masuk saldo dari pembayaran sesudahnya.'
+      else if (wajib)
+        'Biaya pendidikan bawaan: Anda mendapat $persen% dari setiap pembayaran biaya pendidikan (lunas = ${rpRef((bwDidik * (double.tryParse(persen.replaceAll(',', '.')) ?? 10) / 100).round())}).',
+      'Setiap pembayaran pendaftar dipakai untuk biaya pendaftaran dulu, sisanya biaya pendidikan. Saldo bertambah setiap pembayaran diverifikasi.',
+    ];
+    return Card(
+      color: cs.secondaryContainer.withValues(alpha: .35),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Saldo Anda dari pendaftaran ini', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          const SizedBox(height: 4),
+          for (final b in baris) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• $b', style: const TextStyle(fontSize: 12.5))),
+        ]),
       ),
     );
   }
