@@ -17,6 +17,9 @@ String? get _t => Sesi.instance.token;
 
 // v1.115.0: daftar tugas & pantau ruang dibaca dari Supabase (cepat); salinan basi / gagal -> Apps Script seperti dulu.
 Future<Map<String, dynamic>> _tugasPengawas() async {
+  // v1.116.0: satu kartu per slot per pengawas (semua rombel yang diawasinya di slot itu)
+  final sb2 = await keuBaca(_t, 'pw_tugas2', {});
+  if (sb2 != null && sb2['tugas'] is List) return sb2;
   final sb = await keuBaca(_t, 'pw_tugas', {});
   if (sb != null && sb['tugas'] is List) return sb;
   return peta(await Api.instance('waStafPengawasTugas', [_t], const Duration(seconds: 90)));
@@ -40,6 +43,110 @@ Future<Map<String, dynamic>> _pantauRuang(String idSlot, String idRuang) async {
   final sb = await keuBaca(_t, 'pw_pantau', {'p_slot': idSlot, 'p_ruang': idRuang});
   if (sb != null && sb['siswa'] is List) return sb;
   return peta(await Api.instance('waStafPengawasPantau', [_t, idSlot, idRuang], const Duration(seconds: 60)));
+}
+
+// ─────────── v1.116.0: pemantauan per slot (gabungan beberapa rombel satu pengawas) ───────────
+
+/// Gabungkan hasil per rombel (jalur cadangan) menjadi satu bentuk yang sama dengan pw_pantau2 / pw_ba_baca2.
+Map<String, dynamic> _gabung(List<Map<String, dynamic>> bagian, List<Map<String, dynamic>> rombel, String kelompok) {
+  final out = <String, dynamic>{...bagian.first};
+  final siswa = <Map<String, dynamic>>[];
+  final kej = <Map<String, dynamic>>[];
+  final rk = <String, int>{};
+  final dr = <Map<String, dynamic>>[];
+  final baRombel = <Map<String, dynamic>>[];
+  final nama = <String>[];
+  final fisik = <String>[];
+  Map<String, dynamic> baTerakhir = {};
+  for (var i = 0; i < bagian.length && i < rombel.length; i++) {
+    final b = bagian[i];
+    final id = teks(rombel[i]['rombel']);
+    final nr = teks(b['namaRombel'], teks(rombel[i]['namaRombel']));
+    for (final s in daftar(b['siswa']).map(peta)) {
+      siswa.add({...s, 'ruangId': id, 'namaRombel': nr});
+    }
+    for (final k in daftar(b['kejadian']).map(peta)) {
+      kej.add({...k, 'ruangId': id, 'namaRombel': nr});
+    }
+    final r = peta(b['ringkas']);
+    r.forEach((k, v) => rk[k] = (rk[k] ?? 0) + angka(v));
+    dr.add({'rombel': id, 'namaRombel': nr, 'ruang': teks(b['ruang']), 'jumlah': daftar(b['siswa']).length, 'ringkas': r});
+    final ba = peta(b['beritaAcara']);
+    baRombel.add({'rombel': id, 'namaRombel': nr, 'waktu': teks(ba['waktu']), 'pengawas': teks(ba['pengawas'])});
+    if (ba.isNotEmpty && teks(ba['waktu']).compareTo(teks(baTerakhir['waktu'])) > 0) baTerakhir = ba;
+    nama.add(nr);
+    final f = teks(b['ruang']);
+    if (f.isNotEmpty && !fisik.contains(f)) fisik.add(f);
+  }
+  kej.sort((a, b) => teks(a['waktu']).compareTo(teks(b['waktu'])));
+  out
+    ..['siswa'] = siswa
+    ..['kejadian'] = kej
+    ..['ringkas'] = rk
+    ..['daftarRombel'] = dr
+    ..['baRombel'] = baRombel
+    ..['jumlahBa'] = baRombel.where((x) => teks(x['waktu']).isNotEmpty).length
+    ..['beritaAcara'] = baTerakhir.isEmpty ? null : baTerakhir
+    ..['kelompok'] = kelompok
+    ..['namaRombel'] = nama.join(', ')
+    ..['ruang'] = fisik.join(', ')
+    ..['rombel'] = rombel.isEmpty ? '' : teks(rombel.first['rombel']);
+  return out;
+}
+
+Future<Map<String, dynamic>> _pantauKelompok(String idSlot, String kelompok, List<Map<String, dynamic>> rombel) async {
+  final sb = await keuBaca(_t, 'pw_pantau2', {'p_slot': idSlot, 'p_kelompok': kelompok});
+  if (sb != null) {
+    if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+    if (sb['siswa'] is List) return sb;
+  }
+  if (rombel.isEmpty) throw ApiException('Data ruang belum tersedia. Muat ulang daftar tugas.');
+  final bagian = await Future.wait([for (final r in rombel) _pantauRuang(idSlot, teks(r['rombel']))]);
+  return _gabung(bagian, rombel, kelompok);
+}
+
+Future<Map<String, dynamic>> _baRuang(String idSlot, String idRuang) async {
+  final sb = await keuBaca(_t, 'pw_ba_baca', {'p_slot': idSlot, 'p_ruang': idRuang});   // v1.115.0
+  if (sb != null && sb['siswa'] is List) return sb;
+  return peta(await Api.instance('waStafPengawasBeritaAcara', [_t, idSlot, idRuang], const Duration(seconds: 90)));
+}
+
+Future<dynamic> _baSimpanRuang(String idSlot, String idRuang, String ket, String ttd) async {
+  // v1.115.0: simpan di Supabase; salinan basi -> Apps Script
+  final sb = await keuBaca(_t, 'pw_ba_simpan', {'p_slot': idSlot, 'p_ruang': idRuang, 'p_keterangan': ket, 'p_ttd': ttd});
+  if (sb != null) {
+    if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+    return sb;
+  }
+  return Api.instance('waStafPengawasBeritaAcaraSimpan', [_t, idSlot, idRuang, {'keterangan': ket, 'ttd': ttd}]);
+}
+
+/// Salinan data gabungan yang hanya berisi satu rombel (untuk cetak per rombel).
+Map<String, dynamic> _hanyaRombel(Map<String, dynamic> d, String idRuang) {
+  final r = daftar(d['daftarRombel']).map(peta).firstWhere((x) => teks(x['rombel']) == idRuang, orElse: () => <String, dynamic>{});
+  return {
+    ...d,
+    'siswa': daftar(d['siswa']).map(peta).where((s) => teks(s['ruangId']) == idRuang).toList(),
+    'kejadian': daftar(d['kejadian']).map(peta).where((k) => teks(k['ruangId']) == idRuang).toList(),
+    'daftarRombel': [if (r.isNotEmpty) r],
+    'namaRombel': teks(r['namaRombel'], teks(d['namaRombel'])),
+    'ruang': teks(r['ruang'], teks(d['ruang'])),
+    'rombel': idRuang,
+  };
+}
+
+/// Pilih satu rombel dari kelompok; null bila batal.
+Future<Map<String, dynamic>?> _pilihRombel(BuildContext context, List<Map<String, dynamic>> rombel, String judul) {
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (d) => SimpleDialog(title: Text(judul), children: [
+      for (final r in rombel)
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(d, r),
+          child: Text('${teks(r['namaRombel'])}${r['jumlah'] == null ? '' : ' · ${angka(r['jumlah'])} peserta'}'),
+        ),
+    ]),
+  );
 }
 
 const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -108,8 +215,9 @@ class _PengawasScreenState extends State<PengawasScreen> {
           return RefreshIndicator(
             onRefresh: segar,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-              const Text('Buka ruang yang Anda awasi untuk melihat token ujian, memantau siswa secara langsung, membuka kunci, menambah waktu, '
-                  'serta membuat daftar hadir dan berita acara.', style: TextStyle(fontSize: 12.5)),
+              const Text('Buka jadwal yang Anda awasi untuk melihat token ujian, memantau siswa secara langsung, membuka kunci, menambah waktu, '
+                  'serta membuat daftar hadir dan berita acara. Semua rombel yang Anda awasi pada jam yang sama tampil dalam satu layar.',
+                  style: TextStyle(fontSize: 12.5)),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -134,17 +242,31 @@ class _PengawasScreenState extends State<PengawasScreen> {
                   Builder(builder: (_) {
                     final mulai = angka(x['mulaiMs']), akhir = angka(x['akhirMs']);
                     final st = now < mulai ? 'Akan datang' : (now <= akhir + 15 * 60000 ? 'Berlangsung' : 'Selesai');
+                    // v1.116.0: kartu per slot per pengawas (kelompok) atau per rombel (jalur lama)
+                    final kel = teks(x['kelompok']);
+                    final rombel = daftar(x['daftarRombel']).map(peta).toList();
+                    final n = angka(x['jumlahRombel'], rombel.length);
+                    final ba = teks(x['beritaAcara']);
+                    final teksBa = ba.isEmpty
+                        ? ''
+                        : (kel.isEmpty || ba == 'lengkap' ? ' · berita acara dibuat' : ' · berita acara $ba rombel');
                     return Card(
                       margin: const EdgeInsets.symmetric(vertical: 3),
                       child: ListTile(
                         onTap: () async {
-                          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantauRuangScreen(idSlot: teks(x['slot']), idRombel: teks(x['rombel']))));
+                          await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => PantauRuangScreen(
+                                    idSlot: teks(x['slot']),
+                                    idRombel: teks(x['rombel']),
+                                    kelompok: kel.isEmpty ? null : kel,
+                                    rombel: rombel,
+                                  )));
                           if (mounted) setState(() => _v++);
                         },
                         leading: Text(teks(x['jam']), style: const TextStyle(fontWeight: FontWeight.w800)),
                         title: Text('${teks(x['mapel'])} · ${teks(x['namaRombel'])}'),
-                        subtitle: Text('${teks(x['namaMasa'])} · ${x['durasi']} menit${teks(x['ruang']).isEmpty ? '' : ' · ${teks(x['ruang'])}'}\n'
-                            'Pengawas: ${teks(x['pengawas'], 'belum ditentukan')}${teks(x['beritaAcara']).isEmpty ? '' : ' · berita acara dibuat'}'),
+                        subtitle: Text('${teks(x['namaMasa'])} · ${x['durasi']} menit${n > 1 ? ' · $n rombel' : ''}${teks(x['ruang']).isEmpty ? '' : ' · ${teks(x['ruang'])}'}\n'
+                            'Pengawas: ${teks(x['pengawas'], 'belum ditentukan')}$teksBa'),
                         isThreeLine: true,
                         trailing: Lencana(st, warna: st == 'Berlangsung' ? Colors.blue.shade700 : (st == 'Selesai' ? Colors.green.shade700 : Colors.grey.shade700)),
                       ),
@@ -162,9 +284,12 @@ class _PengawasScreenState extends State<PengawasScreen> {
 // ═════════════════════════ PANTAUAN RUANG ═════════════════════════
 
 class PantauRuangScreen extends StatefulWidget {
-  const PantauRuangScreen({super.key, required this.idSlot, required this.idRombel});
+  const PantauRuangScreen({super.key, required this.idSlot, required this.idRombel, this.kelompok, this.rombel = const []});
   final String idSlot;
   final String idRombel;
+  /// v1.116.0: kelompok slot ('pw:<id pengawas>' atau kunci ruang) -> semua rombel pengawas di slot ini dalam satu layar.
+  final String? kelompok;
+  final List<Map<String, dynamic>> rombel;
 
   @override
   State<PantauRuangScreen> createState() => _PantauRuangScreenState();
@@ -176,6 +301,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
   Timer? _ulang;
   bool _sibuk = false;
   String _saring = '';
+  String _saringRombel = '';   // v1.116.0: '' = semua rombel
   // v1.93.2: jam server dihitung berjalan (selisih jam HP saat data diterima), jadi token terbuka tepat waktu
   // walau pemuatan berkala sedang gagal; pengawas juga bisa membuka token lebih awal secara manual.
   int _selisihJam = 0;
@@ -207,7 +333,8 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     _sibuk = true;
     final ke = ++_muatKe;
     try {
-      final d = await _pantauRuang(widget.idSlot, widget.idRombel);
+      final kel = widget.kelompok;
+      final d = kel == null ? await _pantauRuang(widget.idSlot, widget.idRombel) : await _pantauKelompok(widget.idSlot, kel, widget.rombel);
       if (!mounted || ke != _muatKe) return;
       _periksaBaru(d);
       final srv = angka(d['sekarangMs']);
@@ -233,10 +360,10 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
       final st = teks(s['status']);
       if (!_awal) {
         if (n > (_pelLama[k] ?? 0)) {
-          baru.add('${teks(s['nama'])}: ${teks(s['pelanggaranTerakhir'], 'pelanggaran')} (${angka(s['percobaan'])}/${angka(peta(d['sanksi'])['batasKeluar'], 3)})'
+          baru.add('${_namaSiswa(s)}: ${teks(s['pelanggaranTerakhir'], 'pelanggaran')} (${angka(s['percobaan'])}/${angka(peta(d['sanksi'])['batasKeluar'], 3)})'
               '${_jamDari(angka(s['pelanggaranTerakhirMs'])).isEmpty ? '' : ' · ${_jamDari(angka(s['pelanggaranTerakhirMs']))}'}');
         } else if (st == 'Terputus' && _stLama[k] != 'Terputus') {
-          baru.add('${teks(s['nama'])}: aplikasi terputus');
+          baru.add('${_namaSiswa(s)}: aplikasi terputus');
         }
       }
       _pelLama[k] = n;
@@ -264,11 +391,17 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     return 3;
   }
 
+  /// v1.116.0: kunci ruang (rombel) milik siswa ini; layar per rombel memakai ruang layar.
+  String _ruang(Map<String, dynamic> s) => teks(s['ruangId'], widget.idRombel);
+
+  String _namaSiswa(Map<String, dynamic> s) =>
+      widget.kelompok == null || teks(s['namaRombel']).isEmpty ? teks(s['nama']) : '${teks(s['nama'])} (${teks(s['namaRombel'])})';
+
   Future<void> _mintaPimpinan(Map<String, dynamic> s) async {
-    final a = await _mintaAlasan('Minta pimpinan membuka kunci ${teks(s['nama'])}?',
+    final a = await _mintaAlasan('Minta pimpinan membuka kunci ${_namaSiswa(s)}?',
         'Ini kunci ke-${angka(s['kunciKe'])}. Koordinator Kurikulum, Kepala Sekolah, dan Admin akan menerima notifikasi untuk membukanya.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => _pwAksi('minta', widget.idSlot, widget.idRombel, 'waStafPengawasMintaBuka', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
+    final r = await jalankan(context, () => _pwAksi('minta', widget.idSlot, _ruang(s), 'waStafPengawasMintaBuka', [_t, widget.idSlot, _ruang(s), s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
         teksProses: 'Mengirim permintaan...');
     if (r.ok && mounted) { kabar(context, 'Permintaan terkirim ke pimpinan.'); _muat(); }
   }
@@ -311,27 +444,27 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
   }
 
   Future<void> _bukaKunci(Map<String, dynamic> s) async {
-    final a = await _mintaAlasan('Buka kunci ${teks(s['nama'])}?', 'Siswa bisa melanjutkan ujian dengan sisa waktunya. Hitungan pelanggaran kembali ke 0, tetapi riwayatnya tetap tercatat.');
+    final a = await _mintaAlasan('Buka kunci ${_namaSiswa(s)}?', 'Siswa bisa melanjutkan ujian dengan sisa waktunya. Hitungan pelanggaran kembali ke 0, tetapi riwayatnya tetap tercatat.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => _pwAksi('buka', widget.idSlot, widget.idRombel, 'waStafPengawasBukaKunci', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a), teksProses: 'Membuka kunci...');
+    final r = await jalankan(context, () => _pwAksi('buka', widget.idSlot, _ruang(s), 'waStafPengawasBukaKunci', [_t, widget.idSlot, _ruang(s), s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a), teksProses: 'Membuka kunci...');
     if (r.ok && mounted) { kabar(context, 'Kunci dibuka. Minta siswa menekan "Lanjutkan ujian".'); _muat(); }
   }
 
   Future<void> _tambahWaktu(Map<String, dynamic> s) async {
     var menit = 10;
-    final a = await _mintaAlasan('Tambah waktu ${teks(s['nama'])}', 'Waktu tambahan langsung diterima aplikasi siswa dalam ±1 menit. Total tambahan maksimal 60 menit.',
+    final a = await _mintaAlasan('Tambah waktu ${_namaSiswa(s)}', 'Waktu tambahan langsung diterima aplikasi siswa dalam ±1 menit. Total tambahan maksimal 60 menit.',
         menit: true, padaMenit: (n) => menit = n);
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => _pwAksi('tambah', widget.idSlot, widget.idRombel, 'waStafPengawasTambahWaktu', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], menit, a], s: s, alasan: a, menit: menit),
+    final r = await jalankan(context, () => _pwAksi('tambah', widget.idSlot, _ruang(s), 'waStafPengawasTambahWaktu', [_t, widget.idSlot, _ruang(s), s['idUjian'], s['idRombel'], s['nama'], menit, a], s: s, alasan: a, menit: menit),
         teksProses: 'Menambah waktu...');
     if (r.ok && mounted) { kabar(context, 'Waktu ditambah $menit menit.'); _muat(); }
   }
 
   Future<void> _izinPerangkat(Map<String, dynamic> s) async {
-    final a = await _mintaAlasan('Izinkan perangkat baru untuk ${teks(s['nama'])}?',
+    final a = await _mintaAlasan('Izinkan perangkat baru untuk ${_namaSiswa(s)}?',
         'Perangkat terdaftar (${teks(s['perangkat'], '-')}) dilepas. Perangkat berikutnya yang dipakai siswa untuk melanjutkan ujian akan terdaftar. Gunakan hanya bila ponsel siswa rusak, mati, atau bermasalah.');
     if (a == null || !mounted) return;
-    final r = await jalankan(context, () => _pwAksi('perangkat', widget.idSlot, widget.idRombel, 'waStafPengawasIzinPerangkat', [_t, widget.idSlot, widget.idRombel, s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
+    final r = await jalankan(context, () => _pwAksi('perangkat', widget.idSlot, _ruang(s), 'waStafPengawasIzinPerangkat', [_t, widget.idSlot, _ruang(s), s['idUjian'], s['idRombel'], s['nama'], a], s: s, alasan: a),
         teksProses: 'Mengizinkan perangkat baru...');
     if (r.ok && mounted) { kabar(context, 'Siswa bisa melanjutkan dari perangkat baru.'); _muat(); }
   }
@@ -364,7 +497,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-            Text(teks(s['nama']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(_namaSiswa(s), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             Text('Status: ${teks(s['status'])}${teks(s['mulai']).isEmpty ? '' : ' · mulai ${teks(s['mulai'])}'}${teks(s['selesai']).isEmpty ? '' : ' · selesai ${teks(s['selesai'])}'}'
                 '${s['sisaMenit'] == null ? '' : ' · sisa ${s['sisaMenit']} menit'}${angka(s['tambahMenit']) > 0 ? ' · tambahan ${s['tambahMenit']} menit' : ''}'
                 '${teks(s['detak']).isEmpty ? '' : ' · tersambung terakhir ${teks(s['detak'])}'}'
@@ -430,15 +563,27 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
     }
     final sl = peta(d['slot']), ms = peta(d['masa']);
     final siswa = daftar(d['siswa']).map(peta).toList();
-    final rk = peta(d['ringkas']);
+    // v1.116.0: mode gabungan per slot -> saring per rombel; hitungan status dari daftar yang sedang ditampilkan
+    final dr = daftar(d['daftarRombel']).map(peta).toList();
+    final multi = widget.kelompok != null && dr.length > 1;
+    final saringRombel = multi && dr.any((r) => teks(r['rombel']) == _saringRombel) ? _saringRombel : '';
+    final dasar = saringRombel.isEmpty ? siswa : siswa.where((s) => teks(s['ruangId']) == saringRombel).toList();
+    final rk = <String, int>{};
+    for (final s in dasar) {
+      final st = teks(s['status']);
+      rk[st] = (rk[st] ?? 0) + 1;
+    }
     final now = DateTime.now().millisecondsSinceEpoch + _selisihJam;   // jam server, berjalan
     final dibuka = _tokenManual || angka(sl['mulaiMs']) <= 0 || now >= angka(sl['mulaiMs']) - 30 * 60000;
-    final tampil = (_saring.isEmpty ? [...siswa] : siswa.where((s) => teks(s['status']) == _saring).toList())
+    final tampil = (_saring.isEmpty ? [...dasar] : dasar.where((s) => teks(s['status']) == _saring).toList())
       ..sort((a, b) {
         final x = _bobot(a, now).compareTo(_bobot(b, now));
-        return x != 0 ? x : teks(a['nama']).compareTo(teks(b['nama']));
+        if (x != 0) return x;
+        final y = multi ? teks(a['namaRombel']).compareTo(teks(b['namaRombel'])) : 0;
+        return y != 0 ? y : teks(a['nama']).compareTo(teks(b['nama']));
       });
     final perhatian = siswa.where((s) => _bobot(s, now) < 3).length;
+    final idSatu = teks(d['rombel'], widget.idRombel);
     return Scaffold(
       appBar: AppBar(
         title: Text('${teks(sl['mapel'])} · ${teks(d['namaRombel'])}', overflow: TextOverflow.ellipsis),
@@ -447,13 +592,28 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'hadir') await cetakDaftarHadir(context, d);
+              if (v == 'hadir1' && context.mounted) {
+                final r = await _pilihRombel(context, dr, 'Daftar hadir rombel');
+                if (r != null && context.mounted) await cetakDaftarHadir(context, _hanyaRombel(d, teks(r['rombel'])));
+              }
               if (v == 'ba' && context.mounted) {
-                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BeritaAcaraUjianScreen(idSlot: widget.idSlot, idRombel: widget.idRombel)));
+                await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => multi
+                        ? BeritaAcaraUjianScreen(idSlot: widget.idSlot, idRombel: idSatu, kelompok: widget.kelompok, rombel: dr)
+                        : BeritaAcaraUjianScreen(idSlot: widget.idSlot, idRombel: idSatu)));
+              }
+              if (v == 'ba1' && context.mounted) {
+                final r = await _pilihRombel(context, dr, 'Berita acara rombel');
+                if (r != null && context.mounted) {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BeritaAcaraUjianScreen(idSlot: widget.idSlot, idRombel: teks(r['rombel']))));
+                }
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'hadir', child: Text('Cetak daftar hadir')),
-              PopupMenuItem(value: 'ba', child: Text('Berita acara')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'hadir', child: Text(multi ? 'Cetak daftar hadir (semua rombel)' : 'Cetak daftar hadir')),
+              if (multi) const PopupMenuItem(value: 'hadir1', child: Text('Cetak daftar hadir per rombel')),
+              PopupMenuItem(value: 'ba', child: Text(multi ? 'Berita acara gabungan (semua rombel)' : 'Berita acara')),
+              if (multi) const PopupMenuItem(value: 'ba1', child: Text('Berita acara per rombel')),
             ],
           ),
         ],
@@ -468,6 +628,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
                 Text(teks(ms['nama']), style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text('${_hari(teks(sl['tanggal']))}, ${_tglPanjang(teks(sl['tanggal']))} · ${teks(sl['jam'])}–${_jamDari(angka(sl['akhirMs']))} · ${sl['durasi']} menit'),
                 Text('Ruang: ${teks(d['ruang'], '-')} · Pengawas: ${teks(d['pengawas'], 'belum ditentukan')}'),
+                if (multi) Text('${dr.length} rombel · ${siswa.length} peserta: ${teks(d['namaRombel'])}', style: const TextStyle(fontSize: 12.5)),
                 if (angka(sl['masukSampaiMs']) > 0) Text('Batas masuk ${_jamDari(angka(sl['masukSampaiMs']))}', style: const TextStyle(fontSize: 12.5)),
               ]),
             ),
@@ -511,8 +672,33 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
               ),
             ),
           const SizedBox(height: 6),
+          if (multi) ...[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                      avatar: const Icon(Icons.groups_rounded, size: 18),
+                      label: Text('Semua rombel ${siswa.length}'),
+                      selected: saringRombel.isEmpty,
+                      onSelected: (_) => setState(() => _saringRombel = '')),
+                ),
+                for (final r in dr)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('${teks(r['namaRombel'])} ${angka(r['jumlah'])}'),
+                      selected: saringRombel == teks(r['rombel']),
+                      onSelected: (_) => setState(() => _saringRombel = saringRombel == teks(r['rombel']) ? '' : teks(r['rombel'])),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 6),
+          ],
           Wrap(spacing: 6, runSpacing: 6, children: [
-            ChoiceChip(label: Text('Semua ${siswa.length}'), selected: _saring.isEmpty, onSelected: (_) => setState(() => _saring = '')),
+            ChoiceChip(label: Text('Semua ${dasar.length}'), selected: _saring.isEmpty, onSelected: (_) => setState(() => _saring = '')),
             for (final s in ['Belum hadir', 'Mengerjakan', 'Terputus', 'Terkunci', 'Selesai', 'Waktu habis'])
               if ((rk[s] ?? 0) != 0)
                 ChoiceChip(label: Text('$s ${rk[s]}'), selected: _saring == s, onSelected: (_) => setState(() => _saring = _saring == s ? '' : s)),
@@ -524,11 +710,12 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
               child: ListTile(
                 dense: true,
                 leading: Icon(Icons.notification_important_rounded, color: Colors.red.shade800),
-                title: Text('Perlu perhatian: $perhatian siswa', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.red.shade900)),
+                title: Text('Perlu perhatian: $perhatian siswa${saringRombel.isEmpty ? '' : ' (semua rombel)'}',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: Colors.red.shade900)),
                 subtitle: const Text('Terkunci, terputus, atau baru melanggar dalam 10 menit terakhir. Ditampilkan paling atas.'),
               ),
             ),
-          if (siswa.isEmpty) const Kosong(pesan: 'Tidak ada peserta di ruang ini.'),
+          if (dasar.isEmpty) const Kosong(pesan: 'Tidak ada peserta di ruang ini.'),
           for (final s in tampil)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 3),
@@ -544,6 +731,7 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
                 onTap: () => _rinci(s),
                 title: Text(teks(s['nama']), style: TextStyle(fontWeight: _bobot(s, now) < 3 ? FontWeight.w800 : FontWeight.w500)),
                 subtitle: Text([
+                  if (multi && teks(s['namaRombel']).isNotEmpty) teks(s['namaRombel']),
                   if (s['berat'] == true) 'PELANGGARAN BERAT',
                   if (s['kurangHadir'] != null) 'kehadiran ${peta(s['kurangHadir'])['persen']}%: perlu persetujuan KS',
                   if (angka(s['kunciKe']) > 0 && s['berat'] != true) 'kunci ke-${s['kunciKe']}${s['perluPimpinan'] == true ? ' (pimpinan)' : ''}',
@@ -595,25 +783,44 @@ String _identitas(Map<String, dynamic> d) {
 
 /// Daftar hadir peserta ujian satu ruang (F4), dari data sistem.
 Future<void> cetakDaftarHadir(BuildContext context, Map<String, dynamic> d) async {
+  final dr = daftar(d['daftarRombel']).map(peta).toList();
+  final multi = dr.length > 1;   // v1.116.0: gabungan beberapa rombel -> kolom rombel, urut rombel lalu nama
   final siswa = daftar(d['siswa']).map(peta).toList();
+  if (multi) {
+    siswa.sort((a, b) {
+      final x = teks(a['namaRombel']).compareTo(teks(b['namaRombel']));
+      return x != 0 ? x : teks(a['nama']).compareTo(teks(b['nama']));
+    });
+  }
   final sl = peta(d['slot']);
   final b = StringBuffer()
     ..write(_kop(peta(d['sekolah'])))
     ..write('<h2>DAFTAR HADIR PESERTA UJIAN</h2><div class="sub">Pelaksanaan serentak melalui aplikasi TH.E-Course</div>')
     ..write(_identitas(d))
-    ..write('<br><table><tr><th style="width:6%">No</th><th>Nama peserta</th><th style="width:15%">NISN</th><th style="width:14%">Kehadiran</th>'
+    ..write('<br><table><tr><th style="width:6%">No</th><th>Nama peserta</th>${multi ? '<th style="width:9%">Rombel</th>' : ''}<th style="width:15%">NISN</th><th style="width:14%">Kehadiran</th>'
         '<th style="width:11%">Mulai</th><th style="width:11%">Selesai</th><th style="width:12%">Pelanggaran</th></tr>');
   var no = 0, hadir = 0;
   for (final s in siswa) {
     no++;
     final h = teks(s['status']) != 'Belum hadir';
     if (h) hadir++;
-    b.write('<tr><td class="c">$no</td><td>${escHtml(s['nama'])}</td><td class="c">${escHtml(s['nisn'])}</td><td class="c">${h ? 'Hadir' : 'Tidak hadir'}</td>'
+    b.write('<tr><td class="c">$no</td><td>${escHtml(s['nama'])}</td>${multi ? '<td class="c">${escHtml(s['namaRombel'])}</td>' : ''}<td class="c">${escHtml(s['nisn'])}</td><td class="c">${h ? 'Hadir' : 'Tidak hadir'}</td>'
         '<td class="c">${escHtml(s['mulai'])}</td><td class="c">${escHtml(s['selesai'])}</td><td class="c">${angka(s['pelanggaran'])}</td></tr>');
   }
-  b.write('</table><p class="isi">Jumlah peserta terdaftar $no orang, hadir $hadir orang, tidak hadir ${no - hadir} orang.</p>');
+  b.write('</table><p class="isi">Jumlah peserta terdaftar $no orang, hadir $hadir orang, tidak hadir ${no - hadir} orang.');
+  if (multi) {
+    final per = <String>[];
+    for (final r in dr) {
+      final ss = siswa.where((s) => teks(s['ruangId']) == teks(r['rombel'])).toList();
+      final hh = ss.where((s) => teks(s['status']) != 'Belum hadir').length;
+      per.add('${escHtml(r['namaRombel'])}: ${ss.length} terdaftar, $hh hadir');
+    }
+    b.write('<br>Rincian per rombel: ${per.join('; ')}.');
+  }
+  b.write('</p>');
   b.write('<table class="ttd"><tr><td></td><td>${escHtml(_tglPanjang(teks(sl['tanggal'])))}<br>Pengawas<br><br><br><br><br><b><u>${escHtml(teks(d['pengawas'], '..............................'))}</u></b></td></tr></table>');
-  await htmlKePdf(context, nama: 'Daftar_Hadir_${teks(sl['mapel'])}_${teks(d['namaRombel'])}_${teks(sl['tanggal'])}.pdf'.replaceAll(' ', '_'), args: [_t, dokumenA4(b.toString(), _css)]);
+  final namaBerkas = multi ? '${dr.length}_rombel' : teks(d['namaRombel']);
+  await htmlKePdf(context, nama: 'Daftar_Hadir_${teks(sl['mapel'])}_${namaBerkas}_${teks(sl['tanggal'])}.pdf'.replaceAll(' ', '_'), args: [_t, dokumenA4(b.toString(), _css)]);
 }
 
 /// Naskah berita acara (HTML F4). Redaksi baku + pelanggaran otomatis + tindakan pengawas + keterangan + tanda tangan.
@@ -626,6 +833,8 @@ String htmlBeritaAcara(Map<String, dynamic> d, {required String keterangan, requ
   final tidak = siswa.where((s) => teks(s['status']) == 'Belum hadir').toList();
   final hadir = siswa.length - tidak.length;
   final jenisNama = _namaJenis[teks(ms['jenis'])] ?? teks(ms['jenis']);
+  final dr = daftar(d['daftarRombel']).map(peta).toList();
+  final multi = dr.length > 1;
   final b = StringBuffer()
     ..write(_kop(sk))
     ..write('<h2>BERITA ACARA PELAKSANAAN UJIAN</h2><div class="sub">${escHtml(jenisNama.toUpperCase())} · ${escHtml(teks(ms['nama']))}</div>')
@@ -637,26 +846,43 @@ String htmlBeritaAcara(Map<String, dynamic> d, {required String keterangan, requ
         'serta pencatatan otomatis setiap kali peserta keluar dari aplikasi.</p>')
     ..write(_identitas(d))
     ..write('<p class="isi"><b>A. Kehadiran.</b> Peserta terdaftar ${siswa.length} orang, hadir dan mengerjakan $hadir orang, tidak hadir ${tidak.length} orang'
-        '${tidak.isEmpty ? '.' : ', yaitu: ${tidak.map((s) => escHtml(s['nama'])).join(', ')}.'}</p>')
-    ..write('<p class="isi"><b>B. Catatan aktivitas mencurigakan yang terekam sistem.</b> '
-        '${pel.isEmpty ? 'Selama ujian berlangsung tidak terekam aktivitas mencurigakan.' : 'Selama ujian berlangsung terekam ${pel.length} kejadian sebagai berikut:'}</p>');
+        '${multi ? (tidak.isEmpty ? '.' : ', dengan rincian per rombel sebagai berikut:') : (tidak.isEmpty ? '.' : ', yaitu: ${tidak.map((s) => escHtml(s['nama'])).join(', ')}.')}</p>');
+  // v1.116.0: berita acara gabungan beberapa rombel -> rekap kehadiran per rombel + kolom rombel di tabel kejadian
+  if (multi) {
+    b.write('<table><tr><th style="width:6%">No</th><th style="width:12%">Rombel</th><th style="width:11%">Terdaftar</th><th style="width:11%">Hadir</th>'
+        '<th style="width:11%">Tidak hadir</th><th>Nama yang tidak hadir</th></tr>');
+    var i = 0;
+    for (final r in dr) {
+      i++;
+      final ss = siswa.where((s) => teks(s['ruangId']) == teks(r['rombel'])).toList();
+      final tt = ss.where((s) => teks(s['status']) == 'Belum hadir').toList();
+      b.write('<tr><td class="c">$i</td><td class="c">${escHtml(r['namaRombel'])}</td><td class="c">${ss.length}</td><td class="c">${ss.length - tt.length}</td>'
+          '<td class="c">${tt.length}</td><td>${tt.isEmpty ? '-' : tt.map((s) => escHtml(s['nama'])).join(', ')}</td></tr>');
+    }
+    b.write('</table>');
+  }
+  b.write('<p class="isi"><b>B. Catatan aktivitas mencurigakan yang terekam sistem.</b> '
+      '${pel.isEmpty ? 'Selama ujian berlangsung tidak terekam aktivitas mencurigakan.' : 'Selama ujian berlangsung terekam ${pel.length} kejadian sebagai berikut:'}</p>');
   if (pel.isNotEmpty) {
-    b.write('<table><tr><th style="width:6%">No</th><th style="width:10%">Jam</th><th style="width:26%">Nama peserta</th><th style="width:20%">Mata pelajaran</th><th>Kejadian</th></tr>');
+    b.write('<table><tr><th style="width:6%">No</th><th style="width:10%">Jam</th><th style="width:26%">Nama peserta</th>'
+        '${multi ? '<th style="width:10%">Rombel</th>' : ''}<th style="width:20%">Mata pelajaran</th><th>Kejadian</th></tr>');
     var i = 0;
     for (final k in pel) {
       i++;
-      b.write('<tr><td class="c">$i</td><td class="c">${escHtml(k['jam'])}</td><td>${escHtml(k['nama'])}</td><td>${escHtml(sl['mapel'])}</td>'
+      b.write('<tr><td class="c">$i</td><td class="c">${escHtml(k['jam'])}</td><td>${escHtml(k['nama'])}</td>${multi ? '<td class="c">${escHtml(k['namaRombel'])}</td>' : ''}<td>${escHtml(sl['mapel'])}</td>'
           '<td>${escHtml(k['jenis'])}${teks(k['detail']).isEmpty ? '' : ' (${escHtml(k['detail'])})'}</td></tr>');
     }
     b.write('</table>');
   }
   b.write('<p class="isi"><b>C. Tindakan pengawas.</b> ${tindak.isEmpty ? 'Tidak ada tindakan khusus (buka kunci atau tambahan waktu).' : ''}</p>');
   if (tindak.isNotEmpty) {
-    b.write('<table><tr><th style="width:6%">No</th><th style="width:10%">Jam</th><th style="width:26%">Nama peserta</th><th style="width:24%">Tindakan</th><th>Alasan</th></tr>');
+    b.write('<table><tr><th style="width:6%">No</th><th style="width:10%">Jam</th><th style="width:26%">Nama peserta</th>'
+        '${multi ? '<th style="width:10%">Rombel</th>' : ''}<th style="width:24%">Tindakan</th><th>Alasan</th></tr>');
     var i = 0;
     for (final k in tindak) {
       i++;
-      b.write('<tr><td class="c">$i</td><td class="c">${escHtml(k['jam'])}</td><td>${escHtml(k['nama'])}</td><td>${escHtml(k['jenis'])}</td><td>${escHtml(k['detail'])}</td></tr>');
+      b.write('<tr><td class="c">$i</td><td class="c">${escHtml(k['jam'])}</td><td>${escHtml(k['nama'])}</td>${multi ? '<td class="c">${escHtml(k['namaRombel'])}</td>' : ''}'
+          '<td>${escHtml(k['jenis'])}</td><td>${escHtml(k['detail'])}</td></tr>');
     }
     b.write('</table>');
   }
@@ -673,9 +899,12 @@ String htmlBeritaAcara(Map<String, dynamic> d, {required String keterangan, requ
 // ═════════════════════════ BERITA ACARA ═════════════════════════
 
 class BeritaAcaraUjianScreen extends StatefulWidget {
-  const BeritaAcaraUjianScreen({super.key, required this.idSlot, required this.idRombel});
+  const BeritaAcaraUjianScreen({super.key, required this.idSlot, required this.idRombel, this.kelompok, this.rombel = const []});
   final String idSlot;
   final String idRombel;
+  /// v1.116.0: berita acara gabungan satu slot (isi per rombel); disimpan sebagai berita acara tiap rombel.
+  final String? kelompok;
+  final List<Map<String, dynamic>> rombel;
 
   @override
   State<BeritaAcaraUjianScreen> createState() => _BeritaAcaraUjianScreenState();
@@ -702,8 +931,21 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
 
   Future<void> _muat() async {
     try {
-      final sb = await keuBaca(_t, 'pw_ba_baca', {'p_slot': widget.idSlot, 'p_ruang': widget.idRombel});   // v1.115.0
-      final d = sb != null && sb['siswa'] is List ? sb : peta(await Api.instance('waStafPengawasBeritaAcara', [_t, widget.idSlot, widget.idRombel], const Duration(seconds: 90)));
+      final kel = widget.kelompok;
+      final Map<String, dynamic> d;
+      if (kel == null) {
+        d = await _baRuang(widget.idSlot, widget.idRombel);
+      } else {
+        final sb = await keuBaca(_t, 'pw_ba_baca2', {'p_slot': widget.idSlot, 'p_kelompok': kel});
+        if (sb != null && teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        if (sb != null && sb['siswa'] is List) {
+          d = sb;
+        } else {
+          if (widget.rombel.isEmpty) throw ApiException('Data ruang belum tersedia. Muat ulang daftar tugas.');
+          final bagian = await Future.wait([for (final r in widget.rombel) _baRuang(widget.idSlot, teks(r['rombel']))]);
+          d = _gabung(bagian, widget.rombel, kel);
+        }
+      }
       final ba = peta(d['beritaAcara']);
       if (!mounted) return;
       setState(() {
@@ -729,14 +971,22 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
     final ttd = await _ttd();
     if (!mounted) return;
     if (ttd.isEmpty) return kabar(context, 'Bubuhkan tanda tangan di kotak tanda tangan.', galat: true);
+    final kel = widget.kelompok;
+    final rombel = daftar(_d?['daftarRombel']).map(peta).toList();
     final r = await jalankan(context, () async {
-      // v1.115.0: simpan di Supabase; salinan basi -> Apps Script
-      final sb = await keuBaca(_t, 'pw_ba_simpan', {'p_slot': widget.idSlot, 'p_ruang': widget.idRombel, 'p_keterangan': ket, 'p_ttd': ttd});
+      if (kel == null) return _baSimpanRuang(widget.idSlot, widget.idRombel, ket, ttd);
+      // v1.116.0: gabungan -> satu panggilan Supabase menyimpan berita acara semua rombel; basi -> per rombel
+      final sb = await keuBaca(_t, 'pw_ba_simpan2', {'p_slot': widget.idSlot, 'p_kelompok': kel, 'p_keterangan': ket, 'p_ttd': ttd});
       if (sb != null) {
         if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
         return sb;
       }
-      return Api.instance('waStafPengawasBeritaAcaraSimpan', [_t, widget.idSlot, widget.idRombel, {'keterangan': ket, 'ttd': ttd}]);
+      final daftarSimpan = rombel.isNotEmpty ? rombel : widget.rombel;
+      dynamic hasil;
+      for (final x in daftarSimpan) {
+        hasil = await _baSimpanRuang(widget.idSlot, teks(x['rombel']), ket, ttd);
+      }
+      return hasil;
     },
         teksProses: 'Menyimpan berita acara...');
     if (!r.ok || !mounted) return;
@@ -750,8 +1000,10 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
     final ba = peta(d['beritaAcara']);
     if (ba.isEmpty) return kabar(context, 'Simpan berita acara dulu, lalu cetak.', galat: true);
     final sl = peta(d['slot']);
+    final n = daftar(d['daftarRombel']).length;
+    final namaBerkas = n > 1 ? 'Gabungan_${n}_rombel' : teks(d['namaRombel']);
     await htmlKePdf(context,
-        nama: 'Berita_Acara_${teks(sl['mapel'])}_${teks(d['namaRombel'])}_${teks(sl['tanggal'])}.pdf'.replaceAll(' ', '_'),
+        nama: 'Berita_Acara_${teks(sl['mapel'])}_${namaBerkas}_${teks(sl['tanggal'])}.pdf'.replaceAll(' ', '_'),
         args: [
           _t,
           dokumenA4(htmlBeritaAcara(d, keterangan: teks(ba['keterangan']), ttd: teks(ba['ttd']), pengawas: teks(ba['pengawas']), waktuSimpan: teks(ba['waktu'])), _css)
@@ -774,21 +1026,49 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
     final tidak = siswa.where((s) => teks(s['status']) == 'Belum hadir').toList();
     final ba = peta(d['beritaAcara']);
     final sl = peta(d['slot']);
+    // v1.116.0: mode gabungan -> rekap per rombel + status berita acara tiap rombel
+    final dr = daftar(d['daftarRombel']).map(peta).toList();
+    final multi = widget.kelompok != null && dr.length > 1;
+    final baRombel = daftar(d['baRombel']).map(peta).toList();
+    final nBa = baRombel.where((x) => teks(x['waktu']).isNotEmpty).length;
+    String rbl(Map<String, dynamic> k) => multi && teks(k['namaRombel']).isNotEmpty ? ' (${teks(k['namaRombel'])})' : '';
     return Scaffold(
-      appBar: AppBar(title: const Text('Berita acara'), actions: [
+      appBar: AppBar(title: Text(multi ? 'Berita acara gabungan' : 'Berita acara'), actions: [
         IconButton(tooltip: 'Cetak PDF', onPressed: ba.isEmpty ? null : _cetak, icon: const Icon(Icons.print_rounded)),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Text('${teks(sl['mapel'])} · ${teks(d['namaRombel'])}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         Text('${_hari(teks(sl['tanggal']))}, ${_tglPanjang(teks(sl['tanggal']))} · ${teks(sl['jam'])}–${_jamDari(angka(sl['akhirMs']))}'),
+        if (multi)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Satu berita acara untuk ${dr.length} rombel. Saat disimpan, berita acara tiap rombel ikut tersimpan dengan keterangan dan tanda tangan yang sama; '
+                'isi kehadiran dan kejadian tetap dirinci per rombel.', style: const TextStyle(fontSize: 12.5)),
+          ),
         if (ba.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Lencana('Tersimpan ${teks(ba['waktu'])} oleh ${teks(ba['pengawas'])}', warna: Colors.green.shade700),
+            child: Lencana(
+                multi && nBa < dr.length
+                    ? 'Tersimpan untuk $nBa dari ${dr.length} rombel · terakhir ${teks(ba['waktu'])}'
+                    : 'Tersimpan ${teks(ba['waktu'])} oleh ${teks(ba['pengawas'])}',
+                warna: multi && nBa < dr.length ? Colors.orange.shade800 : Colors.green.shade700),
           ),
         const SizedBox(height: 12),
         JudulBagian('A. Kehadiran', sub: '${siswa.length} terdaftar · ${siswa.length - tidak.length} hadir · ${tidak.length} tidak hadir'),
-        if (tidak.isNotEmpty) Text('Tidak hadir: ${tidak.map((s) => teks(s['nama'])).join(', ')}', style: const TextStyle(fontSize: 13)),
+        if (multi) ...[
+          for (final r in dr)
+            Builder(builder: (_) {
+              final ss = siswa.where((s) => teks(s['ruangId']) == teks(r['rombel'])).toList();
+              final tt = ss.where((s) => teks(s['status']) == 'Belum hadir').toList();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${teks(r['namaRombel'])}: ${ss.length} terdaftar · ${ss.length - tt.length} hadir · ${tt.length} tidak hadir'
+                    '${tt.isEmpty ? '' : ' (${tt.map((s) => teks(s['nama'])).join(', ')})'}', style: const TextStyle(fontSize: 13)),
+              );
+            }),
+        ] else if (tidak.isNotEmpty)
+          Text('Tidak hadir: ${tidak.map((s) => teks(s['nama'])).join(', ')}', style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 8),
         JudulBagian('B. Aktivitas mencurigakan (otomatis)', sub: pel.isEmpty ? 'Tidak terekam aktivitas mencurigakan.' : '${pel.length} kejadian terekam sistem'),
         for (final k in pel)
@@ -796,7 +1076,7 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Text(teks(k['jam']), style: const TextStyle(fontWeight: FontWeight.w700)),
-            title: Text(teks(k['nama'])),
+            title: Text('${teks(k['nama'])}${rbl(k)}'),
             subtitle: Text('${teks(sl['mapel'])} · ${teks(k['jenis'])}${teks(k['detail']).isEmpty ? '' : ' (${teks(k['detail'])})'}'),
           ),
         const SizedBox(height: 8),
@@ -806,7 +1086,7 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Text(teks(k['jam']), style: const TextStyle(fontWeight: FontWeight.w700)),
-            title: Text('${teks(k['jenis'])} · ${teks(k['nama'])}'),
+            title: Text('${teks(k['jenis'])} · ${teks(k['nama'])}${rbl(k)}'),
             subtitle: Text('${teks(k['detail'])} · oleh ${teks(k['oleh'])}'),
           ),
         const SizedBox(height: 8),
@@ -838,7 +1118,31 @@ class _BeritaAcaraUjianScreenState extends State<BeritaAcaraUjianScreen> {
         const SizedBox(height: 8),
         FilledButton.icon(onPressed: _simpan, icon: const Icon(Icons.save_rounded), label: const Text('Simpan berita acara')),
         const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: ba.isEmpty ? null : _cetak, icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Cetak PDF (F4)')),
+        OutlinedButton.icon(
+            onPressed: ba.isEmpty ? null : _cetak,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(multi ? 'Cetak PDF gabungan (F4)' : 'Cetak PDF (F4)')),
+        if (multi) ...[
+          const SizedBox(height: 16),
+          const JudulBagian('Berita acara per rombel', sub: 'Buka untuk melihat, mengubah, atau mencetak berita acara satu rombel saja.'),
+          for (final r in dr)
+            Builder(builder: (_) {
+              final x = baRombel.firstWhere((b) => teks(b['rombel']) == teks(r['rombel']), orElse: () => <String, dynamic>{});
+              final w = teks(x['waktu']);
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(w.isEmpty ? Icons.description_outlined : Icons.task_rounded, color: w.isEmpty ? null : Colors.green.shade700),
+                title: Text(teks(r['namaRombel'])),
+                subtitle: Text(w.isEmpty ? 'Belum dibuat' : 'Tersimpan $w${teks(x['pengawas']).isEmpty ? '' : ' oleh ${teks(x['pengawas'])}'}'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BeritaAcaraUjianScreen(idSlot: widget.idSlot, idRombel: teks(r['rombel']))));
+                  if (mounted) _muat();
+                },
+              );
+            }),
+        ],
       ]),
     );
   }
