@@ -44,7 +44,7 @@ const k = {
   Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
   PropertiesService: { getScriptProperties: () => ({ getProperty: (x) => props.get(x) ?? null, setProperty: (a, b) => props.set(a, String(b)), deleteProperty: (a) => props.delete(a) }) },
   CacheService: { getScriptCache: () => ({ get: (x) => cache.get(x) ?? null, put: (a, b) => cache.set(a, String(b)), remove: (a) => cache.delete(a), getAll: () => ({}) }) },
-  LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }), getDocumentLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
   SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush() {} }, Logger: { log() {} },
   MailApp: { sendEmail: (e, j) => surat.push(e + ' | ' + j) },
   ScriptApp: { getService: () => ({ getUrl: () => 'https://x/exec' }), getProjectTriggers: () => [] },
@@ -61,6 +61,43 @@ Object.assign(k, {
   honProgramRombel_: () => ({}), kalAkunSah_: () => 'BANK', kalAkunBawaan_: () => 'BANK', npBayarDiterima_: () => {}, aqrSetelahBayar_: () => {},
   simNamaTab_: (n) => n, absSs_: () => ss, perfGantiVersi_: () => {},
 });
+// ---- tiruan Supabase (v1.122.0): rf_set / rf_kredit_selesai / rf_persen, aturan sama dengan private.rf_hitung ----
+const sb = { daftar: new Map(), kredit: [], aturan: { bonusPersen: 10 }, n: 0 };
+function sbHitung(d) {
+  const n = sb.aturan.bonusPersen, cb = sb.aturan.cashback || 0, resmi = sb.aturan.resmiDaftar || 200000;
+  const tot = d.laporDaftar + d.laporDidik, effD = d.biayaDaftar, ad = Math.min(tot, effD), ap = Math.max(0, Math.min(tot - ad, d.biayaDidik));
+  const ada = (k) => sb.kredit.filter((x) => x.idDaftar === d.id && x.komponen === k);
+  const tambah = (komponen, jumlah, dasar) => sb.kredit.push({ id: 'RFK-' + (++sb.n), idDaftar: d.id, promotorKunci: d.promotorKunci, promotorNama: d.promotorNama, komponen, jumlah, dasar, keterangan: komponen + ' ' + d.nama, status: 'antre' });
+  if (!d.lamaDaftar && tot >= effD && tot > 0) {
+    if (cb > 0 && !ada('cashback').length) tambah('cashback', cb, ad);
+    if (d.biayaDaftar - resmi > 0 && !ada('selisih_daftar').length) tambah('selisih_daftar', d.biayaDaftar - resmi, ad);
+  }
+  if (!d.lamaDidik && d.wajib && d.biayaDidik > 0 && ap > 0) {
+    if (d.biayaDidik <= d.bawaanDidik) {
+      const delta = ap - ada('persen_didik').reduce((t, x) => t + x.dasar, 0), j = Math.round(delta * n / 100);
+      if (delta > 0 && j > 0) tambah('persen_didik', j, delta);
+    } else {
+      const delta = Math.max(0, ap - d.bawaanDidik) - ada('selisih_didik').reduce((t, x) => t + x.jumlah, 0);
+      if (delta > 0) tambah('selisih_didik', delta, ap);
+    }
+  }
+}
+k.pndRahasia_ = () => 'uji';
+k.pmlCatatGalat_ = (...a) => catatan.push('GALAT ' + a.join('|'));
+k.bljRpc_ = (fn, isi) => {
+  if (fn === 'rf_set') {
+    Object.assign(sb.aturan, isi.p_aturan || {});
+    isi.p_baris.forEach((x) => {
+      const lama = sb.daftar.get(x.id);
+      const d = Object.assign({}, x, lama ? { lamaDaftar: lama.lamaDaftar, lamaDidik: lama.lamaDidik, laporDaftar: Math.max(lama.laporDaftar, x.laporDaftar), laporDidik: Math.max(lama.laporDidik, x.laporDidik) } : {});
+      sb.daftar.set(x.id, d); sbHitung(d);
+    });
+    return { kode: 200, data: { ok: true, kredit: sb.kredit.filter((x) => x.status === 'antre') } };
+  }
+  if (fn === 'rf_kredit_selesai') { sb.kredit.forEach((x) => { if (isi.p_id.includes(x.id)) x.status = 'selesai'; }); return { kode: 200, data: { ok: true } }; }
+  if (fn === 'rf_persen') return { kode: 200, data: { bonusPersen: sb.aturan.bonusPersen } };
+  return { kode: 0 };
+};
 const staf = { TA: { id: 'U1', nama: 'Tutor Ani', peran: 'Tutor' }, AD: { id: 'U2', nama: 'Admin Budi', peran: 'Admin' }, BE: { id: 'U3', nama: 'Bendahara Cici', peran: 'Bendahara' } };
 k.stafDariToken_ = (t) => { if (!staf[t]) throw new Error('SESI_HABIS'); return staf[t]; };
 // tab dasar
@@ -90,7 +127,7 @@ cek('status awal', k.waRlStatus(h.kodeStatus).tahap, 'Menunggu Promotor');
 cek('biaya tidak tampil ke pendaftar', k.waRlStatus(h.kodeStatus).tagihan, undefined);
 // 3. promotor tinjau
 const t = k.waRefTinjau('TA', h.id);
-cek('bawaan biaya', [t.bawaan.daftar, t.bawaan.pendidikan, t.bawaan.wajibPendidikan, t.paket], [200000, 1500000, true, 'C']);
+cek('bawaan biaya', [t.bawaan.daftar, t.bawaan.pendidikan, t.bawaan.wajibPendidikan, t.paket, t.bawaan.bonusPersen], [200000, 1500000, true, 'C', 10]);
 harus('promotor lain ditolak', () => k.waRefTinjau('AD', h.id), /bukan milik/);
 harus('daftar di bawah resmi', () => k.waRefTinjauKirim('TA', h.id, { biayaDaftar: 150000, biayaPendidikan: 1500000, jadwalPendidikan: '2030-01-01', ttd: fb.ttd }), /tidak boleh di bawah/);
 harus('pendidikan di bawah bawaan', () => k.waRefTinjauKirim('TA', h.id, { biayaDaftar: 250000, biayaPendidikan: 1000000, jadwalPendidikan: '2030-01-01', ttd: fb.ttd }), /tidak boleh di bawah/);
@@ -131,6 +168,8 @@ lembar['TAGIHAN TRANSFER'].d.slice(1).filter((r) => r[9] === 'Menunggu').forEach
 const saldo2 = lembar['REFERRAL SALDO'].d.slice(1).map((r) => [r[4], r[5]]);
 cek('selisih pendidikan masuk', saldo2[2], ['Selisih biaya', 100000]);
 cek('tidak dobel saldo', saldo2.length, 3);
+cek('kredit Supabase tersalin semua', sb.kredit.every((x) => x.status === 'selesai'), true);
+cek('tanpa galat', catatan.filter((c) => /^GALAT/.test(c)), []);
 // 8. pendaftar muda sebelum September -> tanpa biaya pendidikan (bergantung tanggal hari ini)
 console.log('\n' + ok + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
