@@ -128,6 +128,21 @@ function muKelas_(m, peta) {
   });
   return out;
 }
+// v1.118.2: masa ditetapkan/dibatalkan -> id ujian berubah. Beranda siswa di Supabase (br_siswa) rombel peserta dianggap usang
+// seketika (aplikasi jatuh ke Apps Script yang segar) dan siswanya dihitung ulang pada putaran beranda berikutnya.
+function muBerandaBasi_(m) {
+  try {
+    var r = {};
+    muKelas_(m).forEach(function(k) { if (k.idRombelSim) r[String(k.idRombelSim)] = 1; if (k.idRombel) r[String(k.idRombel)] = 1; });
+    var ids = Object.keys(r);
+    if (!ids.length) return;
+    bljRpc_('br_basi_rombel', { p_rombel: ids });
+    var c = CacheService.getScriptCache(), a = JSON.parse(c.get(BRS.KOTOR) || '[]');
+    brsSiswaSemua_().forEach(function(s) { if (r[s.r] && a.indexOf(s.k) < 0) a.push(s.k); });
+    if (a.length > 400) PropertiesService.getScriptProperties().setProperty(BRS.PROP_TGL, '');   // terlalu banyak: hitung ulang semua
+    c.put(BRS.KOTOR, JSON.stringify(a.slice(-400)), 21600);
+  } catch (e) { console.warn('muBerandaBasi_: ' + e); }
+}
 function muNamaMapel_() {
   var t = absBaca_('MAPEL'), o = {};
   for (var i = 1; i < t.v.length; i++) {
@@ -424,6 +439,7 @@ function waStafMasaTetapkan(token, id) {
     }
   } finally { kunci.releaseLock(); }
   if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
+  muBerandaBasi_(m);   // v1.118.2: id ujian baru -> tombol Masuk di beranda siswa harus menunjuk ujian yang baru
   catat_(p.peran, '', p.nama, 'Tetapkan masa ujian', m.id + ' ' + m.nama + ': ' + hasil.length + ' jadwal, ' + lewat.length + ' dilewati, ' + diganti + ' diganti', 'OK');
   return { ditetapkan: hasil, lewat: lewat, info: info };
 }
@@ -471,6 +487,7 @@ function waStafMasaBatal(token, id, alasan) {
   sh.getRange(m.baris, MU.HDR.indexOf('STATUS') + 1).setValue('Draft');
   sh.getRange(m.baris, MU.HDR.indexOf('CATATAN') + 1).setValue(('Dibatalkan ' + p.nama + ' ' + ujNow_() + ': ' + alasan + (lepas ? ' (' + lepas + ' materi/diskusi diaktifkan kembali)' : '') + (pulih ? ' (' + pulih + ' ujian kalender dipulihkan)' : '')).slice(0, 300));
   if (typeof pwSbKotor_ === 'function') pwSbKotor_();   // v1.115.0: salinan pengawas di Supabase basi
+  muBerandaBasi_(m);   // v1.118.2
   catat_(p.peran, '', p.nama, 'Batal masa ujian', m.id + ' ' + m.nama + ' (' + rc.hapusJadwal.length + ' jadwal, ' + rc.hapusWin.length + ' jadwal unit, ' + rc.pindah.length + ' dipindah): ' + alasan, 'OK');
   return { sukses: true, dihapus: rc.hapusJadwal.length + rc.hapusWin.length };
 }
