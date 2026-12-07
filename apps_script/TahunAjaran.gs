@@ -259,6 +259,14 @@ function taValidasiSesiItem_(jenis, sesiTeks) {
 
 // ---------- sisi siswa ----------
 // Menyaring daftar materi aktif: sesi yang belum dimulai disembunyikan; sisanya diberi label baku dan penanda kunci.
+var TA_UJ_TERJADWAL_ = null;
+function taUjianTerjadwal_(id) {
+  if (!TA_UJ_TERJADWAL_) {
+    TA_UJ_TERJADWAL_ = {};
+    try { ujJadwalSemua_().forEach(function(j) { if (j.idUjian) TA_UJ_TERJADWAL_[String(j.idUjian)] = true; }); } catch (e) {}
+  }
+  return !!TA_UJ_TERJADWAL_[String(id)];
+}
 function taFilterMateriSiswa_(daftar) {
   var cfg = taBaca_();
   var nowMs = new Date().getTime();
@@ -267,7 +275,9 @@ function taFilterMateriSiswa_(daftar) {
     var p = taParse_(cfg, m.sesi);
     if (!p) { urut.push({ m: m, smt: 99, n: 999, idx: idx }); return; }
     var info = taInfo_(cfg, p.smt, p.n, nowMs);
-    if (info.status === 'mendatang') return;
+    // v1.118.2: item ujian yang punya jadwal (mis. masa ujian) tetap tampil walau label sesinya belum dimulai
+    // (kalender akademik bisa berubah sesudah item dibuat); jadwal yang mengatur kapan ujian bisa dikerjakan.
+    if (info.status === 'mendatang' && !(m.jenis === 'Ujian' && taUjianTerjadwal_(m.id))) return;
     var salin = {};
     Object.keys(m).forEach(function(k) { salin[k] = m[k]; });
     salin.sesiKey = info.nama;
