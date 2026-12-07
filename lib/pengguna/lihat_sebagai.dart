@@ -21,7 +21,7 @@ class ModeLihat extends ChangeNotifier {
   Map<String, dynamic> _profilAdmin = {};
   String _kunci = '';
 
-  String get label => jenis == 'tutor' ? 'Tutor' : 'Siswa';
+  String get label => jenis == 'tutor' ? 'Staf' : 'Siswa';
 
   /// v1.83.1: tutup layar di atas beranda SESUDAH dialog proses (jalankan) menutup dirinya. Bila dilakukan langsung,
   /// dialog proses yang menutup belakangan ikut menutup beranda -> layar hitam.
@@ -142,7 +142,7 @@ class _LihatSebagaiScreenState extends State<LihatSebagaiScreen> {
   String _cari = '';
 
   Future<void> _buka(String jenis, Map<String, dynamic> x) async {
-    final label = jenis == 'tutor' ? 'Tutor' : 'Siswa';
+    final label = jenis == 'tutor' ? 'Staf' : 'Siswa';
     final ok = await konfirmasi(context, 'Lihat sebagai ${teks(x['nama'])}?',
         'Aplikasi akan tampil seperti saat ${teks(x['nama'])} ($label) masuk. Semua hanya baca: tidak ada data yang bisa diubah, '
         'dan tidak meninggalkan jejak di akun tersebut. Berlaku 1 jam. Tekan "Keluar" pada pita oranye untuk kembali ke akun Admin.',
@@ -166,7 +166,7 @@ class _LihatSebagaiScreenState extends State<LihatSebagaiScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Lihat Sebagai'),
-          bottom: const TabBar(tabs: [Tab(text: 'Tutor'), Tab(text: 'Siswa')]),
+          bottom: const TabBar(tabs: [Tab(text: 'Staf'), Tab(text: 'Siswa')]),
         ),
         body: Muatan<Map<String, dynamic>>(
           muat: () async => peta(await Api.instance('waAdminIntipDaftar', [Sesi.instance.token])),

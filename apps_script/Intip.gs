@@ -58,10 +58,13 @@ function intipTolakTanpaKunci_(awal, token) {
   if (ada) throw new Error('SESI_HABIS');
 }
 
+// v1.114.3: semua staf aktif kecuali Admin/Superadmin (sebelumnya hanya peran Tutor; mis. Koordinator Unit tidak muncul).
+function intipStafBoleh_(u) { return !!u && u.status === 'Aktif' && !!u.peran && u.peran !== 'Admin' && u.peran !== 'Superadmin'; }
+
 // Daftar yang bisa dilihat: tutor (akun aktif berperan Tutor) dan siswa (terdaftar di aplikasi).
 function waAdminIntipDaftar(token) {
   wajibAdmin_(token);
-  var tutor = bacaPengguna_().filter(function(u) { return u.peran === 'Tutor' && u.status === 'Aktif'; })
+  var tutor = bacaPengguna_().filter(function(u) { return intipStafBoleh_(u); })
     .map(function(u) { return { id: u.id, nama: u.nama, peran: u.peranKustom || u.peran }; })
     .sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   var nmR = {}, siswa = [];
@@ -82,8 +85,8 @@ function waAdminIntipMulai(token, jenis, id) {
   var c = CacheService.getScriptCache(), sesi = Utilities.getUuid() + Utilities.getUuid(), kunci = Utilities.getUuid() + Utilities.getUuid();
   var hasil = { jenis: jenis, intip: kunci, menitBerlaku: INTIP.DURASI / 60 };
   if (jenis === 'tutor') {
-    var u = bacaPengguna_().filter(function(x) { return x.id === String(id || '') && x.peran === 'Tutor' && x.status === 'Aktif'; })[0];
-    if (!u) throw new Error('Tutor tidak ditemukan atau akunnya tidak aktif.');
+    var u = bacaPengguna_().filter(function(x) { return x.id === String(id || '') && intipStafBoleh_(x); })[0];
+    if (!u) throw new Error('Akun staf tidak ditemukan, tidak aktif, atau berperan Admin/Superadmin.');
     c.put('staf_' + sesi, u.id, INTIP.DURASI);
     c.put(INTIP.STAF + sesi, '1', INTIP.DURASI);
     hasil.nama = u.nama; hasil.token = sesi;
@@ -99,7 +102,7 @@ function waAdminIntipMulai(token, jenis, id) {
     throw new Error('Pilih Tutor atau Siswa.');
   }
   c.put(INTIP.AWAL + kunci, JSON.stringify({ jenis: jenis, nama: hasil.nama, sesi: sesi, admin: p.id, adminNama: p.nama }), INTIP.DURASI);
-  catat_(p.peran, p.id, p.nama, 'Lihat sebagai', (jenis === 'tutor' ? 'Tutor ' : 'Siswa ') + hasil.nama + ' (hanya baca)', 'OK');
+  catat_(p.peran, p.id, p.nama, 'Lihat sebagai', (jenis === 'tutor' ? 'Staf ' : 'Siswa ') + hasil.nama + ' (hanya baca)', 'OK');
   return hasil;
 }
 
