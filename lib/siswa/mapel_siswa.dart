@@ -1068,7 +1068,15 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waUjianAjukan', [_s.idRombel, _s.nama, _idUjian, c.text]), teksProses: 'Mengirim pengajuan...');
+    final r = await jalankan(context, () async {
+          // v1.120.0: pengajuan langsung di Supabase; belum siap -> Apps Script
+          final sb = await rpcBelajar('uj_ajukan', {'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_ujian': _idUjian, 'p_id_mapel': widget.idMapel, 'p_alasan': c.text});
+          if (sb != null) {
+            if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+            return sb;
+          }
+          return Api.instance('waUjianAjukan', [_s.idRombel, _s.nama, _idUjian, c.text]);
+        }, teksProses: 'Mengirim pengajuan...');
     if (r.ok && mounted) {
       kabar(context, 'Pengajuan ${teks(peta(r.data)['jenis']).toLowerCase()} dikirim ke tutor.');
       setState(() => _versi++);

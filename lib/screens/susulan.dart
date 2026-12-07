@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../widgets.dart';
 
 String? get _t => Sesi.instance.token;
+
+/// v1.120.0: susulan massal langsung di Supabase; null (belum siap) -> Apps Script.
+Future<dynamic> _sb(String fn, Map<String, dynamic> args, Future<dynamic> Function() cadangan) async {
+  final sb = await keuBaca(_t, fn, args);
+  if (sb != null) {
+    if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+    return sb;
+  }
+  return cadangan();
+}
 
 /// Buka susulan massal (admin): membuka SEMUA absensi, diskusi, dan ujian yang sudah terlewat
 /// untuk satu/beberapa/semua rombel sampai waktu tertentu, agar siswa bisa memperbaiki yang tertinggal.
@@ -66,7 +77,10 @@ class _SusulanMassalScreenState extends State<SusulanMassalScreen> {
     if (!ok || !mounted) return;
     final r = await jalankan(
       context,
-      () => Api.instance('waAdminSusulanMulai', [_t, {'sampai': _iso(_sampai), 'rombel': _semua ? <String>[] : _pilih.toList(), 'alasan': _alasan.text.trim()}], const Duration(minutes: 3)),
+      () {
+        final d = {'sampai': _iso(_sampai), 'rombel': _semua ? <String>[] : _pilih.toList(), 'alasan': _alasan.text.trim()};
+        return _sb('uj_ssm_mulai', {'p_d': d}, () => Api.instance('waAdminSusulanMulai', [_t, d], const Duration(minutes: 3)));
+      },
       teksProses: 'Membuka susulan...',
     );
     if (r.ok && mounted) {
@@ -79,7 +93,7 @@ class _SusulanMassalScreenState extends State<SusulanMassalScreen> {
   Future<void> _akhiri() async {
     final ok = await konfirmasi(context, 'Akhiri masa susulan', 'Absensi, diskusi, dan ujian yang terlewat akan terkunci lagi, dan akses ujian susulan yang belum dipakai dicabut. Lanjutkan?', ya: 'Akhiri');
     if (!ok || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waAdminSusulanAkhiri', [_t]), teksProses: 'Mengakhiri...');
+    final r = await jalankan(context, () => _sb('uj_ssm_akhiri', {}, () => Api.instance('waAdminSusulanAkhiri', [_t])), teksProses: 'Mengakhiri...');
     if (r.ok && mounted) {
       kabar(context, 'Masa susulan diakhiri.');
       setState(() => _versi++);
@@ -93,7 +107,7 @@ class _SusulanMassalScreenState extends State<SusulanMassalScreen> {
       appBar: AppBar(title: const Text('Buka Susulan Massal')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_versi),
-        muat: () async => peta(await Api.instance('waAdminSusulanBaca', [_t])),
+        muat: () async => peta(await _sb('uj_ssm_baca', {}, () => Api.instance('waAdminSusulanBaca', [_t]))),
         bangun: (context, d, segarkan) {
           final masa = d['masa'] == null ? null : peta(d['masa']);
           final rombel = daftar(d['rombel']).map(peta).toList();

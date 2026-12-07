@@ -47,7 +47,15 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
     final a = c.text.trim();
     c.dispose();
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waUjianAjukan', [SesiSiswa.instance.idRombel, SesiSiswa.instance.nama, u['idUjian'], a]), teksProses: 'Mengirim pengajuan...');
+    final r = await jalankan(context, () async {
+          final ss = SesiSiswa.instance;   // v1.120.0: Supabase dulu
+          final sb = await rpcBelajar('uj_ajukan', {'p_tanda': teks(ss.data['tandaBelajar']), 'p_nama': ss.nama, 'p_id_ujian': teks(u['idUjian']), 'p_id_mapel': '', 'p_alasan': a});
+          if (sb != null) {
+            if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+            return sb;
+          }
+          return Api.instance('waUjianAjukan', [ss.idRombel, ss.nama, u['idUjian'], a]);
+        }, teksProses: 'Mengirim pengajuan...');
     if (r.ok && mounted) {
       kabar(context, 'Pengajuan remedial terkirim ke tutor.');
       setState(() => _v++);

@@ -1089,7 +1089,15 @@ class _TabSiswaState extends State<_TabSiswa> {
   int _versi = 0;
 
   Future<void> _generate(Map<String, dynamic> opsi, String teksProses) async {
-    final r = await jalankan(context, () => Api.instance('waStafKodeAksesGenerate', [_t, widget.idMapel, opsi]), teksProses: teksProses);
+    final r = await jalankan(context, () async {
+      // v1.120.0: kode akses dibuat di Supabase; tidak berhak / belum siap -> Apps Script
+      final sb = await keuBaca(_t, 'uj_kode_buat', {'p_id_mapel': widget.idMapel, 'p_opsi': opsi});
+      if (sb != null) {
+        if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        return sb;
+      }
+      return Api.instance('waStafKodeAksesGenerate', [_t, widget.idMapel, opsi]);
+    }, teksProses: teksProses);
     if (r.ok && mounted) {
       kabar(context, '${angka(peta(r.data)['diubah'])} kode akses baru dibuat.');
       setState(() => _versi++);
@@ -1117,7 +1125,11 @@ class _TabSiswaState extends State<_TabSiswa> {
     return Muatan<List<dynamic>>(
       key: ValueKey(_versi),
       muat: () => Future.wait([
-        Api.instance('waStafKodeAksesDaftar', [_t, widget.idMapel]),
+        () async {
+          final sb = await keuBaca(_t, 'uj_kode_daftar', {'p_id_mapel': widget.idMapel});
+          if (sb != null && sb['siswa'] is List) return sb;
+          return Api.instance('waStafKodeAksesDaftar', [_t, widget.idMapel]);
+        }(),
         () async {
           final sb = await keuBaca(_t, 'uj_staf_terkunci', {'p_id_mapel': widget.idMapel});
           if (sb != null && sb['daftar'] is List) return sb['daftar'];

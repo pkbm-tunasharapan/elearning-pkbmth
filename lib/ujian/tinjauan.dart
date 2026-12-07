@@ -2,10 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../absensi/umum.dart';
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../widgets.dart';
 
 String? get _t => Sesi.instance.token;
+
+/// v1.120.0: Supabase dulu; null (belum siap) -> Apps Script.
+Future<dynamic> _sb(String fn, Map<String, dynamic> args, Future<dynamic> Function() cadangan) async {
+  final sb = await keuBaca(_t, fn, args);
+  if (sb != null) {
+    if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+    return sb;
+  }
+  return cadangan();
+}
 
 /// v1.55.0: aturan sanksi bertingkat (Admin / Superadmin mengubah; pengelola ujian melihat).
 class AturanSanksiScreen extends StatefulWidget {
@@ -103,7 +114,10 @@ class _TinjauanPelanggaranScreenState extends State<TinjauanPelanggaranScreen> {
     if (hasil == null || !mounted) return;
     final r = await jalankan(
         context,
-        () => Api.instance('waStafMasaTinjauPutus', [_t, x['idUjian'], x['idRombel'], x['nama'], hasil['keputusan'], hasil['catatan'], {'tanggal': hasil['tanggal'], 'jam': hasil['jam']}]),
+        () => _sb('uj_tinjau_putus', {
+              'p_id_ujian': teks(x['idUjian']), 'p_id_rombel': teks(x['idRombel']), 'p_nama': teks(x['nama']), 'p_keputusan': teks(hasil['keputusan']),
+              'p_catatan': teks(hasil['catatan']), 'p_d': {'tanggal': hasil['tanggal'], 'jam': hasil['jam']},
+            }, () => Api.instance('waStafMasaTinjauPutus', [_t, x['idUjian'], x['idRombel'], x['nama'], hasil['keputusan'], hasil['catatan'], {'tanggal': hasil['tanggal'], 'jam': hasil['jam']}])),
         teksProses: 'Menyimpan keputusan...');
     if (r.ok && mounted) {
       kabar(context, 'Keputusan disimpan: ${teks(peta(r.data)['keputusan'])}.');
@@ -146,7 +160,7 @@ class _TinjauanPelanggaranScreenState extends State<TinjauanPelanggaranScreen> {
       appBar: AppBar(title: const Text('Tinjauan pelanggaran berat')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('tj$_v'),
-        muat: () async => peta(await Api.instance('waStafMasaTinjau', [_t], const Duration(seconds: 90))),
+        muat: () async => peta(await _sb('uj_tinjau', {}, () => Api.instance('waStafMasaTinjau', [_t], const Duration(seconds: 90)))),
         bangun: (c, d, segar) {
           final mn = daftar(d['menunggu']).map(peta).toList();
           final rw = daftar(d['riwayat']).map(peta).toList();

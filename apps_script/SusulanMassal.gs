@@ -33,6 +33,7 @@ function ssmSimpan_(s) {
   if (typeof bljKotor_ === 'function') bljKotor_();   // v1.92.0
   PropertiesService.getScriptProperties().setProperty(SSM.PROP, JSON.stringify(s));
   SSM_MEMO_.cfg = s;
+  try { if (typeof ulLembarKirim_ === 'function') ulLembarKirim_('SSM'); } catch (eL) {}   // UL7
 }
 function ssmAktif_(nowMs) {
   var s = ssmBaca_();

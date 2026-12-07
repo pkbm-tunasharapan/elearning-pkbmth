@@ -127,7 +127,7 @@ function ulSalinPenuh_() {
   for (var i = 0; i < sesi.length; i += UL.POTONG) kirim({ p_siswa: [], p_sesi: sesi.slice(i, i + UL.POTONG), p_hasil: [], p_akses: [] });
   for (var j = 0; j < hasil.length; j += UL.POTONG) kirim({ p_siswa: [], p_sesi: [], p_hasil: hasil.slice(j, j + UL.POTONG), p_akses: [] });
   for (var q = 0; q < akses.length; q += UL.POTONG) kirim({ p_siswa: [], p_sesi: [], p_hasil: [], p_akses: akses.slice(q, q + UL.POTONG) });
-  var lb = ['AJU', 'PERM', 'JDW', 'REF'].map(function(tab) { var k = ulLembarKirim_(tab); if (k !== 200) gagal++; return tab + ':' + k; }).join(' ');
+  var lb = ['AJU', 'PERM', 'JDW', 'REF', 'SSM'].map(function(tab) { var k = ulLembarKirim_(tab); if (k !== 200) gagal++; return tab + ':' + k; }).join(' ') + ' KODE:' + ulKodeKirim_();
   var info = 'sesi ' + sesi.length + ', hasil ' + hasil.length + ', akses ' + akses.length + ', lembar ' + lb + ', potongan gagal ' + gagal + ', ' + (Date.now() - t0) + ' ms';
   if (!gagal) PropertiesService.getScriptProperties().setProperty(UL.PROP_PENUH, String(Date.now()));
   return info;
@@ -138,7 +138,7 @@ function ulPemicu_(now, jam) {
   ulKirim_();
   try {   // UL4: peta mapel/enrollment/pimpinan + jadwal terhitung tiap jam (perubahan di luar fungsi ujian)
     var sp = PropertiesService.getScriptProperties(), aRef = Number(sp.getProperty('UL_REF') || 0);
-    if (now - aRef > 3600000) { ulLembarKirim_('REF'); ulLembarKirim_('JDW'); sp.setProperty('UL_REF', String(now)); }
+    if (now - aRef > 3600000) { ulLembarKirim_('REF'); ulLembarKirim_('JDW'); ulLembarKirim_('SSM'); ulKodeKirim_(); sp.setProperty('UL_REF', String(now)); }
   } catch (eR) {}
   var akhir = Number(PropertiesService.getScriptProperties().getProperty(UL.PROP_PENUH) || 0);
   if (jam >= 1 && jam <= 4 && now - akhir > 20 * 3600000) ulSalinPenuh_();
@@ -168,15 +168,20 @@ function ulLembarBaris_(tab) {
     return ujJadwalSemua_().filter(function(j) { return j.idUjian; }).map(function(j) {
       return { _k: String(j.idUjian), idUjian: String(j.idUjian), idMapel: String(j.idMapel), kunci: j.kunci, smt: j.smt, jenis: j.jenis,
         tanggal: j.tanggal, jam: j.jam, durasi: j.durasi, kkm: j.kkm, mulaiMs: j.mulaiMs || 0, masukSampaiMs: j.masukSampaiMs || 0,
-        judul: j.judulKhusus || ujJudul_(j.jenis, j.smt), mode: j.mode || '', teks: j.mulaiMs ? ujTeksWaktu_(j.mulaiMs) : '' };
+        judul: j.judulKhusus || ujJudul_(j.jenis, j.smt), mode: j.mode || '', masa: j.masa || '', slot: j.slot || '', teks: j.mulaiMs ? ujTeksWaktu_(j.mulaiMs) : '' };
     });
   }
   if (tab === 'REF') {
     var mapel = {}, enrol = {};
     mapelAktifSemua_().forEach(function(m) { mapel[String(m.idMapel)] = { namaMapel: m.namaMapel, namaRombel: m.namaRombel, idRombel: String(m.idRombel) }; });
     bacaEnrollment_().forEach(function(e) { (enrol[e.idPengguna] = enrol[e.idPengguna] || []).push(String(e.idMapel)); });
-    return [{ _k: 'mapel', peta: mapel }, { _k: 'enrol', peta: enrol }, { _k: 'pimpinan', peta: ujPimpinanAda_() }];
+    var masa = {};
+    try { muSemua_().forEach(function(m) { masa[m.id] = m.nama; }); } catch (eM) {}
+    var rombel = [];
+    try { rombel = ssmRombelAktif_(); } catch (eR) {}
+    return [{ _k: 'mapel', peta: mapel }, { _k: 'enrol', peta: enrol }, { _k: 'pimpinan', peta: ujPimpinanAda_() }, { _k: 'masa', peta: masa }, { _k: 'rombel', daftar: rombel }];
   }
+  if (tab === 'SSM') { SSM_MEMO_.cfg = undefined; return [{ _k: 'cfg', peta: ssmBaca_() }]; }
   return [];
 }
 
@@ -194,6 +199,7 @@ function ulLembarKirimTanda_() {
 // UL4: salinan tindakan pengajuan/permohonan/akses yang dijalankan di Supabase (antrean 'ujian_staf' aksi 'lembar').
 // Baris ditulis per ID (aman diulang), lalu notifikasi & catatan aktivitas seperti fungsi Apps Script aslinya.
 function ujsCerminStafLain_(d) {
+  if (d.aksi === 'kode') return ulCerminKode_(d);
   if (d.aksi !== 'lembar') return;
   var u = d.upd || {};
   var kunci = LockService.getScriptLock();
@@ -220,8 +226,82 @@ function ujsCerminStafLain_(d) {
       ujBacaSegar_('AKSES').forEach(function(a) { if (peta[String(a['ID'])] && a['Status'] === 'Terbuka') ujUbah_('AKSES', a._baris, { 'Status': 'Dicabut' }); });
     }
   } finally { kunci.releaseLock(); }
+  if (d.tinjau) ulCerminTinjau_(d.tinjau);
+  if (d.ssm) ulCerminSsm_(d);
   (d.notif || []).forEach(function(n) {
-    try { if (n.fn === 'remedialPutus') sbNotifRemedialPutus_(n.aju, !!n.setuju, n.teks); } catch (e) {}
+    try {
+      if (n.fn === 'remedialPutus') sbNotifRemedialPutus_(n.aju, !!n.setuju, n.teks);
+      else if (n.fn === 'remedialBaru') { var jr = ujJadwalDariUjian_(n.idUjian); if (jr) sbNotifRemedialBaru_(jr, n.idRombel, n.nama, n.id); }
+    } catch (e) {}
   });
+  if (d.catat) { try { catat_(d.catat.peran, d.catat.id, d.catat.nama, d.catat.aksi, (d.catat.detail || '') + ' (Supabase)', 'OK'); } catch (e2) {} }
+}
+
+// UL6: salinan keputusan pelanggaran berat (uj_tinjau_putus). AKSES/CABUT sudah ditulis lewat upd.
+function ulCerminTinjau_(t) {
+  var j = ujJadwalDariUjian_(t.idUjian);
+  if (t.keputusan === 'batal' || t.keputusan === 'susulan') {
+    ujHasilSiswa_(t.idUjian, t.idRombel, t.nama).baris.forEach(function(h) {
+      if (h['Jenis'] !== 'Dibatalkan' || String(h['Nilai']) !== '0') ujUbah_('HASIL', h._baris, { 'Nilai': 0, 'Persen': 0, 'Jenis': 'Dibatalkan' });
+    });
+    try { if (j) ujTulisJawaban_(j, t.idRombel, t.nama, 'Nilai dibatalkan karena pelanggaran berat: ' + t.alasan, 0); } catch (e) {}
+  }
+  if (t.keputusan === 'susulan') {
+    var b = cariBarisSesiUjian_(t.idUjian, t.idRombel, t.nama);
+    if (b) { b.sheet.getRange(b.rowIndex, b.cols.terkunci).setValue(false); b.sheet.getRange(b.rowIndex, b.cols.percobaan).setValue(0); }
+  }
+  var k = pwKunciSiswa_(t.idUjian, t.idRombel, t.nama), ada = pwLogSiswa_(t.idUjian, t.idRombel, t.nama).some(function(r) {
+    return String(r['JENIS']) === t.jenisLog && String(r['WAKTU']) === t.waktu;
+  });
+  if (!ada) pwCatat_(t.idUjian, t.idRombel, t.nama, t.jenisLog, t.alasan, t.oleh, t.waktu);
+  try { CacheService.getScriptCache().remove('pw_berat_' + k); } catch (e2) {}
+  try { ujsBasi_(t.idUjian, t.idRombel, t.nama); } catch (e3) {}
+}
+
+// UL7: salinan susulan massal (uj_ssm_mulai / uj_ssm_akhiri): konfigurasi -> Script Property, akses massal -> sheet sekaligus.
+function ulCerminSsm_(d) {
+  var s = d.ssm;
+  if (!s || !s.id) return;
+  var lama = ssmBaca_();
+  if (!lama || lama.id !== s.id || !!s.diakhiri !== !!lama.diakhiri || s.aksesUjian !== lama.aksesUjian) ssmSimpan_(s);
+  var baru = d.aksesMassal || [];
+  if (baru.length) {
+    var ada = {};
+    ujBacaSegar_('AKSES').forEach(function(a) { ada[String(a['ID'])] = 1; });
+    var baris = baru.filter(function(o) { return o['ID'] && !ada[String(o['ID'])]; }).map(function(o) {
+      return UJ.H.AKSES.map(function(h) { return o[h] === undefined || o[h] === null ? '' : o[h]; });
+    });
+    if (baris.length) {
+      var sh = ujTabel_('AKSES'), r0 = sh.getLastRow() + 1;
+      sh.getRange(r0, 1, baris.length, UJ.H.AKSES.length).setNumberFormat('@');
+      sh.getRange(r0, 1, baris.length, UJ.H.AKSES.length).setValues(baris);
+    }
+  }
+}
+
+// UL8: kode akses siswa (tab Siswa kolom D) -> uj_kode; salinan pembuatan kode dari Supabase -> sheet.
+function ulKodeKirim_() {
+  try {
+    var rows = [];
+    getSheetData(CONFIG.SHEETS.SISWA).forEach(function(r, i) {
+      var idR = sTeks_(r[0]).trim(), nm = sTeks_(r[1]).trim();
+      if (i > 0 && idR && nm) rows.push({ r: idR, nama: nm, kode: sTeks_(r[3]).trim().toUpperCase() });
+    });
+    return bljRpc_('ul_kode_set', { p_baris: rows, p_penuh: true }).kode;
+  } catch (e) { return 0; }
+}
+function ulCerminKode_(d) {
+  var peta = {};
+  (d.kode || []).forEach(function(x) { peta[x.r + '|' + x.nama] = String(x.kode || ''); });
+  var kunci = kmKunciUnik_();
+  kunci.waitLock(20000);
+  try {
+    var sheet = getSheet(CONFIG.SHEETS.SISWA), v = sheet.getDataRange().getValues();
+    for (var i = 1; i < v.length; i++) {
+      var k = sTeks_(v[i][0]).trim() + '|' + sTeks_(v[i][1]).trim();
+      if (peta.hasOwnProperty(k) && String(v[i][3] || '').trim().toUpperCase() !== peta[k]) sheet.getRange(i + 1, 4).setValue(peta[k]);
+    }
+  } finally { kunci.releaseLock(); }
+  if (typeof bljKotor_ === 'function') { try { bljKotor_(); } catch (eK) {} }
   if (d.catat) { try { catat_(d.catat.peran, d.catat.id, d.catat.nama, d.catat.aksi, (d.catat.detail || '') + ' (Supabase)', 'OK'); } catch (e2) {} }
 }

@@ -910,6 +910,7 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
     }
     if (!diubah) throw new Error(mode === 'satu' ? 'Siswa itu tidak ditemukan di kelas ini.' : (mode === 'kosong' ? 'Semua siswa sudah punya kode akses.' : 'Belum ada siswa di kelas ini.'));
     kmCatat_(ctx.p, idMapel, 'Generate kode akses', (mode === 'satu' ? 'satu siswa' : (mode === 'kosong' ? 'siswa tanpa kode' : 'seluruh kelas')) + ' · ' + diubah + ' kode baru', 'OK');
+    try { if (typeof ulKodeKirim_ === 'function') ulKodeKirim_(); } catch (eU) {}   // UL8
     return { diubah: diubah, siswa: kaDaftar_(ctx.m.idRombel) };
   } finally {
     kunci.releaseLock();
