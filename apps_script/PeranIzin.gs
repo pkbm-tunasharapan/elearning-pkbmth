@@ -87,7 +87,7 @@ var IZN = {
     ['aktivasiQr', 'Aktivasi QR Siswa', 'Warga Belajar', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAqr(Daftar|Atur|AturMassal|Lapor|LaporMassal)$/],
     ['daftar', 'Pendaftaran Siswa', 'Warga Belajar', ['Admin'], /^waAdmin(DaftarPendaftaran|AturDaftar)$/],
     ['ganda', 'Sinkron & Data Ganda', 'Warga Belajar', ['Admin'], /^waAdmin(Ganda\w*|Sinkron\w*|KirimKeMenu|SamakanInduk)$/],
-    ['referral', 'Referral Pendaftaran', 'Warga Belajar', ['Admin', 'Superadmin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Front Office', 'Bendahara'], /^waStafRef(Aturan|Berkas)$/],
+    ['referral', 'Referral Pendaftaran', 'Warga Belajar', ['Admin', 'Superadmin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Front Office', 'Bendahara', 'Koordinator Unit'], /^waStafRef(Aturan|Berkas)$/],
     ['referralAdmin', 'Kelola Referral & Pendaftaran', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office', 'Bendahara'], /^wa(StafRef(Admin|Verif\w*|Tarik\w*|Kembali\w*)|StafMitra\w*|AdminRef(AturanSimpan|GatewayTes))$/],
     ['keuangan', 'Keuangan & Tagihan', 'Keuangan', ['Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'], /^waStaf(Keu\w*|Tagihan\w*|TunggakanWb)$/],
     // v1.68.0: tagihan VA sekali bayar dengan kode transaksi yang sudah ada
