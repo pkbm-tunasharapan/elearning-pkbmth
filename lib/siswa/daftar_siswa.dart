@@ -405,8 +405,7 @@ class _DaftarSiswaScreenState extends State<DaftarSiswaScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: const Color(0xFFFFF4DB), borderRadius: BorderRadius.circular(14)),
         child: Text(
-          '${teks(_hasil['pesan'], 'Pendaftaran Anda menunggu persetujuan Admin / Kepala Sekolah.')}
-'
+          '${teks(_hasil['pesan'], 'Pendaftaran Anda menunggu persetujuan Admin / Kepala Sekolah.')}\n'
           'Hasilnya dikirim ke email ${teks(_hasil['emailMasked'], 'Anda')}. Akun Anda belum aktif sampai disetujui; '
           'Kode Akses dikirim lewat email setelah disetujui.',
           style: const TextStyle(color: Colors.black87, height: 1.4),
