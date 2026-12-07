@@ -29,7 +29,7 @@ var UJ = {
   GRACE_MENIT: 3,       // kelonggaran kirim setelah waktu pengerjaan habis
   JUMLAH_BAWAAN: 50,
   DURASI_MIN: 10,
-  DURASI_MAKS: 240,
+  DURASI_MAKS: 720,   // v1.118.1: dinaikkan dari 240 (12 jam) agar slot panjang bisa diisi sesuai kebutuhan
   PIMPINAN: ['Kepala Sekolah', 'Koordinator Kurikulum'],
   BAWAAN_KOMPOSISI: { mudah: 0.3, sulit: 0.2 }   // sisanya sedang
 };
