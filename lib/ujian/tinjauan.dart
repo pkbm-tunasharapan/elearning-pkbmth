@@ -39,7 +39,7 @@ class _AturanSanksiScreenState extends State<AturanSanksiScreen> {
 
   Future<void> _muat() async {
     try {
-      final d = peta(await Api.instance('waStafMasaSanksi', [_t]));
+      final d = peta(await _sb('uj_sanksi_baca', {}, () => Api.instance('waStafMasaSanksi', [_t])));
       final s = peta(d['sanksi']);
       if (!mounted) return;
       setState(() {
@@ -55,7 +55,7 @@ class _AturanSanksiScreenState extends State<AturanSanksiScreen> {
   }
 
   Future<void> _simpan() async {
-    final r = await jalankan(context, () => Api.instance('waStafMasaSanksiSimpan', [_t, {'pimpinanMulai': _pimpinan, 'beratMulai': _berat}]), teksProses: 'Menyimpan...');
+    final r = await jalankan(context, () => _sb('uj_sanksi_simpan', {'p_d': {'pimpinanMulai': _pimpinan, 'beratMulai': _berat}}, () => Api.instance('waStafMasaSanksiSimpan', [_t, {'pimpinanMulai': _pimpinan, 'beratMulai': _berat}])), teksProses: 'Menyimpan...');
     if (r.ok && mounted) {
       kabar(context, 'Aturan sanksi disimpan.');
       Navigator.pop(context);

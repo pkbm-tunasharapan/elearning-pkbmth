@@ -545,6 +545,7 @@ function waStafMasaSanksiSimpan(token, d) {
   if (b < a) throw new Error('Kunci "pelanggaran berat" tidak boleh lebih kecil dari kunci "dibuka pimpinan".');
   PropertiesService.getScriptProperties().setProperty('pw_sanksi', JSON.stringify({ pimpinanMulai: a, beratMulai: b }));
   catat_(p.peran, p.id, p.nama, 'Aturan sanksi ujian', 'dibuka pimpinan mulai kunci ke-' + a + ', pelanggaran berat mulai kunci ke-' + b, 'OK');
+  try { if (typeof ulLembarKirim_ === 'function') ulLembarKirim_('SANKSI'); } catch (eU) {}   // UL9
   return { sukses: true, sanksi: pwSanksi_() };
 }
 

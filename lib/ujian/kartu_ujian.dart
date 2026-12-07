@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../berkas.dart';
-import '../penanda.dart' show muatMenuSiswa, stafSimpan;
+import '../penanda.dart' show keuBaca, muatMenuSiswa, stafSimpan;
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
@@ -311,7 +311,15 @@ Future<void> generateKodeAksesMassal(BuildContext context) async {
       'Kode akses dibuat untuk SEMUA siswa yang belum punya, tanpa membuka mapel satu per satu. Kode yang sudah ada tidak diubah, jadi kartu ujian yang sudah dicetak tetap berlaku.',
       ya: 'Buat kode');
   if (!ok || !context.mounted) return;
-  final r = await jalankan(context, () async => peta(await Api.instance('waStafMasaKodeAkses', [Sesi.instance.token], const Duration(minutes: 3))),
+  final r = await jalankan(context, () async {
+        // v1.121.0: Supabase dulu
+        final sb = await keuBaca(Sesi.instance.token, 'uj_kode_massal', {});
+        if (sb != null) {
+          if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+          return sb;
+        }
+        return peta(await Api.instance('waStafMasaKodeAkses', [Sesi.instance.token], const Duration(minutes: 3)));
+      },
       teksProses: 'Membuat kode akses...');
   if (!r.ok || !context.mounted) return;
   final d = r.data!;

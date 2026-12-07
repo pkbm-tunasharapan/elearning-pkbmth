@@ -231,6 +231,7 @@ function waStafMasaKodeAkses(token) {
       dibuat++;
     }
     if (dibuat) sheet.getRange(2, 4, kol.length, 1).setValues(kol);
+    try { if (dibuat && typeof ulKodeKirim_ === 'function') ulKodeKirim_(); } catch (eU) {}   // UL8
     catat_(p.peran, '-', p.nama, 'Generate kode akses massal', dibuat + ' kode baru (' + sudah + ' sudah punya)', 'OK');
     return { dibuat: dibuat, sudahAda: sudah, total: total };
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }

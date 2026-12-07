@@ -97,7 +97,10 @@ class _JadwalUjianTabState extends State<JadwalUjianTab> with AutomaticKeepAlive
     if (ok != true || !mounted) return;
     final r = await jalankan(
       context,
-      () => Api.instance('waStafUjianPerubahanAjukan', [_t, widget.idMapel, {'smt': k['smt'], 'jenis': k['jenis'], 'tanggal': w.$1, 'jam': w.$2, 'alasan': alasan.text}]),
+      () {
+        final d = {'smt': k['smt'], 'jenis': k['jenis'], 'tanggal': w.$1, 'jam': w.$2, 'alasan': alasan.text};
+        return _ujSb(_t, 'uj_perubahan_ajukan', {'p_id_mapel': widget.idMapel, 'p_d': d}, () => Api.instance('waStafUjianPerubahanAjukan', [_t, widget.idMapel, d]));
+      },
       teksProses: 'Mengirim permohonan...',
     );
     if (r.ok && mounted) {
