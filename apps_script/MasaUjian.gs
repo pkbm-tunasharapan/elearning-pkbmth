@@ -153,6 +153,29 @@ function muNamaMapel_() {
 }
 
 // ---------- endpoint ----------
+// v1.124.1: masa ujian yang sudah ditetapkan diberi keterangan waktu pada label status (tampilan saja):
+// belum mulai -> "Ditetapkan · Akan datang"; berjalan -> "Sedang berlangsung 8–14 Des 2026"; lewat -> "Sudah berakhir".
+// Status asli tetap di statusAsli. Aplikasi hanya membedakan Draft / bukan Draft, jadi aman untuk APK lama.
+var MU_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function muRentang_(a, b) {
+  var x = String(a || '').split('-'), y = String(b || '').split('-');
+  if (x.length < 3 || y.length < 3) return a + ' s.d. ' + b;
+  var dx = Number(x[2]), dy = Number(y[2]), mx = MU_BLN[Number(x[1]) - 1], my = MU_BLN[Number(y[1]) - 1];
+  if (a === b) return dy + ' ' + my + ' ' + y[0];
+  if (x[0] === y[0] && x[1] === y[1]) return dx + '–' + dy + ' ' + my + ' ' + y[0];
+  if (x[0] === y[0]) return dx + ' ' + mx + ' – ' + dy + ' ' + my + ' ' + y[0];
+  return dx + ' ' + mx + ' ' + x[0] + ' – ' + dy + ' ' + my + ' ' + y[0];
+}
+function muFase_(m) {
+  if (!m || m.status !== 'Ditetapkan') return m;
+  var o = {}; Object.keys(m).forEach(function(k) { o[k] = m[k]; });
+  var h = absHariIni_();
+  o.statusAsli = m.status;
+  if (m.dari && h < m.dari) { o.fase = 'akan'; o.status = 'Ditetapkan · Akan datang'; }
+  else if (!m.sampai || h <= m.sampai) { o.fase = 'berlangsung'; o.status = 'Sedang berlangsung ' + muRentang_(m.dari, m.sampai); }
+  else { o.fase = 'selesai'; o.status = 'Sudah berakhir'; }
+  return o;
+}
 function waStafMasaDaftar(token) {
   var p = stafDariToken_(token);
   muWajib_(p);
@@ -165,7 +188,7 @@ function waStafMasaDaftar(token) {
   var cfg = taBaca_(), kkm = 70;
   try { kkm = nilAturan_().kkm; } catch (e) {}
   return {
-    masa: muSemua_().reverse().map(function(m) { m.jumlahSlot = slot[m.id] || 0; m.jumlahJadwal = jad[m.id] || 0; return m; }),
+    masa: muSemua_().reverse().map(function(m) { m.jumlahSlot = slot[m.id] || 0; m.jumlahJadwal = jad[m.id] || 0; return muFase_(m); }),
     rombel: rombel, wb: keuWbSemua_().filter(function(w) { return w.aktif; }).map(function(w) { return { id: w.id, nama: w.nama, rombel: w.namaRombel }; }),
     jenis: MU.JENIS.map(function(j) { return { kode: j, nama: MU.NAMA_JENIS[j] }; }), jumlahSemester: Math.min(2, cfg.jumlahSemester),
     unit: (function() { try { return ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; }); } catch (eU) { return []; } })(),
@@ -240,7 +263,7 @@ function waStafMasaRinci(token, id) {
     return { idUjian: j.idUjian, slot: j.slot, tanggal: j.tanggal, jam: j.jam, namaMapel: x.namaMapel || j.idMapel, namaRombel: x.namaRombel || '' };
   }).sort(function(a, b) { return (a.tanggal + a.jam + a.namaRombel).localeCompare(b.tanggal + b.jam + b.namaRombel); });
   var slotM = muSlot_(m.id).sort(function(a, b) { return (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam); }), pkM = muPetaKode_(mapel);
-  return { masa: m, slot: slotM, mapel: mapel, jumlahJadwal: semuaJ.length, kertas: kertas, rapat: muSlotRapat_(slotM, pkM.pk, pkM.nm) };   // v1.83.2
+  return { masa: muFase_(m), slot: slotM, mapel: mapel, jumlahJadwal: semuaJ.length, kertas: kertas, rapat: muSlotRapat_(slotM, pkM.pk, pkM.nm) };   // v1.83.2
 }
 // Usulan slot otomatis: mapel dibagi ke hari-hari dalam rentang (Minggu dilewati). q: {jam:['07:30','09:30'], durasi, jumlah, kode:[...]}
 function waStafMasaUsulan(token, id, q) {
