@@ -24,6 +24,16 @@ import 'tinjauan.dart';
 
 String? get _t => Sesi.instance.token;
 
+// v1.124.2: warna lencana status masa ujian menurut fase (server: fase = akan / berlangsung / selesai)
+Color _warnaMasa(Map<String, dynamic> m) {
+  if (teks(m['status'], 'Draft') == 'Draft') return Colors.orange.shade800;
+  return switch (teks(m['fase'])) {
+    'berlangsung' => Colors.blue.shade700,
+    'selesai' => Colors.blueGrey.shade600,
+    _ => Colors.green.shade700,
+  };
+}
+
 const _namaJenis = {'UTS': 'UTS', 'UAS': 'UAS', 'UPK': 'UPK (kelulusan)', 'LAIN': 'Ujian Lainnya', 'TRYOUT': 'Tryout'};
 const _hariNama = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -237,7 +247,7 @@ class _MasaUjianScreenState extends State<MasaUjianScreen> {
                       subtitle: Text('${_namaJenis[teks(m['jenis'])] ?? teks(m['jenis'])} · Semester ${m['smt']} · ${teks(m['mode'], 'Online')} · ${teks(m['dari'])} s.d. ${teks(m['sampai'])}\n'
                           '${_pesertaTeks(m)} · ${m['jumlahSlot'] ?? 0} slot · ${m['jumlahJadwal'] ?? 0} jadwal kelas'),
                       isThreeLine: true,
-                      trailing: Lencana(teks(m['status'], 'Draft'), warna: teks(m['status']) == 'Ditetapkan' ? Colors.green.shade700 : Colors.orange.shade800),
+                      trailing: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 140), child: Lencana(teks(m['status'], 'Draft'), warna: _warnaMasa(m))),
                     ),
                   ),
               ]),
@@ -972,7 +982,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text('${_namaJenis[teks(m['jenis'])] ?? teks(m['jenis'])} · Semester ${m['smt']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                  Lencana(teks(m['status'], 'Draft'), warna: draft ? Colors.orange.shade800 : Colors.green.shade700),
+                  Flexible(child: Lencana(teks(m['status'], 'Draft'), warna: _warnaMasa(m))),
                 ]),
                 const SizedBox(height: 4),
                 Text('${_hari(teks(m['dari']))}, ${teks(m['dari'])} s.d. ${_hari(teks(m['sampai']))}, ${teks(m['sampai'])}'),
