@@ -197,6 +197,12 @@ function rlTagihanRinci_(x) {
 function rlWbObj_(idWb) {
   return keuWbSemua_().filter(function(w) { return w.id === String(idWb); })[0] || null;
 }
+// v1.124.0: bukti pembayaran pendaftar yang sudah diteruskan dan masih menunggu pemeriksaan bendahara.
+function rlTfMenunggu_(x) {
+  var tags = [x['ID TAG DAFTAR'], x['ID TAG PENDIDIKAN']].filter(String), wb = String(x['ID WB'] || '');
+  if (!wb || wb === '-' || !tags.length) return [];
+  return ksTfBaca_().data.filter(function(t) { return t.status === 'Menunggu' && t.idWb === wb && tags.indexOf(t.idTagihan) >= 0; });
+}
 function waRlStatus(kodeStatus) {
   var x = rlCariStatus_(kodeStatus), tahap = rlTahap_(x), at = rlAturan_();
   var o = { id: x['ID'], nama: x['NAMA'], tahap: tahap, waktu: x['WAKTU'], promotor: rlNamaDepan_(x['PROMOTOR NAMA']), kelas: x['KELAS TUJUAN'], program: x['PROGRAM'],
@@ -209,7 +215,8 @@ function waRlStatus(kodeStatus) {
     o.dokumen = Object.keys(rlJson_(x['DOKUMEN'], {}));
     try { o.suratDiterima = skdStatusUntuk_(x['ID WB'], x['KELAS TUJUAN'], x['PROGRAM']); } catch (eS) {}   // v1.99.1
     o.konfirmasi = rlJson_(x['KONFIRMASI'], []).map(function(k) { return { waktu: k.waktu, jumlah: k.jumlah, metode: k.metode, status: k.status, catatan: k.catatanPetugas || '' }; });
-    o.bolehKonfirmasi = o.tagihan.some(function(t) { return t.sisa > 0; }) && !rlJson_(x['KONFIRMASI'], []).some(function(k) { return k.status === 'Menunggu Promotor'; });
+    o.menungguPeriksa = rlJson_(x['KONFIRMASI'], []).some(function(k) { return k.status === 'Menunggu Promotor'; }) || rlTfMenunggu_(x).length > 0;   // v1.124.0
+    o.bolehKonfirmasi = o.tagihan.some(function(t) { return t.sisa > 0; }) && !o.menungguPeriksa;
     // kwitansi: transaksi pemasukan atas tagihan pendaftar ini
     try {
       var ids = [x['ID TAG DAFTAR'], x['ID TAG PENDIDIKAN']].filter(String);
@@ -248,6 +255,7 @@ function waRlKonfirmasi(kodeStatus, d) {
   if (sisa <= 0) throw new Error('Semua tagihan sudah lunas.');
   var kon = rlJson_(x['KONFIRMASI'], []);
   if (kon.some(function(k) { return k.status === 'Menunggu Promotor'; })) throw new Error('Konfirmasi sebelumnya masih diperiksa promotor.');
+  if (rlTfMenunggu_(x).length) throw new Error('Pembayaran sebelumnya sedang diperiksa bendahara. Konfirmasi berikutnya dapat dikirim setelah pemeriksaan selesai.');   // v1.124.0
   var jml = Math.round(keuAngka_(d.jumlah));
   if (!(jml > 0) || jml > sisa) throw new Error('Jumlah pembayaran 1 s.d. ' + honRp_(sisa) + '.');
   var metode = d.metode === 'Tunai' ? 'Tunai' : 'Transfer';
@@ -257,9 +265,17 @@ function waRlKonfirmasi(kodeStatus, d) {
     if (!d.bukti) throw new Error('Unggah foto bukti transfer.');
     f = rfSimpanBerkas_(d.bukti, x['ID'] + '_konfirmasi_' + Utilities.formatDate(new Date(), absTz_(), 'yyyyMMdd_HHmmss'));
   }
+  // v1.124.0: kunci + baca ulang -> dua kiriman bersamaan tidak tercatat ganda
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
+  try {
+  x = rlCariStatus_(kodeStatus); kon = rlJson_(x['KONFIRMASI'], []);
+  if (kon.some(function(k) { return k.status === 'Menunggu Promotor'; })) throw new Error('Konfirmasi sebelumnya masih diperiksa promotor.');
   kon.push({ id: 'KB-' + absId_().toUpperCase(), waktu: rfWaktu_(), jumlah: jml, metode: metode, rekening: metode === 'Transfer' ? String(d.rekening || '').slice(0, 120) : '', bukti: f,
     catatan: String(d.catatan || '').slice(0, 200), status: 'Menunggu Promotor' });
   rfUbah_('DAFTAR', x._baris, { 'KONFIRMASI': JSON.stringify(kon), 'TAHAP': 'Konfirmasi Bayar', 'DIPERBARUI': rfWaktu_() });
+  SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
   rfNotif_(x['PROMOTOR KUNCI'], 'Konfirmasi pembayaran: ' + x['NAMA'], honRp_(jml) + ' (' + metode + '). Periksa dan teruskan ke bendahara di menu Referral.');
   return { sukses: true, pesan: 'Konfirmasi terkirim. Promotor Anda akan memeriksa dan meneruskannya ke bendahara.' };
 }

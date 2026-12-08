@@ -190,7 +190,23 @@ class _TagihanSiswaScreenState extends State<TagihanSiswaScreen> {
                       ].join('\n'),
                       style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.4),
                     ),
-                    if (angka(t['sisa']) > 0) ...[
+                    // v1.124.0: pembayaran sudah dikonfirmasi -> tagihan terkunci sampai bendahara selesai memeriksa
+                    if (angka(t['sisa']) > 0 && (t['terkunci'] == true || angka(t['transferDiperiksa']) > 0)) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFFFF4DB), borderRadius: BorderRadius.circular(12)),
+                        child: const Row(children: [
+                          Icon(Icons.hourglass_top_rounded, color: Color(0xFFB7791F)),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text('Menunggu pemeriksaan bendahara. Tagihan ini dapat dibayar lagi setelah pemeriksaan selesai.',
+                                style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.35)),
+                          ),
+                        ]),
+                      ),
+                    ] else if (angka(t['sisa']) > 0) ...[
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,

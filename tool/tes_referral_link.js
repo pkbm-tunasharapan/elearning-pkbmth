@@ -151,6 +151,9 @@ k.waRefKonfirmasiTeruskan('TA', h.id, { idKonfirmasi: det.konfirmasi[0].id, teri
 const tf = lembar['TAGIHAN TRANSFER'].d.slice(1);
 cek('dibagi: daftar dulu', tf.map((r) => r[5]), [250000, 150000]);
 cek('tahap verifikasi', k.waRlStatus(h.kodeStatus).tahap, 'Verifikasi Bayar');
+// v1.124.0: selama diperiksa bendahara, konfirmasi berikutnya ditolak
+cek('terkunci saat diperiksa', [k.waRlStatus(h.kodeStatus).bolehKonfirmasi, k.waRlStatus(h.kodeStatus).menungguPeriksa], [false, true]);
+harus('konfirmasi ganda', () => k.waRlKonfirmasi(h.kodeStatus, { jumlah: 1000, metode: 'Transfer', bukti: fb.foto }), /sedang diperiksa bendahara/);
 // 6. bendahara verifikasi kedua transfer
 tf.forEach((r) => k.waStafTagihanTransferPutus('BE', r[0], true, 'ok', 'BANK'));
 const st2 = k.waRlStatus(h.kodeStatus);

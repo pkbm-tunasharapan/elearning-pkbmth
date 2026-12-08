@@ -253,6 +253,15 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
                 const SizedBox(height: 8),
                 if (d['bolehKonfirmasi'] == true)
                   FilledButton.icon(onPressed: () => _konfirmasi(d), icon: const Icon(Icons.verified_rounded), label: const Text('Konfirmasi pembayaran')),
+                if (d['bolehKonfirmasi'] != true && d['menungguPeriksa'] == true)   // v1.124.0
+                  const Card(
+                    color: Color(0xFFFFF4DB),
+                    child: ListTile(
+                      leading: Icon(Icons.hourglass_top_rounded, color: Color(0xFFB7791F)),
+                      title: Text('Pembayaran sedang diperiksa', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w700)),
+                      subtitle: Text('Konfirmasi berikutnya dapat dikirim setelah pemeriksaan selesai.', style: TextStyle(color: Colors.black87)),
+                    ),
+                  ),
               ],
               if (kon.isNotEmpty) ...[
                 const JudulBagian('Riwayat konfirmasi'),

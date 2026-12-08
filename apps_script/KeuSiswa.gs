@@ -75,7 +75,7 @@ function ksSayaInti_(w, c) {
   var tagihan = c.tags.filter(function(t) { return t.aktif && keuKena_(t, w); }).map(function(t) {
     var r = keuRinci_(t, [w], pb)[0];
     return { id: t.id, nama: t.nama, kategori: kat[t.kategori] ? kat[t.kategori].nama : t.kategori, jumlah: t.jumlah, jatuhTempo: t.jatuhTempo, keterangan: t.keterangan,
-      dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status, transferDiperiksa: menungguTf[t.id] || 0 };
+      dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status, transferDiperiksa: menungguTf[t.id] || 0, terkunci: !!menungguTf[t.id] && r.sisa > 0 };
   }).sort(function(a, b) { return (a.sisa > 0 ? 0 : 1) - (b.sisa > 0 ? 0 : 1) || String(a.jatuhTempo || '9').localeCompare(String(b.jatuhTempo || '9')); });
   // v1.102.0: termasuk pembayaran tanpa tagihan yang dicatat petugas atas nama siswa (kwitansi tetap muncul)
   var riwayat = c.trx.filter(function(x) { return x.idWb === w.id && x.jenis === 'Pemasukan' && keuSah_(x); }).map(function(x) {
@@ -92,6 +92,12 @@ function ksSayaInti_(w, c) {
     transfer: tf.slice(-20).reverse().map(function(x) { return { id: x.id, waktu: x.waktu, idTagihan: x.idTagihan, tagihan: namaTag[x.idTagihan] || x.idTagihan, jumlah: x.jumlah, status: x.status, catatan: x.catatan }; })
   };
 }
+// v1.124.0: satu tagihan hanya boleh punya satu bukti transfer yang menunggu pemeriksaan (berlaku untuk semua tagihan).
+// Selama ada yang Menunggu, tagihan terkunci (tidak bisa dibayar transfer/online lagi) sampai bendahara memutuskan.
+KS.PESAN_TUNGGU = 'Pembayaran untuk tagihan ini sudah dikonfirmasi dan sedang menunggu pemeriksaan bendahara. Tagihan dapat dibuka lagi setelah pemeriksaan selesai.';
+function ksTfMenunggu_(idWb, idTagihan, tfData) {
+  return (tfData || ksTfBaca_().data).filter(function(x) { return x.status === 'Menunggu' && x.idWb === String(idWb) && (!idTagihan || x.idTagihan === String(idTagihan)); });
+}
 function ksTagWb_(token, idTagihan) {
   var s = siswaDariSesi_(token), w = ksWb_(s), tag = keuTagCari_(idTagihan);
   if (!tag.aktif || !keuKena_(tag, w)) throw new Error('Tagihan ini tidak untuk Anda.');
@@ -102,6 +108,7 @@ function ksTagWb_(token, idTagihan) {
 function waSiswaBayarOnline(token, idTagihan, metode) {
   var k = ksTagWb_(token, idTagihan);
   if (k.row.sisa <= 0) throw new Error('Tagihan ini sudah lunas.');
+  if (ksTfMenunggu_(k.w.id, k.tag.id).length) throw new Error(KS.PESAN_TUNGGU);
   var kontak = gwHpWb_(k.w.id);
   var o = gwBuatOrder_({ jenis: 'Tagihan', ref: k.tag.id, idWb: k.w.id, nama: k.w.nama, judul: k.tag.nama, uraian: k.tag.nama + ' - ' + k.w.nama, pokok: k.row.sisa, metode: metode,
     hp: kontak.hp, email: kontak.email, oleh: k.w.nama + ' (siswa)' });
@@ -124,10 +131,19 @@ function waSiswaBayarTransfer(token, d) {
   if (!rek.length) throw new Error('Rekening lembaga belum diatur. Hubungi admin atau bayar online.');
   var tujuan = rek.indexOf(String(d.rekening || '')) >= 0 ? String(d.rekening) : rek[0];
   if (!d.bukti) throw new Error('Unggah foto bukti transfer.');
+  if (ksTfMenunggu_(k.w.id, k.tag.id).length) throw new Error(KS.PESAN_TUNGGU);
   var f = keuSimpanBukti_(d.bukti, 'TF-' + k.tag.id + '-' + k.w.id + '-' + Utilities.formatDate(new Date(), absTz_(), 'yyyyMMdd_HHmmss'));
-  var t = absBaca_(KS.TAB_TF, KS.HDR_TF), id = 'TF-' + absId_().toUpperCase();
-  t.sh.appendRow(absBaris_(t, { 'ID': id, 'WAKTU': rfWaktu_(), 'TAGIHAN': k.tag.id, 'ID WB': k.w.id, 'NAMA': k.w.nama, 'JUMLAH': jml, 'REKENING TUJUAN': tujuan,
-    'BUKTI': f, 'CATATAN SISWA': String(d.catatan || '').slice(0, 200), 'STATUS': 'Menunggu' }));
+  var id = 'TF-' + absId_().toUpperCase();
+  // v1.124.0: kunci + periksa ulang -> dua kiriman bersamaan (ketuk dua kali / kirim ulang otomatis) tidak tercatat ganda
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
+  try {
+    var t = absBaca_(KS.TAB_TF, KS.HDR_TF);
+    if (ksTfMenunggu_(k.w.id, k.tag.id).length) throw new Error(KS.PESAN_TUNGGU);
+    t.sh.appendRow(absBaris_(t, { 'ID': id, 'WAKTU': rfWaktu_(), 'TAGIHAN': k.tag.id, 'ID WB': k.w.id, 'NAMA': k.w.nama, 'JUMLAH': jml, 'REKENING TUJUAN': tujuan,
+      'BUKTI': f, 'CATATAN SISWA': String(d.catatan || '').slice(0, 200), 'STATUS': 'Menunggu' }));
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
   try { catat_('Siswa', k.s.idRombel, k.w.nama, 'Kirim bukti transfer tagihan', k.tag.nama + ' ' + jml + ' ' + id, 'OK'); } catch (e) {}
   npKirim_('transfer_masuk', { judul: 'Bukti transfer tagihan ' + honRp_(jml), isi: k.w.nama + ' (' + k.w.namaRombel + ') · ' + k.tag.nama + '. Periksa di Tagihan → Bukti transfer.', aksi: 'transfer', ref: id });   // v1.50.0: notifikasi
   return { sukses: true, id: id, pesan: 'Bukti transfer terkirim. Bendahara akan memeriksanya.' };
