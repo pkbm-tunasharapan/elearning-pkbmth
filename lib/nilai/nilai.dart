@@ -756,8 +756,6 @@ String _kop(Map<String, dynamic> l, String judul) =>
 const _cssDok = '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:15pt;font-weight:bold}'
     'h2{text-align:center;font-size:12pt;margin:6px 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:4px 5px;font-size:9.5pt}'
     'th{font-weight:bold}.c{text-align:center}.id td{border:none;padding:1px 4px}.ttd{width:100%;margin-top:24px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}'
-    '.rapat th,.rapat td{padding:2px 4px;font-size:8.5pt;line-height:1.2}.rapat h2{margin:2px 0 4px;font-size:11pt}.rapat .kop{padding-bottom:3px;margin-bottom:4px}'
-    '.rapat .lb{font-size:13pt}.rapat .ttd td{font-size:9pt;line-height:1.25}.rapat .ttd{margin-top:8px}'
     '.hal{position:relative;page-break-after:always}.hal:last-child{page-break-after:auto}.kecil{font-size:8.5pt;color:#444}';
 
 String legerHtml(Map<String, dynamic> d, {bool excel = false}) {
@@ -856,10 +854,10 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
   final b = StringBuffer();
   for (final w in wbs) {
     final h = peta(w['kehadiran']);
-    // v1.124.7: rapor Genap (kotak keputusan) dibuat rapat agar tetap satu halaman pada konverter PDF server
+    // v1.124.8: rapor Genap memakai tata letak & ukuran yang sama dengan Ganjil; hanya kotak keputusan diletakkan di samping ketidakhadiran
     final rapat = kn.isNotEmpty;
-    final sela = rapat ? '<div style="height:4px"></div>' : '<br>';
-    b.write('<div class="hal${rapat ? ' rapat' : ''}">$watermark${_kop(l, 'LAPORAN HASIL BELAJAR')}');
+    const sela = '<br>';
+    b.write('<div class="hal">$watermark${_kop(l, 'LAPORAN HASIL BELAJAR')}');
     b.write('<table class="id"><tr><td>Nama</td><td>: <b>${escHtml(teks(w['nama']))}</b></td><td>Program</td><td>: ${escHtml(namaProgram(teks(rb['program'])))}</td></tr>'
         '<tr><td>NISN</td><td>: ${escHtml(teks(w['nisn'], '-'))}</td><td>Rombel</td><td>: ${escHtml(teks(rb['nama']))}</td></tr>'
         '<tr><td>Lembaga</td><td>: ${escHtml(teks(l['nama']))}</td><td>Semester</td><td>: ${escHtml(teks(per['semester']))} ${escHtml(teks(per['tahun']))}</td></tr></table>$sela');
@@ -875,25 +873,16 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
     final denganPeringkat = opsi?.peringkat ?? true;
     b.write('<tr><td colspan="3" class="c"><b>Rata-rata</b></td><td class="c"><b>${nilT(w['rata'])}</b></td><td colspan="2">'
         '${denganPeringkat ? 'Peringkat ${w['peringkat'] ?? '–'} dari ${daftar(d['wb']).length}' : ''}</td></tr></table>$sela');
-    final hadir = '<table style="width:${rapat ? '100' : '55'}%"><tr><th colspan="2">Ketidakhadiran tatap muka</th></tr><tr><td>Sakit</td><td class="c">${angka(h['Sakit'])} hari</td></tr>'
+    final hadir = '<table style="width:${rapat ? '100' : '55'}%;margin:0"><tr><th colspan="2">Ketidakhadiran tatap muka</th></tr><tr><td>Sakit</td><td class="c">${angka(h['Sakit'])} hari</td></tr>'
         '<tr><td>Izin</td><td class="c">${angka(h['Izin'])} hari</td></tr><tr><td>Tanpa keterangan</td><td class="c">${angka(h['Alpa'])} hari</td></tr></table>';
     if (rapat) {
       // ketidakhadiran dan keputusan berdampingan (hemat tinggi halaman)
-      b.write('<table style="width:100%;margin-top:0"><tr><td style="width:40%;border:none;vertical-align:top;padding:0 6px 0 0">$hadir</td>'
-          '<td style="width:60%;border:none;vertical-align:top;padding:0">${_kotakKeputusan(peta(kn['info']), teks(peta(kn['keputusan'])[teks(w['idWb'])]))}</td></tr></table>');
+      b.write('<table style="width:100%;margin-top:0"><tr><td style="width:45%;border:none;vertical-align:top;padding:0 8px 0 0">$hadir</td>'
+          '<td style="width:55%;border:none;vertical-align:top;padding:0">${_kotakKeputusan(peta(kn['info']), teks(peta(kn['keputusan'])[teks(w['idWb'])]))}</td></tr></table>');
     } else {
       b.write(hadir);
     }
     if (teks(d['catatanOffline']).isNotEmpty) b.write('<p class="kecil">${escHtml(teks(d['catatanOffline']))}</p>');
-    final namaKs = '${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}';
-    final namaWali = '<b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b>';
-    if (kn.isNotEmpty) {
-      // v1.124.6: semester Genap (ada kotak kenaikan/kelulusan) -> tanda tangan satu baris agar rapor tidak terpotong ke halaman 2
-      b.write('<table class="ttd" style="margin-top:8px;page-break-inside:avoid"><tr><td style="width:30%">Orang Tua/Wali<br><br><br>(..............................)</td>'
-          '<td style="width:40%">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br>$namaKs</td>'
-          '<td style="width:30%">${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br>$namaWali</td></tr></table></div>');
-      continue;
-    }
     b.write('<table class="ttd" style="page-break-inside:avoid"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
         '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}'
