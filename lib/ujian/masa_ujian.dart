@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1070,7 +1071,7 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                           icon: const Icon(Icons.delete_outline_rounded),
                           onPressed: () => setState(() { _slot.remove(s); _berubah = true; }),
                         )
-                      : null,
+                      : _HitungMundurSlot(tanggal: teks(s['tanggal']), jam: teks(s['jam']), tutup: teks(s['tutup']), durasi: angka(s['durasi']).toInt()),
                 ),
               ),
           ],
@@ -1821,4 +1822,68 @@ class PilihPerangkatUjian extends StatelessWidget {
               style: const TextStyle(fontSize: 12)),
         ),
       ]);
+}
+
+
+/// v1.124.3: slot masa ujian yang sudah ditetapkan: hitung mundur pada hari pelaksanaan, lalu "Berlangsung" / "Selesai".
+class _HitungMundurSlot extends StatefulWidget {
+  const _HitungMundurSlot({required this.tanggal, required this.jam, required this.tutup, required this.durasi});
+  final String tanggal, jam, tutup;
+  final int durasi;
+
+  @override
+  State<_HitungMundurSlot> createState() => _HitungMundurSlotState();
+}
+
+class _HitungMundurSlotState extends State<_HitungMundurSlot> {
+  Timer? _t;
+
+  DateTime? _waktu(String jam) {
+    final m = RegExp(r'^(\d{1,2})[:.](\d{2})').firstMatch(jam.trim());
+    final d = DateTime.tryParse(widget.tanggal);
+    if (m == null || d == null) return null;
+    return DateTime(d.year, d.month, d.day, int.parse(m.group(1)!), int.parse(m.group(2)!));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mulai = _waktu(widget.jam);
+    if (mulai == null) return const SizedBox.shrink();
+    final akhir = _waktu(widget.tutup) ?? mulai.add(Duration(minutes: widget.durasi > 0 ? widget.durasi : 90));
+    final kini = DateTime.now();
+    final hariIni = kini.year == mulai.year && kini.month == mulai.month && kini.day == mulai.day;
+    String label;
+    Color warna;
+    if (kini.isAfter(akhir)) {
+      label = 'Selesai';
+      warna = Colors.blueGrey.shade600;
+    } else if (!kini.isBefore(mulai)) {
+      label = 'Berlangsung';
+      warna = Colors.blue.shade700;
+    } else if (hariIni) {
+      final s = mulai.difference(kini).inSeconds;
+      String d2(int v) => v.toString().padLeft(2, '0');
+      label = 'Dibuka dalam\n${s ~/ 3600}j ${d2(s % 3600 ~/ 60)}m ${d2(s % 60)}d';
+      warna = Colors.green.shade700;
+    } else {
+      _t?.cancel();
+      return const SizedBox.shrink();
+    }
+    if (label == 'Selesai') _t?.cancel();
+    return Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: warna));
+  }
 }
