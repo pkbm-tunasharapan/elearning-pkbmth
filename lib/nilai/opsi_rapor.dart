@@ -5,7 +5,7 @@ import '../api.dart';
 /// Pilihan cetak rapor: semester/tahun pelajaran, nama kepala sekolah penanda tangan
 /// (bisa berbeda untuk tahun ajaran lalu), dan tanggal rapor.
 class OpsiRapor {
-  const OpsiRapor({required this.kepala, this.nip = '', this.tanggal = '', this.tahun = '', this.semester = '', this.peringkat = true});
+  const OpsiRapor({required this.kepala, this.nip = '', this.tanggal = '', this.tahun = '', this.semester = '', this.peringkat = true, this.alamat = ''});
 
   /// Nama kepala sekolah yang dicetak di rapor.
   final String kepala;
@@ -24,6 +24,10 @@ class OpsiRapor {
 
   /// v1.43.0: tampilkan peringkat di rapor.
   final bool peringkat;
+
+  /// v1.124.5: alamat lembaga pada kop & tempat tanda tangan (kosong = alamat saat ini). Untuk rapor lampau
+  /// sebelum lembaga pindah (mis. dulu di Plumbon, sejak 2026 di Sampiran).
+  final String alamat;
 }
 
 const _bulanPanjang = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -85,6 +89,9 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
   late int _smt = widget.awal < 0 ? 0 : widget.awal;
   final _nama = TextEditingController();
   final _nip = TextEditingController();
+  final _alamat = TextEditingController();
+  bool _alamatSama = true;
+  String? _galatAlamat;
   DateTime? _tgl;
   String? _galat;
   bool _peringkat = true;
@@ -93,6 +100,7 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
   void dispose() {
     _nama.dispose();
     _nip.dispose();
+    _alamat.dispose();
     super.dispose();
   }
 
@@ -108,6 +116,10 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
       setState(() => _galat = 'Isi nama kepala sekolah.');
       return;
     }
+    if (!_alamatSama && _alamat.text.trim().isEmpty) {
+      setState(() => _galatAlamat = 'Isi alamat lembaga untuk rapor ini.');
+      return;
+    }
     final s = widget.semester.isEmpty ? const <String, String>{} : widget.semester[_smt];
     Navigator.pop(
       context,
@@ -118,6 +130,7 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
         tahun: s['tahun'] ?? '',
         semester: s['semester'] ?? '',
         peringkat: _peringkat,
+        alamat: _alamatSama ? '' : _alamat.text.trim(),
       ),
     );
   }
@@ -160,6 +173,26 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
             const SizedBox(height: 8),
             TextField(controller: _nip, decoration: const InputDecoration(labelText: 'NIP (opsional)')),
           ],
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _alamatSama,
+            onChanged: (v) => setState(() { _alamatSama = v ?? true; _galatAlamat = null; }),
+            title: const Text('Alamat lembaga sama dengan saat ini'),
+            subtitle: const Text('Untuk rapor sebelum pindah ke Sampiran (2026), hapus centang lalu isi alamat lama.'),
+          ),
+          if (!_alamatSama)
+            TextField(
+              controller: _alamat,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Alamat lembaga pada periode ini',
+                hintText: 'mis. Jl. ..., Plumbon, Kab. Cirebon',
+                helperText: 'Kota/kabupaten (bagian terakhir setelah koma) dipakai di tempat tanda tangan.',
+                errorText: _galatAlamat,
+              ),
+              onChanged: (_) { if (_galatAlamat != null) setState(() => _galatAlamat = null); },
+            ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,

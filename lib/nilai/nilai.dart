@@ -842,9 +842,10 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
   final rb = peta(d['rombel']);
   final per = peta(d['periode']);
   final l = peta(d['lembaga']);
+  if (opsi != null && opsi.alamat.trim().isNotEmpty) l['alamat'] = opsi.alamat.trim();   // v1.124.5: alamat lama untuk rapor lampau
   final at = peta(d['aturan']);
   final kota = _kotaDari(teks(l['alamat']));
-  final kn = teks(per['semester']) == 'Genap' ? peta(d['kenaikan']) : <String, dynamic>{};
+  final kn =teks(per['semester']) == 'Genap' ? peta(d['kenaikan']) : <String, dynamic>{};
   final kepala = opsi != null && opsi.kepala.trim().isNotEmpty ? opsi.kepala.trim() : teks(l['kepala']);
   final nipKepala = opsi?.nip.trim() ?? '';
   final tglTtd = opsi != null && opsi.tanggal.isNotEmpty ? opsi.tanggal : tanggalIni();
