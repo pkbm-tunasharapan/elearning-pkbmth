@@ -1187,7 +1187,8 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
                     const Text('**', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 40)),
                     Text(teks(peta(d['nilaiTertahan'])['pesan'], 'Nilai terbuka setelah biaya ujian dilunasi.'), textAlign: TextAlign.center),
                     const SizedBox(height: 8),
-                    FilledButton.icon(
+                    // v1.124.9: tombol bayar hanya bila memang ada biaya ujian yang belum lunas
+                    if (peta(d['nilaiTertahan'])['bayar'] != false) FilledButton.icon(
                       onPressed: () async {
                         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TagihanSiswaScreen()));
                         if (mounted) setState(() => _versi++);

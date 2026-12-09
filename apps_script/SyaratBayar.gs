@@ -154,7 +154,18 @@ function sbTertahan_(j, idRombel, nama) {
   // v1.94.0: ikut ujian lewat dispensasi kelayakan (permohonan disetujui) -> nilai/hasil ujian itu tidak pernah ditampilkan ke siswa
   try {
     var wD = sbWbSiswa_(idRombel, nama), dk = wD ? klDisJadwal_(j, wD) : null;
-    if (dk) return { dispensasi: true, masa: '', pesan: 'Nilai tidak ditampilkan: status kelayakan ' + dk['UJIAN'] + ' tidak terpenuhi (mengikuti ujian dengan dispensasi).' };
+    if (dk) {
+      // v1.124.9: pesan & tombol bayar sesuai jenis dispensasi (Akademik / Keuangan / Keduanya)
+      var jn = String(dk['JENIS'] || ''), aka = jn !== 'Keuangan', keu = jn !== 'Akademik', sisaK = 0;
+      if (keu) { try { var mK = sbMasaDariJadwal_(j); if (mK && sbMasaBayar_(mK).aktif) { var sK = sbStatusWb_(mK, wD); if (sK.wajib && !sK.lunas) sisaK = sK.sisa; } } catch (eK) {} }
+      var why = [];
+      if (aka) why.push('kriteria akademik belum terpenuhi' + (dk['MAPEL KURANG'] ? ' (' + dk['MAPEL KURANG'] + ')' : ''));
+      // status terbaru: bila biaya sudah dilunasi setelah dispensasi, alasan keuangan gugur
+      if (keu && sisaK > 0) why.push('biaya ujian belum lunas (sisa ' + honRp_(sisaK) + ')');
+      if (!why.length) return null;   // dispensasi keuangan saja & kini sudah lunas -> nilai dibuka
+      return { dispensasi: true, jenis: jn, bayar: sisaK > 0, masa: '', pesan: 'Nilai tidak ditampilkan karena mengikuti ' + dk['UJIAN'] + ' dengan dispensasi: ' + why.join(' dan ') + '.' +
+        (aka ? ' Hubungi wali kelas / pengampu mapel untuk melengkapi tugas.' : '') };
+    }
   } catch (eD) {}
   var m = sbMasaDariJadwal_(j);
   if (!m || !sbMasaBayar_(m).aktif) return null;
@@ -162,7 +173,7 @@ function sbTertahan_(j, idRombel, nama) {
   if (!w) return null;
   var s = sbStatusWb_(m, w);
   if (!s.wajib || s.lunas) return null;
-  return { sisa: s.sisa, idTagihan: s.idTagihan, namaTagihan: s.namaTagihan, masa: m.nama, pesan: 'Nilai terbuka setelah biaya ujian dilunasi (sisa ' + honRp_(s.sisa) + ').' };
+  return { sisa: s.sisa, idTagihan: s.idTagihan, namaTagihan: s.namaTagihan, masa: m.nama, bayar: true, pesan: 'Nilai terbuka setelah biaya ujian dilunasi (sisa ' + honRp_(s.sisa) + ').' };
 }
 // Riwayat jawaban siswa: nilai ujian yang ditahan diganti **.
 function sbSaringRiwayat_(out, idMapel, nama) {
