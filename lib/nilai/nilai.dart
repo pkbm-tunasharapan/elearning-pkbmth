@@ -745,7 +745,9 @@ class RaporRombelScreen extends StatelessWidget {
 String _kotaDari(String alamat) {
   final bag = alamat.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
   if (bag.isEmpty) return '';
-  return bag.last.replaceFirst(RegExp(r'^(Kab\.?|Kabupaten|Kota)\s*', caseSensitive: false), '');
+  // v1.124.6: pakai bagian "Kab./Kota ..." bila ada (alamat bisa diakhiri provinsi, mis. "Jawa Barat.")
+  final kab = bag.lastWhere((e) => RegExp(r'^(Kab\.?|Kabupaten|Kota)\s', caseSensitive: false).hasMatch(e), orElse: () => bag.last);
+  return kab.replaceAll(RegExp(r'[.\s]+$'), '').replaceFirst(RegExp(r'^(Kab\.?|Kabupaten|Kota)\s*', caseSensitive: false), '');
 }
 
 String _kop(Map<String, dynamic> l, String judul) =>
@@ -872,7 +874,16 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
         '<tr><td>Izin</td><td class="c">${angka(h['Izin'])} hari</td></tr><tr><td>Tanpa keterangan</td><td class="c">${angka(h['Alpa'])} hari</td></tr></table>');
     if (kn.isNotEmpty) b.write(_kotakKeputusan(peta(kn['info']), teks(peta(kn['keputusan'])[teks(w['idWb'])])));
     if (teks(d['catatanOffline']).isNotEmpty) b.write('<p class="kecil">${escHtml(teks(d['catatanOffline']))}</p>');
-    b.write('<table class="ttd"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
+    final namaKs = '${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}';
+    final namaWali = '<b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b>';
+    if (kn.isNotEmpty) {
+      // v1.124.6: semester Genap (ada kotak kenaikan/kelulusan) -> tanda tangan satu baris agar rapor tidak terpotong ke halaman 2
+      b.write('<table class="ttd" style="margin-top:14px;page-break-inside:avoid"><tr><td style="width:30%">Orang Tua/Wali<br><br><br><br>(..............................)</td>'
+          '<td style="width:40%">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br>$namaKs</td>'
+          '<td style="width:30%">${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br>$namaWali</td></tr></table></div>');
+      continue;
+    }
+    b.write('<table class="ttd" style="page-break-inside:avoid"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
         '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}'
         '${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}</td></tr></table></div>');
