@@ -235,7 +235,7 @@ function waStafTagihanSiswaCetak(token, idWb) {
       '<td class="r">' + rp(t.jumlah) + '</td><td class="r">' + (t.keringanan ? rp(t.keringanan) : '-') + '</td><td class="r">' + rp(t.dibayar) + '</td><td class="r">' + rp(t.sisa) + '</td>' +
       '<td class="c">' + (t.sisa > 0 ? (t.transferDiperiksa ? 'Diperiksa' : 'Belum lunas') : 'Lunas') + '</td></tr>';
   }).join('');
-  var h = '<div class="jd">REKAP TAGIHAN SISWA</div><div class="sj">Per ' + e(absHariIni_()) + '</div>' +
+  var h = '<div class="jd">REKAP TAGIHAN &amp; BIAYA MASA PENDIDIKAN</div><div class="sj">Per ' + e(absHariIni_()) + '</div>' +
     '<table class="id"><tr><td>Nama</td><td>: <b>' + e(w.nama) + '</b></td></tr><tr><td>Rombel</td><td>: ' + e(w.namaRombel || '-') + '</td></tr></table>' +
     '<table class="g"><tr><th style="width:5%">No</th><th>Tagihan</th><th style="width:13%">Jumlah</th><th style="width:12%">Keringanan</th><th style="width:13%">Terbayar</th><th style="width:13%">Sisa</th><th style="width:11%">Status</th></tr>' +
     (baris || '<tr><td colspan="7" class="c">Tidak ada tagihan.</td></tr>') +
@@ -244,6 +244,37 @@ function waStafTagihanSiswaCetak(token, idWb) {
     (o.riwayat.length ? o.riwayat.slice().reverse().map(function(x, i) {
       return '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + e(String(x.tanggal).slice(0, 10)) + '</td><td>' + e(x.tagihan) + '</td><td class="c">' + e(x.cara) + '</td><td class="r">' + rp(x.jumlah) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="c">Belum ada pembayaran.</td></tr>') + '</table>' +
+    ksMasaPendidikan_(idWb, tot, rp) +
     kluTtdKs_(k, 'Bendahara', '', absHariIni_());
   return kluPdf_(kluDok_(k, [h]), 'Rekap_Tagihan_' + kluNamaBerkas_(w.nama) + '.pdf');
+}
+
+// v1.125.1: perhitungan biaya selama masa pendidikan (biaya standar): tahun yang sudah lewat, berjalan, dan akan datang + ringkasan.
+function ksMasaPendidikan_(idWb, tot, rp) {
+  var r;
+  try { r = bsRencanaSiswa_(idWb); } catch (e) { return ''; }
+  if (!r) return '';
+  var e = kluE_, kini = String(nilPeriode_().tahun || ''), jalan = 0, datang = 0;
+  var awal = r.awal.reduce(function(t, x) { return t + x.jumlah; }, 0);
+  var baris = r.tahunan.map(function(t) {
+    var st = String(t.tahun) < kini ? 'Sudah lewat' : (String(t.tahun) === kini ? 'Berjalan' : 'Akan datang');
+    if (st === 'Sudah lewat') { /* sudah tercakup tagihan nyata */ } else if (st === 'Berjalan') jalan += t.jumlah; else datang += t.jumlah;
+    return '<tr><td class="c">' + e(t.tahun) + '</td><td class="c">' + e(t.kelas) + '</td><td>' + t.item.map(function(x) { return e(x.uraian) + ': ' + rp(x.jumlah); }).join('<br>') +
+      '</td><td class="c">' + st + '</td><td class="r">' + rp(t.jumlah) + '</td></tr>';
+  }).join('');
+  return '<p class="p"><b>Perhitungan biaya selama masa pendidikan</b> (biaya standar lembaga; tahun berjalan ' + e(kini || '-') + ')</p>' +
+    '<table class="g"><tr><th style="width:15%">Tahun pelajaran</th><th style="width:8%">Kelas</th><th>Rincian</th><th style="width:13%">Status</th><th style="width:15%">Perkiraan</th></tr>' +
+    '<tr><td class="c" colspan="2">Saat mendaftar</td><td>' + r.awal.map(function(x) { return e(x.uraian) + ': ' + rp(x.jumlah); }).join('<br>') + '</td><td class="c">Sudah lewat</td><td class="r">' + rp(awal) + '</td></tr>' +
+    (baris || '<tr><td colspan="5" class="c">Kelas belum diketahui (rombel belum diatur).</td></tr>') +
+    '<tr><th colspan="4" class="r">Total biaya standar (kelas sekarang s.d. kelas akhir + pendaftaran)</th><th class="r">' + rp(r.total) + '</th></tr></table>' +
+    '<p class="p"><b>Ringkasan masa pendidikan</b></p><table class="g" style="width:70%">' +
+    '<tr><td>Sudah lewat: tagihan yang sudah diterbitkan (pendaftaran, ujian, dll.)</td><td class="r">' + rp(tot.j) + '</td></tr>' +
+    '<tr><td>&nbsp;&nbsp;Sudah dibayar</td><td class="r">' + rp(tot.d) + '</td></tr>' +
+    '<tr><td>&nbsp;&nbsp;Keringanan</td><td class="r">' + rp(tot.k) + '</td></tr>' +
+    '<tr><td>&nbsp;&nbsp;Sisa tagihan saat ini</td><td class="r">' + rp(tot.s) + '</td></tr>' +
+    '<tr><td>Tahun berjalan ' + e(kini) + ' (perkiraan standar; sebagian mungkin sudah diterbitkan di atas)</td><td class="r">' + rp(jalan) + '</td></tr>' +
+    '<tr><td>Akan datang sampai kelas akhir (perkiraan)</td><td class="r">' + rp(datang) + '</td></tr>' +
+    '<tr><th style="text-align:left">Kewajiban ke depan (sisa tagihan + perkiraan akan datang)</th><th class="r">' + rp(tot.s + datang) + '</th></tr></table>' +
+    '<p class="kk">Perkiraan mengikuti pengaturan biaya standar pada tanggal cetak dan dapat berubah sesuai kebijakan lembaga. Tagihan ujian tahun berjalan muncul ' +
+    r.aturan.hariSebelum + ' hari sebelum ujian.</p>';
 }
