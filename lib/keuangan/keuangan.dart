@@ -761,7 +761,18 @@ Future<void> tampilTunggakan(BuildContext context, String kode) async {
           if (tg.isEmpty) const Text('Tidak ada tagihan aktif.'),
           for (final x in tg)
             ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(teks(x['namaTagihan'])), subtitle: Text('Dibayar ${rp(x['dibayar'])}${angka(x['keringanan']) > 0 ? ' · keringanan ${rp(x['keringanan'])}' : ''}'),
-                trailing: Lencana(teks(x['status']) == 'Lunas' ? 'Lunas' : 'Sisa ${rp(x['sisa'])}', warna: warnaTrx(c, teks(x['status'])))),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Lencana(teks(x['status']) == 'Lunas' ? 'Lunas' : 'Sisa ${rp(x['sisa'])}', warna: warnaTrx(c, teks(x['status']))),
+                  // v1.125.1: tombol bayar per tagihan langsung dari hasil pindai QR
+                  if (angka(x['sisa']) > 0 && teks(x['idTagihan']).isNotEmpty)
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(c);
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TagihanRinciScreen(id: teks(x['idTagihan']), idWbFokus: teks(w['id'], teks(w['idWb'])))));
+                      },
+                      child: const Text('Bayar'),
+                    ),
+                ])),
         ]),
       ),
     ),
@@ -940,8 +951,11 @@ class _FormTagihanState extends State<FormTagihan> {
 }
 
 class TagihanRinciScreen extends StatefulWidget {
-  const TagihanRinciScreen({super.key, required this.id});
+  const TagihanRinciScreen({super.key, required this.id, this.idWbFokus});
   final String id;
+
+  /// v1.125.1: dari cek tunggakan (QR) -> langsung buka aksi bayar siswa ini.
+  final String? idWbFokus;
 
   @override
   State<TagihanRinciScreen> createState() => _TagihanRinciScreenState();
@@ -949,6 +963,7 @@ class TagihanRinciScreen extends StatefulWidget {
 
 class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
   int _v = 0;
+  late String _fokus = widget.idWbFokus ?? '';
   bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
   String _filter = 'Belum lunas';
   String _cari = '';
@@ -1053,6 +1068,15 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
             return _cari.isEmpty || teks(w['nama']).toLowerCase().contains(_cari);
           }).toList();
           final sisa = semua.fold<num>(0, (s, w) => s + (nilaiNum(w['sisa'])));
+          if (_fokus.isNotEmpty) {
+            final f = semua.where((w) => teks(w['idWb']) == _fokus).toList();
+            _fokus = '';
+            if (f.isNotEmpty) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _aksi(tag, f.first, d['catat'] == true, daftar(d['akun']).map(peta).toList(), online: d['onlineAktif'] == true, metode: daftar(d['metode']).map(peta).toList());
+              });
+            }
+          }
           return RefreshIndicator(
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 32), children: [
