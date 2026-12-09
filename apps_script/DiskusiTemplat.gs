@@ -184,15 +184,15 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
     var v = sh.getDataRange().getValues(), hd = v[0].map(function(z) { return String(z).trim(); }), k = ndKolomJawaban_(v[0]);
     var ada = {};
     for (var i = 1; i < v.length; i++) if (sTeks_(v[i][k.mapel]).trim() === String(idMapel)) ada[sTeks_(v[i][k.materi]).trim() + '|' + normNama_(v[i][k.siswa])] = i + 1;
-    var sekarang = new Date(), baru = [];
+    var sekarang = new Date(), baru = [], ed = [];
     d.ubah.forEach(function(u) {
       var x = info[u.idMateri];
       if (!x) return;
       var bar = ada[u.idMateri + '|' + normNama_(u.nama)];
       if (bar) {
-        sh.getRange(bar, k.nilai + 1).setValue(u.baru);
-        if (k.penilai >= 0) sh.getRange(bar, k.penilai + 1).setValue(r.p.nama);
-        if (k.waktuNilai >= 0) sh.getRange(bar, k.waktuNilai + 1).setValue(sekarang);
+        ed.push({ r: bar, c: k.nilai + 1, v: u.baru });   // v1.124.10: tulis sekaligus
+        if (k.penilai >= 0) ed.push({ r: bar, c: k.penilai + 1, v: r.p.nama });
+        if (k.waktuNilai >= 0) ed.push({ r: bar, c: k.waktuNilai + 1, v: sekarang });
       } else {
         var row = hd.map(function() { return ''; }), isi = { 'ID Rombel': r.m.idRombel, 'ID Mapel': String(idMapel), 'Nama Mapel': r.m.namaMapel, 'ID Materi': u.idMateri,
           'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': u.nama, 'Jawaban': DTK.TANDA, 'Nilai': u.baru, 'Waktu Kirim': new Date(x.mulaiMs),
@@ -204,11 +204,12 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
       namaSiswa[u.nama] = true;
       kabar.push({ rombel: r.m.idRombel, idMapel: String(idMapel), mapel: r.m.namaMapel, idMateri: u.idMateri, judul: x.judul, siswa: u.nama, nilai: u.baru, oleh: r.p.nama });
     });
+    tulisSelSekaligus_(sh, ed);
     if (baru.length) sh.getRange(sh.getLastRow() + 1, 1, baru.length, hd.length).setValues(baru);
+    try { nvTulis_('NILAI', kabar); } catch (e1) {}   // v1.124.10: di dalam kunci
     try { SpreadsheetApp.flush(); } catch (eF) {}
   } finally { lk.releaseLock(); }
   c.remove('dt_' + String(kunci));
-  try { nvTulis_('NILAI', kabar); } catch (e1) {}
   try { kcpTanda_('jwb'); } catch (e2) {}
   Object.keys(namaSiswa).forEach(function(n) { try { riwayatLupakan_(n); } catch (e3) {} });
   try { kmCatat_(r.p, idMapel, 'Unggah nilai diskusi (templat)', tersimpan + ' nilai', 'OK'); } catch (e4) {}

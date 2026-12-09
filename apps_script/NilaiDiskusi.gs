@@ -281,7 +281,10 @@ function nvTulis_(tipe, daftar) {
   if (!daftar || !daftar.length) return;
   kcpTanda_('nv');                         // v1.42.0: penanda untuk jalur cepat pemeriksaan
   if (tipe === 'NILAI') kcpTanda_('jwb');  // nilai jawaban berubah -> cache "Belum dinilai" basi
-  if (tipe === 'NILAI' && typeof brsKotor_ === 'function') daftar.forEach(function(x) { brsKotor_(x.rombel, x.siswa); });   // R1
+  if (tipe === 'NILAI' && typeof brsKotor_ === 'function') {   // R1 (v1.124.10: sekali per siswa)
+    var sdh = {};
+    daftar.forEach(function(x) { var kk = x.rombel + '|' + x.siswa; if (sdh[kk]) return; sdh[kk] = 1; brsKotor_(x.rombel, x.siswa); });
+  }
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sh = ss.getSheetByName(NV.SHEET);
@@ -292,11 +295,13 @@ function nvTulis_(tipe, daftar) {
     }
     var ms = Date.now();
     var teks = Utilities.formatDate(new Date(ms), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
-    // appendRow bersifat atomik, jadi aman walau beberapa siswa mengirim bersamaan
-    daftar.forEach(function(x, i) {
-      sh.appendRow([ms + i, teks, tipe, String(x.rombel || ''), String(x.idMapel), String(x.mapel || ''), String(x.idMateri), String(x.judul || ''),
-        String(x.siswa), x.nilai === undefined ? '' : x.nilai, String(x.oleh || '')]);
+    var rows = daftar.map(function(x, i) {
+      return [ms + i, teks, tipe, String(x.rombel || ''), String(x.idMapel), String(x.mapel || ''), String(x.idMateri), String(x.judul || ''),
+        String(x.siswa), x.nilai === undefined ? '' : x.nilai, String(x.oleh || '')];
     });
+    // v1.124.10: banyak baris -> satu setValues (pemanggil banyak baris memegang ScriptLock); 1 baris tetap appendRow (atomik)
+    if (rows.length === 1) sh.appendRow(rows[0]);
+    else sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   } catch (e) { /* diabaikan */ }
 }
 
@@ -611,4 +616,18 @@ function waStafSesiDiskusi(token, idMapel, idMateri) {
   });
   var belum = roster.filter(function(s) { return !sudahSet[s.k]; }).map(function(s) { return s.nama; });
   return { judul: String(d.judul || ''), pertanyaan: String(d.pertanyaan || ''), total: roster.length, jawaban: jawaban, belum: belum };
+}
+
+// v1.124.10: tulis banyak sel sekaligus. ed: [{r: baris, c: kolom (1-based), v: nilai}]. Per kolom: baca rentang min..maks, ubah, tulis sekali.
+function tulisSelSekaligus_(sh, ed) {
+  if (!ed || !ed.length) return;
+  var g = {};
+  ed.forEach(function(e) { (g[e.c] = g[e.c] || []).push(e); });
+  Object.keys(g).forEach(function(c) {
+    var a = g[c], lo = Infinity, hi = 0;
+    a.forEach(function(e) { if (e.r < lo) lo = e.r; if (e.r > hi) hi = e.r; });
+    var rg = sh.getRange(lo, Number(c), hi - lo + 1, 1), v = rg.getValues();
+    a.forEach(function(e) { v[e.r - lo][0] = e.v; });
+    rg.setValues(v);
+  });
 }

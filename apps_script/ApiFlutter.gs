@@ -3091,7 +3091,7 @@ function waStafNilaiInput(token, d) {
       if (sTeks_(absNilai_(t, x, 'TAHUN PELAJARAN')).trim() !== per.tahun || sTeks_(absNilai_(t, x, 'SEMESTER')).trim() !== per.semester) continue;
       ada[[sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim(), sTeks_(absNilai_(t, x, 'ROMBEL')).trim(), sTeks_(absNilai_(t, x, 'MAPEL')).trim(), sTeks_(absNilai_(t, x, 'JENIS ASESMEN')).trim()].join('|')] = i + 1;
     }
-    var simpan = 0, ditolak = [], baru = [];
+    var simpan = 0, ditolak = [], baru = [], ed = [];
     (d.nilai || []).forEach(function(it) {
       var w = wbs[String(it.idWb || '')];
       if (!w) { if (luar[String(it.idWb || '')]) ditolak.push(luar[String(it.idWb || '')].nama + ' (siswa unit lain)'); return; }
@@ -3107,10 +3107,9 @@ function waStafNilaiInput(token, d) {
       var ket = String(it.ket || '').slice(0, 200);
       if (ada[kunci]) {
         var baris = ada[kunci];
-        t.sh.getRange(baris, absCol_(t, 'NILAI') + 1).setValue(s);
-        t.sh.getRange(baris, absCol_(t, 'KETERANGAN') + 1).setValue(ket);
-        t.sh.getRange(baris, absCol_(t, 'TANGGAL') + 1).setValue(absHariIni_());
-        t.sh.getRange(baris, absCol_(t, 'DICATAT OLEH') + 1).setValue(p.nama);
+        // v1.124.10: kumpulkan dulu, tulis sekaligus (hindari waktu habis E102)
+        ed.push({ r: baris, c: absCol_(t, 'NILAI') + 1, v: s }, { r: baris, c: absCol_(t, 'KETERANGAN') + 1, v: ket },
+          { r: baris, c: absCol_(t, 'TANGGAL') + 1, v: absHariIni_() }, { r: baris, c: absCol_(t, 'DICATAT OLEH') + 1, v: p.nama });
         simpan++;
       } else if (s !== '') {
         baru.push(absBaris_(t, {
@@ -3120,6 +3119,7 @@ function waStafNilaiInput(token, d) {
         simpan++;
       }
     });
+    tulisSelSekaligus_(t.sh, ed);
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
   } finally { lock.releaseLock(); }
   catat_(p.peran, kelas.idRombel, p.nama, 'Input nilai ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + simpan + ' nilai', 'OK');
