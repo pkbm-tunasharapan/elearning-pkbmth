@@ -251,6 +251,13 @@ class _BiayaStandarScreenState extends State<BiayaStandarScreen> {
   }
 }
 
+/// v1.125.0: PDF rekap seluruh tagihan satu siswa (jumlah, keringanan, terbayar, sisa) + riwayat pembayaran.
+Future<void> cetakRekapTagihanSiswa(BuildContext context, String idWb) async {
+  final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanSiswaCetak', [_t, idWb], const Duration(minutes: 3))), teksProses: 'Menyusun rekap tagihan...');
+  if (!r.ok || !context.mounted) return;
+  await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'Rekap_Tagihan.pdf'));
+}
+
 /// Unduh PDF rincian biaya standar satu siswa (dipakai Data Induk).
 Future<void> cetakRincianBiaya(BuildContext context, String idWb) async {
   final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanBiayaSiswa', [_t, idWb], const Duration(minutes: 2))), teksProses: 'Menyusun rincian biaya...');

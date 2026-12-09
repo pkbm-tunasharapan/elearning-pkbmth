@@ -218,3 +218,32 @@ function keuTfPutusInti_(p, id, terima, catatan, akun, o) {
 function ksJumlahTfMenunggu_() {
   try { return ksTfBaca_().data.filter(function(x) { return x.status === 'Menunggu'; }).length; } catch (e) { return 0; }
 }
+
+// v1.125.0: cetak rekap tagihan satu siswa (semua tagihan: jumlah, keringanan, terbayar, sisa + riwayat pembayaran). Untuk staf keuangan.
+function waStafTagihanSiswaCetak(token, idWb) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'lihat');
+  var w = keuWbSemua_().filter(function(x) { return x.id === String(idWb); })[0];
+  if (!w) throw new Error('Warga belajar tidak ditemukan.');
+  var c = ksKonteks_(false); c.skd = function() { return null; };
+  var o = ksSayaInti_(w, c), e = kluE_, k = { kop: kwKop_() };
+  var rp = function(n) { return 'Rp' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  var tot = { j: 0, k: 0, d: 0, s: 0 };
+  var baris = o.tagihan.map(function(t, i) {
+    tot.j += t.jumlah || 0; tot.k += t.keringanan || 0; tot.d += t.dibayar || 0; tot.s += t.sisa || 0;
+    return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(t.nama) + '<br><span style="font-size:8pt;color:#555">' + e(t.kategori || '') + (t.jatuhTempo ? ' · jatuh tempo ' + e(t.jatuhTempo) : '') + '</span></td>' +
+      '<td class="r">' + rp(t.jumlah) + '</td><td class="r">' + (t.keringanan ? rp(t.keringanan) : '-') + '</td><td class="r">' + rp(t.dibayar) + '</td><td class="r">' + rp(t.sisa) + '</td>' +
+      '<td class="c">' + (t.sisa > 0 ? (t.transferDiperiksa ? 'Diperiksa' : 'Belum lunas') : 'Lunas') + '</td></tr>';
+  }).join('');
+  var h = '<div class="jd">REKAP TAGIHAN SISWA</div><div class="sj">Per ' + e(absHariIni_()) + '</div>' +
+    '<table class="id"><tr><td>Nama</td><td>: <b>' + e(w.nama) + '</b></td></tr><tr><td>Rombel</td><td>: ' + e(w.namaRombel || '-') + '</td></tr></table>' +
+    '<table class="g"><tr><th style="width:5%">No</th><th>Tagihan</th><th style="width:13%">Jumlah</th><th style="width:12%">Keringanan</th><th style="width:13%">Terbayar</th><th style="width:13%">Sisa</th><th style="width:11%">Status</th></tr>' +
+    (baris || '<tr><td colspan="7" class="c">Tidak ada tagihan.</td></tr>') +
+    '<tr><th colspan="2" class="r">Total</th><th class="r">' + rp(tot.j) + '</th><th class="r">' + rp(tot.k) + '</th><th class="r">' + rp(tot.d) + '</th><th class="r">' + rp(tot.s) + '</th><th></th></tr></table>' +
+    '<p class="p"><b>Riwayat pembayaran</b></p><table class="g"><tr><th style="width:5%">No</th><th style="width:16%">Tanggal</th><th>Untuk</th><th style="width:16%">Cara</th><th style="width:15%">Jumlah</th></tr>' +
+    (o.riwayat.length ? o.riwayat.slice().reverse().map(function(x, i) {
+      return '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + e(String(x.tanggal).slice(0, 10)) + '</td><td>' + e(x.tagihan) + '</td><td class="c">' + e(x.cara) + '</td><td class="r">' + rp(x.jumlah) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="c">Belum ada pembayaran.</td></tr>') + '</table>' +
+    kluTtdKs_(k, 'Bendahara', '', absHariIni_());
+  return kluPdf_(kluDok_(k, [h]), 'Rekap_Tagihan_' + kluNamaBerkas_(w.nama) + '.pdf');
+}
