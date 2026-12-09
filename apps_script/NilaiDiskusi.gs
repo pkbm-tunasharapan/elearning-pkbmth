@@ -515,12 +515,12 @@ function ndNamaPengampu_(idMapel) {
 function ndPimpinanPenilai_(p) {
   return !!p && (p.peran === 'Admin' || p.peran === 'Kepala Sekolah');
 }
-// Boleh menilai diskusi: tutor pengampu, ATAU Admin/Kepala Sekolah bila mapel belum punya tutor pengampu.
+// Boleh menilai diskusi: tutor pengampu, ATAU Admin/Kepala Sekolah (semua mapel).
 // peta (opsional) = hasil ndPetaPengampu_() supaya tidak membaca sheet berulang.
 function ndBolehNilai_(p, idMapel, peta) {
   if (ndAdalahPengampu_(p, idMapel)) return true;
-  if (!ndPimpinanPenilai_(p)) return false;
-  return !((peta || ndPetaPengampu_())[String(idMapel)] || []).length;
+  // v1.124.10: Admin/Kepala Sekolah boleh menilai SEMUA mapel (cadangan bila tutor tidak menilai)
+  return ndPimpinanPenilai_(p);
 }
 function wajibPengampu_(token, idMapel) {
   var r = wajibMapel_(token, idMapel);

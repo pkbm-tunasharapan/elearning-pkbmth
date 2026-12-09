@@ -18,9 +18,11 @@ function dtKelasBoleh_(p) {
 function waStafDiskusiTemplatKelas(token) {
   var p = stafDariToken_(token);
   // v1.124.10: pimpinan hanya melihat mapel yang BELUM punya tutor pengampu -> beri keterangan agar tidak membingungkan
+  var peta = ndPetaPengampu_();
   var out = dtKelasBoleh_(p).map(function(m) {
-    var bukanPengampu = !ndAdalahPengampu_(p, m.idMapel);
-    return { idMapel: m.idMapel, namaMapel: m.namaMapel + (bukanPengampu ? ' (belum ada tutor pengampu, dinilai pimpinan)' : ''), idRombel: m.idRombel, namaRombel: m.namaRombel };
+    var ket = '';
+    if (!ndAdalahPengampu_(p, m.idMapel)) { var pg = peta[String(m.idMapel)] || []; ket = pg.length ? ' (pengampu: ' + pg.join(', ') + ')' : ' (belum ada tutor pengampu)'; }
+    return { idMapel: m.idMapel, namaMapel: m.namaMapel + ket, idRombel: m.idRombel, namaRombel: m.namaRombel };
   });
   out.sort(function(a, b) { return String(a.namaRombel).localeCompare(String(b.namaRombel), 'id', { numeric: true }) || String(a.namaMapel).localeCompare(String(b.namaMapel)); });
   return { kelas: out };
