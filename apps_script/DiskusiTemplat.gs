@@ -7,7 +7,7 @@
 // - Unggah = pratinjau dulu (nilai lama -> baru), lalu terapkan.
 // - Siswa tanpa jawaban yang diberi nilai: baris jawaban dibuat dengan teks "[Dinilai dari diskusi tatap muka]".
 // ============================================================================
-var DT = { VERSI: 'DISKv1', TANDA: '[Dinilai dari diskusi tatap muka]', WARNA: 'FF7C3AED', CACHE_DETIK: 1200, MAKS_BYTE: 4 * 1048576 };
+var DTK = { VERSI: 'DISKv1', TANDA: '[Dinilai dari diskusi tatap muka]', WARNA: 'FF7C3AED', CACHE_DETIK: 1200, MAKS_BYTE: 4 * 1048576 };
 
 function dtKelasBoleh_(p) {
   var peta = ndPetaPengampu_();
@@ -50,7 +50,7 @@ function dtItem_(idMapel) {
   });
   return { item: out, tahun: String(cfg.label || '') };
 }
-function dtTanda_(idMapel, tahun, ids) { return nxlTandaTangan_([DT.VERSI, idMapel, tahun, ids.join(',')]); }
+function dtTanda_(idMapel, tahun, ids) { return nxlTandaTangan_([DTK.VERSI, idMapel, tahun, ids.join(',')]); }
 
 // Siswa rombel (disaring unit untuk tutor) + nilai yang sudah ada { idMateri|normNama: {baris, nilai} }
 function dtSiswa_(r) {
@@ -76,7 +76,7 @@ function waStafDiskusiTemplatUnduh(token, idMapel) {
   var r = wajibPengampu_(token, idMapel), it = dtItem_(idMapel), item = it.item;
   if (!item.length) throw new Error('Belum ada diskusi pada sesi yang sedang berjalan atau sudah lewat untuk mapel ini.');
   var siswa = dtSiswa_(r), ada = dtNilaiAda_(idMapel), ids = item.map(function(x) { return x.id; });
-  var kode = [DT.VERSI, String(idMapel), it.tahun, dtTanda_(String(idMapel), it.tahun, ids)].join('|');
+  var kode = [DTK.VERSI, String(idMapel), it.tahun, dtTanda_(String(idMapel), it.tahun, ids)].join('|');
   var lebarIsi = 3 + item.length, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var judul = [{ v: 'FORMAT NILAI DISKUSI', s: 1 }].concat(kosong(lebarIsi - 1));
   var baris = [
@@ -100,7 +100,7 @@ function waStafDiskusiTemplatUnduh(token, idMapel) {
   var lebar = [5, 34, 14].concat(item.map(function() { return 14; }));
   var aman = function(t) { return String(t || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
   var nama = 'Nilai_Diskusi_' + aman(r.m.namaMapel) + '_' + aman(r.m.namaRombel) + '_' + aman(it.tahun) + '.xlsx';
-  var blob = nxlZip_('NILAI DISKUSI', nxlSheetXml_(baris, lebar, ['A1:' + nxlKol_(lebarIsi - 1) + '1']), nxlStylesXml_(DT.WARNA), nama);
+  var blob = nxlZip_('NILAI DISKUSI', nxlSheetXml_(baris, lebar, ['A1:' + nxlKol_(lebarIsi - 1) + '1']), nxlStylesXml_(DTK.WARNA), nama);
   try { kmCatat_(r.p, idMapel, 'Unduh templat nilai diskusi', item.length + ' diskusi, ' + siswa.length + ' siswa', 'OK'); } catch (e) {}
   return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), siswa: siswa.length, diskusi: item.length };
 }
@@ -110,7 +110,7 @@ function waStafDiskusiTemplatPratinjau(token, idMapel, b64) {
   var r = wajibPengampu_(token, idMapel);
   var bytes = Utilities.base64Decode(String(b64 || ''));
   if (!bytes.length) throw new Error('File kosong.');
-  if (bytes.length > DT.MAKS_BYTE) throw new Error('File terlalu besar (maksimal 4 MB).');
+  if (bytes.length > DTK.MAKS_BYTE) throw new Error('File terlalu besar (maksimal 4 MB).');
   var isi;
   try { isi = Utilities.unzip(Utilities.newBlob(bytes, 'application/zip', 'nilai.zip')); }
   catch (e) { throw new Error('File bukan .xlsx yang valid. Pakai templat yang diunduh dari aplikasi, simpan sebagai .xlsx.'); }
@@ -130,7 +130,7 @@ function waStafDiskusiTemplatPratinjau(token, idMapel, b64) {
   }
   ids = (ids || []).filter(String);
   var b = kode.split('|');
-  if (b.length !== 4 || b[0] !== DT.VERSI) throw new Error('Kode format tidak ditemukan atau bukan templat nilai diskusi. Unduh templat dari aplikasi.');
+  if (b.length !== 4 || b[0] !== DTK.VERSI) throw new Error('Kode format tidak ditemukan atau bukan templat nilai diskusi. Unduh templat dari aplikasi.');
   if (b[1] !== String(idMapel)) throw new Error('File ini untuk mapel/rombel lain (bukan ' + r.m.namaMapel + ' · ' + r.m.namaRombel + '). Tidak ada nilai yang disimpan.');
   if (!ids.length || dtTanda_(b[1], b[2], ids) !== b[3]) throw new Error('Kode format atau kolom diskusi di file ini sudah diubah. Unduh ulang templat dari aplikasi.');
   if (hdr < 0) throw new Error('Tabel nilai (kolom NO dan NAMA SISWA) tidak ditemukan.');
@@ -160,7 +160,7 @@ function waStafDiskusiTemplatPratinjau(token, idMapel, b64) {
     });
   }
   var kunci = Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('dt_' + kunci, JSON.stringify({ oleh: r.p.id, idMapel: String(idMapel), ubah: ubah }), DT.CACHE_DETIK);
+  CacheService.getScriptCache().put('dt_' + kunci, JSON.stringify({ oleh: r.p.id, idMapel: String(idMapel), ubah: ubah }), DTK.CACHE_DETIK);
   return { kunci: kunci, mapel: r.m.namaMapel, rombel: r.m.namaRombel, ubah: ubah, timpa: ubah.filter(function(u) { return u.lama !== ''; }).length,
     barisBaru: ubah.filter(function(u) { return u.baru_baris; }).length, sama: sama, kosong: kosong, ditolak: ditolak.slice(0, 80) };
 }
@@ -195,7 +195,7 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
         if (k.waktuNilai >= 0) sh.getRange(bar, k.waktuNilai + 1).setValue(sekarang);
       } else {
         var row = hd.map(function() { return ''; }), isi = { 'ID Rombel': r.m.idRombel, 'ID Mapel': String(idMapel), 'Nama Mapel': r.m.namaMapel, 'ID Materi': u.idMateri,
-          'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': u.nama, 'Jawaban': DT.TANDA, 'Nilai': u.baru, 'Waktu Kirim': new Date(x.mulaiMs),
+          'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': u.nama, 'Jawaban': DTK.TANDA, 'Nilai': u.baru, 'Waktu Kirim': new Date(x.mulaiMs),
           'Dinilai Oleh': r.p.nama, 'Waktu Dinilai': sekarang };
         Object.keys(isi).forEach(function(h) { var j = hd.indexOf(h); if (j >= 0) row[j] = isi[h]; });
         baru.push(row);
