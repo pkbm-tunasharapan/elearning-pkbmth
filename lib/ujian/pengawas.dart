@@ -10,6 +10,7 @@ import '../berkas.dart';
 import '../config.dart';
 import '../penanda.dart';
 import '../session.dart';
+import 'hitung_mundur.dart';
 import '../widgets.dart';
 import 'panduan_pengawas.dart';
 
@@ -205,7 +206,6 @@ class _PengawasScreenState extends State<PengawasScreen> {
         muat: _tugasPengawas,
         bangun: (c, d, segar) {
           final kelola = d['kelola'] == true;
-          final now = angka(d['sekarangMs'], DateTime.now().millisecondsSinceEpoch);
           final semua = daftar(d['tugas']).map(peta).toList();
           final isi = semua.where((x) => !kelola || _semua || x['milik'] == true).toList();
           final perHari = <String, List<Map<String, dynamic>>>{};
@@ -241,7 +241,6 @@ class _PengawasScreenState extends State<PengawasScreen> {
                 for (final x in h.value)
                   Builder(builder: (_) {
                     final mulai = angka(x['mulaiMs']), akhir = angka(x['akhirMs']);
-                    final st = now < mulai ? 'Akan datang' : (now <= akhir + 15 * 60000 ? 'Berlangsung' : 'Selesai');
                     // v1.116.0: kartu per slot per pengawas (kelompok) atau per rombel (jalur lama)
                     final kel = teks(x['kelompok']);
                     final rombel = daftar(x['daftarRombel']).map(peta).toList();
@@ -268,7 +267,7 @@ class _PengawasScreenState extends State<PengawasScreen> {
                         subtitle: Text('${teks(x['namaMasa'])} · ${x['durasi']} menit${n > 1 ? ' · $n rombel' : ''}${teks(x['ruang']).isEmpty ? '' : ' · ${teks(x['ruang'])}'}\n'
                             'Pengawas: ${teks(x['pengawas'], 'belum ditentukan')}$teksBa'),
                         isThreeLine: true,
-                        trailing: Lencana(st, warna: st == 'Berlangsung' ? Colors.blue.shade700 : (st == 'Selesai' ? Colors.green.shade700 : Colors.grey.shade700)),
+                        trailing: LencanaWaktuUjian(mulaiMs: mulai.toInt(), akhirMs: (akhir + 15 * 60000).toInt()),   // v1.124.4
                       ),
                     );
                   }),
