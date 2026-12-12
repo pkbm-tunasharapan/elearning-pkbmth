@@ -266,3 +266,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
   Akses yang sudah dipakai (siswa mulai mengerjakan) atau sudah berakhir tidak dibatalkan. Status ujian siswa di Supabase basi,
   siswa diberi notifikasi, tercatat di Log Aktivitas.
 - Pencabutan akses lama saat membuka akses massal kini juga ditulis sekaligus (sebelumnya satu sel per baris).
+
+## v1.135.0 — Batalkan pendaftaran lewat link yang belum dibayar
+
+- **Referral → Pendaftaran lewat link → detail**: tombol "Batalkan pendaftaran (belum dibayar)" untuk Admin / Kepala Sekolah
+  pada tahap `Menunggu Pembayaran` atau `Konfirmasi Bayar` (wajib alasan). Fungsi `waStafRefVerifLinkBatal`.
+- Ditolak bila: tahap `Verifikasi Bayar` / ada bukti transfer menunggu (tolak buktinya dulu), atau tagihan pendaftar sudah dibayar sebagian/lunas.
+- Akibat: TAHAP `Dibatalkan` (alasan di CATATAN PUTUSAN), tagihan pendaftaran & pendidikan pendaftar `AKTIF = false`
+  (tidak dihapus, keterangan diberi catatan), peserta berstatus Calon di Data Induk → `Nonaktif`, promotor dinotifikasi,
+  pendaftar dikirimi email, tercatat di Log Aktivitas. Data keuangan Supabase disegarkan otomatis (pola `RefVerif`).
+- NIK pendaftaran yang dibatalkan boleh mendaftar lagi. Daftar pendaftaran punya filter `Dibatalkan`.
