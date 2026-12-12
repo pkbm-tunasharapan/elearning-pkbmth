@@ -80,7 +80,17 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Susulan & remedial')),
+      appBar: AppBar(title: const Text('Susulan & remedial'), actions: [
+        // v1.134.0: daftar akses yang sudah dibuka + pembatalan
+        TextButton.icon(
+          onPressed: () async {
+            final berubah = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AksesMasaScreen(idMasa: widget.idMasa)));
+            if (berubah == true && mounted) setState(() => _v++);
+          },
+          icon: const Icon(Icons.event_busy_rounded),
+          label: const Text('Akses dibuka'),
+        ),
+      ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('am$_v'),
         muat: () async {
@@ -196,6 +206,192 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
             '${ak == null ? '' : '\nAkses ${teks(ak['jenis'])} ${teks(ak['status']).toLowerCase()} ${teks(ak['mulai'])} s/d ${teks(ak['selesai'])}'}'),
         secondary: Lencana(teks(x['jenis']), warna: rem ? Colors.orange.shade800 : Colors.blue.shade700),
       ),
+    );
+  }
+}
+
+
+/// v1.134.0: akses susulan / remedial yang sudah dibuka untuk masa ini (per pembukaan), dan pembatalannya.
+/// Akses yang sudah dipakai siswa (sudah mulai mengerjakan) atau sudah berakhir tidak bisa dibatalkan.
+class AksesMasaScreen extends StatefulWidget {
+  const AksesMasaScreen({super.key, required this.idMasa});
+  final String idMasa;
+
+  @override
+  State<AksesMasaScreen> createState() => _AksesMasaScreenState();
+}
+
+class _AksesMasaScreenState extends State<AksesMasaScreen> {
+  final Set<String> _pilih = {};
+  final Set<String> _buka = {};
+  String _jenis = 'Semua';
+  String _cari = '';
+  int _v = 0;
+  bool _berubah = false;
+
+  bool _bisa(Map<String, dynamic> x) => teks(x['status']) == 'Terbuka' && x['lewat'] != true;
+
+  Future<void> _batalkan(List<Map<String, dynamic>> xs) async {
+    final ids = xs.where(_bisa).map((x) => teks(x['id'])).toList();
+    if (ids.isEmpty) return kabar(context, 'Tidak ada akses yang bisa dibatalkan.', galat: true);
+    final ns = xs.where((x) => _bisa(x) && teks(x['jenis']) != 'Remedial').length;
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dl) => AlertDialog(
+        title: const Text('Batalkan akses ujian'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${ids.length} akses: $ns susulan, ${ids.length - ns} remedial.'),
+          const SizedBox(height: 4),
+          const Text('Siswa tidak bisa lagi mengerjakan lewat akses ini dan menerima pemberitahuan. '
+              'Akses yang sudah dipakai atau sudah berakhir tidak ikut dibatalkan.', style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          TextField(controller: c, maxLines: 2, decoration: const InputDecoration(labelText: 'Alasan (wajib)', border: OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dl, false), child: const Text('Kembali')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dl).colorScheme.error),
+            onPressed: () => Navigator.pop(dl, true),
+            child: const Text('Batalkan akses'),
+          ),
+        ],
+      ),
+    );
+    final alasan = c.text.trim();
+    c.dispose();
+    if (ok != true || !mounted) return;
+    if (alasan.length < 5) return kabar(context, 'Alasan minimal 5 huruf.', galat: true);
+    final r = await jalankan(context, () => Api.instance('waStafMasaAksesBatal', [_t, widget.idMasa, ids, alasan], const Duration(minutes: 3)),
+        teksProses: 'Membatalkan akses...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teks(peta(r.data)['pesan'], 'Akses dibatalkan.'));
+    setState(() {
+      _pilih.clear();
+      _berubah = true;
+      _v++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_berubah);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Akses susulan & remedial')),
+        body: Muatan<Map<String, dynamic>>(
+          key: ValueKey('ak$_v'),
+          muat: () async => peta(await Api.instance('waStafMasaAksesDaftar', [_t, widget.idMasa], const Duration(minutes: 2))),
+          bangun: (c, d, segar) {
+            final q = _cari.toLowerCase();
+            bool cocok(Map<String, dynamic> x) =>
+                (_jenis == 'Semua' || teks(x['jenis']) == _jenis) &&
+                (q.isEmpty || '${teks(x['nama'])} ${teks(x['rombel'])} ${teks(x['mapel'])}'.toLowerCase().contains(q));
+            final grup = daftar(d['grup']).map(peta).toList();
+            final semua = [for (final g in grup) ...daftar(g['item']).map(peta)];
+            final nPilih = semua.where((x) => _pilih.contains(teks(x['id'])) && _bisa(x)).length;
+            return Column(children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: segar,
+                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
+                    Text('${teks(peta(d['masa'])['nama'])} · akses susulan & remedial yang sudah dibuka, per pembukaan. '
+                        'Akses yang sudah dipakai siswa atau sudah berakhir tidak bisa dibatalkan.',
+                        style: const TextStyle(fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, children: [
+                      for (final j in const ['Semua', 'Susulan', 'Remedial'])
+                        ChoiceChip(label: Text(j), selected: _jenis == j, onSelected: (_) => setState(() => _jenis = j)),
+                    ]),
+                    const SizedBox(height: 6),
+                    TextField(
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama / rombel / mapel', isDense: true),
+                      onChanged: (v) => setState(() => _cari = v.trim()),
+                    ),
+                    const SizedBox(height: 8),
+                    if (grup.isEmpty) const Kosong(pesan: 'Belum ada akses susulan atau remedial untuk masa ini.', ikon: Icons.event_available_rounded),
+                    for (final g in grup) _kartuGrup(g, daftar(g['item']).map(peta).where(cocok).toList()),
+                  ]),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Row(children: [
+                    if (nPilih > 0) TextButton(onPressed: () => setState(_pilih.clear), child: const Text('Batal pilih')),
+                    const Spacer(),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                      onPressed: nPilih == 0 ? null : () => _batalkan(semua.where((x) => _pilih.contains(teks(x['id']))).toList()),
+                      icon: const Icon(Icons.event_busy_rounded),
+                      label: Text('Batalkan terpilih ($nPilih)'),
+                    ),
+                  ]),
+                ),
+              ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _kartuGrup(Map<String, dynamic> g, List<Map<String, dynamic>> isi) {
+    if (isi.isEmpty) return const SizedBox.shrink();
+    final k = teks(g['kunci']);
+    final terbuka = _buka.contains(k);
+    final bisa = isi.where(_bisa).toList();
+    final semuaDipilih = bisa.isNotEmpty && bisa.every((x) => _pilih.contains(teks(x['id'])));
+    final idP = teks(g['idPermohonan']);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          onTap: () => setState(() => terbuka ? _buka.remove(k) : _buka.add(k)),
+          title: Text('${teks(g['mulai'])} s/d ${teks(g['selesai'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${g['susulan'] ?? 0} susulan · ${g['remedial'] ?? 0} remedial · bisa dibatalkan ${bisa.length}'
+              '\nDibuka ${teks(g['oleh'], '-')} ${teks(g['waktu'])}${g['massal'] == true ? ' (massal)' : (idP.isEmpty ? '' : ' · $idP')}'),
+          isThreeLine: true,
+          trailing: Icon(terbuka ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Wrap(spacing: 8, runSpacing: 4, children: [
+            if (bisa.isNotEmpty)
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  final ids = bisa.map((x) => teks(x['id']));
+                  semuaDipilih ? _pilih.removeAll(ids) : _pilih.addAll(ids);
+                }),
+                child: Text(semuaDipilih ? 'Batal pilih' : 'Pilih semua (${bisa.length})'),
+              ),
+            if (bisa.isNotEmpty)
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                onPressed: () => _batalkan(bisa),
+                icon: const Icon(Icons.event_busy_rounded, size: 18),
+                label: Text('Batalkan semua (${bisa.length})'),
+              ),
+          ]),
+        ),
+        if (terbuka)
+          for (final x in isi)
+            CheckboxListTile(
+              dense: true,
+              value: _pilih.contains(teks(x['id'])),
+              onChanged: _bisa(x) ? (v) => setState(() => v == true ? _pilih.add(teks(x['id'])) : _pilih.remove(teks(x['id']))) : null,
+              title: Text(teks(x['nama'])),
+              subtitle: Text('${teks(x['mapel'])} · ${teks(x['rombel'])}'),
+              secondary: Lencana(
+                _bisa(x) ? teks(x['jenis']) : (x['lewat'] == true && teks(x['status']) == 'Terbuka' ? 'Berakhir' : teks(x['status'])),
+                warna: !_bisa(x) ? Colors.grey.shade600 : (teks(x['jenis']) == 'Remedial' ? Colors.orange.shade800 : Colors.blue.shade700),
+              ),
+            ),
+      ]),
     );
   }
 }
