@@ -1,0 +1,43 @@
+# Analisis & Rencana Migrasi TH.E-Course ke Supabase
+
+## Kondisi sekarang (12 Des 2026)
+
+| Bagian | Ukuran |
+|---|---|
+| Backend Apps Script (`apps_script/`) | 118 file, ±56.800 baris, ±2.500 fungsi, **582 endpoint `wa…`** lewat `doPost` |
+| Aplikasi Flutter (`lib/`) | ±51.900 baris |
+| Database utama | Spreadsheet Standalone, ±60 tab (WARGA BELAJAR, ROMBEL, NILAI, TAGIHAN, TRANSAKSI, PRESENSI *, UJIAN *, HONOR *, …) |
+| Layanan Google lain | 21 file memakai Drive/Gmail/UrlFetch/Docs (PDF, unggah berkas, cadangan, gateway DOKU, Gemini) |
+| Pemicu | `bljPemicu`, `sinkronSimSetara`, `pemicuGatewayDoku`, rilis APK, cadangan |
+
+Supabase `th-ecourse-beta` (`illiooqaguxfrsvtzntd`) sudah menampung **cermin/tampilan baca** (bukan sumber utama):
+
+- Belajar: `bl_*` (absensi 12k, jawaban 13k, materi 5k, mapel, siswa, staf, sesi, izin)
+- Beranda: `br_*`; Ujian: `uj_*`; Pengawas: `pw_*`
+- Keuangan: `keu_*` (cermin + `keu_tampil`, antrean tulis K3); Referral `rf_*`; Notif `nt_*`; `app_info`, `penanda`
+
+Polanya: Spreadsheet = sumber kebenaran → disalin ke Supabase → aplikasi membaca Supabase bila segar,
+jatuh kembali ke Apps Script bila tidak. Penulisan hampir semuanya masih lewat Apps Script.
+
+## Kenapa tidak dipindah sekaligus
+
+582 endpoint dengan logika bisnis (perhitungan tagihan, nilai, kelayakan ujian, honor) harus ditulis ulang
+sebagai SQL/RPC atau Edge Function dan diuji kesamaannya. Memindah semuanya sekali jalan pada sistem yang
+sedang dipakai siswa berisiko besar (data ganda/hilang, aplikasi lama putus). Cara hemat & aman: **per domain**,
+memakai pola yang sudah terbukti di keuangan (cermin → uji paritas → Supabase jadi sumber utama → tab Sheet jadi arsip).
+
+## Fase (urut dari dampak terbesar / risiko terkecil)
+
+| Fase | Domain | Isi | Prasyarat |
+|---|---|---|---|
+| 0 | Fondasi | Auth Supabase (login nama+kode → JWT via RPC), tabel master `wb`, `rombel`, `staf`, `peran`, RLS per peran; klien `supabase` di `lib/api.dart` | — |
+| 1 | Belajar & ujian | `bl_*`/`uj_*` jadi sumber utama (sudah ada data); tulis jawaban/absensi langsung ke Supabase | Fase 0 |
+| 2 | Keuangan | Lanjutkan K1–K3: setelah `keu_paritas` selisih 0, balik arah (Supabase utama, Sheet cermin) | Fase 0 |
+| 3 | Akademik | NILAI, PEMETAAN, UNIT BELAJAR/SISWA, KENAIKAN, rapor | Fase 0–1 |
+| 4 | Presensi & honor | PRESENSI *, KINERJA TUTOR, REKAP/SLIP HONOR | Fase 3 |
+| 5 | Pendaftaran & induk | PENDAFTARAN MANDIRI, BIODATA, Dapodik, surat | Fase 0 |
+| 6 | Layanan Google | PDF/berkas → Supabase Storage + Edge Function; DOKU, Gemini, notif → Edge Function; pemicu → `pg_cron` | semua |
+| 7 | Pensiun Apps Script | `doPost` hanya meneruskan, lalu dimatikan; Sheet jadi ekspor harian | semua |
+
+Tiap fase: (1) migrasi skema + impor data dari Sheet, (2) RPC/RLS, (3) endpoint Flutter dipindah dengan
+fallback, (4) uji paritas beberapa hari, (5) Apps Script untuk domain itu dimatikan.
