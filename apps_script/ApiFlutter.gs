@@ -74,6 +74,7 @@ function doPost(e) {
       // Tahap 1 migrasi: materi/soal yang baru disimpan -> km_materi di Supabase
       if (!globalThis.__INTIP && typeof iksMateriSesudah_ === 'function') iksMateriSesudah_(fn, args);
       if (!globalThis.__INTIP && typeof nsbSesudah_ === 'function') nsbSesudah_(fn);   // Tahap 3: nilai berubah -> salinan basi
+      if (!globalThis.__INTIP && typeof ahsSesudah_ === 'function') ahsSesudah_(fn);   // Tahap 4: absensi harian -> Supabase
       // beranda staf di Supabase: staf yang baru menyimpan sesuatu dihitung ulang
       if (/^waStaf/.test(fn) && !memoBolehFn_(fn) && globalThis.__STAF_P && !globalThis.__INTIP && typeof bstKotor_ === 'function') bstKotor_(globalThis.__STAF_P.id);
     }

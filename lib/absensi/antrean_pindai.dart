@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../penanda.dart' show rpcTulisStaf;
 import '../session.dart';
 
 /// Satu pindaian QR yang dicatat di HP sebelum dikirim ke server.
@@ -156,7 +157,9 @@ class AntreanPindai extends ChangeNotifier {
         final items = [
           for (final p in kiriman) {'uid': p.uid, 'kode': p.kode, 'umur': math.max(0, (now - p.waktuMs) ~/ 1000)},
         ];
-        final d = peta(await Api.instance('waStafAbsenHarianPindaiBanyak', [token, {'items': items, 'kodeBuka': kodeBuka}], const Duration(seconds: 90)));
+        // Tahap 4: Supabase dulu; ditolak (di luar jam / data siswa belum dikenal) -> Apps Script
+        final d = await rpcTulisStaf(token, 'ah_staf_pindai', {'p_d': {'items': items}}) ??
+            peta(await Api.instance('waStafAbsenHarianPindaiBanyak', [token, {'items': items, 'kodeBuka': kodeBuka}], const Duration(seconds: 90)));
         final hasil = {for (final h in daftarDari(d['hasil']).map(peta)) teks(h['uid']): h};
         for (final p in kiriman) {
           final h = hasil[p.uid];

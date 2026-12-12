@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart' show keuBaca, rpcTulisStaf;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -107,7 +108,10 @@ class _AbsenHarianScreenState extends State<AbsenHarianScreen> {
     if (!mounted) return;
     final r = await jalankan(
       context,
-      () => Api.instance('waStafAbsenHarianCatat', [_t, {'tanggal': _tanggal, 'idWb': teks(s['id']), 'status': status, 'keterangan': ket}]),
+      () async {   // Tahap 4: Supabase dulu (hari ini), Apps Script bila ditolak
+        final isi = {'tanggal': _tanggal, 'idWb': teks(s['id']), 'status': status, 'keterangan': ket};
+        return await rpcTulisStaf(_t, 'ah_staf_catat', {'p_d': isi}) ?? peta(await Api.instance('waStafAbsenHarianCatat', [_t, isi]));
+      },
       teksProses: 'Mencatat...',
     );
     if (r.ok && mounted) setState(() => _v++);
@@ -117,7 +121,7 @@ class _AbsenHarianScreenState extends State<AbsenHarianScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafAbsenHarianKonteks', [_t])),
+      muat: () async => await keuBaca(_t, 'ah_staf_konteks', {}) ?? peta(await Api.instance('waStafAbsenHarianKonteks', [_t])),   // Tahap 4
       bangun: (context, ks, _) {
         final rombel = daftar(ks['rombel']).map(peta).toList();
         final jam = peta(ks['jam']);
@@ -166,7 +170,10 @@ class _AbsenHarianScreenState extends State<AbsenHarianScreen> {
           Expanded(
             child: Muatan<Map<String, dynamic>>(
               key: ValueKey('$_tanggal|$_rombel|$_v'),
-              muat: () async => peta(await Api.instance('waStafAbsenHarianDaftar', [_t, {'tanggal': _tanggal, 'idRombel': _rombel}])),
+              muat: () async {   // Tahap 4
+                final q = {'tanggal': _tanggal, 'idRombel': _rombel};
+                return await keuBaca(_t, 'ah_staf_daftar', {'p_q': q}) ?? peta(await Api.instance('waStafAbsenHarianDaftar', [_t, q]));
+              },
               bangun: (context, d, segarkan) {
                 final semua = daftar(d['siswa']).map(peta).toList();
                 if (_rombel.isEmpty || _roster.isEmpty) _roster = semua;
