@@ -1048,6 +1048,7 @@ function ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket) {
   bahan.nilaiLama = m.lamaJ.hasOwnProperty(kl) ? m.lamaJ[kl] : null;
   bahan.masa = !!js.masa;
   bahan.bolehWeb = muBolehWeb_(js);   // v1.114.0: uj_mulai menolak perangkat web- bila false
+  bahan.lokasi = typeof muLokasi_ === 'function' ? muLokasi_(js) : null;   // v1.131.0: uj_mulai memeriksa jarak GPS
   // E3b: sanksi bertingkat (pwRingkasSanksi_ dari log pelanggaran)
   if (!m.log) {
     m.log = {};

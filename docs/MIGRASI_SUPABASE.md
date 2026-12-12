@@ -231,3 +231,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
   `lib/ujian/analisis_masa.dart`): Susulan = belum punya hasil setelah waktu masuk lewat; Remedial = nilai terbaik di
   bawah KKM (dicentang otomatis, bisa diubah). Semua terpilih diberi baris `Akses Ujian` dengan satu rentang waktu.
   Semua data tetap di Spreadsheet; status ujian siswa di Supabase ditandai basi (`ujsBasi_`) lalu dihitung ulang.
+- **Verifikasi lokasi GPS saat mulai ujian** (per masa ujian, kolom `LOKASI` di tab MASA UJIAN; bawaan kantor utama
+  Unit Sampiran -6.767109753436235, 108.51956775767269, toleransi 30 m, nonaktif). Bila dicentang, siswa melihat
+  tombol "Cek lokasi"; tombol Mulai aktif setelah lokasi lolos. Server memeriksa ulang: Supabase `uj_mulai(..., p_lokasi)`
+  (bahan `lokasi`, fungsi `private.jarak_m`) dan Apps Script `waMulaiUjian(..., lokasi)` → `muCekLokasi_`.
+  Fake GPS (`Position.isMocked`) ditolak dan dicatat ke log pengawas (`Lokasi palsu`, `waUjianLokasiPalsu`).
+  Ujian yang sedang berlangsung (lanjut) tidak dicek ulang.
