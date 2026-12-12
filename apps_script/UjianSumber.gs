@@ -19,6 +19,25 @@ function ulTandai_(idUjian, idRombel, nama) {
   } catch (e) {}
 }
 
+// Tandai banyak siswa sekaligus: satu baca-tulis cache, bukan satu per siswa. daftar = [[idUjian, idRombel, nama]].
+function ulTandaiBanyak_(daftar) {
+  var baru = [];
+  (daftar || []).forEach(function(x) {
+    if (!x[0] || x[1] == null || x[2] == null || x[1] === '*' || x[2] === '*') return;
+    var k = String(x[0]) + '|' + String(x[1]) + '|' + String(x[2]);
+    if (UL_TANDA_[k]) return;
+    UL_TANDA_[k] = 1;
+    baru.push(k);
+  });
+  if (!baru.length) return;
+  try {
+    var c = CacheService.getScriptCache(), a = [];
+    try { a = JSON.parse(c.get(UL.CACHE) || '[]'); } catch (e0) {}
+    baru.forEach(function(k) { if (a.indexOf(k) < 0 && a.length < 400) a.push(k); });
+    c.put(UL.CACHE, JSON.stringify(a), UL.CACHE_DETIK);
+  } catch (e) {}
+}
+
 // Kirim semua siswa yang ditandai (eksekusi ini + cadangan cache). Tidak pernah melempar galat.
 function ulKirim_() {
   try {
@@ -31,9 +50,9 @@ function ulKirim_() {
     try { ulLembarKirimTanda_(); } catch (eL) {}   // UL4
     if (!daftar.length) return 0;
     var siswa = daftar.map(function(k) { var b = k.split('|'); return { u: b[0], r: b[1], nama: b.slice(2).join('|') }; });
-    var ok = 0;
+    var ok = 0, pra = siswa.length > UL.POTONG_SISWA ? { sesi: ulBacaSesi_(), hasil: ulBacaHasil_(), akses: ulBacaAkses_() } : null;   // sheet dibaca sekali
     for (var i = 0; i < siswa.length; i += UL.POTONG_SISWA) {
-      var isi = ulBahan_(siswa.slice(i, i + UL.POTONG_SISWA));
+      var isi = ulBahan_(siswa.slice(i, i + UL.POTONG_SISWA), pra);
       var r = bljRpc_('ul_salin', isi);
       if (r.kode === 200) ok += siswa.slice(i, i + UL.POTONG_SISWA).length;
     }
@@ -49,7 +68,7 @@ function ulKirim_() {
 }
 
 // Bahan ul_salin untuk daftar siswa [{u, r, nama}] (dibaca langsung dari sheet, tanpa memo).
-function ulBahan_(siswa) {
+function ulBahan_(siswa, pra) {
   var ingin = {}, out = { p_siswa: [], p_sesi: [], p_hasil: [], p_akses: [] };
   siswa.forEach(function(s) {
     var k = String(s.u) + '|' + String(s.r) + '|' + normNama_(s.nama);
@@ -58,9 +77,9 @@ function ulBahan_(siswa) {
     out.p_siswa.push({ u: String(s.u), r: String(s.r), k: normNama_(s.nama) });
   });
   var cocok = function(u, r, nama) { return ingin[String(u) + '|' + String(r) + '|' + normNama_(nama)] === 1; };
-  ulBacaSesi_().forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_sesi.push(x); });
-  ulBacaHasil_().forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_hasil.push(x); });
-  ulBacaAkses_().forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_akses.push(x); });
+  (pra ? pra.sesi : ulBacaSesi_()).forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_sesi.push(x); });
+  (pra ? pra.hasil : ulBacaHasil_()).forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_hasil.push(x); });
+  (pra ? pra.akses : ulBacaAkses_()).forEach(function(x) { if (cocok(x.u, x.r, x.nama)) out.p_akses.push(x); });
   return out;
 }
 
