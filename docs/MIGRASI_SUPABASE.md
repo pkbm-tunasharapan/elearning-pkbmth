@@ -219,3 +219,15 @@ jalankan `itsUji`, perbarui deployment yang sama.
   Apps Script tetap menjadi backend layanan Google, penyalin ke Spreadsheet, dan cadangan semua jalur Supabase.
 - Salinan lengkap harian seluruh Spreadsheet (skema `sh`/`data`, `ImporSupabase.gs`) **dihapus**; `ImporSupabase.gs`
   kini hanya menghapus pemicu lamanya.
+
+## Fitur ujian v1.131.0 (di luar tahap migrasi)
+
+- **Kehadiran dihitung sejak materi pertama mapel.** `hdrMulaiMapel_()` (ApiFlutter.gs) membaca waktu `Dibuat Pada`
+  materi paling awal tiap mapel (materi sebelum 60 hari sebelum Sesi 1 semester diabaikan). Sesi online yang berakhir
+  sebelum mapel punya materi tidak lagi menjadi pembagi kehadiran. Mapel tanpa catatan waktu materi: perilaku lama.
+- **Buka akses massal per mapel** (`waStafMasaHadirBukaMapel`, Admin & Kepala Sekolah): semua siswa satu mapel di bawah
+  syarat kehadiran diberi dispensasi sekaligus (baris `DISPENSASI UJIAN`, alasan wajib, tercatat di Log).
+- **Susulan & remedial massal** (`AnalisisMasaUjian.gs`: `waStafMasaAnalisis`, `waStafMasaAnalisisBuka`; layar
+  `lib/ujian/analisis_masa.dart`): Susulan = belum punya hasil setelah waktu masuk lewat; Remedial = nilai terbaik di
+  bawah KKM (dicentang otomatis, bisa diubah). Semua terpilih diberi baris `Akses Ujian` dengan satu rentang waktu.
+  Semua data tetap di Spreadsheet; status ujian siswa di Supabase ditandai basi (`ujsBasi_`) lalu dihitung ulang.

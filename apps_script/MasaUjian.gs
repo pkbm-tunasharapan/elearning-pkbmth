@@ -598,7 +598,7 @@ function waStafMasaHadir(token, idMasa) {
     });
   } catch (e) {}
   r.daftar.forEach(function(x) { x.diajukan = minta[x.idRombelSim + '|' + x.idWb + '|' + x.kode] || ''; });
-  return { masa: m, syarat: r.at.syaratHadir, blokir: r.at.blokir, tryout: m.jenis === 'TRYOUT', daftar: r.daftar, bisaSetuju: !!nilPeran_(p).dispensasi,
+  return { masa: m, syarat: r.at.syaratHadir, blokir: r.at.blokir, tryout: m.jenis === 'TRYOUT', daftar: r.daftar, bisaSetuju: !!nilPeran_(p).dispensasi, bisaBukaMapel: !!(absPeran_(p).admin || absPeran_(p).ks),
     jenisDis: muJenisDis_(m.jenis),
     // v1.57.0: syarat pembayaran
     bayar: sbMasaBayar_(m), bayarDaftar: sbDaftarMasa_(m), bisaAturBayar: SB.PENGATUR.indexOf(p.peran) >= 0,
@@ -627,20 +627,43 @@ function waStafMasaHadirAjukan(token, idMasa, item, alasan) {
 function waStafMasaHadirSetujui(token, idMasa, item, alasan) {
   var p = stafDariToken_(token);
   if (!nilPeran_(p).dispensasi) throw new Error('Persetujuan ikut ujian dengan kehadiran kurang diberikan Kepala Sekolah.');
-  var m = muCari_(idMasa), a = pwAlasan_(alasan), kurang = {}, n = 0;
+  var m = muCari_(idMasa), a = pwAlasan_(alasan), kurang = {}, pilih = [];
   muKurangHadir_(m).daftar.forEach(function(x) { kurang[x.idRombelSim + '|' + x.idWb + '|' + x.kode] = x; });
-  var per = nilPeriode_(), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS), jenis = muJenisDis_(m.jenis);
   (Array.isArray(item) ? item : []).forEach(function(i) {
     var x = kurang[String(i.idRombelSim) + '|' + String(i.idWb) + '|' + String(i.kode)];
-    if (!x || x.dispensasi) return;
-    t.sh.appendRow(absBaris_(t, {
-      'ID': absId_(), 'WARGA BELAJAR': x.idWb, 'NAMA WB': x.nama, 'ROMBEL': x.idRombelSim, 'MAPEL': x.kode, 'JENIS': jenis,
-      'TAHUN PELAJARAN': per.tahun, 'SEMESTER': per.semester, 'ALASAN': ('Masa ujian ' + m.nama + ' (kehadiran ' + x.persen + '%): ' + a).slice(0, 300), 'AKTIF': true,
-      'DIBERI OLEH': p.nama, 'DIBERI PADA': absWaktu_()
-    }));
-    n++;
+    if (x && !x.dispensasi) pilih.push(x);
   });
+  var n = muDisTulis_(p, m, pilih, a);
   if (!n) throw new Error('Tidak ada siswa yang perlu disetujui.');
   catat_(p.peran, '-', p.nama, 'Setujui ikut ujian (kehadiran kurang)', m.nama + ': ' + n + ' siswa - ' + a, 'OK');
   return { sukses: true, jumlah: n };
+}
+// Tulis baris DISPENSASI UJIAN untuk daftar siswa (hasil muKurangHadir_). Mengembalikan jumlah baris.
+function muDisTulis_(p, m, daftar, a) {
+  if (!daftar.length) return 0;
+  var per = nilPeriode_(), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS), jenis = muJenisDis_(m.jenis);
+  var baris = daftar.map(function(x) {
+    return absBaris_(t, {
+      'ID': absId_(), 'WARGA BELAJAR': x.idWb, 'NAMA WB': x.nama, 'ROMBEL': x.idRombelSim, 'MAPEL': x.kode, 'JENIS': jenis,
+      'TAHUN PELAJARAN': per.tahun, 'SEMESTER': per.semester, 'ALASAN': ('Masa ujian ' + m.nama + ' (kehadiran ' + x.persen + '%): ' + a).slice(0, 300), 'AKTIF': true,
+      'DIBERI OLEH': p.nama, 'DIBERI PADA': absWaktu_()
+    });
+  });
+  t.sh.getRange(t.sh.getLastRow() + 1, 1, baris.length, baris[0].length).setValues(baris);
+  return baris.length;
+}
+// v1.131.0: Admin / Kepala Sekolah membuka akses SEMUA siswa satu mapel sekaligus (kasus materi & bank soal mapel
+// diunggah terlambat sehingga seluruh kelas jatuh di bawah syarat). kode kosong / '*' = semua mapel di daftar.
+function waStafMasaHadirBukaMapel(token, idMasa, kode, alasan) {
+  var p = stafDariToken_(token), q = absPeran_(p);
+  if (!q.admin && !q.ks) throw new Error('Buka akses massal hanya untuk Admin atau Kepala Sekolah.');
+  var m = muCari_(idMasa), a = pwAlasan_(alasan), k = String(kode || '').trim();
+  if (m.status === 'Batal') throw new Error('Masa ujian ini sudah dibatalkan.');
+  var pilih = muKurangHadir_(m).daftar.filter(function(x) { return !x.dispensasi && (!k || k === '*' || x.kode === k); });
+  var n = muDisTulis_(p, m, pilih, a);
+  if (!n) throw new Error('Tidak ada siswa yang perlu dibuka aksesnya.');
+  var mp = pilih[0].mapel;
+  catat_(p.peran, '-', p.nama, 'Buka akses ujian massal per mapel', m.nama + ' - ' + (k && k !== '*' ? mp : 'semua mapel') + ': ' + n + ' siswa - ' + a, 'OK');
+  try { npKirim_('ujian_dispensasi_minta', { judul: 'Akses ujian dibuka massal', isi: p.nama + ' membuka akses ' + n + ' siswa ' + (k && k !== '*' ? mp : 'semua mapel') + ' pada ' + m.nama + '. Alasan: ' + a, aksi: 'masa_ujian', ref: 'disM|' + m.id + '|' + Date.now() }); } catch (e) {}
+  return { sukses: true, jumlah: n, pesan: n + ' siswa ' + (k && k !== '*' ? mp : '') + ' kini boleh ikut ' + m.nama + '.' };
 }

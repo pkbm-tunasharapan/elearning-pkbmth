@@ -13,6 +13,7 @@ import '../penanda.dart' show stafSimpan, umurSimpanTeks;
 import '../session.dart';
 import '../widgets.dart';
 import '../zip_sederhana.dart';
+import 'analisis_masa.dart';
 import 'cetak_masa.dart';
 import 'daftar_periksa.dart';
 import 'kartu_ujian.dart';
@@ -1044,6 +1045,13 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Rekap nilai'),
               ),
+            // v1.131.0: analisis hasil -> susulan & remedial massal (Admin & Kepala Sekolah)
+            if (!draft && (Sesi.instance.peran == 'Admin' || Sesi.instance.peran == 'Kepala Sekolah'))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalisisMasaScreen(idMasa: widget.id))),
+                icon: const Icon(Icons.rule_rounded),
+                label: const Text('Susulan & remedial'),
+              ),
           ]),
           const SizedBox(height: 8),
           JudulBagian('Slot jadwal (${_slot.length})', sub: draft ? 'Setiap slot berlaku serentak untuk semua rombel peserta.' : 'Terkunci. Batalkan penetapan untuk mengubah.'),
@@ -1588,6 +1596,16 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
     setState(() { _pilih.clear(); _v++; });
   }
 
+  // v1.131.0: Admin / KS membuka akses semua siswa satu mapel sekaligus.
+  Future<void> _bukaMapel(String kode, String mapel, int n) async {
+    final a = await _alasan('Buka akses ujian $n siswa $mapel?');
+    if (a == null || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waStafMasaHadirBukaMapel', [_t, widget.idMasa, kode, a]), teksProses: 'Membuka akses...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teks(peta(r.data)['pesan'], '${peta(r.data)['jumlah']} siswa dibuka aksesnya.'));
+    setState(() { _pilih.clear(); _v++; });
+  }
+
   Future<void> _aksiBayar(bool setuju) async {
     final ids = _pilihBayar.toList();
     if (ids.isEmpty) return kabar(context, 'Centang siswa dulu.', galat: true);
@@ -1752,6 +1770,24 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
                   style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 6),
               if (isi.isEmpty) const Kosong(pesan: 'Semua peserta memenuhi syarat kehadiran.', ikon: Icons.verified_rounded),
+              if (d['bisaBukaMapel'] == true && terbuka.isNotEmpty) ...[
+                const Text('Buka akses per mapel (mis. materi & bank soal mapel diunggah terlambat):', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final g in () {
+                    final m = <String, List<Map<String, dynamic>>>{};
+                    for (final x in terbuka) {
+                      (m[teks(x['kode'])] ??= []).add(x);
+                    }
+                    return m.entries.toList();
+                  }())
+                    OutlinedButton.icon(
+                      onPressed: () => _bukaMapel(g.key, teks(g.value.first['mapel']), g.value.length),
+                      icon: const Icon(Icons.lock_open_rounded, size: 18),
+                      label: Text('${teks(g.value.first['mapel'])} (${g.value.length})'),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+              ],
               for (final x in isi)
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 3),
