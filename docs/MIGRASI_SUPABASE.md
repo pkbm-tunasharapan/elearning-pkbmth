@@ -58,3 +58,27 @@ Kode:
 
 Langkah aktifkan: `clasp push`, jalankan `iksUji()` sekali di editor, `clasp deploy -i <ID deployment tetap>`, lalu rilis aplikasi.
 Selama pemeliharaan aktif, hanya Admin yang login lewat Supabase; selebihnya lewat Apps Script seperti biasa.
+
+## Status Tahap 1 (v1.126.0, bagian 1)
+
+Temuan: sisi **siswa** belajar & ujian sudah Supabase-dulu (login, materi, jawaban/draf diskusi, absensi, mulai/kirim/detak
+ujian, status); Spreadsheet hanya menerima salinan lewat `bl_antrean`. Sisi **staf** baru sebagian (penilaian diskusi,
+daftar jawaban diskusi, belum dinilai, beranda, pengawas).
+
+Diterapkan (migrasi `tahap1_tanda_staf_terima_st2`):
+
+- `private.tanda_staf` menerima tanda login `st2`, jadi semua RPC `bl_*`, `uj_*`, `pw_*`, `ruang_*`, `br_staf_*` langsung sah
+  dengan token login staf (termasuk pencabutan saat keluar).
+- Flutter `TandaStaf.ambil`: token `st2` dipakai langsung, tanpa panggilan `waStafTandaBelajar` ke Apps Script.
+
+Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `taInfo_` di SQL):
+
+| Kelompok | Endpoint | Yang dibutuhkan di Supabase |
+|---|---|---|
+| Kelola materi | `waStafMateriLengkap/Simpan/Hapus/Status`, `waStafMateriHapusMassal` | kolom lengkap materi + soal (tabel `bl_materi` diperluas, `bl_soal`) |
+| Absensi & sesi | `waStafAbsensi`, `waStafSesiBaca`, `waStafBukaSesi*` | konfigurasi tahun ajaran (`TA_KONFIG`) + fungsi `ta_info` di SQL |
+| Nilai | `waStafNilai*`, `waStafCatatanNilai`, `waAdminNilaiOtomatis`, `OtoNilai` | tab NILAI + aturan nilai (bersinggungan Tahap 3) |
+| Ujian (staf) | `waStafUjian*`, `waStafUjt*`, `waAdminUjian*`, `waPimpinanUjianPutusan` | jadwal/slot/masa ujian (`uj_paket` sudah ada) |
+| Diskusi templat & AI | `waStafDiskusiTemplat*`, `waStafDiskusiNilaiAi` | Edge Function (Gemini) — Tahap 6 |
+
+Urutan berikut yang disarankan: (1) `ta_info` di SQL (dipakai absensi, sesi, ujian), (2) kelola materi.
