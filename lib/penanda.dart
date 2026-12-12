@@ -221,6 +221,27 @@ Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, 
   return Map<String, dynamic>.from(j);
 }
 
+/// Tahap 3: input nilai UTS/UAS lewat Supabase (nl_staf_input -> bl_antrean -> tab NILAI). null -> Apps Script.
+/// Koneksi putus setelah terkirim -> galat (jangan diulang lewat Apps Script; nilai yang sama aman ditulis ulang manual).
+Future<Map<String, dynamic>?> keuTulisNilai(String? token, Map<String, dynamic> isi) async {
+  if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;
+  final tanda = await TandaStaf.ambil(token);
+  if (tanda.isEmpty) return null;
+  http.Response r;
+  try {
+    r = await http
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/nl_staf_input'),
+            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, 'p_d': isi}))
+        .timeout(const Duration(seconds: 20));
+  } catch (e) {
+    throw ApiException('Koneksi terputus saat menyimpan nilai. Muat ulang lalu periksa apakah sudah tersimpan.', kode: 'E105', fn: 'nl_staf_input', detail: '$e');
+  }
+  if (r.statusCode != 200) return null;
+  final j = jsonDecode(r.body);
+  if (j is! Map || j['sukses'] != true) return null;
+  return Map<String, dynamic>.from(j);
+}
+
 /// v1.107.0 (K4): ringkasan, daftar transaksi & buku kas dari salinan Supabase; null -> Apps Script.
 Future<Map<String, dynamic>?> keuBaca(String? token, String fn, Map<String, dynamic> args) async {
   final tanda = await TandaStaf.ambil(token);

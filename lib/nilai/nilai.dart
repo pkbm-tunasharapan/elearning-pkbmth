@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
+import '../penanda.dart' show keuBaca, keuTulisNilai;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -94,7 +95,7 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafNilaiKelas', [_t])),
+      muat: () async => await keuBaca(_t, 'nl_staf_kelas', {}) ?? peta(await Api.instance('waStafNilaiKelas', [_t])),   // Tahap 3
       bangun: (context, d, segarkan) {
         final kelas = daftar(d['kelas']).map(peta).where((k) => _cari.isEmpty || '${teks(k['namaRombel'])} ${teks(k['namaMapel'])}'.toLowerCase().contains(_cari)).toList();
         final rapor = daftar(d['rombelRapor']).map(peta).toList();
@@ -299,7 +300,8 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_unit'),
         muat: () async {
-          final d = peta(await Api.instance('waStafNilaiRekap', [_t, {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), if (_unit.isNotEmpty) 'unit': _unit, ...?widget.per}]));
+          final q = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), if (_unit.isNotEmpty) 'unit': _unit, ...?widget.per};
+          final d = await keuBaca(_t, 'nl_staf_rekap', {'p_q': q}) ?? peta(await Api.instance('waStafNilaiRekap', [_t, q]));   // Tahap 3
           _data = d;
           return d;
         },
@@ -424,7 +426,11 @@ class _InputNilaiScreenState extends State<InputNilaiScreen> {
     ];
     if (ubah.isEmpty) return kabar(context, 'Tidak ada perubahan.');
     final k = peta(widget.data['kelas']);
-    final r = await jalankan(context, () => Api.instance('waStafNilaiInput', [_t, {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), 'jenis': widget.jenis, 'nilai': ubah}]), teksProses: 'Menyimpan nilai...');
+    final isi = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), 'jenis': widget.jenis, 'nilai': ubah};
+    final r = await jalankan(context, () async {   // Tahap 3: Supabase dulu (UTS/UAS), Apps Script bila ditolak
+      final sb = await keuTulisNilai(_t, isi);
+      return sb ?? peta(await Api.instance('waStafNilaiInput', [_t, isi]));
+    }, teksProses: 'Menyimpan nilai...');
     if (!r.ok || !mounted) return;
     final x = peta(r.data);
     final tolak = daftar(x['ditolak']).map((e) => teks(e)).toList();
