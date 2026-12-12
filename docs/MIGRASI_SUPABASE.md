@@ -177,3 +177,20 @@ Aktivasi: ganti `ApiFlutter.gs` dan `KeuSupabase.gs` di proyek Apps Script denga
 - Catatan: kehadiran & nilai ujian online yang berubah dari sisi siswa tampil di salinan paling lambat ~25 menit.
 
 Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, tambah `NilaiSupabase.gs`, jalankan `nsbUji`, perbarui deployment yang sama.
+
+## Status Tahap 4 — Presensi & honor (v1.129.0)
+
+Sudah ada sebelumnya: honor (`hon_saya`, `hon_rekap`, `hon_tunggakan`) dan absensi WB per mapel (`abs_wb_baca/tulis`) dari Supabase.
+
+Baru — absensi harian warga belajar (tab PRESENSI HARIAN):
+- `ah_konteks` (jam buka/tutup, acuan jam masuk hari ini dari jadwal tatap muka, rombel, siswa + unit + aktivasi QR),
+  `ah_hadir` (catatan hari ini, Supabase = sumber selama hari berjalan), `ah_uid` (pindaian ganda).
+- RPC `ah_staf_konteks`, `ah_staf_daftar` (hari ini, kategori Tepat waktu/Terlambat/Tidak absen pulang),
+  `ah_staf_pindai` (= PindaiBanyak: datang/pulang, jeda 5 menit, uid), `ah_staf_catat` (Hadir/Izin/Sakit/Alpa hari ini).
+  Hanya Admin/Kepala Sekolah (tanpa peran kustom). Tulis → `bl_antrean` `ah_tulis` → `ahsTerapkan_` (baris akhir ke Sheet).
+- `apps_script/AbsenSupabase.gs`: `ahsPemicu_` tiap ~10 menit & setelah ganti hari; `ahsSesudah_` setelah absensi/pengaturan
+  jam/aktivasi QR lewat jalur lama. Baris yang diubah Supabase / masih antre tidak ditimpa salinan Sheet.
+- Tetap Apps Script: tanggal lain, pindai di luar jam (Kode Buka), siswa/QR yang belum dikenal salinan, absen tutor,
+  kinerja tutor, slip honor.
+
+Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, tambah `AbsenSupabase.gs`, jalankan `ahsUji`, perbarui deployment yang sama.

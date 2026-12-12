@@ -221,25 +221,32 @@ Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, 
   return Map<String, dynamic>.from(j);
 }
 
-/// Tahap 3: input nilai UTS/UAS lewat Supabase (nl_staf_input -> bl_antrean -> tab NILAI). null -> Apps Script.
-/// Koneksi putus setelah terkirim -> galat (jangan diulang lewat Apps Script; nilai yang sama aman ditulis ulang manual).
-Future<Map<String, dynamic>?> keuTulisNilai(String? token, Map<String, dynamic> isi) async {
+/// Tahap 3/4: penulisan staf lewat Supabase (fn = nl_staf_input, ah_staf_pindai, ah_staf_catat, ...).
+/// null = Supabase menolak dengan aman ({lama} / galat server, tidak ada yang tersimpan) -> pakai Apps Script.
+/// Koneksi putus setelah terkirim -> galat (JANGAN diulang lewat Apps Script, bisa tercatat dua kali).
+Future<Map<String, dynamic>?> rpcTulisStaf(String? token, String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;
   final tanda = await TandaStaf.ambil(token);
   if (tanda.isEmpty) return null;
   http.Response r;
   try {
     r = await http
-        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/nl_staf_input'),
-            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, 'p_d': isi}))
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
+            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, ...args}))
         .timeout(const Duration(seconds: 20));
   } catch (e) {
-    throw ApiException('Koneksi terputus saat menyimpan nilai. Muat ulang lalu periksa apakah sudah tersimpan.', kode: 'E105', fn: 'nl_staf_input', detail: '$e');
+    throw ApiException('Koneksi terputus saat menyimpan. Muat ulang lalu periksa apakah sudah tersimpan sebelum mencoba lagi.', kode: 'E105', fn: fn, detail: '$e');
   }
   if (r.statusCode != 200) return null;
   final j = jsonDecode(r.body);
-  if (j is! Map || j['sukses'] != true) return null;
+  if (j is! Map || j['lama'] == true) return null;
   return Map<String, dynamic>.from(j);
+}
+
+/// Tahap 3: input nilai UTS/UAS (nl_staf_input -> bl_antrean -> tab NILAI). null -> Apps Script.
+Future<Map<String, dynamic>?> keuTulisNilai(String? token, Map<String, dynamic> isi) async {
+  final j = await rpcTulisStaf(token, 'nl_staf_input', {'p_d': isi});
+  return j != null && j['sukses'] == true ? j : null;
 }
 
 /// v1.107.0 (K4): ringkasan, daftar transaksi & buku kas dari salinan Supabase; null -> Apps Script.
