@@ -194,3 +194,18 @@ Baru — absensi harian warga belajar (tab PRESENSI HARIAN):
   kinerja tutor, slip honor.
 
 Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, tambah `AbsenSupabase.gs`, jalankan `ahsUji`, perbarui deployment yang sama.
+
+## Status Tahap 5 — Pendaftaran & induk (v1.130.0)
+
+- `ind_tampil` + `ind_sinkron`; `apps_script/IndukTampilSupabase.gs` menghitung: Data Induk per tabel (`ind:wb`, `ind:tutor`,
+  `ind:rombel`, `ind:mapel`, `ind:enroll`, `ind:ruang`, `ind:pengaturan` = `indDaftarData_`), pendaftaran mandiri
+  (`pdm:menunggu`, `pdm:semua` = `pdmDaftarData_`), biodata rapor per rombel aktif (`bio:<id>` = `bioRombelData_`) dan
+  wali kelas yang boleh membukanya (`bioakses`).
+- Aplikasi membaca dari Supabase (`ind_staf_daftar`, `pdm_staf_daftar`, `bio_staf_rombel`) bila salinan ≤ 60 menit dan
+  tidak ditandai basi; peran: Admin/Superadmin/KS (induk & pendaftaran), Admin/KS/wali kelas (biodata). Peran kustom → Apps Script.
+- Penyimpanan (simpan/nonaktif data induk, setujui/tolak pendaftaran, verifikasi pendaftar baru, wali kelas, biodata)
+  tetap Apps Script; `itsSesudah_` menandai salinan basi (`ind_kotor`) dan pemicu berikutnya menghitung ulang.
+- Pemicu: tiap ~30 menit siang hari, ≤ 3 jam malam hari, atau segera setelah ada perubahan.
+
+Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, `Biodata.gs`, `PendaftaranPersetujuan.gs`, tambah `IndukTampilSupabase.gs`,
+jalankan `itsUji`, perbarui deployment yang sama.

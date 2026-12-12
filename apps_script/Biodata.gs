@@ -49,6 +49,10 @@ function waStafBiodataRombel(token, idRombel) {
   var p = stafDariToken_(token);
   idRombel = String(idRombel || '').trim();
   if (!nilAksesRapor_(p, idRombel)) throw new Error('Biodata rapor hanya dapat dibuka Wali Kelas rombel ini, Kepala Sekolah atau Admin.');
+  return bioRombelData_(idRombel);
+}
+// Tahap 5: dipakai juga oleh salinan Supabase.
+function bioRombelData_(idRombel) {
   var t = bioBaca_(), bio = {};
   for (var i = 1; i < t.v.length; i++) {
     var id = sTeks_(absNilai_(t, t.v[i], 'ID WB')).trim();

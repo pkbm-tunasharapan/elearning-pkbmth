@@ -75,6 +75,7 @@ function doPost(e) {
       if (!globalThis.__INTIP && typeof iksMateriSesudah_ === 'function') iksMateriSesudah_(fn, args);
       if (!globalThis.__INTIP && typeof nsbSesudah_ === 'function') nsbSesudah_(fn);   // Tahap 3: nilai berubah -> salinan basi
       if (!globalThis.__INTIP && typeof ahsSesudah_ === 'function') ahsSesudah_(fn);   // Tahap 4: absensi harian -> Supabase
+      if (!globalThis.__INTIP && typeof itsSesudah_ === 'function') itsSesudah_(fn);   // Tahap 5: data induk / pendaftaran -> salinan basi
       // beranda staf di Supabase: staf yang baru menyimpan sesuatu dihitung ulang
       if (/^waStaf/.test(fn) && !memoBolehFn_(fn) && globalThis.__STAF_P && !globalThis.__INTIP && typeof bstKotor_ === 'function') bstKotor_(globalThis.__STAF_P.id);
     }
@@ -4713,8 +4714,10 @@ function indRef_() {
   return { rombel: ambil('ROMBEL', 'ID ROMBEL', 'NAMA ROMBEL', 'AKTIF'), program: ambil('PROGRAM', 'KODE PROGRAM', 'NAMA PROGRAM'), tutor: ambil('TUTOR', 'ID TUTOR', 'NAMA TUTOR', 'AKTIF'), mapel: ambil('MAPEL', 'KODE MAPEL', 'NAMA MAPEL'),
     unit: (function() { try { return ubUnit_().map(function(u) { return { id: u.id, nama: u.nama, aktif: !!u.aktif }; }); } catch (e) { return []; } })() };
 }
-function waStafIndukDaftar(token, k) {
-  var p = indWajib_(token, false), s = indSkema_(k), t = absBaca_(s.tab, s.hdr);
+function waStafIndukDaftar(token, k) { return indDaftarData_(indWajib_(token, false), k); }
+// Tahap 5: dipakai juga oleh salinan Supabase (IndukTampilSupabase.gs).
+function indDaftarData_(p, k) {
+  var s = indSkema_(k), t = absBaca_(s.tab, s.hdr);
   var hdr = t.v[0].map(function(x) { return String(x).trim(); }).filter(function(x) { return x; });
   var kolom = hdr.map(function(h) {
     var j = indJenis_(s, h);

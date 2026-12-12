@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
+import '../penanda.dart' show keuBaca;
 import '../session.dart';
 import '../widgets.dart';
 
@@ -179,7 +180,10 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_versi$_semua'),
-        muat: () async => peta(await Api.instance('waStafDaftarMandiri', [_t, {'status': _semua ? 'semua' : 'Menunggu'}])),
+        muat: () async {   // Tahap 5
+          final q = {'status': _semua ? 'semua' : 'Menunggu'};
+          return await keuBaca(_t, 'pdm_staf_daftar', {'p_q': q}) ?? peta(await Api.instance('waStafDaftarMandiri', [_t, q]));
+        },
         bangun: (context, d, segarkan) {
           final data = daftar(d['data']).map(peta).toList();
           final rombel = daftar(d['rombel']).map(peta).toList();
