@@ -4229,6 +4229,38 @@ function brdAgenda_(bolehBm, bolehSim, hari, siswa) {
     out.push({ tgl: j.tanggal, t: j.jenis + ' ' + m.nama, s: m.rombel + ' · ' + j.jam + ' · ' + j.durasi + ' menit · ' + (tmp || (j.mode === 'Kertas' ? 'tulis' : 'online')),
       mp: j.mode === 'Kertas' ? '' : String(j.idMapel), uj: j.mode === 'Kertas' ? '' : String(j.idUjian || ''), mn: m.nama });
   });
+  // v1.133.1: jendela akses susulan / remedial (tab Akses Ujian) yang sedang atau akan berlangsung dalam rentang agenda.
+  // Siswa: aksesnya sendiri (bisa diketuk ke ruang ujian). Tutor: per mapel. Staf lain: diringkas per jenis & rentang waktu.
+  try {
+    var jadId = {}, kini = Date.now(), grup = {};
+    ujJadwalSemua_().forEach(function(j) { jadId[String(j.idUjian)] = j; });
+    ujBaca_('AKSES').forEach(function(a) {
+      if (a['Status'] !== 'Terbuka') return;
+      var jn = String(a['Jenis'] || 'Susulan'), mulai = String(a['Mulai'] || ''), selesai = String(a['Selesai'] || '');
+      var tM = mulai.slice(0, 10), msS = ujMsTeks_(selesai);
+      if (!tM || tM > h1 || !(msS > kini)) return;
+      var j = jadId[String(a['ID Ujian'])];
+      if (!j) return;
+      var m = mp[j.idMapel];
+      if (!m || (bolehBm && !bolehBm(j.idMapel, m))) return;
+      if (siswa && (String(a['ID Rombel']).trim() !== String(siswa.idRombel) || normNama_(a['Nama Siswa']) !== normNama_(siswa.nama))) return;
+      var tgl = tM < h0 ? h0 : tM, rentang = mulai + ' s.d. ' + selesai;
+      if (siswa) {
+        out.push({ tgl: tgl, t: jn + ' ' + m.nama, s: 'Akses ' + jn.toLowerCase() + ' ' + rentang + ' · online',
+          mp: String(j.idMapel), uj: String(j.idUjian || ''), mn: m.nama });
+        return;
+      }
+      var k = jn + '|' + (bolehBm ? j.idMapel : '') + '|' + rentang;
+      var g = grup[k] || (grup[k] = { tgl: tgl, jn: jn, mapel: bolehBm ? m.nama : '', rentang: rentang, siswa: {}, rombel: {} });
+      g.siswa[String(a['ID Rombel']) + '|' + normNama_(a['Nama Siswa'])] = 1;
+      g.rombel[m.rombel] = 1;
+    });
+    Object.keys(grup).forEach(function(k) {
+      var g = grup[k], ns = Object.keys(g.siswa).length, rb = Object.keys(g.rombel).sort();
+      out.push({ tgl: g.tgl, t: g.jn + (g.mapel ? ' ' + g.mapel : '') + ' · ' + ns + ' siswa',
+        s: (rb.length > 4 ? rb.length + ' rombel' : rb.join(', ')) + ' · ' + g.rentang });
+    });
+  } catch (eAk) {}
   try {
     nilAsSemua_(null).forEach(function(a) {
       if (a.tanggal < h0 || a.tanggal > h1) return;
@@ -4245,7 +4277,7 @@ function brdAgenda_(bolehBm, bolehSim, hari, siswa) {
   });
 }
 function brdKartuAgenda_(bolehBm, bolehSim) {
-  return { judul: 'Agenda ujian 3 minggu ke depan', ikon: 'agenda', menu: 'kalender', item: brdAgenda_(bolehBm, bolehSim, 21), kosong: 'Belum ada UTS/UAS terjadwal dalam 3 minggu ke depan.' };
+  return { judul: 'Agenda ujian 3 minggu ke depan', ikon: 'agenda', menu: 'kalender', item: brdAgenda_(bolehBm, bolehSim, 21), kosong: 'Belum ada UTS/UAS, susulan, atau remedial dalam 3 minggu ke depan.' };
 }
 // Jawaban diskusi/tugas yang belum dinilai, per mapel.
 function brdBelumDinilai_(mapelBoleh) {
