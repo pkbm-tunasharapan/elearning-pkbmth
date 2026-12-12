@@ -73,6 +73,7 @@ function doPost(e) {
       if (!globalThis.__INTIP && !globalThis.__DINAS && globalThis.__API_V && typeof ssSimpan_ === 'function' && SS_FN[fn]) { try { ssSimpan_(fn, args, hasilFn); } catch (eSs) {} }
       // Tahap 1 migrasi: materi/soal yang baru disimpan -> km_materi di Supabase
       if (!globalThis.__INTIP && typeof iksMateriSesudah_ === 'function') iksMateriSesudah_(fn, args);
+      if (!globalThis.__INTIP && typeof nsbSesudah_ === 'function') nsbSesudah_(fn);   // Tahap 3: nilai berubah -> salinan basi
       // beranda staf di Supabase: staf yang baru menyimpan sesuatu dihitung ulang
       if (/^waStaf/.test(fn) && !memoBolehFn_(fn) && globalThis.__STAF_P && !globalThis.__INTIP && typeof bstKotor_ === 'function') bstKotor_(globalThis.__STAF_P.id);
     }
@@ -2980,8 +2981,10 @@ function waStafWaliSimpan(token, idRombel, idTutor) {
   throw new Error('Rombel tidak ditemukan.');
 }
 
-function waStafNilaiKelas(token) {
-  var p = stafDariToken_(token), r = nilPeran_(p);
+function waStafNilaiKelas(token) { return nilKelasData_(stafDariToken_(token)); }
+// Tahap 3: dipakai juga oleh salinan Supabase (NilaiSupabase.gs) per staf.
+function nilKelasData_(p) {
+  var r = nilPeran_(p);
   nilWajibNilai_(r);
   var kelas = nilKelasBoleh_(p);   // v1.77.0: tanpa saringan status e-learning
   var wali = nilWaliPeta_(), saya = r.tutor ? absTutorSaya_(p) : null, ada = {}, rombelRapor = [];
@@ -2998,15 +3001,18 @@ function waStafNilaiKelas(token) {
   };
 }
 // q: {idRombel, kodeMapel, tahun?, semester?}
-function waStafNilaiRekap(token, q) {
-  var p = stafDariToken_(token), r = nilPeran_(p);
+function waStafNilaiRekap(token, q) { return nilRekapData_(stafDariToken_(token), q); }
+function nilRekapData_(p, q) {
+  var r = nilPeran_(p);
   q = q || {};
   nilWajibNilai_(r);
   var kelas = absKelasCek_(nilKelasBoleh_(p), q.idRombel, q.kodeMapel);
   if (!kelas) throw new Error('Kelas tidak ditemukan atau bukan kelas Anda.');
-  var per = nilPeriode_(q), k = nilKtx_(per);
+  var per = nilPeriode_(q), memo = typeof NSB_MEMO_ !== 'undefined' && NSB_MEMO_ && !q.tahun && !q.semester ? NSB_MEMO_ : null;   // Tahap 3: hitung sekali per putaran salinan
+  var k = memo ? (memo.k || (memo.k = nilKtx_(per))) : nilKtx_(per);
   var dis = k.dis.filter(function(d) { return d.idRombel === kelas.idRombel && (d.kodeMapel === '*' || d.kodeMapel === kelas.kodeMapel); });
-  var wbRekap = nilRekapKelas_(k, kelas);
+  var kRk = kelas.idRombel + '|' + kelas.kodeMapel;
+  var wbRekap = memo ? (memo.rk[kRk] || (memo.rk[kRk] = nilRekapKelas_(k, kelas))) : nilRekapKelas_(k, kelas);
   // v1.66.0: tutor unit hanya melihat & menilai siswa unit pemetaannya
   var kunciU = typeof ubKunciTutorKelas_ === 'function' ? ubKunciTutorKelas_(p, kelas) : '';
   if (kunciU) {
@@ -3070,8 +3076,10 @@ function nilNamaTtd_(key, unitIds) {
   return out;
 }
 // d: {idRombel, kodeMapel, jenis:'UTS'|'UAS', nilai:[{idWb, nilai ('' = hapus), ket}]}
-function waStafNilaiInput(token, d) {
-  var p = stafDariToken_(token), r = nilPeran_(p);
+function waStafNilaiInput(token, d) { return nilInputInti_(stafDariToken_(token), d); }
+// Tahap 3: dipakai juga oleh antrean Supabase (nl_input).
+function nilInputInti_(p, d) {
+  var r = nilPeran_(p);
   if (!r.input) throw new Error('Peran Anda tidak dapat menginput nilai.');
   d = d || {};
   // v1.38.3: 'Lainnya' (ujian lainnya, lewat unggah xlsx) juga diterima; rapor tetap memakai UTS & UAS.

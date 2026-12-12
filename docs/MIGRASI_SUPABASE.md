@@ -161,3 +161,19 @@ Baru di Tahap 2:
 
 Aktivasi: ganti `ApiFlutter.gs` dan `KeuSupabase.gs` di proyek Apps Script dengan versi GitHub, jalankan
 `keuSupabaseUji`, lalu perbarui deployment yang sama (ID tetap).
+
+## Status Tahap 3 — Akademik: nilai (v1.128.0)
+
+- Tabel `nl_tampil` (kunci → JSON) + `nl_sinkron`. `apps_script/NilaiSupabase.gs` menghitung tampilan yang sama dengan
+  `waStafNilaiKelas` (`kelas:<idStaf>`) dan `waStafNilaiRekap` (`rekap:<rombel>|<mapel>` untuk non-tutor,
+  `rekap:<rombel>|<mapel>:<idStaf>` khusus tutor/unit), lalu mengirim baris yang berubah saja (`nl_sidik`, `nl_set`).
+- Pemicu: `bljPemicu` → `nsbPemicu_` tiap ~25 menit (05–22 WIB) atau segera bila nilai/kehadiran/pemetaan diubah lewat
+  jalur lama (`nsbSesudah_` di doPost → `nl_kotor`). Salinan dianggap segar ≤ 45 menit dan lebih baru dari tanda kotor.
+- Aplikasi: Nilai & Rapor (daftar kelas) dan rekap kelas dibaca dari Supabase (`nl_staf_kelas`, `nl_staf_rekap`);
+  pilihan unit / semester lain tetap Apps Script.
+- Input nilai UTS/UAS: `nl_staf_input` memeriksa hak, kelas, siswa unit, rentang 0–100 → `bl_antrean` (`nl_input`) →
+  `nsbInput_` → `nilInputInti_` (fungsi inti yang sama) → hitung ulang salinan. UPK/Lainnya & unggah xlsx tetap Apps Script.
+- Staf dengan tugas tambahan Tutor (ganti mode) tidak disalin → selalu Apps Script.
+- Catatan: kehadiran & nilai ujian online yang berubah dari sisi siswa tampil di salinan paling lambat ~25 menit.
+
+Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, tambah `NilaiSupabase.gs`, jalankan `nsbUji`, perbarui deployment yang sama.
