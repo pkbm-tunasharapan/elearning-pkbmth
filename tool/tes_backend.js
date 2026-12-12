@@ -3003,5 +3003,35 @@ tes('naskah tulis per siswa: soal berbeda antar siswa, tetap sama saat dicetak u
   } finally { Object.assign(g, asli); }
 });
 
+// v1.133.1: agenda beranda memuat jendela akses susulan / remedial
+tes('agenda beranda: akses susulan/remedial tampil (staf diringkas, siswa miliknya sendiri)', () => {
+  const sv = ['ujJadwalSemua_', 'ujBaca_', 'brdMapelBm_', 'muSemua_', 'nilAsSemua_', 'absHariIni_', 'brdTgl_', 'ujJadwalSiswa_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.absHariIni_ = () => '2026-12-12';
+    g.brdTgl_ = (n) => { const d = new Date(Date.UTC(2026, 11, 12 + n)); return d.toISOString().slice(0, 10); };
+    g.ujJadwalSemua_ = () => [{ idUjian: 'U1', idMapel: 'M1', tanggal: '2026-12-07', jenis: 'UAS', jam: '08:00', durasi: 45 },
+      { idUjian: 'U2', idMapel: 'M2', tanggal: '2026-12-08', jenis: 'UAS', jam: '08:00', durasi: 45 }];
+    g.ujJadwalSiswa_ = (j) => j;
+    g.brdMapelBm_ = () => ({ M1: { nama: 'IPA', rombel: 'Kelas C12', idRombel: 'R1' }, M2: { nama: 'IPS', rombel: 'Kelas C12', idRombel: 'R1' } });
+    g.muSemua_ = () => []; g.nilAsSemua_ = () => [];
+    const ak = (u, nama, jenis, mulai, selesai, st) => ({ 'ID Ujian': u, 'ID Rombel': 'R1', 'Nama Siswa': nama, Jenis: jenis, Mulai: mulai, Selesai: selesai, Status: st || 'Terbuka' });
+    g.ujBaca_ = (k) => (k === 'AKSES' ? [
+      ak('U1', 'Ani', 'Susulan', '2026-12-21 06:00', '2026-12-25 23:59'), ak('U2', 'Ani', 'Susulan', '2026-12-21 06:00', '2026-12-25 23:59'),
+      ak('U1', 'Budi', 'Remedial', '2026-12-21 06:00', '2026-12-25 23:59'),
+      ak('U1', 'Cici', 'Susulan', '2026-11-01 06:00', '2026-11-02 23:59'),            // sudah lewat
+      ak('U1', 'Dodi', 'Susulan', '2026-12-21 06:00', '2026-12-25 23:59', 'Dipakai'),  // sudah dipakai
+      ak('U1', 'Eka', 'Susulan', '2027-02-01 06:00', '2027-02-02 23:59')] : []);       // di luar 3 minggu
+    const staf = g.brdAgenda_(null, null, 21);
+    const t = staf.map((x) => x.t).sort();
+    sama(t, ['Remedial · 1 siswa', 'Susulan · 1 siswa'], 'staf: diringkas per jenis & rentang, siswa dihitung sekali');
+    sama(staf[0].s.indexOf('2026-12-21 06:00 s.d. 2026-12-25 23:59') >= 0, true);
+    const tutor = g.brdAgenda_((id) => id === 'M1', null, 21).map((x) => x.t).sort();
+    sama(tutor, ['Remedial IPA · 1 siswa', 'Susulan IPA · 1 siswa'], 'tutor: per mapel yang diampu');
+    const ani = g.brdAgenda_(null, null, 21, { idRombel: 'R1', nama: 'Ani' });
+    sama([ani.length, ani.map((x) => x.t).sort().join('|'), !!ani[0].uj], [2, 'Susulan IPA|Susulan IPS', true], 'siswa: hanya miliknya, bisa diketuk');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
