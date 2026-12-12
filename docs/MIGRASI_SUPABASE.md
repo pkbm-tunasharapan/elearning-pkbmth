@@ -257,3 +257,12 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - `sbTertahan_` tidak lagi menahan bagian akademik bila `NILAI DIBUKA` terisi. Bagian keuangan tetap: belum lunas = `**`.
 - Sesudah dibuka: status ujian siswa di Supabase ditandai basi (`ujsBasiBanyak_`), beranda rombel basi (`br_basi_rombel`),
   siswa menerima notifikasi.
+
+## v1.134.0 — Batalkan akses susulan / remedial
+
+- **Masa Ujian → Susulan & remedial → Akses dibuka**: daftar akses susulan/remedial masa itu per pembukaan (rentang waktu,
+  pembuka). Admin / Kepala Sekolah membatalkan satu pembukaan sekaligus atau siswa terpilih (wajib alasan).
+- `waStafMasaAksesDaftar`, `waStafMasaAksesBatal`: Status baris Akses Ujian menjadi `Dicabut` (ditulis sekaligus lewat RangeList).
+  Akses yang sudah dipakai (siswa mulai mengerjakan) atau sudah berakhir tidak dibatalkan. Status ujian siswa di Supabase basi,
+  siswa diberi notifikasi, tercatat di Log Aktivitas.
+- Pencabutan akses lama saat membuka akses massal kini juga ditulis sekaligus (sebelumnya satu sel per baris).

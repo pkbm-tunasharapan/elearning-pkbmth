@@ -3033,5 +3033,32 @@ tes('agenda beranda: akses susulan/remedial tampil (staf diringkas, siswa milikn
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.134.0: batalkan akses susulan / remedial
+tes('batal akses susulan/remedial: hanya yang Terbuka & belum berakhir, ditulis sekaligus di kolom Status', () => {
+  const sv = ['stafDariToken_', 'muCari_', 'kmKunciUnik_', 'amuAksesMasa_', 'ujTabel_', 'ujsBasiBanyak_', 'catat_', 'sbWbSiswa_', 'npKirim_', 'ulLembarTandai_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.stafDariToken_ = () => ({ peran: 'Admin', nama: 'Admin Akademik' });
+    g.muCari_ = () => ({ id: 'MU-1', nama: 'UAS Losari' });
+    g.kmKunciUnik_ = () => ({ waitLock() {}, releaseLock() {} });
+    const x = (id, baris, status, lewat, jenis) => ({ id, baris, status, lewat, jenis, idUjian: 'U1', idRombel: 'R1', nama: 'S' + id });
+    g.amuAksesMasa_ = () => [x('A1', 5, 'Terbuka', false, 'Susulan'), x('A2', 9, 'Terbuka', false, 'Remedial'), x('A3', 12, 'Dipakai', false, 'Susulan'), x('A4', 15, 'Terbuka', true, 'Susulan')];
+    const tulis = []; let basi = [];
+    g.ujTabel_ = () => ({ getRangeList: (l) => ({ setValue: (v) => tulis.push([l, v]) }) });
+    g.ujsBasiBanyak_ = (l) => { basi = l; };
+    g.catat_ = () => {}; g.sbWbSiswa_ = () => null; g.npKirim_ = () => {}; g.ulLembarTandai_ = () => {};
+    let galat = '';
+    try { g.waStafMasaAksesBatal('T', 'MU-1', ['A1'], 'x'); } catch (e) { galat = e.message; }
+    sama(/alasan/.test(galat), true, 'alasan wajib');
+    galat = '';
+    try { g.waStafMasaAksesBatal('T', 'MU-1', ['A3', 'A4'], 'jadwal bentrok'); } catch (e) { galat = e.message; }
+    sama(/Tidak ada akses/.test(galat), true, 'dipakai / berakhir tidak bisa');
+    const r = g.waStafMasaAksesBatal('T', 'MU-1', ['A1', 'A2', 'A3', 'A4', 'A9'], 'jadwal bentrok');
+    sama([r.dibatalkan, r.susulan, r.remedial, r.dilewati], [2, 1, 1, 3]);
+    sama(tulis, [[['H5', 'H9'], 'Dicabut']], 'satu tulisan RangeList kolom Status (H)');
+    sama(basi.length, 2);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
