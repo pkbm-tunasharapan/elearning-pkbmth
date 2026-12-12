@@ -114,7 +114,10 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
           for (final x in isi) {
             (grup['${teks(x['jenis'])} · ${teks(x['mapel'])} · ${teks(x['rombel'])}'] ??= []).add(x);
           }
-          final nPilih = semua.where((x) => _pilih.contains(teks(x['kunci']))).length;
+          // v1.134.1: tombol Buka akses hanya mengirim siswa tercentang yang sedang TAMPIL (filter jenis & pencarian);
+          // centang yang tersembunyi filter tidak ikut terkirim.
+          final nPilih = isi.where((x) => _pilih.contains(teks(x['kunci']))).length;
+          final nSembunyi = semua.where((x) => _pilih.contains(teks(x['kunci']))).length - nPilih;
           return Column(children: [
             Expanded(
               child: RefreshIndicator(
@@ -174,9 +177,16 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
                     }),
                     child: const Text('Pilih tampil'),
                   ),
-                  const Spacer(),
+                  if (nSembunyi > 0)
+                    Expanded(
+                      child: Text('$nSembunyi tercentang di luar filter, tidak ikut dibuka',
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.end),
+                    )
+                  else
+                    const Spacer(),
+                  const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: nPilih == 0 ? null : () => _buka(semua),
+                    onPressed: nPilih == 0 ? null : () => _buka(isi),
                     icon: const Icon(Icons.lock_open_rounded),
                     label: Text('Buka akses ($nPilih)'),
                   ),
