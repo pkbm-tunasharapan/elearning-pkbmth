@@ -111,3 +111,15 @@ Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `t
   tab Buka Sesi + Log Aktivitas (idempoten). Setiap penolakan validasi -> `lama`, Apps Script memberi pesan galat yang sama.
 
 Berikutnya: penulisan materi/soal lewat Supabase (pola sama dengan buka sesi).
+
+## Migrasi data utuh (Spreadsheet -> Supabase)
+
+Atas permintaan: seluruh isi Spreadsheet (+-120 tab) disalin utuh ke Supabase sebelum fungsi lain dipindah.
+
+- Skema `sh` (tidak dibuka ke API publik): satu tabel per tab, `sh.t_<nama_tab>`, kolom = judul baris 1 (teks),
+  `_baris` = nomor baris asli. Daftar tab & jumlah baris: `sh._tab`.
+- RPC `sh_mulai` / `sh_tambah` / `sh_selesai` (dengan rahasia), migrasi `impor_seluruh_spreadsheet`.
+- `apps_script/ImporSupabase.gs`: `shImporSemua()` sekali dari editor; berlanjut sendiri tiap menit sampai selesai.
+  `shImporStatus()` untuk memantau. Menjalankan ulang = salin ulang semua tab (isi Spreadsheet terkini).
+- Langkah berikutnya: dari tabel `sh.*` dibuat tabel bertipe (kunci, tanggal, angka) per domain, lalu fungsi dipindah
+  dan Supabase menjadi sumber utama.
