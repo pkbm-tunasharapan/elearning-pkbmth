@@ -189,7 +189,10 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
       final berhasil = <dynamic>[], gagal = <dynamic>[];
       for (var i = 0; i < ids.length; i += 20) {
         final bagian = ids.sublist(i, i + 20 > ids.length ? ids.length : i + 20);
-        final h = peta(await Api.instance('waStafMateriStatus', [_t, widget.idMapel, bagian, status], const Duration(minutes: 3)));
+        final h = peta(await tulisBelajar(
+            'km_staf_status',
+            {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_ids': bagian, 'p_status': status},
+            () => Api.instance('waStafMateriStatus', [_t, widget.idMapel, bagian, status], const Duration(minutes: 3))));
         berhasil.addAll(daftar(h['berhasil']));
         gagal.addAll(daftar(h['gagal']));
       }
@@ -218,7 +221,8 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
         '"${teks(item['judul'])}" akan dihapus${teks(item['jenis']) == 'Ujian' ? ' beserta semua soalnya' : ''}.',
         ya: 'Hapus');
     if (!ok || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafMateriHapus', [_t, widget.idMapel, teks(item['id'])]), teksProses: 'Menghapus...');
+    final r = await jalankan(context, () async => tulisBelajar('km_staf_hapus', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id': teks(item['id'])},
+            () => Api.instance('waStafMateriHapus', [_t, widget.idMapel, teks(item['id'])])), teksProses: 'Menghapus...');
     if (r.ok) _muatUlang();
   }
 
@@ -305,7 +309,10 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
     super.build(context);
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
-      muat: () async => peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel])),
+      // Tahap 1 migrasi: daftar materi dari Supabase; {lama} -> Apps Script.
+      muat: () async =>
+          await rpcBelajar('km_staf_materi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel}) ??
+          peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel])),
       bangun: (context, d, segarkan) {
         final semua = daftar(d['items']).map(peta).toList();
         final paket = peta(d['sesiPaket']);
@@ -480,10 +487,7 @@ class _EditorItemScreenState extends State<EditorItemScreen> {
     }
     setState(() => _sibuk = true);
     try {
-      await Api.instance('waStafMateriSimpan', [
-        _t,
-        widget.idMapel,
-        {
+      final d = {
           if (!_baru) 'id': teks(widget.item?['id']),
           'jenis': _jenis,
           'judul': _judul.text.trim(),
@@ -492,8 +496,10 @@ class _EditorItemScreenState extends State<EditorItemScreen> {
           'file': _file.text.trim(),
           'sesi': _sesi ?? '',
           'durasi': int.tryParse(_durasi.text.trim()) ?? 0,
-        }
-      ]);
+        };
+      // Migrasi: Supabase dulu; {lama} -> Apps Script (pesan galat validasi tetap dari sana)
+      await tulisBelajar('km_staf_simpan', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_d': d},
+          () => Api.instance('waStafMateriSimpan', [_t, widget.idMapel, d]));
       if (!mounted) return;
       kabar(context, _baru ? 'Tersimpan sebagai Draft.' : 'Perubahan disimpan.');
       Navigator.pop(context, true);
@@ -597,7 +603,9 @@ class PembacaScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(teks(item['judul']), overflow: TextOverflow.ellipsis)),
       body: Muatan<Map<String, dynamic>>(
-        muat: () async => peta(await Api.instance('waStafSesiBaca', [_t, idMapel, teks(item['id'])])),
+        muat: () async =>
+            await rpcBelajar('bl_staf_sesi_baca', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': idMapel, 'p_id_materi': teks(item['id'])}) ??
+            peta(await Api.instance('waStafSesiBaca', [_t, idMapel, teks(item['id'])])),
         bangun: (context, d, _) {
           final siswa = daftar(d['siswa']).map(peta).toList()..sort((a, b) => (a['sudah'] == true ? 1 : 0).compareTo(b['sudah'] == true ? 1 : 0));
           final total = angka(d['total']);
@@ -1002,7 +1010,10 @@ class _TabAbsensi extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafAbsensi', [_t, idMapel])),
+      // Tahap 1 migrasi: rekap absensi dari Supabase; {lama} -> Apps Script.
+      muat: () async =>
+          await rpcBelajar('bl_staf_absensi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': idMapel}) ??
+          peta(await Api.instance('waStafAbsensi', [_t, idMapel])),
       bangun: (context, d, _) {
         final kini = d['kini'] == null ? null : peta(d['kini']);
         final siswa = daftar(d['siswa']).map(peta).toList()..sort((a, b) => (a['persen'] as num? ?? 999).compareTo(b['persen'] as num? ?? 999));
@@ -1235,7 +1246,9 @@ class _BukaSesiScreenState extends State<BukaSesiScreen> {
       appBar: AppBar(title: const Text('Buka sesi siswa')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_versi),
-        muat: () async => peta(await Api.instance('waStafBukaSesiDaftar', [_t, widget.idMapel])),
+        muat: () async =>
+            await rpcBelajar('bl_staf_buka_daftar', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel}) ??
+            peta(await Api.instance('waStafBukaSesiDaftar', [_t, widget.idMapel])),
         bangun: (context, d, _) {
           final siswa = daftar(d['siswa']).map((x) => '$x').toList();
           final sesi = daftar(d['sesi']).map((s) => teks(peta(s)['nama'])).toList();
@@ -1273,7 +1286,10 @@ class _BukaSesiScreenState extends State<BukaSesiScreen> {
                         kabar(context, 'Pilih siswa dan sesi.', galat: true);
                         return;
                       }
-                      final r = await jalankan(context, () => Api.instance('waStafBukaSesi', [_t, widget.idMapel, _siswa, _sesi, _alasan.text]), teksProses: 'Membuka sesi...');
+                      final r = await jalankan(context, () async => tulisBelajar(
+                          'bl_staf_buka_sesi',
+                          {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_nama': _siswa, 'p_sesi': _sesi, 'p_alasan': _alasan.text},
+                          () => Api.instance('waStafBukaSesi', [_t, widget.idMapel, _siswa, _sesi, _alasan.text])), teksProses: 'Membuka sesi...');
                       if (r.ok && context.mounted) {
                         kabar(context, 'Sesi dibuka sampai ${teks(peta(r.data)['berlaku'])}.');
                         _alasan.clear();
@@ -1298,7 +1314,10 @@ class _BukaSesiScreenState extends State<BukaSesiScreen> {
                     trailing: teks(b['status']) == 'Aktif'
                         ? TextButton(
                             onPressed: () async {
-                              final r = await jalankan(context, () => Api.instance('waStafBukaSesiCabut', [_t, widget.idMapel, teks(b['id'])]), teksProses: 'Mencabut...');
+                              final r = await jalankan(context, () async => tulisBelajar(
+                                  'bl_staf_buka_cabut',
+                                  {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id_buka': teks(b['id'])},
+                                  () => Api.instance('waStafBukaSesiCabut', [_t, widget.idMapel, teks(b['id'])])), teksProses: 'Mencabut...');
                               if (r.ok && context.mounted) setState(() => _versi++);
                             },
                             child: const Text('Cabut'),

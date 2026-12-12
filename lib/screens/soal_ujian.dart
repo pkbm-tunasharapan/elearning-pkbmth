@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart';
 import '../session.dart';
 import '../widgets.dart';
 
@@ -31,7 +32,9 @@ class _SoalUjianScreenState extends State<SoalUjianScreen> {
   Future<void> _hapus(Map<String, dynamic> s, int nomor) async {
     if (!await konfirmasi(context, 'Hapus soal $nomor?', 'Soal ini akan dihapus dari ujian.', ya: 'Hapus')) return;
     if (!mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafSoalHapus', [_t, widget.idMapel, widget.idUjian, teks(s['id'])]), teksProses: 'Menghapus...');
+    final r = await jalankan(context, () async => tulisBelajar('km_staf_soal_hapus',
+        {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id_ujian': widget.idUjian, 'p_id_soal': teks(s['id'])},
+        () => Api.instance('waStafSoalHapus', [_t, widget.idMapel, widget.idUjian, teks(s['id'])])), teksProses: 'Menghapus...');
     if (r.ok) setState(() => _versi++);
   }
 
@@ -40,7 +43,9 @@ class _SoalUjianScreenState extends State<SoalUjianScreen> {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
-      muat: () async => peta(await Api.instance('waStafSoalDaftar', [_t, widget.idMapel, widget.idUjian])),
+      muat: () async =>
+          await rpcBelajar('km_staf_soal_daftar', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id_ujian': widget.idUjian}) ??
+          peta(await Api.instance('waStafSoalDaftar', [_t, widget.idMapel, widget.idUjian])),
       bangun: (context, d, _) {
         final soal = daftar(d['soal']).map(peta).toList();
         final total = soal.fold<int>(0, (n, s) => n + angka(s['poin'], 100));
@@ -151,18 +156,18 @@ class _EditorSoalState extends State<_EditorSoal> {
     }
     setState(() => _sibuk = true);
     try {
-      await Api.instance('waStafSoalSimpan', [
-        Sesi.instance.token,
-        widget.idMapel,
-        widget.idUjian,
-        {
-          if (widget.soal != null) 'id': teks(widget.soal?['id']),
-          'pertanyaan': _tanya.text.trim(),
-          'opsi': opsi,
-          'kunci': _kunci,
-          'poin': int.tryParse(_poin.text.trim()) ?? 100,
-        }
-      ]);
+      final soal = {
+        if (widget.soal != null) 'id': teks(widget.soal?['id']),
+        'pertanyaan': _tanya.text.trim(),
+        'opsi': opsi,
+        'kunci': _kunci,
+        'poin': int.tryParse(_poin.text.trim()) ?? 100,
+      };
+      // Migrasi: Supabase dulu; {lama} -> Apps Script (pesan galat validasi tetap dari sana)
+      await tulisBelajar(
+          'km_staf_soal_simpan',
+          {'p_tanda': await TandaStaf.ambil(Sesi.instance.token), 'p_id_mapel': widget.idMapel, 'p_id_ujian': widget.idUjian, 'p_s': soal},
+          () => Api.instance('waStafSoalSimpan', [Sesi.instance.token, widget.idMapel, widget.idUjian, soal]));
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) kabar(context, e.ramah, galat: true);

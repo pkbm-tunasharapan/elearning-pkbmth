@@ -71,6 +71,8 @@ function doPost(e) {
       if (!globalThis.__INTIP && globalThis.__API_V && typeof spSimpan_ === 'function' && SP_FN[fn]) { try { spSimpan_(fn, hasilFn); } catch (eSp) {} }
       // v1.113.0: layar masa ujian staf -> staf_simpan (dipakai bersama staf yang berhak)
       if (!globalThis.__INTIP && !globalThis.__DINAS && globalThis.__API_V && typeof ssSimpan_ === 'function' && SS_FN[fn]) { try { ssSimpan_(fn, args, hasilFn); } catch (eSs) {} }
+      // Tahap 1 migrasi: materi/soal yang baru disimpan -> km_materi di Supabase
+      if (!globalThis.__INTIP && typeof iksMateriSesudah_ === 'function') iksMateriSesudah_(fn, args);
       // beranda staf di Supabase: staf yang baru menyimpan sesuatu dihitung ulang
       if (/^waStaf/.test(fn) && !memoBolehFn_(fn) && globalThis.__STAF_P && !globalThis.__INTIP && typeof bstKotor_ === 'function') bstKotor_(globalThis.__STAF_P.id);
     }

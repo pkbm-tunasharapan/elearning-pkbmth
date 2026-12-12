@@ -137,6 +137,8 @@ class TandaStaf {
   static Future<String> ambil(String? token) async {
     if (token == null || token.isEmpty) return '';
     if (token == _token && _tanda.isNotEmpty) return _tanda;
+    // Tahap 1 migrasi: token login dari Supabase (st2) sudah sah untuk RPC belajar/ujian, tanpa Apps Script.
+    if (token.startsWith('st2.')) return token;
     // v1.104.3: tanda tersimpan di HP dipakai selama masih berlaku > 1 hari (st1.<kedaluwarsa ms>....),
     // jadi beranda tidak menunggu satu panggilan Apps Script lagi setiap aplikasi dibuka.
     final simpan = SimpanLokal.baca('tandaStaf');

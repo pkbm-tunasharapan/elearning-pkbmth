@@ -438,6 +438,8 @@ function bljPemicu() {
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
+  try { if (typeof iksPemicu_ === 'function') iksPemicu_(false); } catch (eIk) {}   // Tahap 0: tabel induk + login staf
+  try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian seluruh Spreadsheet
   var sp = PropertiesService.getScriptProperties(), now = Date.now(), akhir = 0, akhirPenuh = 0, kotor = 0;
   try { akhir = Number(sp.getProperty(BLJ.PROP_AKHIR) || 0); akhirPenuh = Number(sp.getProperty(BLJ.PROP_PENUH) || 0); } catch (e) {}
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}
@@ -496,7 +498,9 @@ function waSbAntrean() {
 function bljAntreanProses_() {
   // v1.115.0: log pengawas dari satu putaran antrean dikirim sekali ke Supabase
   PW_SB_TUNDA_ = true;
+  if (typeof iksKmTundaMulai_ === 'function') iksKmTundaMulai_();
   try { return bljAntreanProses0_(); } finally {
+    if (typeof iksKmTundaKirim_ === 'function') iksKmTundaKirim_();
     PW_SB_TUNDA_ = false; if (typeof pwSbLogKirim_ === 'function') pwSbLogKirim_();
     try { if (typeof ulKirim_ === 'function') ulKirim_(); } catch (eUl) {}   // UL1: sesudah salinan ke sheet selesai
   }
@@ -514,6 +518,9 @@ function bljAntreanProses0_() {
         else if (x.jenis === 'absensi') bljSalinAbsensi_(x.data);
         else if (x.jenis === 'nilai') bljSalinNilai_(x.data);
         else if (x.jenis === 'masuk') catat_('Siswa', x.data.idRombel, x.data.nama, 'Masuk', (x.data.cara ? x.data.cara + ' ' : '') + '(Supabase)', 'OK');
+        else if (x.jenis === 'staf_masuk') catat_(x.data.peran, x.data.id, x.data.nama, 'Masuk', '(Supabase)', 'OK');   // Tahap 0
+        else if (x.jenis === 'buka_sesi' || x.jenis === 'buka_cabut') iksBukaSalin_(x.jenis, x.data);   // Tahap 1
+        else if (x.jenis === 'km_tulis') iksKmTulis_(x.data);   // Tahap 1: materi & soal
         else if (x.jenis === 'pelanggaran') pwCatat_(x.data.idUjian, x.data.idRombel, x.data.nama, x.data.jenis, x.data.detail, x.data.oleh);
         else if (x.jenis.indexOf('ujian_') === 0) {   // E3a: status di Supabase sudah benar -> jangan tandai basi
           try { if (x.data && x.data.idUjian && typeof ulTandai_ === 'function') ulTandai_(x.data.idUjian, x.data.idRombel, x.data.nama); } catch (eUl) {}   // UL1

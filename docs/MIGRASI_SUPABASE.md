@@ -1,0 +1,143 @@
+# Analisis & Rencana Migrasi TH.E-Course ke Supabase
+
+## Kondisi sekarang (12 Des 2026)
+
+| Bagian | Ukuran |
+|---|---|
+| Backend Apps Script (`apps_script/`) | 118 file, ±56.800 baris, ±2.500 fungsi, **582 endpoint `wa…`** lewat `doPost` |
+| Aplikasi Flutter (`lib/`) | ±51.900 baris |
+| Database utama | Spreadsheet Standalone, ±60 tab (WARGA BELAJAR, ROMBEL, NILAI, TAGIHAN, TRANSAKSI, PRESENSI *, UJIAN *, HONOR *, …) |
+| Layanan Google lain | 21 file memakai Drive/Gmail/UrlFetch/Docs (PDF, unggah berkas, cadangan, gateway DOKU, Gemini) |
+| Pemicu | `bljPemicu`, `sinkronSimSetara`, `pemicuGatewayDoku`, rilis APK, cadangan |
+
+Supabase `th-ecourse-beta` (`illiooqaguxfrsvtzntd`) sudah menampung **cermin/tampilan baca** (bukan sumber utama):
+
+- Belajar: `bl_*` (absensi 12k, jawaban 13k, materi 5k, mapel, siswa, staf, sesi, izin)
+- Beranda: `br_*`; Ujian: `uj_*`; Pengawas: `pw_*`
+- Keuangan: `keu_*` (cermin + `keu_tampil`, antrean tulis K3); Referral `rf_*`; Notif `nt_*`; `app_info`, `penanda`
+
+Polanya: Spreadsheet = sumber kebenaran → disalin ke Supabase → aplikasi membaca Supabase bila segar,
+jatuh kembali ke Apps Script bila tidak. Penulisan hampir semuanya masih lewat Apps Script.
+
+## Kenapa tidak dipindah sekaligus
+
+582 endpoint dengan logika bisnis (perhitungan tagihan, nilai, kelayakan ujian, honor) harus ditulis ulang
+sebagai SQL/RPC atau Edge Function dan diuji kesamaannya. Memindah semuanya sekali jalan pada sistem yang
+sedang dipakai siswa berisiko besar (data ganda/hilang, aplikasi lama putus). Cara hemat & aman: **per domain**,
+memakai pola yang sudah terbukti di keuangan (cermin → uji paritas → Supabase jadi sumber utama → tab Sheet jadi arsip).
+
+## Fase (urut dari dampak terbesar / risiko terkecil)
+
+| Fase | Domain | Isi | Prasyarat |
+|---|---|---|---|
+| 0 | Fondasi | Auth Supabase (login nama+kode → JWT via RPC), tabel master `wb`, `rombel`, `staf`, `peran`, RLS per peran; klien `supabase` di `lib/api.dart` | — |
+| 1 | Belajar & ujian | `bl_*`/`uj_*` jadi sumber utama (sudah ada data); tulis jawaban/absensi langsung ke Supabase | Fase 0 |
+| 2 | Keuangan | Lanjutkan K1–K3: setelah `keu_paritas` selisih 0, balik arah (Supabase utama, Sheet cermin) | Fase 0 |
+| 3 | Akademik | NILAI, PEMETAAN, UNIT BELAJAR/SISWA, KENAIKAN, rapor | Fase 0–1 |
+| 4 | Presensi & honor | PRESENSI *, KINERJA TUTOR, REKAP/SLIP HONOR | Fase 3 |
+| 5 | Pendaftaran & induk | PENDAFTARAN MANDIRI, BIODATA, Dapodik, surat | Fase 0 |
+| 6 | Layanan Google | PDF/berkas → Supabase Storage + Edge Function; DOKU, Gemini, notif → Edge Function; pemicu → `pg_cron` | semua |
+| 7 | Pensiun Apps Script | `doPost` hanya meneruskan, lalu dimatikan; Sheet jadi ekspor harian | semua |
+
+Tiap fase: (1) migrasi skema + impor data dari Sheet, (2) RPC/RLS, (3) endpoint Flutter dipindah dengan
+fallback, (4) uji paritas beberapa hari, (5) Apps Script untuk domain itu dimatikan.
+
+## Status Tahap 0 (v1.126.0)
+
+Sudah diterapkan di Supabase (migrasi `tahap0_induk_dan_login_staf`):
+
+- Tabel `m_rombel`, `m_wb`, `m_staf` (RLS aktif, tanpa akses langsung) + `private.staf_kred` (hash kode akses berpepper).
+- RPC `induk_set` (Apps Script, dengan rahasia), `staf_masuk`, `staf_keluar`, `induk_baca`; helper `private.sesi(tanda)`
+  untuk RLS/RPC tahap berikutnya (staf `st1`/`st2`, siswa `v1`/`v2`).
+
+Kode:
+
+- `apps_script/IndukSupabase.gs`: salin induk dari `bljPemicu` (hanya bila berubah), verifikasi tanda `st2`, cabut saat keluar.
+- `stafDariToken_` menerima `st2` (12 jam, tidak diperpanjang), jadi semua endpoint lama tetap jalan.
+- Flutter `masukKode`: `staf_masuk` dulu, jatuh ke `waStafLogin` bila Supabase menjawab `lama`.
+
+Langkah aktifkan: `clasp push`, jalankan `iksUji()` sekali di editor, `clasp deploy -i <ID deployment tetap>`, lalu rilis aplikasi.
+Selama pemeliharaan aktif, hanya Admin yang login lewat Supabase; selebihnya lewat Apps Script seperti biasa.
+
+## Status Tahap 1 (v1.126.0, bagian 1)
+
+Temuan: sisi **siswa** belajar & ujian sudah Supabase-dulu (login, materi, jawaban/draf diskusi, absensi, mulai/kirim/detak
+ujian, status); Spreadsheet hanya menerima salinan lewat `bl_antrean`. Sisi **staf** baru sebagian (penilaian diskusi,
+daftar jawaban diskusi, belum dinilai, beranda, pengawas).
+
+Diterapkan (migrasi `tahap1_tanda_staf_terima_st2`):
+
+- `private.tanda_staf` menerima tanda login `st2`, jadi semua RPC `bl_*`, `uj_*`, `pw_*`, `ruang_*`, `br_staf_*` langsung sah
+  dengan token login staf (termasuk pencabutan saat keluar).
+- Flutter `TandaStaf.ambil`: token `st2` dipakai langsung, tanpa panggilan `waStafTandaBelajar` ke Apps Script.
+
+Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `taInfo_` di SQL):
+
+| Kelompok | Endpoint | Yang dibutuhkan di Supabase |
+|---|---|---|
+| Kelola materi | `waStafMateriLengkap/Simpan/Hapus/Status`, `waStafMateriHapusMassal` | kolom lengkap materi + soal (tabel `bl_materi` diperluas, `bl_soal`) |
+| Absensi & sesi | `waStafAbsensi`, `waStafSesiBaca`, `waStafBukaSesi*` | konfigurasi tahun ajaran (`TA_KONFIG`) + fungsi `ta_info` di SQL |
+| Nilai | `waStafNilai*`, `waStafCatatanNilai`, `waAdminNilaiOtomatis`, `OtoNilai` | tab NILAI + aturan nilai (bersinggungan Tahap 3) |
+| Ujian (staf) | `waStafUjian*`, `waStafUjt*`, `waAdminUjian*`, `waPimpinanUjianPutusan` | jadwal/slot/masa ujian (`uj_paket` sudah ada) |
+| Diskusi templat & AI | `waStafDiskusiTemplat*`, `waStafDiskusiNilaiAi` | Edge Function (Gemini) — Tahap 6 |
+
+### Bagian 2: sesi tahun ajaran + absensi staf (migrasi `tahap1_ta_sesi_dan_absensi_staf`)
+
+- `ta_konfig` + `ta_sesi`: jadwal sesi dihitung Apps Script (`taPaket_`, termasuk kalender akademik/libur) dan disalin
+  lewat `induk_set('ta')` dari `bljPemicu` serta segera setelah admin menyimpan tahun ajaran/kaldik.
+  Status sesi (mendatang/berjalan/lewat), sesi sekarang & terdekat dihitung di SQL: `private.ta_paket(now)`,
+  `private.ta_info(sesi, now)`, RPC `ta_paket_baca(tanda)`.
+- `bl_staf_absensi(tanda, idMapel)` = `waStafAbsensi` (rekap kehadiran per siswa, sesi wajib tanpa UTS/UAS) dari
+  `bl_absensi` + `bl_siswa` + `bl_izin`. Flutter (Mapel > Absensi) memakai Supabase dulu, Apps Script bila `lama`.
+
+### Bagian 3: kelola materi - baca (migrasi `tahap1_kelola_materi_baca`)
+
+- `km_materi` (isi lengkap materi per mapel: konten, YouTube, berkas, status, sesi, durasi, batas, jumlah soal, terjadwal)
+  + `km_pengampu`; disalin per mapel hanya bila berubah (`km_set`), paralel, tiap +-25 menit dari `bljPemicu`, dan
+  **seketika** setelah staf menyimpan/menghapus/mengubah status materi, soal, ujian, atau menerapkan templat diskusi
+  lewat aplikasi (`iksMateriSesudah_` di `doPost`).
+- `km_staf_materi(tanda, idMapel)` = `waStafMateriLengkap` (sesiKey/jenisSesi dihitung `private.ta_parse`, `sesiPaket`
+  dari `ta_paket`). Ditolak (`lama`) bila salinan mapel > 45 menit, jadi aplikasi kembali ke Apps Script.
+- Flutter (Mapel > daftar materi) memakai Supabase dulu.
+- Penulisan materi/soal masih di Apps Script (Spreadsheet tetap sumber utama); dipindah setelah pembacaan stabil.
+
+### Bagian 4: sesi baca & buka sesi (migrasi `tahap1_sesi_baca_dan_buka_sesi`)
+
+- `bl_baca` (tab Baca Materi): tanda baca siswa masuk seketika (pemicu SQL pada `bl_baca_antre`); tab disalin +-25 menit
+  (`bl_salin_set('baca')`, digabung, angka terbesar menang). `bl_staf_sesi_baca` = `waStafSesiBaca`.
+- `bl_buka` (tab Buka Sesi): disalin tiap putaran bila berubah. `bl_staf_buka_daftar` = `waStafBukaSesiDaftar`.
+- **Penulisan pertama yang Supabase-dulu untuk staf**: `bl_staf_buka_sesi` / `bl_staf_buka_cabut` menulis `bl_buka` +
+  `buka_siswa` (gerbang siswa langsung terbuka/tertutup), lalu `bl_antrean` -> `iksBukaSalin_` menambah/menandai baris di
+  tab Buka Sesi + Log Aktivitas (idempoten). Setiap penolakan validasi -> `lama`, Apps Script memberi pesan galat yang sama.
+
+### Bagian 5: tulis materi & soal (migrasi `tahap1_kelola_materi_tulis`)
+
+- `km_soal` (tab Soal Ujian) ikut disalin per mapel bersama `km_materi`.
+- Supabase-dulu untuk staf penyusun (Admin/KS/Koordinator Kurikulum): `km_staf_simpan` (Materi & Diskusi),
+  `km_staf_status` (semua jenis, termasuk cek kesiapan soal ujian & kunci jadwal ujian non-admin), `km_staf_hapus`
+  (Materi & Diskusi), `km_staf_soal_daftar/simpan/hapus`. Lalu `bl_antrean` `km_tulis` -> `iksKmTulis_` menerapkan ke tab
+  Materi / Soal Ujian + Log Aktivitas; mapel disalin ulang sekali per putaran antrean.
+- Tetap Apps Script: simpan/hapus item Ujian (penjaga jadwal ujian), Tutor (bukan penyusun), hapus massal, templat diskusi.
+
+## Migrasi data utuh (Spreadsheet -> Supabase)
+
+Atas permintaan: seluruh isi Spreadsheet (+-120 tab) disalin utuh ke Supabase sebelum fungsi lain dipindah.
+
+- Skema `sh` (tidak dibuka ke API publik): satu tabel per tab, `sh.t_<nama_tab>`, kolom = judul baris 1 (teks),
+  `_baris` = nomor baris asli. Daftar tab & jumlah baris: `sh._tab`.
+- RPC `sh_mulai` / `sh_tambah` / `sh_selesai` (dengan rahasia), migrasi `impor_seluruh_spreadsheet`.
+- `apps_script/ImporSupabase.gs`: `shImporSemua()` sekali dari editor; berlanjut sendiri tiap menit sampai selesai.
+  `shImporStatus()` untuk memantau. Menjalankan ulang = salin ulang semua tab (isi Spreadsheet terkini).
+- Langkah berikutnya: dari tabel `sh.*` dibuat tabel bertipe (kunci, tanggal, angka) per domain, lalu fungsi dipindah
+  dan Supabase menjadi sumber utama.
+
+### Hasil impor (12 Des 2026) + tabel bertipe
+
+- 122 tab, 87.943 baris di `sh.*` (teks mentah). Jumlah baris tab besar cocok dengan Spreadsheet.
+- Skema `data` (tidak dibuka ke API): tabel bertipe otomatis per tab, `data.t_<nama_tab>`. Tipe kolom ditebak dari
+  seluruh isinya (bigint/numeric/boolean/date/time/timestamptz WIB/teks); kolom penanda (id, NIK, NISN, HP, kode, ...)
+  selalu teks. Kunci primer = kolom `id*` pertama yang unik (56 tab), selain itu `_baris`. Ringkasan: `data._tab`.
+  Dibangun ulang otomatis setiap tab selesai diimpor (`sh_selesai` -> `private.data_bangun`).
+- `shImporHarian` (pemicu tiap +-01.00, dipasang otomatis): salin ulang hanya tab yang berubah (sidik MD5 per tab).
+- `.github/workflows/apps-script.yml`: perubahan `apps_script/` di `main` -> tes -> `clasp push` + `clasp deploy` ke ID
+  deployment tetap. Butuh Secret `CLASPRC_JSON` (sekali).
