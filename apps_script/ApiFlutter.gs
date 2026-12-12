@@ -28,7 +28,7 @@ var API_FLUTTER = {
     // cek NISN/NIK saat mendaftar (IdentitasSiswa.gs)
     waDaftarCekIdentitas: true,
     // siswa (fungsi yang sama dengan yang dipakai halaman web siswa)
-    waLogin: true, waPulihSesiSiswa: true, waKeluarSiswa: true, waGetMateri: true, waGetRiwayatJawaban: true, waSubmitJawaban: true, waSimpanDraftDiskusi: true, waGetDraftDiskusi: true, waTandaiBaca: true, waStatusUjian: true, waMulaiUjian: true, waSubmitUjian: true, waLaporPindahTab: true, waUjianDetak: true, waUjianAjukan: true, waAbsenIsi: true, waRuangPoll: true, waRuangKirim: true, waRuangCek: true, waSiswaKalender: true, waDaftarRombel: true, waDaftarMulai: true, waDaftarKirimUlang: true, waDaftarVerifikasi: true, waProfilSiswa: true, waProfilSiswaSimpan: true, waDaftarTutorStatus: true, waDaftarTutorCek: true, waDaftarTutorMulaiUndangan: true, waDaftarTutorKirimUlang: true, waDaftarTutorVerifikasiUndangan: true, waStafMasukGoogle: true, waKartuSiswa: true, waSiswaBeranda: true
+    waLogin: true, waPulihSesiSiswa: true, waKeluarSiswa: true, waGetMateri: true, waGetRiwayatJawaban: true, waSubmitJawaban: true, waSimpanDraftDiskusi: true, waGetDraftDiskusi: true, waTandaiBaca: true, waStatusUjian: true, waMulaiUjian: true, waUjianLokasiPalsu: true, waSubmitUjian: true, waLaporPindahTab: true, waUjianDetak: true, waUjianAjukan: true, waAbsenIsi: true, waRuangPoll: true, waRuangKirim: true, waRuangCek: true, waSiswaKalender: true, waDaftarRombel: true, waDaftarMulai: true, waDaftarKirimUlang: true, waDaftarVerifikasi: true, waProfilSiswa: true, waProfilSiswaSimpan: true, waDaftarTutorStatus: true, waDaftarTutorCek: true, waDaftarTutorMulaiUndangan: true, waDaftarTutorKirimUlang: true, waDaftarTutorVerifikasiUndangan: true, waStafMasukGoogle: true, waKartuSiswa: true, waSiswaBeranda: true
   }
 };
 
@@ -2683,7 +2683,7 @@ var HDR_MEMO_ = {};
 function hdrOnline_(per) {
   var mk = per.tahun + '|' + per.semester;
   if (HDR_MEMO_[mk]) return HDR_MEMO_[mk];
-  var out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {} };
+  var out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {}, selesai: {}, mulaiMapel: {} };
   try {
     var cfg = taBaca_(), now = new Date().getTime(), smt = per.smt;
     if (String(cfg.label || '').trim() === String(per.tahun).trim() && smt >= 1 && smt <= cfg.jumlahSemester) {
@@ -2694,9 +2694,11 @@ function hdrOnline_(per) {
       for (var n = 1; n <= cfg.sesiPerSemester; n++) {
         if (!abSesiWajib_(cfg, smt, n)) continue;
         var info = taInfo_(cfg, smt, n, now), kk = smt + '|' + n;
+        out.selesai[kk] = info.selesaiMs;
         if (info.status === 'lewat') { out.wajibLewat[kk] = true; out.lewat++; }
         else if (info.status === 'berjalan') out.wajibMulai[kk] = true;
       }
+      try { out.mulaiMapel = hdrMulaiMapel_(taInfo_(cfg, smt, 1, now).mulaiMs - 60 * 864e5); } catch (eMm) { out.mulaiMapel = {}; }
       // v1.87.0: sesi yang dinonaktifkan masa ujian -> hadir bila ikut ujian masa
       if (typeof mgHadirUjian_ === 'function') { try { semua = semua.concat(mgHadirUjian_(smt)); } catch (eM) {} }
       semua.forEach(function(r) {
@@ -2706,9 +2708,30 @@ function hdrOnline_(per) {
         (out.hadir[key] = out.hadir[key] || {})[kk] = true;
       });
     }
-  } catch (e) { out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {} }; }
+  } catch (e) { out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {}, selesai: {}, mulaiMapel: {} }; }
   HDR_MEMO_[mk] = out;
   return out;
+}
+// v1.131.0: waktu materi PERTAMA tiap mapel e-learning (ms). Sesi online yang sudah berakhir sebelum mapel punya materi
+// tidak dihitung sebagai pembagi kehadiran: siswa tidak mungkin absen di mapel yang belum ada isinya (kasus materi
+// diunggah sekaligus di tengah semester / saat masa ujian berjalan).
+// batas: materi yang dibuat sebelum batas (mis. arsip tahun lalu) diabaikan.
+function hdrMulaiMapel_(batas) {
+  var mk = 'mulai|' + batas;
+  if (HDR_MEMO_[mk]) return HDR_MEMO_[mk];
+  var m = kmMateri_(), c = m.c, v = m.sheet.getDataRange().getValues(), out = {};
+  for (var i = 1; i < v.length; i++) {
+    var idM = sTeks_(v[i][c.idMapel - 1]).trim(), x = v[i][c.dibuatPada - 1], ms = NaN;
+    if (!idM) continue;
+    if (x instanceof Date) ms = x.getTime();
+    else {
+      var t = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(String(x || '').trim());
+      if (t) ms = new Date(Number(t[1]), Number(t[2]) - 1, Number(t[3]), Number(t[4] || 0), Number(t[5] || 0)).getTime();
+    }
+    if (isNaN(ms) || ms < batas) continue;
+    if (out[idM] === undefined || ms < out[idM]) out[idM] = ms;
+  }
+  return (HDR_MEMO_[mk] = out);
 }
 // bm: mapel e-learning [{idMapel, idRombel}] milik kelas ini; nama: nama siswa di e-learning ('' = tidak terhubung).
 function hdrGabung_(on, tmHadir, tmTotal, bm, nama) {
@@ -2716,8 +2739,12 @@ function hdrGabung_(on, tmHadir, tmTotal, bm, nama) {
   if (on && on.aktif && nama && bm && bm.length) {
     var set = {}, nn = normNama_(nama);
     bm.forEach(function(b) { var x = on.hadir[b.idMapel + '|' + nn]; if (x) Object.keys(x).forEach(function(k) { set[k] = true; }); });
-    ot = on.lewat;
-    Object.keys(set).forEach(function(k) { oh++; if (!on.wajibLewat[k]) ot++; });
+    // v1.131.0: pembagi mulai dari materi pertama mapel (mapel tanpa catatan waktu materi -> semua sesi seperti dulu)
+    var mulai = null, mm = on.mulaiMapel || {};
+    if (bm.every(function(b) { return mm[b.idMapel] !== undefined; })) bm.forEach(function(b) { if (mulai === null || mm[b.idMapel] < mulai) mulai = mm[b.idMapel]; });
+    var dihitung = function(k) { return !!on.wajibLewat[k] && (mulai === null || !on.selesai || !(on.selesai[k] < mulai)); };
+    ot = mulai === null ? on.lewat : Object.keys(on.wajibLewat).filter(dihitung).length;
+    Object.keys(set).forEach(function(k) { oh++; if (!dihitung(k)) ot++; });
   }
   var h = oh + (tmHadir || 0), t = ot + (tmTotal || 0);
   return { hadir: h, total: t, persen: t ? nilBulat_(h * 100 / t) : null, online: { hadir: oh, total: ot }, tatapMuka: { hadir: tmHadir || 0, total: tmTotal || 0 } };

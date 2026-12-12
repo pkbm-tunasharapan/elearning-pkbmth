@@ -431,6 +431,7 @@ function ujStatus_(j, idRombel, nama) {
     fase: fase, bolehMulai: bolehMulai, berlangsung: berlangsung, terkunci: terkunci, sekarangMs: now,
     perluToken: !!(j.slot && !berlangsung && !akses), tambahMenit: pwTambah_(j.idUjian, idRombel, nama),
     bolehWeb: muBolehWeb_(j),   // v1.114.0: boleh dikerjakan lewat browser
+    lokasi: !berlangsung && typeof muLokasi_ === 'function' ? muLokasi_(j) : null,   // v1.131.0: wajib cek lokasi (GPS)
     sudahMengerjakan: hasil.ada,
     nilai: hasil.terbaik ? { nilai: hasil.terbaik.nilai, maks: hasil.terbaik.maks, persen: hasil.terbaik.persen } : null,
     lulus: !!(hasil.terbaik && hasil.terbaik.persen >= j.kkm),
@@ -487,15 +488,15 @@ function waStatusUjianInti_(idUjian, idRombel, idMapel, nama) {
   return r;
 }
 
-function waMulaiUjian(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat) {
+function waMulaiUjian(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat, lokasi) {
   // E2: status Supabase hanya ditandai basi bila ujian benar-benar dimulai (atau galat tak terduga).
   // Penolakan biasa (PIN/kode salah, belum dibuka, kelayakan) tidak mengubah data siswa; perubahan tab AKSES
   // sudah menandai basi sendiri lewat ujUbah_ -> ujsBerubah_.
   var r = null, ok = false;
-  try { r = waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat); ok = true; return r; }
+  try { r = waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat, lokasi); ok = true; return r; }
   finally { if (!ok || !r || r.sukses !== false) { try { ujsBasi_(idUjian, idRombel, nama, true); } catch (eS) {} } }
 }
-function waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat) {
+function waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat, lokasi) {
   // v1.39.0: WB yang sudah punya PIN wajib memasukkan PIN sebelum ujian dimulai
   try {
     if (pinPunya_(nama, idRombel)) {
@@ -529,6 +530,19 @@ function waMulaiUjianInti_(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tok
     if (klSy) {
       try { catat_('Siswa', idRombel, nama, 'Mulai ujian', 'ujian ' + idUjian + ' - kelayakan ujian', 'GAGAL'); } catch (e) {}
       return { sukses: false, pesan: klSy };
+    }
+  }
+  // v1.131.0: verifikasi lokasi GPS (masa ujian yang mewajibkan; ujian yang sedang berlangsung tidak dicek ulang)
+  if (j && typeof muLokasi_ === 'function') {
+    var lokT = muLokasi_(j), sxL = null;
+    try { sxL = cariBarisSesiUjian_(j.idUjian, idRombel, nama); } catch (eSl) {}
+    if (lokT && !(sxL && String(sxL.row[sxL.cols.status - 1]) === 'Berlangsung')) {
+      var cl = muCekLokasi_(lokT, lokasi);
+      if (cl.pesan) {
+        try { catat_('Siswa', idRombel, nama, 'Mulai ujian', 'ujian ' + idUjian + ' - lokasi: ' + cl.pesan.slice(0, 120), 'GAGAL'); } catch (eL1) {}
+        if (cl.palsu) { try { pwCatat_(idUjian, idRombel, nama, 'Lokasi palsu', 'Fake GPS / mock location terdeteksi saat mulai ujian' + (lokasi && lokasi.sumber ? ' (' + String(lokasi.sumber).slice(0, 60) + ')' : ''), 'Sistem'); } catch (eL2) {} }
+        return { sukses: false, pesan: cl.pesan };
+      }
     }
   }
   if (j) g = ujGerbangMulai_(j, idMapel, idRombel, nama, kodeAkses, tokenUjian);

@@ -13,6 +13,7 @@ import '../penanda.dart' show stafSimpan, umurSimpanTeks;
 import '../session.dart';
 import '../widgets.dart';
 import '../zip_sederhana.dart';
+import 'analisis_masa.dart';
 import 'cetak_masa.dart';
 import 'daftar_periksa.dart';
 import 'kartu_ujian.dart';
@@ -947,6 +948,96 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
     _muat();
   }
 
+  // v1.131.0: verifikasi lokasi (GPS) saat mulai ujian; bisa diubah kapan saja
+  Future<void> _ubahLokasi() async {
+    const bawaan = {'lat': -6.767109753436235, 'lng': 108.51956775767269, 'radius': 30, 'nama': 'Kantor utama (Unit Sampiran)'};
+    final l = peta(_masa['lokasi']);
+    var aktif = l['aktif'] == true;
+    final cLat = TextEditingController(text: teks(l['lat'], '${bawaan['lat']}'));
+    final cLng = TextEditingController(text: teks(l['lng'], '${bawaan['lng']}'));
+    final cRad = TextEditingController(text: teks(l['radius'], '${bawaan['radius']}'));
+    final cNama = TextEditingController(text: teks(l['nama'], '${bawaan['nama']}'));
+    var info = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, atur) => AlertDialog(
+          title: const Text('Verifikasi lokasi ujian'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: aktif,
+                  onChanged: (v) => atur(() => aktif = v == true),
+                  title: const Text('Gunakan titik koordinat sebagai syarat ujian'),
+                  subtitle: const Text('Siswa wajib menekan "Cek lokasi" (GPS) sebelum mulai. Fake GPS / mock location ditolak dan dicatat.'),
+                ),
+                if (aktif) ...[
+                  TextField(controller: cNama, decoration: const InputDecoration(labelText: 'Nama lokasi')),
+                  TextField(controller: cLat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Lintang (latitude)')),
+                  TextField(controller: cLng, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Bujur (longitude)')),
+                  TextField(controller: cRad, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Toleransi jarak (meter)')),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [
+                    TextButton.icon(
+                      onPressed: () async {
+                        atur(() => info = 'Membaca lokasi...');
+                        try {
+                          final p = await lokasiAkurat(info: (m) => atur(() => info = m));
+                          atur(() {
+                            cLat.text = '${p.latitude}';
+                            cLng.text = '${p.longitude}';
+                            info = 'Lokasi Anda (akurasi ${p.accuracy.round()} m)${p.isMocked ? ' - PERINGATAN: lokasi palsu terdeteksi' : ''}.';
+                          });
+                        } catch (e) {
+                          atur(() => info = e is ApiException ? e.ramah : 'Lokasi tidak terbaca.');
+                        }
+                      },
+                      icon: const Icon(Icons.my_location_rounded),
+                      label: const Text('Pakai lokasi saya'),
+                    ),
+                    TextButton(
+                      onPressed: () => atur(() {
+                        cLat.text = '${bawaan['lat']}';
+                        cLng.text = '${bawaan['lng']}';
+                        cRad.text = '${bawaan['radius']}';
+                        cNama.text = '${bawaan['nama']}';
+                        info = '';
+                      }),
+                      child: const Text('Kantor utama'),
+                    ),
+                  ]),
+                  if (info.isNotEmpty) Text(info, style: const TextStyle(fontSize: 12)),
+                ],
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+    final d = {
+      'aktif': aktif,
+      'lat': double.tryParse(cLat.text.trim().replaceAll(',', '.')),
+      'lng': double.tryParse(cLng.text.trim().replaceAll(',', '.')),
+      'radius': int.tryParse(cRad.text.trim()),
+      'nama': cNama.text.trim(),
+    };
+    for (final x in [cLat, cLng, cRad, cNama]) {
+      x.dispose();
+    }
+    if (ok != true || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waStafMasaLokasiSimpan', [_t, widget.id, d]), teksProses: 'Menyimpan...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teks(peta(r.data)['pesan'], 'Pengaturan lokasi tersimpan.'));
+    _muat();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_galat != null) return Scaffold(appBar: AppBar(title: const Text('Masa ujian')), body: PesanGalat(pesan: _galat!, ulangi: _muat));
@@ -998,6 +1089,17 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                     Expanded(child: Text(teks(m['perangkat']) == 'APK+Web' ? 'Perangkat: aplikasi Android + browser (web)' : 'Perangkat: aplikasi Android saja')),
                     TextButton(onPressed: _ubahPerangkat, child: const Text('Ubah')),
                   ]),
+                // v1.131.0: verifikasi lokasi GPS
+                if (teks(m['mode'], 'Online') == 'Online')
+                  Row(children: [
+                    Icon(peta(m['lokasi'])['aktif'] == true ? Icons.where_to_vote_rounded : Icons.location_off_outlined, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                        child: Text(peta(m['lokasi'])['aktif'] == true
+                            ? 'Cek lokasi wajib: ${teks(peta(m['lokasi'])['nama'])}, radius ${teks(peta(m['lokasi'])['radius'])} m'
+                            : 'Cek lokasi: tidak diwajibkan')),
+                    TextButton(onPressed: _ubahLokasi, child: const Text('Ubah')),
+                  ]),
               ]),
             ),
           ),
@@ -1043,6 +1145,13 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RekapNilaiMasaScreen(idMasa: widget.id))),
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Rekap nilai'),
+              ),
+            // v1.131.0: analisis hasil -> susulan & remedial massal (Admin & Kepala Sekolah)
+            if (!draft && (Sesi.instance.peran == 'Admin' || Sesi.instance.peran == 'Kepala Sekolah'))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalisisMasaScreen(idMasa: widget.id))),
+                icon: const Icon(Icons.rule_rounded),
+                label: const Text('Susulan & remedial'),
               ),
           ]),
           const SizedBox(height: 8),
@@ -1588,6 +1697,16 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
     setState(() { _pilih.clear(); _v++; });
   }
 
+  // v1.131.0: Admin / KS membuka akses semua siswa satu mapel sekaligus.
+  Future<void> _bukaMapel(String kode, String mapel, int n) async {
+    final a = await _alasan('Buka akses ujian $n siswa $mapel?');
+    if (a == null || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waStafMasaHadirBukaMapel', [_t, widget.idMasa, kode, a]), teksProses: 'Membuka akses...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teks(peta(r.data)['pesan'], '${peta(r.data)['jumlah']} siswa dibuka aksesnya.'));
+    setState(() { _pilih.clear(); _v++; });
+  }
+
   Future<void> _aksiBayar(bool setuju) async {
     final ids = _pilihBayar.toList();
     if (ids.isEmpty) return kabar(context, 'Centang siswa dulu.', galat: true);
@@ -1752,6 +1871,24 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
                   style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 6),
               if (isi.isEmpty) const Kosong(pesan: 'Semua peserta memenuhi syarat kehadiran.', ikon: Icons.verified_rounded),
+              if (d['bisaBukaMapel'] == true && terbuka.isNotEmpty) ...[
+                const Text('Buka akses per mapel (mis. materi & bank soal mapel diunggah terlambat):', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final g in () {
+                    final m = <String, List<Map<String, dynamic>>>{};
+                    for (final x in terbuka) {
+                      (m[teks(x['kode'])] ??= []).add(x);
+                    }
+                    return m.entries.toList();
+                  }())
+                    OutlinedButton.icon(
+                      onPressed: () => _bukaMapel(g.key, teks(g.value.first['mapel']), g.value.length),
+                      icon: const Icon(Icons.lock_open_rounded, size: 18),
+                      label: Text('${teks(g.value.first['mapel'])} (${g.value.length})'),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+              ],
               for (final x in isi)
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 3),

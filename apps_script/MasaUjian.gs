@@ -12,7 +12,7 @@
 // ============================================================================
 var MU = {
   TAB: 'MASA UJIAN',
-  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT'],
+  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT', 'LOKASI'],
   TAB_SLOT: 'SLOT UJIAN',
   HDR_SLOT: ['ID', 'MASA', 'TANGGAL', 'JAM', 'DURASI', 'KODE MAPEL', 'NAMA MAPEL', 'JUMLAH SOAL', 'MUDAH', 'SEDANG', 'SULIT', 'CATATAN', 'TOKEN', 'ROMBEL', 'MODE', 'TUTUP'],
   // v1.63.0: UPK = Ujian Pendidikan Kesetaraan (ujian kelulusan, kelas akhir: 6 / 9 / 12). Tidak masuk rapor.
@@ -21,6 +21,9 @@ var MU = {
   MODE: ['Online', 'Offline'],   // Offline = ujian tulis (naskah dicetak dari bank soal, nilai diinput tutor)
   // v1.114.0: perangkat ujian online: 'APK' (hanya aplikasi Android) atau 'APK+Web' (juga lewat browser)
   PERANGKAT: ['APK', 'APK+Web'],
+  // v1.131.0: verifikasi lokasi (GPS) saat mulai ujian. Bawaan: kantor utama (Unit Sampiran), toleransi 30 m.
+  LOKASI_BAWAAN: { aktif: false, lat: -6.767109753436235, lng: 108.51956775767269, radius: 30, nama: 'Kantor utama (Unit Sampiran)' },
+  LOKASI_AKURASI_MAKS: 100,
   MAKS_SLOT: 120, MAKS_HARI: 31
 };
 
@@ -68,7 +71,7 @@ function muObj_(r) {
     // v1.87.1: tempat pelaksanaan: 'Full online' (dari mana saja) atau 'Di unit' (unit tertentu; kosong = unit masing-masing)
     tempat: r['TEMPAT'] === 'Di unit' || r['TEMPAT'] === 'Full online' ? r['TEMPAT'] : '',
     unitTempat: String(r['UNIT TEMPAT'] || '').split(',').map(function(x) { return x.trim(); }).filter(String),
-    sesiNonaktif: r['SESI NONAKTIF'] || '', perangkat: r['PERANGKAT'] === 'APK+Web' ? 'APK+Web' : 'APK', baris: r._baris };
+    sesiNonaktif: r['SESI NONAKTIF'] || '', perangkat: r['PERANGKAT'] === 'APK+Web' ? 'APK+Web' : 'APK', lokasi: muLokasiBaca_(r['LOKASI']), baris: r._baris };
 }
 
 // v1.87.1: teks tempat pelaksanaan. pendek=true untuk baris agenda / keterangan TTM.
@@ -529,6 +532,58 @@ function muGerbang_(j, idRombel, nama) {
 }
 
 // v1.114.0: ujian jadwal j boleh dikerjakan lewat web (browser)? Hanya ujian Masa Ujian online dengan perangkat 'APK+Web'.
+// ---------- v1.131.0: verifikasi lokasi (GPS) ----------
+function muLokasiBaca_(v) {
+  var b = MU.LOKASI_BAWAAN, o = {};
+  try { o = JSON.parse(String(v || '') || '{}') || {}; } catch (e) { o = {}; }
+  var lat = Number(o.lat), lng = Number(o.lng), rad = Number(o.radius);
+  return { aktif: o.aktif === true, lat: isFinite(lat) && o.lat !== undefined && o.lat !== '' ? lat : b.lat, lng: isFinite(lng) && o.lng !== undefined && o.lng !== '' ? lng : b.lng,
+    radius: rad >= 5 && rad <= 1000 ? rad : b.radius, nama: String(o.nama || b.nama).slice(0, 80) };
+}
+var MU_LOK_MEMO_ = {};
+// Lokasi wajib untuk jadwal j (null = tidak wajib). Hanya ujian Masa Ujian online.
+function muLokasi_(j) {
+  if (!j || !j.masa || j.mode === 'Kertas') return null;
+  var k = String(j.masa);
+  if (!MU_LOK_MEMO_.hasOwnProperty(k)) { try { var l = muCari_(k).lokasi; MU_LOK_MEMO_[k] = l.aktif ? l : null; } catch (e) { MU_LOK_MEMO_[k] = null; } }
+  return MU_LOK_MEMO_[k];
+}
+function muJarak_(a1, o1, a2, o2) {
+  var R = 6371000, rad = Math.PI / 180, da = (a2 - a1) * rad, dn = (o2 - o1) * rad;
+  var h = Math.sin(da / 2) * Math.sin(da / 2) + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin(dn / 2) * Math.sin(dn / 2);
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+// lok dari aplikasi: {lat, lng, akurasi, palsu}. Hasil: {pesan, jarak, palsu}; pesan '' = lolos.
+function muCekLokasi_(target, lok) {
+  if (!target) return { pesan: '' };
+  if (!lok || typeof lok !== 'object' || !isFinite(Number(lok.lat)) || !isFinite(Number(lok.lng)) || lok.lat === null || lok.lng === null)
+    return { pesan: 'Ujian ini mewajibkan cek lokasi. Tekan tombol "Cek lokasi" sebelum mulai (perbarui aplikasi bila tombolnya belum ada).' };
+  if (lok.palsu === true) return { pesan: 'Terdeteksi lokasi palsu (fake GPS / aplikasi mock location). Matikan aplikasi tersebut dan opsi "lokasi tiruan" di Opsi Pengembang. Kejadian ini dicatat.', palsu: true };
+  var ak = Number(lok.akurasi) || 0;
+  if (ak > MU.LOKASI_AKURASI_MAKS) return { pesan: 'Sinyal GPS terlalu lemah (akurasi ' + Math.round(ak) + ' m). Pindah ke dekat jendela / area terbuka lalu cek lokasi lagi.' };
+  var jr = muJarak_(Number(lok.lat), Number(lok.lng), target.lat, target.lng);
+  if (jr > target.radius) return { pesan: 'Anda berada ' + Math.round(jr) + ' m dari ' + target.nama + '. Ujian hanya dapat dimulai dalam radius ' + target.radius + ' m.', jarak: jr };
+  return { pesan: '', jarak: jr };
+}
+// Simpan pengaturan lokasi masa ujian (kapan saja). d: {aktif, lat, lng, radius, nama}
+function waStafMasaLokasiSimpan(token, id, d) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  d = d || {};
+  var m = muCari_(id), lat = Number(d.lat), lng = Number(d.lng), rad = Number(d.radius);
+  if (m.status === 'Batal') throw new Error('Masa ujian ini sudah dibatalkan.');
+  if (!(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180) || (lat === 0 && lng === 0)) throw new Error('Titik koordinat tidak valid.');
+  if (!(rad >= 5 && rad <= 1000)) throw new Error('Toleransi jarak 5 sampai 1000 meter.');
+  var l = { aktif: d.aktif === true, lat: lat, lng: lng, radius: Math.round(rad), nama: String(d.nama || MU.LOKASI_BAWAAN.nama).replace(/\s+/g, ' ').trim().slice(0, 80) || MU.LOKASI_BAWAAN.nama };
+  muTab_(MU.TAB, MU.HDR).getRange(m.baris, MU.HDR.indexOf('LOKASI') + 1).setValue(JSON.stringify(l));
+  MU_LOK_MEMO_ = {};
+  var n = 0;
+  ujJadwalSemua_().forEach(function(j) { if (j.masa === m.id) { try { ujsBasi_(j.idUjian, null, null, true); n++; } catch (e) {} } });
+  catat_(p.peran, '', p.nama, 'Ubah verifikasi lokasi masa ujian', m.id + ' ' + m.nama + ' -> ' + (l.aktif ? 'wajib, ' + l.lat + ',' + l.lng + ' r' + l.radius + 'm' : 'tidak wajib'), 'OK');
+  return { sukses: true, lokasi: l, jadwal: n,
+    pesan: l.aktif ? 'Cek lokasi wajib saat mulai ujian (radius ' + l.radius + ' m dari ' + l.nama + ').' : 'Cek lokasi tidak diwajibkan.' };
+}
+
 var MU_WEB_MEMO_ = {};   // per eksekusi (hitungan massal status ujian memanggil ini untuk tiap siswa)
 function muBolehWeb_(j) {
   if (!j || !j.masa || j.mode === 'Kertas') return false;
@@ -598,7 +653,7 @@ function waStafMasaHadir(token, idMasa) {
     });
   } catch (e) {}
   r.daftar.forEach(function(x) { x.diajukan = minta[x.idRombelSim + '|' + x.idWb + '|' + x.kode] || ''; });
-  return { masa: m, syarat: r.at.syaratHadir, blokir: r.at.blokir, tryout: m.jenis === 'TRYOUT', daftar: r.daftar, bisaSetuju: !!nilPeran_(p).dispensasi,
+  return { masa: m, syarat: r.at.syaratHadir, blokir: r.at.blokir, tryout: m.jenis === 'TRYOUT', daftar: r.daftar, bisaSetuju: !!nilPeran_(p).dispensasi, bisaBukaMapel: !!(absPeran_(p).admin || absPeran_(p).ks),
     jenisDis: muJenisDis_(m.jenis),
     // v1.57.0: syarat pembayaran
     bayar: sbMasaBayar_(m), bayarDaftar: sbDaftarMasa_(m), bisaAturBayar: SB.PENGATUR.indexOf(p.peran) >= 0,
@@ -627,20 +682,58 @@ function waStafMasaHadirAjukan(token, idMasa, item, alasan) {
 function waStafMasaHadirSetujui(token, idMasa, item, alasan) {
   var p = stafDariToken_(token);
   if (!nilPeran_(p).dispensasi) throw new Error('Persetujuan ikut ujian dengan kehadiran kurang diberikan Kepala Sekolah.');
-  var m = muCari_(idMasa), a = pwAlasan_(alasan), kurang = {}, n = 0;
+  var m = muCari_(idMasa), a = pwAlasan_(alasan), kurang = {}, pilih = [];
   muKurangHadir_(m).daftar.forEach(function(x) { kurang[x.idRombelSim + '|' + x.idWb + '|' + x.kode] = x; });
-  var per = nilPeriode_(), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS), jenis = muJenisDis_(m.jenis);
   (Array.isArray(item) ? item : []).forEach(function(i) {
     var x = kurang[String(i.idRombelSim) + '|' + String(i.idWb) + '|' + String(i.kode)];
-    if (!x || x.dispensasi) return;
-    t.sh.appendRow(absBaris_(t, {
-      'ID': absId_(), 'WARGA BELAJAR': x.idWb, 'NAMA WB': x.nama, 'ROMBEL': x.idRombelSim, 'MAPEL': x.kode, 'JENIS': jenis,
-      'TAHUN PELAJARAN': per.tahun, 'SEMESTER': per.semester, 'ALASAN': ('Masa ujian ' + m.nama + ' (kehadiran ' + x.persen + '%): ' + a).slice(0, 300), 'AKTIF': true,
-      'DIBERI OLEH': p.nama, 'DIBERI PADA': absWaktu_()
-    }));
-    n++;
+    if (x && !x.dispensasi) pilih.push(x);
   });
+  var n = muDisTulis_(p, m, pilih, a);
   if (!n) throw new Error('Tidak ada siswa yang perlu disetujui.');
   catat_(p.peran, '-', p.nama, 'Setujui ikut ujian (kehadiran kurang)', m.nama + ': ' + n + ' siswa - ' + a, 'OK');
   return { sukses: true, jumlah: n };
+}
+// Tulis baris DISPENSASI UJIAN untuk daftar siswa (hasil muKurangHadir_). Mengembalikan jumlah baris.
+function muDisTulis_(p, m, daftar, a) {
+  if (!daftar.length) return 0;
+  var per = nilPeriode_(), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS), jenis = muJenisDis_(m.jenis);
+  var baris = daftar.map(function(x) {
+    return absBaris_(t, {
+      'ID': absId_(), 'WARGA BELAJAR': x.idWb, 'NAMA WB': x.nama, 'ROMBEL': x.idRombelSim, 'MAPEL': x.kode, 'JENIS': jenis,
+      'TAHUN PELAJARAN': per.tahun, 'SEMESTER': per.semester, 'ALASAN': ('Masa ujian ' + m.nama + ' (kehadiran ' + x.persen + '%): ' + a).slice(0, 300), 'AKTIF': true,
+      'DIBERI OLEH': p.nama, 'DIBERI PADA': absWaktu_()
+    });
+  });
+  t.sh.getRange(t.sh.getLastRow() + 1, 1, baris.length, baris[0].length).setValues(baris);
+  return baris.length;
+}
+// v1.131.0: Admin / Kepala Sekolah membuka akses SEMUA siswa satu mapel sekaligus (kasus materi & bank soal mapel
+// diunggah terlambat sehingga seluruh kelas jatuh di bawah syarat). kode kosong / '*' = semua mapel di daftar.
+function waStafMasaHadirBukaMapel(token, idMasa, kode, alasan) {
+  var p = stafDariToken_(token), q = absPeran_(p);
+  if (!q.admin && !q.ks) throw new Error('Buka akses massal hanya untuk Admin atau Kepala Sekolah.');
+  var m = muCari_(idMasa), a = pwAlasan_(alasan), k = String(kode || '').trim();
+  if (m.status === 'Batal') throw new Error('Masa ujian ini sudah dibatalkan.');
+  var pilih = muKurangHadir_(m).daftar.filter(function(x) { return !x.dispensasi && (!k || k === '*' || x.kode === k); });
+  var n = muDisTulis_(p, m, pilih, a);
+  if (!n) throw new Error('Tidak ada siswa yang perlu dibuka aksesnya.');
+  var mp = pilih[0].mapel;
+  catat_(p.peran, '-', p.nama, 'Buka akses ujian massal per mapel', m.nama + ' - ' + (k && k !== '*' ? mp : 'semua mapel') + ': ' + n + ' siswa - ' + a, 'OK');
+  try { npKirim_('ujian_dispensasi_minta', { judul: 'Akses ujian dibuka massal', isi: p.nama + ' membuka akses ' + n + ' siswa ' + (k && k !== '*' ? mp : 'semua mapel') + ' pada ' + m.nama + '. Alasan: ' + a, aksi: 'masa_ujian', ref: 'disM|' + m.id + '|' + Date.now() }); } catch (e) {}
+  return { sukses: true, jumlah: n, pesan: n + ' siswa ' + (k && k !== '*' ? mp : '') + ' kini boleh ikut ' + m.nama + '.' };
+}
+
+// v1.131.0: aplikasi siswa melaporkan lokasi palsu (fake GPS / mock location) yang terdeteksi saat "Cek lokasi".
+// Dicatat ke log pengawas (sekali per 10 menit per siswa per ujian agar tidak membanjiri log).
+function waUjianLokasiPalsu(idUjian, idRombel, nama, info) {
+  idUjian = String(idUjian || '').trim(); idRombel = String(idRombel || '').trim(); nama = String(nama || '').trim();
+  if (!idUjian || !idRombel || !nama) return { sukses: false };
+  var j = ujJadwalDariUjian_(idUjian);
+  if (!j || !muLokasi_(j)) return { sukses: false };
+  var c = CacheService.getScriptCache(), k = 'lokpalsu|' + idUjian + '|' + idRombel + '|' + normNama_(nama);
+  if (c.get(k)) return { sukses: true };
+  c.put(k, '1', 600);
+  pwCatat_(idUjian, idRombel, nama, 'Lokasi palsu', 'Fake GPS / mock location terdeteksi saat cek lokasi' + (info ? ' (' + String(info).slice(0, 60) + ')' : ''), 'Sistem');
+  try { catat_('Siswa', idRombel, nama, 'Cek lokasi ujian', 'ujian ' + idUjian + ' - lokasi palsu', 'GAGAL'); } catch (e) {}
+  return { sukses: true };
 }

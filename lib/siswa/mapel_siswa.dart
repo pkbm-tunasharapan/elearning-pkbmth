@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../absensi/umum.dart' show lokasiAkurat;
 
 import '../alarm_ujian.dart';
 import '../api.dart';
@@ -908,6 +910,26 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
   String _token = '';
   // v1.114.0: masa ujian 'APK+Web' -> boleh dikerjakan lewat browser
   bool _bolehWeb = false;
+  // v1.131.0: verifikasi lokasi GPS (hanya bila masa ujian mewajibkan; null = tombol tidak ditampilkan)
+  Map<String, dynamic>? _lokasiWajib;
+  Map<String, dynamic>? _lokasi;
+
+  /// Baca GPS, deteksi lokasi palsu (mock location), hitung jarak ke titik ujian. Hasil disimpan ke [_lokasi].
+  Future<String> _cekLokasi(void Function(String) info) async {
+    final t = _lokasiWajib!;
+    final p = await lokasiAkurat(info: info);
+    final palsu = p.isMocked;
+    final jarak = Geolocator.distanceBetween(p.latitude, p.longitude, double.tryParse('${t['lat']}') ?? 0, double.tryParse('${t['lng']}') ?? 0);
+    _lokasi = {'lat': p.latitude, 'lng': p.longitude, 'akurasi': p.accuracy, 'palsu': palsu, 'jarak': jarak, if (palsu) 'sumber': 'isMocked'};
+    final radius = angka(t['radius'], 30);
+    if (palsu) {
+      unawaited(Api.instance('waUjianLokasiPalsu', [_idUjian, _s.idRombel, _s.nama, 'isMocked']).then((_) {}, onError: (_) {}));
+    }
+    if (palsu) return 'Lokasi palsu terdeteksi (fake GPS / mock location). Matikan aplikasinya dulu.';
+    if (p.accuracy > 100) return 'Sinyal GPS lemah (akurasi ${p.accuracy.round()} m). Pindah ke area terbuka lalu cek lagi.';
+    if (jarak > radius) return 'Anda ${jarak.round()} m dari ${teks(t['nama'], 'lokasi ujian')} (maks. $radius m).';
+    return '';
+  }
 
   Future<String?> _mintaKode() async {
     final c = TextEditingController(text: _s.kodeAkses);
@@ -915,11 +937,14 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
     final cTok = TextEditingController();
     final perluPin = _s.punyaPin;
     final perluToken = _perluToken;
+    final perluLokasi = _lokasiWajib != null;
+    _lokasi = null;
+    var lokTeks = '', lokOk = false, lokJalan = false;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
+      builder: (d) => StatefulBuilder(builder: (d, setD) => AlertDialog(
         title: const Text('Kode akses ujian'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: c, autofocus: !perluPin || c.text.isEmpty, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Kode akses dari tutor')),
           // v1.39.0: PIN diminta lagi sebelum ujian
           if (perluPin)
@@ -938,18 +963,51 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
               inputFormatters: [LengthLimitingTextInputFormatter(6)],
               decoration: const InputDecoration(labelText: 'Token ujian dari pengawas', helperText: '6 huruf/angka yang diumumkan pengawas ruang'),
             ),
+          // v1.131.0: tombol cek lokasi hanya bila masa ujian mewajibkan
+          if (perluLokasi) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: lokJalan
+                    ? null
+                    : () async {
+                        setD(() { lokJalan = true; lokTeks = 'Membaca lokasi GPS...'; });
+                        String hasil;
+                        try {
+                          hasil = await _cekLokasi((m) => setD(() => lokTeks = m));
+                        } catch (e) {
+                          _lokasi = null;
+                          hasil = e is ApiException ? e.ramah : 'Lokasi tidak terbaca. Pastikan GPS aktif lalu ulangi.';
+                        }
+                        setD(() {
+                          lokJalan = false;
+                          lokOk = hasil.isEmpty;
+                          lokTeks = hasil.isEmpty ? 'Lokasi sesuai (${(_lokasi?['jarak'] as double? ?? 0).round()} m dari titik ujian).' : hasil;
+                        });
+                      },
+                icon: Icon(lokOk ? Icons.where_to_vote_rounded : Icons.my_location_rounded, color: lokOk ? Colors.green.shade700 : null),
+                label: Text(lokOk ? 'Lokasi terverifikasi' : 'Cek lokasi'),
+              ),
+            ),
+            if (lokTeks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(lokTeks, style: TextStyle(fontSize: 12, color: lokOk ? Colors.green.shade800 : (lokJalan ? null : Colors.red.shade700))),
+              ),
+          ],
           const SizedBox(height: 12),
           Text(
               kIsWeb
                   ? 'Selama ujian tetap di layar penuh dan jangan pindah tab, membuka jendela lain, atau memperkecil browser. Setiap kejadian tercatat sebagai pelanggaran.'
                   : 'Selama ujian jangan keluar dari aplikasi. Setiap kali keluar, alarm akan berbunyi keras (juga saat ponsel senyap) dan tercatat sebagai pelanggaran.',
               style: const TextStyle(fontSize: 12.5)),
-        ]),
+        ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Mulai')),
+          FilledButton(onPressed: perluLokasi && !lokOk ? null : () => Navigator.pop(d, true), child: const Text('Mulai')),
         ],
-      ),
+      )),
     );
     if (ok != true || c.text.trim().isEmpty) return null;
     if (perluPin && cPin.text.trim().length != 6) {
@@ -1021,9 +1079,9 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
     final r = await jalankan(context, () async {
       final sb = await rpcBelajar('uj_mulai', {
         'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_ujian': _idUjian, 'p_id_mapel': widget.idMapel,
-        'p_kode': kode, 'p_pin': _pin, 'p_token': _token, 'p_perangkat': pd,
+        'p_kode': kode, 'p_pin': _pin, 'p_token': _token, 'p_perangkat': pd, if (_lokasi != null) 'p_lokasi': _lokasi,
       });
-      return sb ?? await Api.instance('waMulaiUjian', [_idUjian, _s.idRombel, widget.idMapel, _s.nama, kode, _pin, _token, pd]);
+      return sb ?? await Api.instance('waMulaiUjian', [_idUjian, _s.idRombel, widget.idMapel, _s.nama, kode, _pin, _token, pd, _lokasi]);
     }, teksProses: 'Menyiapkan soal...');
     if (!r.ok || !mounted) return;
     final d = peta(r.data);
@@ -1140,6 +1198,7 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
             final uj = peta(d['uj']);
             _perluToken = uj['perluToken'] == true;
             _bolehWeb = uj['bolehWeb'] == true;
+            _lokasiWajib = uj['lokasi'] is Map ? peta(uj['lokasi']) : null;
             _jadwalkanBuka(uj);
             final selesai = d['selesai'] == true;
             final pk = _pakta;
