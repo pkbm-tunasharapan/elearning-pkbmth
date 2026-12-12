@@ -14,6 +14,7 @@ import '../session.dart';
 import '../widgets.dart';
 import '../zip_sederhana.dart';
 import 'analisis_masa.dart';
+import 'naskah_siswa.dart';
 import 'cetak_masa.dart';
 import 'daftar_periksa.dart';
 import 'kartu_ujian.dart';
@@ -1146,6 +1147,17 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 icon: const Icon(Icons.table_chart_outlined),
                 label: const Text('Rekap nilai'),
               ),
+            // v1.131.0: ujian tulis soal unik per siswa (pindai kartu -> cetak)
+            if (_slot.any((s) => (teks(s['mode']).isEmpty ? teks(m['mode'], 'Online') : teks(s['mode'])) == 'Offline'))
+              OutlinedButton.icon(
+                onPressed: () async {
+                  if (_berubah && !await _simpanSlot()) return;
+                  if (!context.mounted) return;
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => NaskahSiswaScreen(idMasa: widget.id)));
+                },
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Naskah tulis per siswa'),
+              ),
             // v1.131.0: analisis hasil -> susulan & remedial massal (Admin & Kepala Sekolah)
             if (!draft && (Sesi.instance.peran == 'Admin' || Sesi.instance.peran == 'Kepala Sekolah'))
               OutlinedButton.icon(
@@ -1562,6 +1574,15 @@ class _KesiapanScreen extends StatelessWidget {
         _ => Colors.red.shade700,
       };
 
+  // v1.131.0: kunci jawaban semua siswa (soal unik per siswa) untuk satu slot x mapel rombel
+  Future<void> _unduhKunciSiswa(BuildContext context, Map<String, dynamic> x) async {
+    final r = await jalankan(context,
+        () async => peta(await Api.instance('waStafMasaKunciSiswa', [_t, idMasa, teks(x['slot']), teks(x['idMapel'])], const Duration(minutes: 4))),
+        teksProses: 'Menyusun kunci per siswa...');
+    if (!r.ok || !context.mounted) return;
+    await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'kunci.pdf'));
+  }
+
   Future<void> _unduhNaskah(BuildContext context, Map<String, dynamic> x, bool kunci) async {
     final r = await jalankan(context,
         () async => peta(await Api.instance('waStafMasaNaskah', [_t, idMasa, teks(x['slot']), teks(x['idMapel']), kunci], const Duration(minutes: 2))),
@@ -1621,10 +1642,11 @@ class _KesiapanScreen extends StatelessWidget {
                   PopupMenuButton<String>(
                     tooltip: 'Unduh soal',
                     icon: const Icon(Icons.download_rounded),
-                    onSelected: (v) => _unduhNaskah(context, x, v == 'kunci'),
+                    onSelected: (v) => v == 'kunciSiswa' ? _unduhKunciSiswa(context, x) : _unduhNaskah(context, x, v == 'kunci'),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'naskah', child: Text('Unduh naskah soal (PDF)')),
                       PopupMenuItem(value: 'kunci', child: Text('Unduh kunci jawaban (PDF)')),
+                      PopupMenuItem(value: 'kunciSiswa', child: Text('Kunci per siswa (naskah unik, PDF)')),
                     ],
                   ),
               ]),

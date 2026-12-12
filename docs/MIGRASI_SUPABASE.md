@@ -237,3 +237,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
   (bahan `lokasi`, fungsi `private.jarak_m`) dan Apps Script `waMulaiUjian(..., lokasi)` → `muCekLokasi_`.
   Fake GPS (`Position.isMocked`) ditolak dan dicatat ke log pengawas (`Lokasi palsu`, `waUjianLokasiPalsu`).
   Ujian yang sedang berlangsung (lanjut) tidak dicek ulang.
+
+## Ujian tulis soal unik per siswa (v1.132.0)
+
+- Benih acak naskah per siswa = `masa|slot|mapel|KERTAS|ID WB` (`ujtNaskahBagian_`, UjianTerpusat.gs): soal & urutan
+  pilihan tiap siswa berbeda, dan sama persis bila dicetak ulang. Kode naskah 6 huruf (`ujtKodeNaskah_`) tercetak di
+  lembar siswa dan di daftar kunci.
+- `waStafMasaNaskahSlot` (daftar slot offline), `waStafMasaNaskahSiswa(idMasa, idSlot|'*', kodeQr)` (pindai kartu
+  siswa → PDF; '*' = semua ujian tulis siswa itu dalam satu PDF), `waStafMasaKunciSiswa(idMasa, idSlot, idMapel)`
+  (kunci semua siswa satu rombel). Layar: Masa ujian → **Naskah tulis per siswa**; kunci: Cek kesiapan ujian →
+  ikon unduh → **Kunci per siswa**. Naskah bersama (satu versi per rombel) tetap tersedia.

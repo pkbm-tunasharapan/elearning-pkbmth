@@ -2956,5 +2956,25 @@ tes('v1.123.0: pendaftaran mandiri siswa baru menunggu persetujuan; login hanya 
   } finally { Object.assign(g, asli); }
 });
 
+// v1.131.0: ujian tulis soal unik per siswa
+tes('naskah tulis per siswa: soal berbeda antar siswa, tetap sama saat dicetak ulang', () => {
+  const asli = { ujtPetaMapel_: g.ujtPetaMapel_, ujPool_: g.ujPool_, kurPaket_: g.kurPaket_, getNamaRombel_: g.getNamaRombel_, kNamaLembaga_: g.kNamaLembaga_ };
+  try {
+    g.ujtPetaMapel_ = () => ({ 'MP-1': { namaMapel: 'IPA', namaRombel: 'Kelas B8', idRombel: 'R1' } });
+    const bank = [];
+    ['mudah', 'sedang', 'sulit'].forEach((t) => { for (let i = 0; i < 12; i++) bank.push({ tingkat: t, pertanyaan: t + ' soal ' + i, opsi: { A: 'a' + i, B: 'b' + i, C: 'c' + i, D: 'd' + i }, kunci: 'A' }); });
+    g.ujPool_ = () => ({ sesi: [{ bank }], total: bank.length, tanpaBank: [] });
+    g.kurPaket_ = () => 'B'; g.getNamaRombel_ = () => 'Kelas B8'; g.kNamaLembaga_ = () => 'PKBM';
+    const j = () => ({ idMapel: 'MP-1', smt: 1, jenisPool: 'UAS', komposisi: { mudah: 4, sedang: 4, sulit: 2 }, durasi: 60, kkm: 70, mulaiMs: Date.now(), jenis: 'UAS', masa: 'MU-1', slot: 'SL-1' });
+    const a1 = g.ujtNaskahBagian_(j(), false, { id: 'WB-1', nama: 'Ani' }), a2 = g.ujtNaskahBagian_(j(), true, { id: 'WB-1', nama: 'Ani' });
+    const b1 = g.ujtNaskahBagian_(j(), false, { id: 'WB-2', nama: 'Budi' });
+    const sidik = (b) => b.soal.map((q) => q.pertanyaan + q.kunci).join('|');
+    sama(a1.soal.length, 10);
+    sama(sidik(a1) === sidik(a2), true, 'naskah & kunci siswa yang sama harus identik');
+    sama(sidik(a1) === sidik(b1), false, 'naskah dua siswa harus berbeda');
+    sama([a1.kode === a2.kode, a1.kode === b1.kode, a1.kode.length, a1.html.indexOf('Ani') >= 0], [true, false, 6, true]);
+  } finally { Object.assign(g, asli); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

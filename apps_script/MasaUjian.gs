@@ -388,6 +388,85 @@ function waStafMasaNaskah(token, idMasa, idSlot, idMapel, kunciJawaban) {
   try { catat_(p.peran, '', p.nama, kunciJawaban ? 'Unduh kunci ujian' : 'Unduh naskah ujian', m.id + ' ' + s.id + ' ' + idMapel, 'OK'); } catch (e) {}
   return ujtNaskahPdf_(j, kunciJawaban);
 }
+// ---------- v1.131.0: UJIAN TULIS SOAL UNIK PER SISWA ----------
+// Naskah tulis per siswa: benih acak = masa|slot|mapel|KERTAS|ID WB, sehingga soal & urutan pilihan tiap siswa berbeda,
+// tetapi selalu sama bila dicetak ulang (kunci tetap cocok). Dicetak dengan memindai QR kartu siswa (NISN / ID WB).
+function muJadwalNaskah_(m, s, idMapel) {
+  var j = null;
+  if (m.status === 'Ditetapkan') j = muJadwalMasa_(m.id).filter(function(x) { return String(x.idMapel) === String(idMapel) && x.slot === s.id; })[0] || null;
+  if (!j) j = { idMapel: String(idMapel), smt: m.smt, jenisPool: muJenisPool_(m.jenis, m.cakupan), komposisi: s.komposisi, durasi: s.durasi, kkm: m.kkm,
+    mulaiMs: ujMs_(s.tanggal, s.jam), judulKhusus: m.jenis === 'UTS' || m.jenis === 'UAS' ? '' : m.nama, jenis: m.jenis, idUjian: '', masa: m.id, slot: s.id };
+  return j;
+}
+// Slot ujian tulis (offline) masa ini, untuk pilihan di layar cetak.
+function waStafMasaNaskahSlot(token, idMasa) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var m = muCari_(idMasa);
+  var slot = muSlot_(m.id).filter(function(s) { return muModeSlot_(m, s) === 'Offline'; })
+    .sort(function(a, b) { return (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam); })
+    .map(function(s) { return { id: s.id, tanggal: s.tanggal, jam: s.jam, mapel: s.namaMapel || s.kode, kode: s.kode, durasi: s.durasi, jumlah: s.jumlah }; });
+  return { masa: { id: m.id, nama: m.nama, jenis: m.jenis, status: m.status }, slot: slot };
+}
+// kode = isi QR kartu siswa (NISN / ID WB). idSlot = slot tertentu, atau '*' = semua ujian tulis siswa itu di masa ini.
+function waStafMasaNaskahSiswa(token, idMasa, idSlot, kode) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var m = muCari_(idMasa);
+  if (m.status === 'Batal') throw new Error('Masa ujian ini sudah dibatalkan.');
+  var wb = absCariWb_(kode);
+  if (!wb) throw new Error('QR tidak dikenali sebagai kartu warga belajar.');
+  var pilih = muPilihWb_(m);
+  if (pilih && !pilih[wb.id]) throw new Error(wb.nama + ' bukan peserta ' + m.nama + '.');
+  var sl = String(idSlot || '*'), kelas = muKelas_(m).filter(function(k) { return k.idRombelSim === wb.rombel; });
+  if (!kelas.length) throw new Error('Rombel ' + wb.nama + ' bukan peserta ' + m.nama + '.');
+  var slot = muSlot_(m.id).filter(function(s) { return muModeSlot_(m, s) === 'Offline' && (sl === '*' || s.id === sl) && muSlotKena_(s, wb.rombel); })
+    .sort(function(a, b) { return (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam); });
+  var siswa = { id: wb.id, nama: wb.nama, nisn: wb.nisn || '' }, bagian = [], info = [];
+  slot.forEach(function(s) {
+    kelas.filter(function(k) { return k.kode === s.kode; }).forEach(function(k) {
+      var b = ujtNaskahBagian_(muJadwalNaskah_(m, s, k.idMapel), false, siswa);
+      bagian.push(b);
+      info.push({ mapel: b.m.namaMapel, tanggal: s.tanggal, jam: s.jam, jumlahSoal: b.soal.length, kodeNaskah: b.kode });
+    });
+  });
+  if (!bagian.length) throw new Error('Tidak ada ujian tulis untuk ' + wb.nama + (sl === '*' ? ' di masa ini.' : ' pada slot ini (mapel slot bukan milik rombelnya).'));
+  var rb = (honProgramRombel_()[wb.rombel] || {}).nama || bagian[0].m.namaRombel || wb.rombel;
+  try { catat_(p.peran, '', p.nama, 'Cetak naskah tulis per siswa', m.id + ' ' + sl + ' ' + wb.id + ' ' + wb.nama + ' (' + bagian.length + ' mapel)', 'OK'); } catch (e) {}
+  var r = ujtNaskahJadiPdf_(bagian, 'Naskah ' + wb.nama + ' - ' + (bagian.length === 1 ? bagian[0].m.namaMapel : m.nama), bagian[0].soal.length);
+  r.siswa = { id: wb.id, nama: wb.nama, nisn: wb.nisn || '', rombel: rb, status: wb.status || '' };
+  r.bagian = info;
+  return r;
+}
+// Kunci jawaban SEMUA siswa satu slot x mapel (tiap siswa beda kunci), urut nama, dengan kode naskah untuk dicocokkan.
+function waStafMasaKunciSiswa(token, idMasa, idSlot, idMapel) {
+  var p = stafDariToken_(token);
+  muWajib_(p);
+  var m = muCari_(idMasa), s = muSlot_(m.id).filter(function(x) { return x.id === String(idSlot); })[0];
+  if (!s) throw new Error('Slot jadwal tidak ditemukan.');
+  var k = muKelas_(m).filter(function(x) { return x.kode === s.kode && String(x.idMapel) === String(idMapel) && muSlotKena_(s, x.idRombelSim); })[0];
+  if (!k) throw new Error('Mapel ini bukan peserta slot tersebut.');
+  var pilih = muPilihWb_(m), j = muJadwalNaskah_(m, s, idMapel);
+  var wbs = (absWbRombel_(k.idRombelSim) || []).filter(function(w) { return !pilih || pilih[w.id]; })
+    .sort(function(a, b) { return String(a.nama).localeCompare(String(b.nama)); });
+  if (!wbs.length) throw new Error('Tidak ada siswa peserta di rombel ini.');
+  var e = ujtEsc_, mp = null, baris = [];
+  wbs.forEach(function(w, i) {
+    var b = ujtNaskahBagian_(j, true, { id: w.id, nama: w.nama, nisn: w.nisn || '' });
+    mp = mp || b;
+    var kk = [];
+    for (var n = 0; n < b.soal.length; n += 5) kk.push('<b>' + (n + 1) + '</b>&nbsp;' + b.soal.slice(n, n + 5).map(function(q) { return q.kunci; }).join(''));
+    baris.push('<tr><td>' + (i + 1) + '</td><td>' + e(w.nama) + '<br><span class="k">' + e(w.id) + '</span></td><td style="font-weight:bold;letter-spacing:1px">' + b.kode +
+      '</td><td style="font-family:Courier New,monospace;font-size:9.5pt">' + kk.join(' &nbsp; ') + '</td></tr>');
+  });
+  var html = '<div style="text-align:center;font-weight:bold;font-size:12pt">' + e(mp.judul) + ' — KUNCI JAWABAN PER SISWA</div>' +
+    '<div style="text-align:center;font-size:10.5pt;margin:3px 0 10px">' + e(mp.m.namaMapel) + ' · ' + e(mp.m.namaRombel) + ' · ' + e(ujTeksWaktu_(j.mulaiMs)) + '</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:10pt" border="1" cellpadding="4"><tr style="background:#eee"><th>No</th><th>Nama</th><th>Kode naskah</th><th>Kunci (nomor awal tiap 5 soal)</th></tr>' +
+    baris.join('') + '</table><p class="k">Soal tiap siswa berbeda: cocokkan kode naskah di lembar siswa sebelum mengoreksi. ' + mp.soal.length +
+    ' soal, skor per soal ' + (Math.round(10000 / Math.max(1, mp.soal.length)) / 100) + ' (total 100). KKM ' + j.kkm + '. Rahasia: hanya untuk tutor/pengawas.</p>';
+  try { catat_(p.peran, '', p.nama, 'Unduh kunci per siswa', m.id + ' ' + s.id + ' ' + idMapel + ' (' + wbs.length + ' siswa)', 'OK'); } catch (e2) {}
+  return ujtNaskahJadiPdf_([{ html: html }], 'Kunci per siswa ' + mp.judul + ' - ' + mp.m.namaMapel + ' ' + mp.m.namaRombel, mp.soal.length);
+}
 // Tetapkan: buat baris Jadwal Ujian untuk tiap slot x rombel-mapel peserta.
 function waStafMasaTetapkan(token, id) {
   var p = stafDariToken_(token);
