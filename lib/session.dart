@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
-import 'penanda.dart' show profilStafSb;
+import 'penanda.dart' show profilStafSb, rpcTanpaTanda;
 import 'pengguna/lihat_sebagai.dart';
 import 'referral/sesi_mitra.dart';
 import 'simpan_lokal.dart';
@@ -145,7 +145,9 @@ class Sesi extends ChangeNotifier {
 
   /// Masuk dengan nama + kode akses. Mengembalikan pesan galat, atau null bila berhasil.
   Future<String?> masukKode(String nama, String kode) async {
-    final r = peta(await Api.instance('waStafLogin', [nama.trim(), kode.trim()]));
+    // Tahap 0 migrasi: login lewat Supabase dulu (tanda st2, diterima Apps Script); null -> jalur lama Apps Script.
+    final r = await rpcTanpaTanda('staf_masuk', {'p_nama': nama.trim(), 'p_kode': kode.trim()}) ??
+        peta(await Api.instance('waStafLogin', [nama.trim(), kode.trim()]));
     if (r['sukses'] != true || teks(r['token']).isEmpty) {
       return teks(r['pesan'], 'Nama atau kode akses tidak cocok.');
     }

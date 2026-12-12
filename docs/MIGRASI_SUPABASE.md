@@ -41,3 +41,20 @@ memakai pola yang sudah terbukti di keuangan (cermin → uji paritas → Supabas
 
 Tiap fase: (1) migrasi skema + impor data dari Sheet, (2) RPC/RLS, (3) endpoint Flutter dipindah dengan
 fallback, (4) uji paritas beberapa hari, (5) Apps Script untuk domain itu dimatikan.
+
+## Status Tahap 0 (v1.126.0)
+
+Sudah diterapkan di Supabase (migrasi `tahap0_induk_dan_login_staf`):
+
+- Tabel `m_rombel`, `m_wb`, `m_staf` (RLS aktif, tanpa akses langsung) + `private.staf_kred` (hash kode akses berpepper).
+- RPC `induk_set` (Apps Script, dengan rahasia), `staf_masuk`, `staf_keluar`, `induk_baca`; helper `private.sesi(tanda)`
+  untuk RLS/RPC tahap berikutnya (staf `st1`/`st2`, siswa `v1`/`v2`).
+
+Kode:
+
+- `apps_script/IndukSupabase.gs`: salin induk dari `bljPemicu` (hanya bila berubah), verifikasi tanda `st2`, cabut saat keluar.
+- `stafDariToken_` menerima `st2` (12 jam, tidak diperpanjang), jadi semua endpoint lama tetap jalan.
+- Flutter `masukKode`: `staf_masuk` dulu, jatuh ke `waStafLogin` bila Supabase menjawab `lama`.
+
+Langkah aktifkan: `clasp push`, jalankan `iksUji()` sekali di editor, `clasp deploy -i <ID deployment tetap>`, lalu rilis aplikasi.
+Selama pemeliharaan aktif, hanya Admin yang login lewat Supabase; selebihnya lewat Apps Script seperti biasa.
