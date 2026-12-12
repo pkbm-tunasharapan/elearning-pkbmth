@@ -516,6 +516,7 @@ function bljAntreanProses0_() {
         else if (x.jenis === 'nilai') bljSalinNilai_(x.data);
         else if (x.jenis === 'masuk') catat_('Siswa', x.data.idRombel, x.data.nama, 'Masuk', (x.data.cara ? x.data.cara + ' ' : '') + '(Supabase)', 'OK');
         else if (x.jenis === 'staf_masuk') catat_(x.data.peran, x.data.id, x.data.nama, 'Masuk', '(Supabase)', 'OK');   // Tahap 0
+        else if (x.jenis === 'buka_sesi' || x.jenis === 'buka_cabut') iksBukaSalin_(x.jenis, x.data);   // Tahap 1
         else if (x.jenis === 'pelanggaran') pwCatat_(x.data.idUjian, x.data.idRombel, x.data.nama, x.data.jenis, x.data.detail, x.data.oleh);
         else if (x.jenis.indexOf('ujian_') === 0) {   // E3a: status di Supabase sudah benar -> jangan tandai basi
           try { if (x.data && x.data.idUjian && typeof ulTandai_ === 'function') ulTandai_(x.data.idUjian, x.data.idRombel, x.data.nama); } catch (eUl) {}   // UL1

@@ -101,4 +101,13 @@ Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `t
 - Flutter (Mapel > daftar materi) memakai Supabase dulu.
 - Penulisan materi/soal masih di Apps Script (Spreadsheet tetap sumber utama); dipindah setelah pembacaan stabil.
 
-Berikutnya: sesi baca & buka sesi, lalu penulisan materi lewat antrean Supabase.
+### Bagian 4: sesi baca & buka sesi (migrasi `tahap1_sesi_baca_dan_buka_sesi`)
+
+- `bl_baca` (tab Baca Materi): tanda baca siswa masuk seketika (pemicu SQL pada `bl_baca_antre`); tab disalin +-25 menit
+  (`bl_salin_set('baca')`, digabung, angka terbesar menang). `bl_staf_sesi_baca` = `waStafSesiBaca`.
+- `bl_buka` (tab Buka Sesi): disalin tiap putaran bila berubah. `bl_staf_buka_daftar` = `waStafBukaSesiDaftar`.
+- **Penulisan pertama yang Supabase-dulu untuk staf**: `bl_staf_buka_sesi` / `bl_staf_buka_cabut` menulis `bl_buka` +
+  `buka_siswa` (gerbang siswa langsung terbuka/tertutup), lalu `bl_antrean` -> `iksBukaSalin_` menambah/menandai baris di
+  tab Buka Sesi + Log Aktivitas (idempoten). Setiap penolakan validasi -> `lama`, Apps Script memberi pesan galat yang sama.
+
+Berikutnya: penulisan materi/soal lewat Supabase (pola sama dengan buka sesi).

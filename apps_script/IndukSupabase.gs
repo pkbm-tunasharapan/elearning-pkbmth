@@ -44,9 +44,11 @@ function iksPemicu_(paksa) {
       try { pmlCatatGalat_('pemicu', 'iksPemicu_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
     }
   });
+  try { hasil.buka = iksSalin_('buka', iksBukaData_(), sp, paksa); } catch (eB) { hasil.buka = 'gagal'; }   // Tahap 1: Buka Sesi
   // Tahap 1: kelola materi - tiap +-25 menit saja (membaca tab Materi & Soal); simpanan lewat aplikasi dikirim seketika
   var kmAkhir = Number(sp.getProperty('IKS_KM_AKHIR') || 0);
   if (paksa || Date.now() - kmAkhir > 25 * 60000) {
+    try { hasil.baca = iksSalin_('baca', iksBacaData_(), sp, paksa); } catch (eBc) { hasil.baca = 'gagal'; }   // Tahap 1: Baca Materi
     try { hasil.materi = iksMateri_(null, false); if (hasil.materi && hasil.materi.tuntas) sp.setProperty('IKS_KM_AKHIR', String(Date.now())); }
     catch (eM) { hasil.materi = 'gagal'; try { pmlCatatGalat_('pemicu', 'iksMateri_', String(eM && eM.message || eM), eM && eM.stack, '', ''); } catch (eL) {} }
   }
@@ -163,4 +165,48 @@ function iksMateriUji() { var h = iksMateri_(null, true); Logger.log(JSON.string
 function iksMateriSesudah_(fn, args) {
   if (!IKS_KM.POLA_TULIS.test(fn) || !args || typeof args[1] !== 'string' || !args[1]) return;
   try { iksMateri_([args[1]], false); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- Tahap 1: sesi baca & buka sesi
+// Tab Baca Materi -> bl_baca (gabung; tanda baru dari siswa masuk Supabase seketika lewat pemicu SQL).
+// Tab Buka Sesi -> bl_buka. Buka/cabut sesi oleh staf lewat Supabase (bl_staf_buka_sesi/_cabut) masuk ke sini lewat bl_antrean.
+function iksBacaData_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BACA.SHEET), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function(x) {
+    var r = sTeks_(x[0]).trim(), i = sTeks_(x[2]).trim(), n = sTeks_(x[3]).trim();
+    if (r && i && n) out.push({ r: r, m: sTeks_(x[1]).trim(), i: i, n: n, p: String(x[4]), t: String(x[5]), j: Number(x[6]) || 1 });
+  });
+  return out;
+}
+function iksBukaData_() {
+  return taBacaBuka_().map(function(b) {
+    var p = taParse_(taBaca_(), b.sesi) || { smt: 1, n: 1 };
+    return { id: b.id, waktu: b.waktu, idRombel: b.idRombel, nama: b.nama, idMapel: b.idMapel, smt: p.smt, n: p.n, alasan: b.alasan, oleh: b.oleh,
+      berlakuMs: b.berlakuMs, dicabut: b.dicabut ? 'Dicabut' : '' };
+  });
+}
+function iksSalin_(tb, baris, sp, paksa) {
+  var sd = aisSidik_(JSON.stringify(baris));
+  if (!paksa && sp.getProperty(IKS.PROP_SIDIK + 'salin_' + tb) === sd) return 'sama';
+  var r = bljRpc_('bl_salin_set', { p_tabel: tb, p_baris: baris });
+  if (r && r.kode === 200) { sp.setProperty(IKS.PROP_SIDIK + 'salin_' + tb, sd); return baris.length; }
+  try { pmlCatatGalat_('pemicu', 'iksSalin_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
+  return 'gagal';
+}
+// Antrean Supabase -> tab Buka Sesi (idempoten: ID sama tidak ditambah dua kali).
+function iksBukaSalin_(jenis, d) {
+  var sh = taSheetBuka_(), ada = null;
+  taBacaBuka_().forEach(function(b) { if (b.id === String(d.id)) ada = b; });
+  var p = { peran: d.peran, id: d.idStaf, nama: d.oleh };
+  if (jenis === 'buka_sesi') {
+    if (ada) return;
+    sh.appendRow([d.id, d.waktu, d.idRombel, d.nama, d.idMapel, d.smt, d.n, d.alasan, d.oleh, taWaktuTeks_(Number(d.berlakuMs)), '']);
+    kmCatat_(p, d.idMapel, 'Buka sesi siswa', d.nama + ' · ' + d.sesi + ' · ' + d.alasan + ' (Supabase)', 'OK');
+  } else {
+    if (!ada || ada.dicabut) return;
+    sh.getRange(ada.baris, TA.HEADERS_BUKA.length).setValue(d.teks);
+    kmCatat_(p, d.idMapel, 'Cabut buka sesi', d.nama + ' · ' + d.sesi + ' (Supabase)', 'OK');
+  }
+  if (typeof bljKotor_ === 'function') bljKotor_();
 }
