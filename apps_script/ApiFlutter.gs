@@ -3696,7 +3696,11 @@ function keuDaftarTrxInti_(q, semua) {
 function waStafKeuSimpan(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  d = d || {};
+  return keuSimpanInti_(p, d || {}, {});
+}
+// Tahap 2: dipakai juga oleh antrean Supabase (ksbTerapkan_, opsi.id = ID dari Supabase, opsi.tanpaKunci).
+function keuSimpanInti_(p, d, opsi) {
+  opsi = opsi || {};
   var tgl = absTglSah_(d.tanggal);
   if (KEU.JENIS.indexOf(String(d.jenis)) < 0) throw new Error('Pilih jenis transaksi.');
   var kat = keuKatPeta_()[String(d.kategori || '')];
@@ -3709,8 +3713,8 @@ function waStafKeuSimpan(token, d) {
   var uraian = String(d.uraian || '').trim();
   if (uraian.length < 3) throw new Error('Isi uraian transaksi.');
   var sumber = KEU.SUMBER.indexOf(String(d.sumber)) >= 0 ? String(d.sumber) : (KEU.SUMBER_KAT[kat.kode] || 'Lainnya');
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var lock = opsi.tanpaKunci ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(20000);
   try {
     var t = keuTrxTab_();
     var isi = {
@@ -3744,7 +3748,7 @@ function waStafKeuSimpan(token, d) {
       }
       throw new Error('Transaksi tidak ditemukan.');
     }
-    var id = 'TRX-' + absId_().toUpperCase();
+    var id = opsi.id || ('TRX-' + absId_().toUpperCase());
     isi['ID TRANSAKSI'] = id;
     isi['STATUS'] = d.jenis === 'Pengeluaran' ? 'Menunggu' : 'Disetujui';
     isi['TAHUN PELAJARAN'] = absSim_().tahun;
@@ -3754,7 +3758,7 @@ function waStafKeuSimpan(token, d) {
     catat_(p.peran, '-', p.nama, 'Catat transaksi', id + ' ' + d.jenis + ' ' + kat.kode + ' ' + jumlah, 'OK');
     if (isi['STATUS'] === 'Menunggu') npKirim_('pengeluaran_menunggu', { judul: 'Pengeluaran menunggu persetujuan', isi: kat.nama + ' ' + honRp_(jumlah) + ': ' + uraian.slice(0, 120) + ' (dicatat ' + p.nama + ')', aksi: 'keuangan', ref: id });   // v1.50.0: notifikasi
     return { sukses: true, id: id, status: isi['STATUS'] };
-  } finally { lock.releaseLock(); }
+  } finally { if (lock) lock.releaseLock(); }
 }
 function keuUbahBaris_(t, id, fn) {
   for (var i = 1; i < t.v.length; i++) {
@@ -3771,6 +3775,9 @@ function keuUbahBaris_(t, id, fn) {
 function waStafKeuBatal(token, id, alasan) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
+  return keuBatalInti_(p, id, alasan);
+}
+function keuBatalInti_(p, id, alasan) {
   alasan = String(alasan || '').trim();
   if (alasan.length < 3) throw new Error('Tulis alasan pembatalan.');
   var o = keuUbahBaris_(keuTrxTab_(), id, function(o) {

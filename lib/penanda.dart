@@ -199,20 +199,20 @@ Future<Map<String, dynamic>?> keuSupabase(String fn, Map<String, dynamic> args, 
 /// Supabase memeriksa hak & sisa tagihan dari salinan terbaru + antrean; Apps Script menyalin ke Spreadsheet (antrean).
 /// null = Supabase menolak dengan aman ({lama} / galat server, tidak ada yang tersimpan) -> pakai jalur Apps Script.
 /// Koneksi putus setelah terkirim = tidak pasti tersimpan -> galat (JANGAN dicoba lewat Apps Script, bisa tercatat dua kali).
-Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, dynamic> isi) async {
+Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, dynamic> isi, {String fn = 'keu_tulis'}) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;
   final tanda = await TandaStaf.ambil(token);
   if (tanda.isEmpty) return null;
   http.Response r;
   try {
     r = await http
-        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/keu_tulis'),
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
             headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'},
             body: jsonEncode({'p_tanda': tanda, 'p_jenis': jenis, 'p_isi': isi}))
         .timeout(const Duration(seconds: 20));
   } catch (e) {
     throw ApiException('Koneksi terputus saat menyimpan. Muat ulang daftar dan periksa apakah sudah tercatat sebelum mencoba lagi.',
-        kode: 'E105', fn: 'keu_tulis', detail: '$e');
+        kode: 'E105', fn: fn, detail: '$e');
   }
   if (r.statusCode != 200) return null;
   final j = jsonDecode(r.body);

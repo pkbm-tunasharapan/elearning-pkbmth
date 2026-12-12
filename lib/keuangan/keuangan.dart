@@ -242,7 +242,10 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     } else if (aksi == 'batal') {
       final a = await mintaTeks(context, 'Batalkan transaksi?', label: 'Alasan pembatalan');
       if (a == null || !mounted) return;
-      final r = await jalankan(context, () => Api.instance('waStafKeuBatal', [_t, teks(x['id']), a]), teksProses: 'Membatalkan...');
+      final r = await jalankan(context, () async {   // Tahap 2: Supabase dulu, Apps Script bila ditolak
+        final k = await keuTulis(_t, 'batal', {'id': teks(x['id']), 'alasan': a}, fn: 'keu_trx_tulis');
+        return k ?? peta(await Api.instance('waStafKeuBatal', [_t, teks(x['id']), a]));
+      }, teksProses: 'Membatalkan...');
       if (r.ok && mounted) setState(() => _v++);
     } else {
       final setuju = aksi == 'setuju';
@@ -561,17 +564,19 @@ class _FormTransaksiState extends State<FormTransaksi> {
           onPressed: () async {
             if (_kategori == null) return kabar(context, 'Pilih kategori.', galat: true);
             if (_akun == null) return kabar(context, 'Pilih akun kas (tunai / bank / gateway).', galat: true);
-            final r = await jalankan(context, () => Api.instance('waStafKeuSimpan', [
-                  _t,
-                  {
+            final r = await jalankan(context, () async {
+              final isi = <String, dynamic>{
                     if (widget.x != null) 'id': teks(widget.x!['id']),
                     'tanggal': _tgl, 'jenis': _jenis, 'kategori': _kategori, 'jumlah': _angka(_jumlah.text), 'uraian': _uraian.text,
                     'sumber': _sumber ?? '', 'pihak': _pihak.text, 'akun': _akun, if (_bukti != null) 'bukti': _bukti,
                     'idWb': _jenisPihak == 'siswa' ? _idWb : '', 'idPengguna': _jenisPihak == 'staf' ? _idPengguna : '',
                     'ppn': {'aktif': _ppn, if (_ppn) 'tarif': _pct(_tarifPpn.text)},
                     'pph': _jenis == 'Pengeluaran' && _pphJenis.isNotEmpty ? {'jenis': _pphJenis, 'tarif': _pct(_tarifPph.text)} : null
-                  }
-                ], const Duration(minutes: 2)), teksProses: 'Menyimpan...');
+                  };
+              // Tahap 2: transaksi baru tanpa bukti & pajak lewat Supabase; selain itu (atau ditolak) lewat Apps Script
+              final k = await keuTulis(_t, 'trx', isi, fn: 'keu_trx_tulis');
+              return k ?? peta(await Api.instance('waStafKeuSimpan', [_t, isi], const Duration(minutes: 2)));
+            }, teksProses: 'Menyimpan...');
             if (r.ok && context.mounted) {
               kabar(context, teks(peta(r.data)['status']) == 'Menunggu' ? 'Tersimpan, menunggu persetujuan Ketua Yayasan.' : 'Transaksi tersimpan.');
               Navigator.pop(context, true);
