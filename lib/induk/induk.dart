@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../absensi/umum.dart' show tglIso, tglIndo;
 import '../api.dart';
+import '../penanda.dart' show keuBaca;
 import '../berkas.dart';
 import '../keuangan/biaya_standar.dart' show cetakRincianBiaya, cetakRekapTagihanSiswa;
 import 'formulir_lengkap.dart';
@@ -156,7 +157,8 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
       key: ValueKey(_v),
-      muat: () async => peta(await Api.instance('waStafIndukDaftar', [_t, widget.tabel], const Duration(minutes: 2))),
+      muat: () async => await keuBaca(_t, 'ind_staf_daftar', {'p_tabel': widget.tabel}) ??   // Tahap 5
+          peta(await Api.instance('waStafIndukDaftar', [_t, widget.tabel], const Duration(minutes: 2))),
       bangun: (context, d, segarkan) {
         final kolom = daftar(d['kolom']).map(peta).toList();
         final kk = {for (final k in kolom) teks(k['nama']): k};

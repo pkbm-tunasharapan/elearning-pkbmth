@@ -440,6 +440,7 @@ function bljPemicu() {
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
   try { if (typeof iksPemicu_ === 'function') iksPemicu_(false); } catch (eIk) {}   // Tahap 0: tabel induk + login staf
   try { if (typeof ahsPemicu_ === 'function') ahsPemicu_(); } catch (eAh) {}   // Tahap 4: absensi harian hari ini
+  try { if (typeof itsPemicu_ === 'function') itsPemicu_(false); } catch (eIt) {}   // Tahap 5: data induk, pendaftaran, biodata
   try { if (typeof nsbPemicu_ === 'function') nsbPemicu_(false); } catch (eNs) {}   // Tahap 3: salinan nilai
   try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian seluruh Spreadsheet
   var sp = PropertiesService.getScriptProperties(), now = Date.now(), akhir = 0, akhirPenuh = 0, kotor = 0;

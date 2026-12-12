@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../penanda.dart' show keuBaca;
 import '../berkas.dart';
 import '../config.dart';
 import '../session.dart';
@@ -117,7 +118,8 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
 }
 
 Future<Map<String, Map<String, dynamic>>> _biodata(String idRombelKini) async {
-  final d = peta(await Api.instance('waStafBiodataRombel', [_t, idRombelKini], const Duration(minutes: 2)));
+  final d = await keuBaca(_t, 'bio_staf_rombel', {'p_rombel': idRombelKini}) ??   // Tahap 5
+      peta(await Api.instance('waStafBiodataRombel', [_t, idRombelKini], const Duration(minutes: 2)));
   return {for (final s in daftar(d['siswa']).map(peta)) teks(s['idWb']): s};
 }
 

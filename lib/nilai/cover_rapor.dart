@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../api.dart';
+import '../penanda.dart' show keuBaca;
 import '../berkas.dart';
 import '../config.dart';
 import '../session.dart';
@@ -109,7 +110,8 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
 /// Ambil biodata rombel lalu cetak cover + biodata (semua siswa, atau satu bila [idWb] diisi).
 Future<void> cetakCoverBiodata(BuildContext context, {required String idRombel, required String namaRombel, String? idWb, String? namaWb, String? nisn}) async {
   final r = await jalankan(context, () async {
-    final d = peta(await Api.instance('waStafBiodataRombel', [_t, idRombel], const Duration(minutes: 2)));
+    final d = await keuBaca(_t, 'bio_staf_rombel', {'p_rombel': idRombel}) ??   // Tahap 5
+        peta(await Api.instance('waStafBiodataRombel', [_t, idRombel], const Duration(minutes: 2)));
     final logo = base64Encode((await rootBundle.load('assets/logo_rapor.jpg')).buffer.asUint8List());
     var siswa = daftar(d['siswa']).map(peta).toList();
     if (idWb != null || nisn != null || namaWb != null) {

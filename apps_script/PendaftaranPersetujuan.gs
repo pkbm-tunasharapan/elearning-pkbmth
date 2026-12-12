@@ -91,8 +91,9 @@ function pdmPetugas_(token) {
   return p;
 }
 // q: {status: 'Menunggu' (bawaan) | 'semua'}
-function waStafDaftarMandiri(token, q) {
-  pdmPetugas_(token);
+function waStafDaftarMandiri(token, q) { pdmPetugas_(token); return pdmDaftarData_(q); }
+// Tahap 5: dipakai juga oleh salinan Supabase.
+function pdmDaftarData_(q) {
   q = q || {};
   var semua = q.status === 'semua';
   var rows = pdmBaca_().filter(function(x) { return semua || x['STATUS'] === 'Menunggu'; }).reverse().slice(0, 200);
