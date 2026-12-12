@@ -439,6 +439,7 @@ function bljPemicu() {
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
   try { if (typeof iksPemicu_ === 'function') iksPemicu_(false); } catch (eIk) {}   // Tahap 0: tabel induk + login staf
+  try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian seluruh Spreadsheet
   var sp = PropertiesService.getScriptProperties(), now = Date.now(), akhir = 0, akhirPenuh = 0, kotor = 0;
   try { akhir = Number(sp.getProperty(BLJ.PROP_AKHIR) || 0); akhirPenuh = Number(sp.getProperty(BLJ.PROP_PENUH) || 0); } catch (e) {}
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}

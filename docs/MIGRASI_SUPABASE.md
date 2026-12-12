@@ -123,3 +123,14 @@ Atas permintaan: seluruh isi Spreadsheet (+-120 tab) disalin utuh ke Supabase se
   `shImporStatus()` untuk memantau. Menjalankan ulang = salin ulang semua tab (isi Spreadsheet terkini).
 - Langkah berikutnya: dari tabel `sh.*` dibuat tabel bertipe (kunci, tanggal, angka) per domain, lalu fungsi dipindah
   dan Supabase menjadi sumber utama.
+
+### Hasil impor (12 Des 2026) + tabel bertipe
+
+- 122 tab, 87.943 baris di `sh.*` (teks mentah). Jumlah baris tab besar cocok dengan Spreadsheet.
+- Skema `data` (tidak dibuka ke API): tabel bertipe otomatis per tab, `data.t_<nama_tab>`. Tipe kolom ditebak dari
+  seluruh isinya (bigint/numeric/boolean/date/time/timestamptz WIB/teks); kolom penanda (id, NIK, NISN, HP, kode, ...)
+  selalu teks. Kunci primer = kolom `id*` pertama yang unik (56 tab), selain itu `_baris`. Ringkasan: `data._tab`.
+  Dibangun ulang otomatis setiap tab selesai diimpor (`sh_selesai` -> `private.data_bangun`).
+- `shImporHarian` (pemicu tiap +-01.00, dipasang otomatis): salin ulang hanya tab yang berubah (sidik MD5 per tab).
+- `.github/workflows/apps-script.yml`: perubahan `apps_script/` di `main` -> tes -> `clasp push` + `clasp deploy` ke ID
+  deployment tetap. Butuh Secret `CLASPRC_JSON` (sekali).

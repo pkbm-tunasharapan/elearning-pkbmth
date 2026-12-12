@@ -11,8 +11,23 @@ var SHI = { PROP: 'SH_IMPOR', FN: 'shImporLanjut', MAKS_MS: 270000, MAKS_BYTE: 1
 
 function shImporSemua() {
   var tabs = SpreadsheetApp.getActiveSpreadsheet().getSheets().map(function(s) { return s.getName(); });
-  shSimpan_({ antre: tabs, tab: null, i: 0, mulai: Date.now(), hasil: {} });
+  shSimpan_({ antre: tabs, tab: null, i: 0, mulai: Date.now(), hasil: {}, paksa: true });
+  shPastikanHarian_();
   shImporLanjut();
+}
+
+// Tiap malam (+-01.00): salin ulang hanya tab yang isinya berubah (sidik per tab), supaya Supabase tetap segar
+// sampai Supabase menjadi sumber utama. Pemicunya dipasang otomatis oleh shImporSemua / bljPemicu.
+function shImporHarian() {
+  var st = shBaca_();
+  if (st && !st.selesai && st.mulai > Date.now() - 6 * 3600000) return;   // impor sebelumnya masih berjalan
+  var tabs = SpreadsheetApp.getActiveSpreadsheet().getSheets().map(function(s) { return s.getName(); });
+  shSimpan_({ antre: tabs, tab: null, i: 0, mulai: Date.now(), hasil: {}, paksa: false });
+  shImporLanjut();
+}
+function shPastikanHarian_() {
+  var ada = ScriptApp.getProjectTriggers().some(function(t) { return t.getHandlerFunction() === 'shImporHarian'; });
+  if (!ada) ScriptApp.newTrigger('shImporHarian').timeBased().everyDays(1).atHour(1).create();
 }
 
 function shImporStatus() {
@@ -37,6 +52,14 @@ function shImporLanjut() {
       if (!sh) { st.hasil[st.tab] = 'hilang'; st.tab = null; continue; }
       var v = sh.getDataRange().getValues();
       var header = (v[0] || []).map(function(x) { return shTeks_(x) || ''; });
+      if (!st.mulaiTab) {
+        var sd = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+          JSON.stringify(v.map(function(r) { return r.map(shTeks_); })), Utilities.Charset.UTF_8));
+        var kp = 'SH_SIDIK_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, st.tab)).slice(0, 16);
+        var sp0 = PropertiesService.getScriptProperties();
+        if (!st.paksa && sp0.getProperty(kp) === sd) { st.hasil[st.tab] = 'sama'; st.tab = null; continue; }
+        st.sidikKunci = kp; st.sidik = sd;
+      }
       if (!st.mulaiTab) {
         var r0 = shRpc_(rahasia, 'sh_mulai', { p_tab: st.tab, p_header: header });
         if (r0.kode !== 200) throw new Error('sh_mulai ' + st.tab + ': HTTP ' + r0.kode + ' ' + r0.teks);
@@ -68,6 +91,8 @@ function shImporLanjut() {
       }
       var r1 = shRpc_(rahasia, 'sh_selesai', { p_tab: st.tab });
       st.hasil[st.tab] = r1.kode === 200 ? (JSON.parse(r1.teks).jumlah) : 'gagal';
+      if (r1.kode === 200 && st.sidikKunci) PropertiesService.getScriptProperties().setProperty(st.sidikKunci, st.sidik);
+      st.sidikKunci = null;
       st.tab = null;
     }
     st.selesai = Date.now(); st.coba = 0;
