@@ -288,25 +288,37 @@ function ujtKodeRombel_(nama) {
 }
 // j: {idMapel, smt, jenisPool, komposisi, durasi, kkm, mulaiMs, judulKhusus, jenis, idUjian?, masa?, slot?}
 function ujtNaskahPdf_(j, kunciJawaban) {
+  var b = ujtNaskahBagian_(j, kunciJawaban, null);
+  return ujtNaskahJadiPdf_([b], (kunciJawaban ? 'Kunci ' : 'Naskah ') + b.judul + ' - ' + b.m.namaMapel + ' ' + b.m.namaRombel, b.soal.length);
+}
+var UJT_NASKAH_CSS_ = '@page{size:215mm 330mm;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#111;line-height:1.4}' +
+  'td{vertical-align:top}.k{font-size:9.5pt;color:#333}' +
+  // v1.100.3: naskah dua kolom mengalir seperti Word (kiri penuh dulu, lalu kanan), nomor & pilihan menggantung
+  '.kol{column-count:2;-webkit-column-count:2;column-gap:8mm;column-rule:.5pt solid #999}' +
+  'table.sq{width:100%;border-collapse:collapse;margin-bottom:6px;page-break-inside:avoid}table.sq td{vertical-align:top;padding:0;font-size:10pt;line-height:1.3}' +
+  'td.n{width:24px;font-weight:bold}table.op{border-collapse:collapse;margin-top:1px}table.op td{vertical-align:top;padding:0 0 1px;font-size:10pt;line-height:1.3}td.h{width:18px}' +
+  '.pisah{page-break-before:always}.kr{float:right;font-weight:bold;font-size:22pt;line-height:1;border:2px solid #111;padding:3px 9px;margin-left:8px}';
+function ujtEsc_(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// v1.131.0: kode naskah 6 huruf/angka dari benih (dicetak di naskah & daftar kunci agar tutor mencocokkan kunci siswa)
+function ujtKodeNaskah_(benih) {
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(benih), Utilities.Charset.UTF_8), a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = '';
+  for (var i = 0; i < 6; i++) o += a.charAt((d[i] + 256) % a.length);
+  return o;
+}
+// Satu bagian naskah/kunci. siswa (v1.131.0, opsional): {id, nama, nisn} -> soal & urutan pilihan unik untuk siswa itu.
+function ujtNaskahBagian_(j, kunciJawaban, siswa) {
   var m = ujtPetaMapel_()[String(j.idMapel)] || { namaMapel: j.idMapel, namaRombel: '', idRombel: '' };
-  var pool = ujPool_(j.idMapel, j.smt, j.jenisPool);
-  if (!pool.sesi.length) throw new Error('Bank soal untuk ujian ini belum ada. Susun soal di tab Kurikulum dulu.');
+  var pool = j._pool || (j._pool = ujPool_(j.idMapel, j.smt, j.jenisPool));
+  if (!pool.sesi.length) throw new Error('Bank soal ' + (m.namaMapel || 'ujian ini') + ' belum ada. Susun soal di tab Kurikulum dulu.');
   var maksOpsi = 5;
   try { maksOpsi = kurPaket_(getNamaRombel_(m.idRombel)) === 'A' ? 4 : 5; } catch (e) {}
-  var soal = ujUndi_(pool.sesi, j.komposisi, maksOpsi, ujtBenihNaskah_(j));
-  var e = function(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var benih = ujtBenihNaskah_(j) + (siswa ? '|' + siswa.id : '');
+  var soal = ujUndi_(pool.sesi, j.komposisi, maksOpsi, benih), kodeN = siswa ? ujtKodeNaskah_(benih) : '';
+  var e = ujtEsc_;
   var lembaga = 'PKBM Tunas Harapan';
   try { lembaga = kNamaLembaga_(); } catch (e0) {}
   var judul = j.judulKhusus || ujJudul_(j.jenis, j.smt);
-  var h = '<html><head><meta charset="utf-8"><style>@page{size:215mm 330mm;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#111;line-height:1.4}' +
-    'td{vertical-align:top}.k{font-size:9.5pt;color:#333}' +
-    // v1.100.3: naskah dua kolom mengalir seperti Word (kiri penuh dulu, lalu kanan), nomor & pilihan menggantung
-    '.kol{column-count:2;-webkit-column-count:2;column-gap:8mm;column-rule:.5pt solid #999}' +
-    'table.sq{width:100%;border-collapse:collapse;margin-bottom:6px;page-break-inside:avoid}table.sq td{vertical-align:top;padding:0;font-size:10pt;line-height:1.3}' +
-    'td.n{width:24px;font-weight:bold}table.op{border-collapse:collapse;margin-top:1px}table.op td{vertical-align:top;padding:0 0 1px;font-size:10pt;line-height:1.3}td.h{width:18px}' +
-    '</style></head><body>' +
-    // v1.100.3: kode rombel (mis. A5) di pojok kanan atas, besar & tebal
-    '<div style="position:absolute;top:0;right:0;font-weight:bold;font-size:22pt;line-height:1;border:2px solid #111;padding:3px 9px">' + e(ujtKodeRombel_(m.namaRombel)) + '</div>' +
+  var h = '<div class="kr">' + e(ujtKodeRombel_(m.namaRombel)) + '</div>' +
     '<div style="text-align:center;font-weight:bold;font-size:13pt">' + e(lembaga) + '</div>' +
     '<div style="text-align:center;font-weight:bold;font-size:12pt;margin-top:2px">' + e(judul) + (kunciJawaban ? ' — KUNCI JAWABAN' : '') + '</div>' +
     '<table style="width:100%;border-collapse:collapse;margin:10px 0 12px;font-size:10.5pt"><tr>' +
@@ -314,7 +326,9 @@ function ujtNaskahPdf_(j, kunciJawaban) {
     '<td style="border:1px solid #999;padding:5px 8px">Rombel: <b>' + e(m.namaRombel) + '</b></td></tr><tr>' +
     '<td style="border:1px solid #999;padding:5px 8px">Hari/tanggal: ' + e(ujTeksWaktu_(j.mulaiMs)) + '</td>' +
     '<td style="border:1px solid #999;padding:5px 8px">Waktu: ' + j.durasi + ' menit</td></tr>' +
-    (kunciJawaban ? '' : '<tr><td style="border:1px solid #999;padding:8px">Nama: ....................................................</td><td style="border:1px solid #999;padding:8px">No. absen: ..........</td></tr>') +
+    (siswa ? '<tr><td style="border:1px solid #999;padding:6px 8px">Nama: <b>' + e(siswa.nama) + '</b>' + (siswa.nisn ? ' · NISN ' + e(siswa.nisn) : '') + '</td>' +
+      '<td style="border:1px solid #999;padding:6px 8px">Kode naskah: <b style="font-size:12pt;letter-spacing:1px">' + kodeN + '</b> · ID ' + e(siswa.id) + '</td></tr>'
+      : (kunciJawaban ? '' : '<tr><td style="border:1px solid #999;padding:8px">Nama: ....................................................</td><td style="border:1px solid #999;padding:8px">No. absen: ..........</td></tr>')) +
     '</table>';
   if (kunciJawaban) {
     var baris = [];
@@ -324,7 +338,8 @@ function ujtNaskahPdf_(j, kunciJawaban) {
     h += '<table style="border-collapse:collapse">' + baris.join('') + '</table>' +
       '<p class="k">Jumlah soal ' + soal.length + ', skor per soal ' + (Math.round(10000 / Math.max(1, soal.length)) / 100) + ' (total 100). KKM ' + j.kkm + '. Rahasia: hanya untuk tutor/pengawas.</p>';
   } else {
-    h += '<div class="k" style="margin-bottom:8px">Petunjuk: pilih satu jawaban yang paling tepat dengan memberi tanda silang (X) pada huruf A, B, C' + (maksOpsi > 4 ? ', D, atau E' : ', atau D') + '.</div>';
+    h += '<div class="k" style="margin-bottom:8px">Petunjuk: pilih satu jawaban yang paling tepat dengan memberi tanda silang (X) pada huruf A, B, C' + (maksOpsi > 4 ? ', D, atau E' : ', atau D') + '.' +
+      (siswa ? ' Naskah ini khusus untuk siswa di atas (soal tiap siswa berbeda); jangan bertukar naskah.' : '') + '</div>';
     h += '<div class="kol">';
     soal.forEach(function(s, i) {
       // v1.101.1: teks bacaan di dalam soal dipertahankan baris-barisnya
@@ -333,9 +348,14 @@ function ujtNaskahPdf_(j, kunciJawaban) {
     });
     h += '</div>';
   }
-  h += '<div class="k" style="margin-top:12px;border-top:1px solid #bbb;padding-top:4px">© ' + e(lembaga) + '. Naskah ujian milik lembaga; tidak untuk disebarluaskan.</div></body></html>';
-  var nama = (kunciJawaban ? 'Kunci ' : 'Naskah ') + judul + ' - ' + m.namaMapel + ' ' + m.namaRombel;
-  nama = nama.replace(/[\\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  h += '<div class="k" style="margin-top:12px;border-top:1px solid #bbb;padding-top:4px">© ' + e(lembaga) + '. Naskah ujian milik lembaga; tidak untuk disebarluaskan.</div>';
+  return { html: h, judul: judul, m: m, soal: soal, kode: kodeN, maksOpsi: maksOpsi };
+}
+// Gabung beberapa bagian (tiap bagian mulai di halaman baru) menjadi satu PDF.
+function ujtNaskahJadiPdf_(bagian, nama, jumlahSoal) {
+  var h = '<html><head><meta charset="utf-8"><style>' + UJT_NASKAH_CSS_ + '</style></head><body>' +
+    bagian.map(function(b, i) { return '<div' + (i ? ' class="pisah"' : '') + '>' + b.html + '</div>'; }).join('') + '</body></html>';
+  nama = String(nama).replace(/[\\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
   var blob = Utilities.newBlob(h, 'text/html', nama + '.html').getAs('application/pdf');
-  return { b64: Utilities.base64Encode(blob.getBytes()), nama: nama + '.pdf', jumlahSoal: soal.length };
+  return { b64: Utilities.base64Encode(blob.getBytes()), nama: nama + '.pdf', jumlahSoal: jumlahSoal };
 }
