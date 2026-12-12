@@ -276,3 +276,20 @@ jalankan `itsUji`, perbarui deployment yang sama.
   (tidak dihapus, keterangan diberi catatan), peserta berstatus Calon di Data Induk → `Nonaktif`, promotor dinotifikasi,
   pendaftar dikirimi email, tercatat di Log Aktivitas. Data keuangan Supabase disegarkan otomatis (pola `RefVerif`).
 - NIK pendaftaran yang dibatalkan boleh mendaftar lagi. Daftar pendaftaran punya filter `Dibatalkan`.
+
+## v1.136.0 — Absen pengawas menggantikan absen tatap muka pada hari ujian serentak
+
+- **Pengawas Ujian → buka sesi**: kartu "Absen pengawas". Pengawas ruang itu absen per sesi (slot) dengan **selfie langsung dari
+  kamera** dan **GPS dalam radius 30 m** dari koordinat lokasi masa ujian (Masa Ujian → Lokasi; bawaan Kantor utama / Unit Sampiran).
+  Akurasi GPS maks ±50 m, lokasi palsu ditolak. Absen dibuka 2 jam sebelum sesi sampai sesi berakhir. Fungsi `waStafPengawasAbsen`.
+- Sebelum absen: token disembunyikan (`slot.tokenTertahan`), tindakan pengawas (ganti token, buka kunci, tambah waktu, izin perangkat,
+  minta pimpinan) ditolak (`apwWajib_`). Pengelola ujian yang hanya memantau (bukan pengawas ruang) tidak wajib absen.
+- Tab baru **ABSEN PENGAWAS** (spreadsheet MENU): tanggal, masa, sesi, pengawas, ruang, jam absen, lat/lng, akurasi, jarak, foto (Drive, folder
+  Foto Absensi). Rekap untuk pengelola: Pengawas Ujian → Rekap absen pengawas (`waStafPengawasAbsenDaftar`, `waStafPengawasAbsenFoto`),
+  termasuk daftar pengawas yang belum absen untuk sesi yang sudah mulai.
+- Absen tatap muka (pindai QR) untuk tutor yang hari itu bertugas mengawas ditolak dengan arahan absen di ruang pengawas
+  (`apwTolakTatapMuka_`, dicocokkan lewat nama pengawas). Susulan & remedial tidak memakai pengawas → tidak terkena.
+- Supabase: tabel `pw_hadir (slot, id_pengawas, jam, ms)`, RPC `pw_hadir_set(p_hadir, p_rahasia, p_aktif)`; `pw_pantau_inti` menambah
+  `absen` dan menyembunyikan token, `pw_aksi_inti` menolak tindakan sebelum absen. Gerbang di Supabase aktif hanya setelah penanda
+  `pw_meta.absen_pw` dinyalakan Apps Script v1.136.0 (dikirim bersama salinan ruang pengawas, `apwSbSemua_`).
+- Honor tidak berubah (absen pengawas hanya dicatat).

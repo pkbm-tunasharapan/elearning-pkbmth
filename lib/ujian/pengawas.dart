@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../absensi/umum.dart' as umum;
 import '../api.dart';
 import '../berkas.dart';
 import '../config.dart';
@@ -227,6 +228,15 @@ class _PengawasScreenState extends State<PengawasScreen> {
                 ),
               ),
               if (kelola)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.how_to_reg_rounded),
+                  title: const Text('Rekap absen pengawas'),
+                  subtitle: const Text('Selfie & lokasi pengawas per sesi, dan yang belum absen.'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RekapAbsenPengawasScreen())),
+                ),
+              if (kelola)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _semua,
@@ -326,6 +336,74 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
 
   // v1.93.3: nomor pemuatan; hasil pemuatan yang dimulai sebelum token diganti dibuang (tidak menimpa token baru)
   int _muatKe = 0;
+
+  // v1.136.0: absen pengawas (selfie + GPS di lokasi ujian) sebelum token & tindakan terbuka
+  String? _infoAbsen;
+  bool _absenSibuk = false;
+
+  Future<void> _absen() async {
+    setState(() { _absenSibuk = true; _infoAbsen = 'Menyiapkan...'; });
+    try {
+      final pos = await umum.lokasiAkurat(info: (s) { if (mounted) setState(() => _infoAbsen = s); });
+      if (!mounted) return;
+      setState(() => _infoAbsen = 'Lokasi ±${pos.accuracy.round()} m. Ambil selfie di ruang ujian.');
+      final foto = await umum.ambilFoto(selfie: true);
+      if (foto == null) { if (mounted) setState(() => _infoAbsen = 'Dibatalkan.'); return; }
+      if (mounted) setState(() => _infoAbsen = 'Mengirim absen...');
+      final r = peta(await Api.instance('waStafPengawasAbsen', [
+        _t, widget.idSlot, {'lat': pos.latitude, 'lng': pos.longitude, 'akurasi': pos.accuracy, 'mock': pos.isMocked, 'foto': foto}
+      ], const Duration(minutes: 3)));
+      if (!mounted) return;
+      kabar(context, teks(r['pesan'], 'Absen pengawas tercatat.'));
+      setState(() => _infoAbsen = null);
+      await _muat(paksa: true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _infoAbsen = e.ramah);
+    } catch (e) {
+      if (mounted) setState(() => _infoAbsen = '$e');
+    } finally {
+      if (mounted) setState(() => _absenSibuk = false);
+    }
+  }
+
+  Widget _kartuAbsen(Map<String, dynamic> ab, int now) {
+    final cs = Theme.of(context).colorScheme;
+    if (ab['wajib'] != true) return const SizedBox.shrink();
+    if (ab['sudah'] == true) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(children: [
+          const Icon(Icons.verified_rounded, color: Colors.green, size: 18),
+          const SizedBox(width: 6),
+          Expanded(child: Text('Anda sudah absen pengawas${teks(ab['jam']).isEmpty ? '' : ' pukul ${teks(ab['jam'])}'}.', style: const TextStyle(fontSize: 12.5))),
+        ]),
+      );
+    }
+    final buka = angka(ab['bukaMs']);
+    final belumBuka = buka > 0 && now < buka;
+    return Card(
+      color: cs.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('ABSEN PENGAWAS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1, color: cs.onErrorContainer)),
+          const SizedBox(height: 4),
+          Text('Token ujian dan tindakan pengawas terbuka setelah Anda absen: selfie langsung dari kamera di ${teks(ab['lokasi'], 'lokasi ujian')} '
+              '(GPS dalam radius ${angka(ab['radius'], 30)} m). Absen ini menggantikan absen tatap muka hari ini.',
+              style: TextStyle(fontSize: 12.5, color: cs.onErrorContainer)),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _absenSibuk || belumBuka ? null : _absen,
+            icon: _absenSibuk
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.camera_front_rounded),
+            label: Text(belumBuka ? 'Absen dibuka pukul ${_jamDari(buka)}' : 'Absen sekarang (selfie + lokasi)'),
+          ),
+          if (_infoAbsen != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_infoAbsen!, style: TextStyle(fontSize: 12.5, color: cs.onErrorContainer))),
+        ]),
+      ),
+    );
+  }
 
   Future<void> _muat({bool diam = false, bool paksa = false}) async {
     if (_sibuk && !paksa) return;
@@ -632,6 +710,15 @@ class _PantauRuangScreenState extends State<PantauRuangScreen> {
               ]),
             ),
           ),
+          _kartuAbsen(peta(d['absen']), now.toInt()),
+          if (teks(sl['token']).isEmpty && sl['tokenTertahan'] == true)
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.lock_rounded),
+                title: Text('Token ujian terkunci'),
+                subtitle: Text('Absen pengawas dulu untuk melihat token.'),
+              ),
+            ),
           if (teks(sl['token']).isNotEmpty)
             Card(
               color: Theme.of(context).colorScheme.primaryContainer,
@@ -1403,6 +1490,68 @@ class _PenugasanPengawasScreenState extends State<PenugasanPengawasScreen> {
           }),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _simpan, icon: const Icon(Icons.save_rounded), label: const Text('Simpan')),
+    );
+  }
+}
+
+
+// ═════════════════════════ v1.136.0: REKAP ABSEN PENGAWAS ═════════════════════════
+
+class RekapAbsenPengawasScreen extends StatelessWidget {
+  const RekapAbsenPengawasScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Rekap absen pengawas')),
+      body: Muatan<Map<String, dynamic>>(
+        muat: () async => peta(await Api.instance('waStafPengawasAbsenDaftar', [_t, <String, dynamic>{}], const Duration(seconds: 90))),
+        bangun: (c, d, segar) {
+          final data = daftar(d['data']).map(peta).toList();
+          final belum = daftar(d['belum']).map(peta).toList();
+          final cs = Theme.of(c).colorScheme;
+          return RefreshIndicator(
+            onRefresh: segar,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+              Text('Pada hari ujian serentak, pengawas absen per sesi dengan selfie dan GPS dalam radius ${angka(d['radius'], 30)} m dari lokasi ujian. '
+                  'Absen ini menggantikan absen tatap muka tutor hari itu.', style: const TextStyle(fontSize: 12.5)),
+              if (belum.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Belum absen (${belum.length})', style: TextStyle(fontWeight: FontWeight.w800, color: cs.error)),
+                for (final x in belum)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.person_off_rounded, color: cs.error),
+                    title: Text(teks(x['pengawas'])),
+                    subtitle: Text('${_hari(teks(x['tanggal']))}, ${_tglPanjang(teks(x['tanggal']))} · ${teks(x['jamSesi'])} ${teks(x['mapel'])} · ${teks(x['namaMasa'])}'),
+                  ),
+              ],
+              const SizedBox(height: 12),
+              Text('Sudah absen (${data.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (data.isEmpty) const Kosong(pesan: 'Belum ada absen pengawas.', ikon: Icons.how_to_reg_rounded),
+              for (final x in data)
+                Card(
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  child: ListTile(
+                    leading: const Icon(Icons.verified_rounded, color: Colors.green),
+                    title: Text('${teks(x['pengawas'])} · ${teks(x['jam'])}'),
+                    subtitle: Text('${_hari(teks(x['tanggal']))}, ${_tglPanjang(teks(x['tanggal']))} · sesi ${teks(x['jamSesi'])} ${teks(x['mapel'])}\n'
+                        '${teks(x['ruang'])} · ${angka(x['jarak'])} m dari ${teks(x['lokasi'])} (GPS ±${angka(x['akurasi'])} m)'),
+                    isThreeLine: true,
+                    trailing: x['adaFoto'] == true
+                        ? IconButton(
+                            tooltip: 'Lihat selfie',
+                            icon: const Icon(Icons.photo_rounded),
+                            onPressed: () => umum.lihatFoto(c, () async => peta(await Api.instance('waStafPengawasAbsenFoto', [_t, teks(x['id'])], const Duration(seconds: 60)))),
+                          )
+                        : null,
+                  ),
+                ),
+            ]),
+          );
+        },
+      ),
     );
   }
 }

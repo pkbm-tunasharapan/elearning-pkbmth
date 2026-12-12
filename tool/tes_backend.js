@@ -3100,5 +3100,56 @@ tes('batal pendaftaran link: hanya Menunggu Pembayaran tanpa bayar, tagihan dino
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.136.0: absen pengawas (selfie + GPS radius 30 m) membuka token & tindakan
+tes('absen pengawas: radius 30 m, selfie wajib, token tertahan sebelum absen', () => {
+  const sv = ['stafDariToken_', 'pwSlotCari_', 'muCari_', 'apwRuangSaya_', 'apwJendela_', 'absHariIni_', 'absBaca_', 'absSimpanFoto_', 'bljRpc_', 'catat_', 'absLupakan_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const v = [g.APW.HDR.slice()], kirim = [];
+    g.stafDariToken_ = () => ({ id: 'USR-1', nama: 'Bu Ani', peran: 'Tutor' });
+    g.absHariIni_ = () => '2026-12-20';
+    g.pwSlotCari_ = () => ({ id: 'SL-1', masa: 'MU-1', tanggal: '2026-12-20', jam: '08:00', durasi: 90, namaMapel: 'IPA' });
+    g.muCari_ = () => ({ id: 'MU-1', nama: 'UAS', status: 'Ditetapkan', lokasi: { lat: -6.767109753436235, lng: 108.51956775767269, radius: 100, nama: 'Unit Sampiran' } });
+    let ruang = [{ kunci: 'R1', nama: '9A', ruang: 'Ruang 1' }];
+    g.apwRuangSaya_ = () => ruang;
+    g.apwJendela_ = () => ({ bukaMs: Date.now() - 1000, akhirMs: Date.now() + 3600000 });
+    g.absBaca_ = () => ({ v, h: Object.fromEntries(g.APW.HDR.map((k, i) => [k, i])), sh: { appendRow: (r) => v.push(r) } });
+    g.absLupakan_ = () => {};
+    g.absSimpanFoto_ = () => ({ id: 'FOTO-1' });
+    g.bljRpc_ = (fn, isi) => { kirim.push([fn, isi]); return { kode: 200 }; };
+    g.catat_ = () => {};
+    g.APW_MEMO_ = null;
+    const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+    const dekat = { lat: -6.76711, lng: 108.51975, akurasi: 10, foto: 'data:image/jpeg;base64,AAAA' };   // +-20 m
+    const jauh = Object.assign({}, dekat, { lng: 108.5200 });   // +-50 m
+    sama(/radius 30 m/.test(galat(() => g.waStafPengawasAbsen('T', 'SL-1', jauh))), true, 'di luar 30 m ditolak walau radius masa 100 m');
+    sama(/palsu/.test(galat(() => g.waStafPengawasAbsen('T', 'SL-1', Object.assign({}, dekat, { mock: true })))), true, 'lokasi palsu');
+    sama(/kurang akurat/.test(galat(() => g.waStafPengawasAbsen('T', 'SL-1', Object.assign({}, dekat, { akurasi: 80 })))), true, 'GPS kasar');
+    sama(/Selfie wajib/.test(galat(() => g.waStafPengawasAbsen('T', 'SL-1', Object.assign({}, dekat, { foto: '' })))), true, 'selfie wajib');
+    ruang = [];
+    sama(/bukan pengawas/.test(galat(() => g.waStafPengawasAbsen('T', 'SL-1', dekat))), true, 'bukan pengawas sesi');
+    ruang = [{ kunci: 'R1', nama: '9A', ruang: 'Ruang 1' }];
+    const cx = { milik: true, s: { id: 'SL-1', tanggal: '2026-12-20', jam: '08:00', durasi: 90 }, p: { id: 'USR-1' }, m: g.muCari_() };
+    sama(/Absen pengawas dulu/.test(galat(() => g.apwWajib_(cx))), true, 'tindakan ditolak sebelum absen');
+    sama(g.apwInfo_(cx).sudah, false);
+    const r = g.waStafPengawasAbsen('T', 'SL-1', dekat);
+    sama([r.sukses, r.sudah === true, v.length], [true, false, 2]);
+    sama(kirim[0][0], 'pw_hadir_set');
+    sama(g.apwInfo_(cx).sudah, true);
+    sama(galat(() => g.apwWajib_(cx)), '', 'sesudah absen boleh');
+    sama(g.apwWajib_({ milik: false, s: cx.s, p: { id: 'KS' }, m: cx.m }), undefined, 'pengelola yang memantau tidak wajib');
+    sama(g.waStafPengawasAbsen('T', 'SL-1', dekat).sudah, true, 'absen kedua: sudah');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.APW_MEMO_ = null; }
+});
+
+tes('absen pengawas: tatap muka tutor pengawas ditolak pada hari ujian', () => {
+  const simpan = g.apwPengawasHari_;
+  try {
+    g.apwPengawasHari_ = () => ({ [g.normNama_('Bu Ani')]: [{ masa: 'UAS Ganjil', mapel: 'IPA', jam: '08:00' }] });
+    sama(/absen pengawas/.test(g.apwTolakTatapMuka_('Bu Ani', '2026-12-20')), true);
+    sama(g.apwTolakTatapMuka_('Pak Budi', '2026-12-20'), '');
+  } finally { g.apwPengawasHari_ = simpan; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

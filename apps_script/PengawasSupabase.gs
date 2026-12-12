@@ -83,7 +83,8 @@ function pwSbRuang_() {
             mulaiMs: j0 ? j0.mulaiMs : mulai, masukSampaiMs: j0 ? j0.masukSampaiMs : 0, akhirMs: j0 ? j0.akhirMs : 0 },
           masa: { id: m.id, nama: m.nama, jenis: m.jenis, smt: m.smt }, namaRombel: namaRuang,
           offline: jad.some(function(j) { return j.mode === 'Kertas'; }), ruang: ef ? ef.ruang : '', pengawas: ef ? ef.namaPengawas : '',
-          jumlahJadwal: jad.length, peserta: peserta, sekolah: sekolah, sanksi: sk, tryout: m.jenis === 'TRYOUT' } });
+          jumlahJadwal: jad.length, peserta: peserta, sekolah: sekolah, sanksi: sk, tryout: m.jenis === 'TRYOUT',
+          absenPw: typeof apwLokasi_ === 'function' ? (function(l, jd) { return { lokasi: l.nama, radius: l.radius, bukaMs: jd.bukaMs, akhirMs: jd.akhirMs }; })(apwLokasi_(m), apwJendela_(s)) : null } });
       });
     });
   });
@@ -109,6 +110,7 @@ function pwSbKirim_() {
   // log dikirim lebih dulu dalam potongan agar satu permintaan tidak terlalu besar
   for (var i = 0; i < d.log.length; i += 500) bljRpc_('pw_set', { p_ruang: null, p_masa: null, p_penuh: false, p_staf: null, p_log: d.log.slice(i, i + 500), p_ba: null, p_basi: false });
   var r = bljRpc_('pw_set', { p_ruang: d.ruang, p_masa: null, p_penuh: true, p_staf: d.staf, p_log: null, p_ba: d.ba, p_basi: false });
+  try { if (typeof apwSbSemua_ === 'function') apwSbSemua_(); } catch (eA) {}   // v1.136.0: absen pengawas ikut disalin
   var ok = r && r.kode === 200;
   var nKr = 0;
   if (ok && pwSbKerangkaPerlu_()) { try { nKr = pwSbKerangkaKirim_(); } catch (eK) {} }   // v1.117.0: kerangka layar penugasan (sesudah pw_staf terkirim)

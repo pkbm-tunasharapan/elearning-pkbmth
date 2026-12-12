@@ -332,8 +332,11 @@ function pwRuang_(cx) {
   var hitung = {};
   siswa.forEach(function(x) { hitung[x.status] = (hitung[x.status] || 0) + 1; });
   var j0 = cx.jadwal[0];
+  var absen = typeof apwInfo_ === 'function' ? apwInfo_(cx) : { wajib: false, sudah: true };   // v1.136.0
   return {
-    slot: { id: cx.s.id, tanggal: cx.s.tanggal, jam: cx.s.jam, durasi: cx.s.durasi, mapel: cx.s.namaMapel, token: cx.s.token,
+    absen: absen,
+    slot: { id: cx.s.id, tanggal: cx.s.tanggal, jam: cx.s.jam, durasi: cx.s.durasi, mapel: cx.s.namaMapel, token: absen.wajib && !absen.sudah ? '' : cx.s.token,
+      tokenTertahan: absen.wajib && !absen.sudah && !!cx.s.token,
       mulaiMs: j0 ? j0.mulaiMs : ujMs_(cx.s.tanggal, cx.s.jam), masukSampaiMs: j0 ? j0.masukSampaiMs : 0, akhirMs: j0 ? j0.akhirMs : 0 },
     masa: { id: cx.m.id, nama: cx.m.nama, jenis: cx.m.jenis, smt: cx.m.smt }, rombel: cx.kunciRuang, namaRombel: cx.namaRombel,
     offline: cx.jadwal.some(function(j) { return j.mode === 'Kertas'; }),
@@ -352,6 +355,7 @@ function waStafPengawasPantau(token, idSlot, idRombelSim) {
 function waStafPengawasToken(token, idSlot, idRombelSim) {
   var p = stafDariToken_(token);
   var cx = pwKonteks_(p, idSlot, idRombelSim), t = muTokenBaru_();
+  apwWajib_(cx);   // v1.136.0: absen pengawas dulu
   pwTab_(MU.TAB_SLOT, MU.HDR_SLOT).getRange(cx.s.baris, MU.HDR_SLOT.indexOf('TOKEN') + 1).setNumberFormat('@').setValue(t);
   if (typeof ujsTokenKirim_ === 'function') ujsTokenKirim_();   // E3a
   catat_(p.peran, '', p.nama, 'Ganti token ujian', cx.s.id + ' ' + cx.s.namaMapel, 'OK');
@@ -370,6 +374,7 @@ function pwAlasan_(a) {
 function waStafPengawasBukaKunci(token, idSlot, idRombelSim, idUjian, idRombel, nama, alasan) {
   var p = stafDariToken_(token);
   var cx = pwKonteks_(p, idSlot, idRombelSim), x = pwSiswaRuang_(cx, idUjian, idRombel, nama), a = pwAlasan_(alasan);
+  apwWajib_(cx);   // v1.136.0: absen pengawas dulu
   // v1.55.0: sanksi bertingkat
   if (cx.m.jenis !== 'TRYOUT') {
     var sk = pwSanksi_(), rs = pwRingkasSanksi_(pwLogSiswa_(x.idUjian, x.idRombel, x.nama));
@@ -392,6 +397,7 @@ function waStafPengawasBukaKunci(token, idSlot, idRombelSim, idUjian, idRombel, 
 function waStafPengawasTambahWaktu(token, idSlot, idRombelSim, idUjian, idRombel, nama, menit, alasan) {
   var p = stafDariToken_(token);
   var cx = pwKonteks_(p, idSlot, idRombelSim), x = pwSiswaRuang_(cx, idUjian, idRombel, nama), a = pwAlasan_(alasan);
+  apwWajib_(cx);   // v1.136.0: absen pengawas dulu
   var n = parseInt(menit, 10);
   if (!(n >= 1 && n <= 30)) throw new Error('Tambahan waktu 1 sampai 30 menit.');
   var sudah = pwTambah_(x.idUjian, x.idRombel, x.nama);
@@ -495,6 +501,7 @@ function pwModelTerdaftar_() {
 function waStafPengawasIzinPerangkat(token, idSlot, idRombelSim, idUjian, idRombel, nama, alasan) {
   var p = stafDariToken_(token);
   var cx = pwKonteks_(p, idSlot, idRombelSim), x = pwSiswaRuang_(cx, idUjian, idRombel, nama), a = pwAlasan_(alasan);
+  apwWajib_(cx);   // v1.136.0: absen pengawas dulu
   var k = pwKunciSiswa_(x.idUjian, x.idRombel, x.nama), sh = pwTab_(PW.TAB_PD, PW.HDR_PD), kol = PW.HDR_PD.indexOf('STATUS') + 1, n = 0;
   pwBaca_(PW.TAB_PD, PW.HDR_PD).forEach(function(r) {
     if (r['STATUS'] === 'Aktif' && pwKunciSiswa_(r['ID UJIAN'], r['ID ROMBEL'], r['NAMA SISWA']) === k) { sh.getRange(r._baris, kol).setValue('Direset'); n++; }
@@ -638,6 +645,7 @@ function pwLepasUntukKirim_(payload) {
 function waStafPengawasMintaBuka(token, idSlot, idRombelSim, idUjian, idRombel, nama, alasan) {
   var p = stafDariToken_(token);
   var cx = pwKonteks_(p, idSlot, idRombelSim), x = pwSiswaRuang_(cx, idUjian, idRombel, nama), a = pwAlasan_(alasan);
+  apwWajib_(cx);   // v1.136.0: absen pengawas dulu
   var rs = pwRingkasSanksi_(pwLogSiswa_(x.idUjian, x.idRombel, x.nama));
   pwCatat_(x.idUjian, x.idRombel, x.nama, 'Permintaan buka kunci ke pimpinan', a, p.nama);
   npKirim_('ujian_minta_buka', { judul: 'Permintaan buka kunci ujian', isi: p.nama + ' meminta kunci ' + x.nama + ' (' + cx.namaRombel + ', ' + cx.s.namaMapel + ', kunci ke-' + rs.kunci + ') dibuka: ' + a +

@@ -975,6 +975,9 @@ function waStafAbsenTutorCari(token, kode) {
     k.jam = j ? j.mulai + '–' + j.selesai : '';
   });
   kelas.sort(function(a, b) { return (b.terjadwal ? 1 : 0) - (a.terjadwal ? 1 : 0) || String(a.jam).localeCompare(String(b.jam)); });
+  // v1.136.0: hari ujian serentak -> tutor yang bertugas mengawas absen lewat ruang pengawas
+  var pengawas = typeof apwTolakTatapMuka_ === 'function' ? apwTolakTatapMuka_(t.nama, hari) : '';
+  if (pengawas) throw new Error(pengawas);
   return { tutor: t, kelas: kelas, tanggal: hari, hari: jadHariDari_(hari), wajibJadwal: jadAturan_().wajibJadwal };
 }
 
@@ -988,6 +991,8 @@ function waStafAbsenTutorCatat(token, d) {
   if (!t) throw new Error('Tutor tidak ditemukan.');
   var kelas = absKelasCek_(absKelas_(t.id), d.idRombel, d.kodeMapel);
   if (!kelas) throw new Error(t.nama + ' tidak mengampu mapel ini di rombel tersebut.');
+  var tolakPw = typeof apwTolakTatapMuka_ === 'function' ? apwTolakTatapMuka_(t.nama, absHariIni_()) : '';   // v1.136.0
+  if (tolakPw) throw new Error(tolakPw);
   var sim = absSim_();
   absJendela_(sim, d.kodeBuka);
   var hari = absHariIni_();
