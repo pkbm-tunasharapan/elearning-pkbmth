@@ -305,7 +305,10 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
     super.build(context);
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
-      muat: () async => peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel])),
+      // Tahap 1 migrasi: daftar materi dari Supabase; {lama} -> Apps Script.
+      muat: () async =>
+          await rpcBelajar('km_staf_materi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel}) ??
+          peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel])),
       bangun: (context, d, segarkan) {
         final semua = daftar(d['items']).map(peta).toList();
         final paket = peta(d['sesiPaket']);

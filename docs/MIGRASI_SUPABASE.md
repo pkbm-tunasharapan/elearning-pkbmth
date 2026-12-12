@@ -90,4 +90,15 @@ Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `t
 - `bl_staf_absensi(tanda, idMapel)` = `waStafAbsensi` (rekap kehadiran per siswa, sesi wajib tanpa UTS/UAS) dari
   `bl_absensi` + `bl_siswa` + `bl_izin`. Flutter (Mapel > Absensi) memakai Supabase dulu, Apps Script bila `lama`.
 
-Berikutnya: kelola materi (perluas `bl_materi` + `bl_soal`), lalu sesi baca & buka sesi.
+### Bagian 3: kelola materi - baca (migrasi `tahap1_kelola_materi_baca`)
+
+- `km_materi` (isi lengkap materi per mapel: konten, YouTube, berkas, status, sesi, durasi, batas, jumlah soal, terjadwal)
+  + `km_pengampu`; disalin per mapel hanya bila berubah (`km_set`), paralel, tiap +-25 menit dari `bljPemicu`, dan
+  **seketika** setelah staf menyimpan/menghapus/mengubah status materi, soal, ujian, atau menerapkan templat diskusi
+  lewat aplikasi (`iksMateriSesudah_` di `doPost`).
+- `km_staf_materi(tanda, idMapel)` = `waStafMateriLengkap` (sesiKey/jenisSesi dihitung `private.ta_parse`, `sesiPaket`
+  dari `ta_paket`). Ditolak (`lama`) bila salinan mapel > 45 menit, jadi aplikasi kembali ke Apps Script.
+- Flutter (Mapel > daftar materi) memakai Supabase dulu.
+- Penulisan materi/soal masih di Apps Script (Spreadsheet tetap sumber utama); dipindah setelah pembacaan stabil.
+
+Berikutnya: sesi baca & buka sesi, lalu penulisan materi lewat antrean Supabase.
