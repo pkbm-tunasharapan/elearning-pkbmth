@@ -115,10 +115,20 @@ function iksMateriData_(hanya) {
     per[idM].push({ id: it.id, urut: i, jenis: it.jenis, judul: it.judul, konten: it.konten, youtube: it.youtube, file: it.file, status: it.status,
       sesi: it.sesi, dibuat: it.dibuat, durasi: it.durasi, batas: it.batas, jumlahSoal: it.jumlahSoal || 0, terjadwal: it.jenis === 'Ujian' && !!jadwal[String(it.id)] });
   }
+  // soal ujian milik mapel yang dikirim
+  var ujMapel = {}, soal = {};
+  Object.keys(per).forEach(function(idM) { per[idM].forEach(function(x) { if (x.jenis === 'Ujian') ujMapel[x.id] = idM; }); });
+  var q = kmSoal_(), vq = q.sheet.getDataRange().getValues();
+  for (var j = 1; j < vq.length; j++) {
+    var iu = String(vq[j][q.c.idUjian - 1]), idS = sTeks_(vq[j][q.c.id - 1]).trim();
+    if (!ujMapel[iu] || !idS || (!vq[j][q.c.pertanyaan - 1] && !idS)) continue;
+    var so = kmSoalDariBaris_(vq[j], q.c);
+    (soal[ujMapel[iu]] = soal[ujMapel[iu]] || []).push({ id: idS, idUjian: iu, urut: j, pertanyaan: so.pertanyaan, opsi: so.opsi, kunci: so.kunci, poin: so.poin });
+  }
   var nama = ndPetaPengampu_(), ids = {};
   bacaEnrollment_().forEach(function(e) { (ids[e.idMapel] = ids[e.idMapel] || []).push(e.idPengguna); });
   var out = {};
-  Object.keys(per).forEach(function(id) { out[id] = { baris: per[id], pengampu: { ids: ids[id] || [], nama: nama[id] || [] } }; });
+  Object.keys(per).forEach(function(id) { out[id] = { baris: per[id], soal: soal[id] || [], pengampu: { ids: ids[id] || [], nama: nama[id] || [] } }; });
   return { per: out, aktif: aktif };
 }
 
@@ -139,7 +149,7 @@ function iksMateri_(hanya, paksa) {
     var res = UrlFetchApp.fetchAll(potong.map(function(x) {
       return { url: PND.URL + '/rest/v1/rpc/km_set', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { apikey: PND.KUNCI_PUBLIK },
-        payload: JSON.stringify({ p_rahasia: rahasia, p_id_mapel: x.id, p_baris: d.per[x.id].baris, p_pengampu: d.per[x.id].pengampu, p_sidik: x.sd }) };
+        payload: JSON.stringify({ p_rahasia: rahasia, p_id_mapel: x.id, p_baris: d.per[x.id].baris, p_pengampu: d.per[x.id].pengampu, p_sidik: x.sd, p_soal: d.per[x.id].soal }) };
     }));
     res.forEach(function(r, j) {
       if (r.getResponseCode() === 200) { sp.setProperty(IKS_KM.PROP + potong[j].id, potong[j].sd); hasil.dikirim++; }
@@ -209,4 +219,65 @@ function iksBukaSalin_(jenis, d) {
     kmCatat_(p, d.idMapel, 'Cabut buka sesi', d.nama + ' · ' + d.sesi + ' (Supabase)', 'OK');
   }
   if (typeof bljKotor_ === 'function') bljKotor_();
+}
+
+// ---------------------------------------------------------------- Tahap 1: tulis materi & soal lewat Supabase
+// km_staf_simpan/status/hapus, km_staf_soal_simpan/hapus menulis km_* di Supabase lalu bl_antrean 'km_tulis' -> di sini
+// diterapkan ke tab Materi / Soal Ujian (idempoten), dicatat ke Log Aktivitas, lalu mapelnya disalin ulang sekali per putaran.
+var IKS_KM_TUNDA_ = null;
+function iksKmTulis_(d) {
+  var p = { peran: d.peran, id: d.idStaf, nama: d.oleh }, kunci = kmKunciUnik_();
+  kunci.waitLock(20000);
+  try {
+    if (d.aksi === 'simpan' || d.aksi === 'status' || d.aksi === 'hapus') {
+      var m = kmMateri_(), c = m.c, v = m.sheet.getDataRange().getValues(), letak = {};
+      for (var i = 1; i < v.length; i++) { var idb = sTeks_(v[i][c.id - 1]).trim(); if (idb && letak[idb] === undefined) letak[idb] = i; }
+      if (d.aksi === 'simpan') {
+        var k = letak[d.id];
+        if (k === undefined) {
+          if (!d.baru) return;
+          var b = []; for (var x = 0; x < m.lebar; x++) b.push('');
+          b[c.id - 1] = d.id; b[c.idMapel - 1] = d.idMapel; b[c.jenis - 1] = d.jenis; b[c.status - 1] = 'Draft'; b[c.dibuatPada - 1] = d.dibuat;
+          b[c.judul - 1] = d.judul; b[c.konten - 1] = d.konten; b[c.youtube - 1] = d.youtube; b[c.file - 1] = d.file; b[c.sesi - 1] = d.sesi; b[c.batasWaktu - 1] = d.batas;
+          m.sheet.appendRow(b);
+        } else {
+          var r = v[k].slice(); while (r.length < m.lebar) r.push('');
+          r[c.judul - 1] = d.judul; r[c.konten - 1] = d.konten; r[c.youtube - 1] = d.youtube; r[c.file - 1] = d.file; r[c.sesi - 1] = d.sesi; r[c.batasWaktu - 1] = d.batas;
+          m.sheet.getRange(k + 1, 1, 1, m.lebar).setValues([r]);
+        }
+        kmCatat_(p, d.idMapel, d.baru ? 'Materi tambah' : 'Materi ubah', d.jenis + ': ' + d.judul + ' (Supabase)', 'OK');
+      } else if (d.aksi === 'status') {
+        var sel = [];
+        (d.ids || []).forEach(function(id) { if (letak[id] !== undefined) sel.push(m.sheet.getRange(letak[id] + 1, c.status).getA1Notation()); });
+        if (sel.length) m.sheet.getRangeList(sel).setValue(d.status);
+        var j = d.judul || [];
+        kmCatat_(p, d.idMapel, 'Status ' + d.status, (j.length + ' item' + (j.length <= 5 ? ': ' + j.join('; ') : '') + ' (Supabase)').slice(0, 480), 'OK');
+      } else {
+        if (letak[d.id] === undefined) return;
+        m.sheet.deleteRow(letak[d.id] + 1);
+        kmCatat_(p, d.idMapel, 'Materi hapus', d.judul + ' (Supabase)', 'OK');
+      }
+    } else {
+      var q = kmSoal_(), qc = q.c, vq = q.sheet.getDataRange().getValues(), ks = -1;
+      for (var n = 1; n < vq.length; n++) if (String(vq[n][qc.id - 1]) === String(d.id)) { ks = n; break; }
+      if (d.aksi === 'soal_simpan') {
+        var bs = []; for (var y = 0; y < q.lebar; y++) bs.push('');
+        bs[qc.id - 1] = d.id; bs[qc.idUjian - 1] = d.idUjian; bs[qc.pertanyaan - 1] = d.pertanyaan; bs[qc.kunci - 1] = d.kunci; bs[qc.poin - 1] = d.poin;
+        KM.HURUF_OPSI.forEach(function(h) { bs[qc['opsi' + h] - 1] = (d.opsi || {})[h] || ''; });
+        if (ks >= 0) q.sheet.getRange(ks + 1, 1, 1, q.lebar).setValues([bs]);
+        else if (d.baru) q.sheet.appendRow(bs);
+        kmCatat_(p, d.idMapel, d.baru ? 'Soal tambah' : 'Soal ubah', d.idUjian + ' (Supabase)', 'OK');
+      } else if (ks >= 0) {
+        q.sheet.deleteRow(ks + 1);
+        kmCatat_(p, d.idMapel, 'Soal hapus', d.idUjian + ' (Supabase)', 'OK');
+      }
+    }
+  } finally { kunci.releaseLock(); }
+  if (typeof bljKotor_ === 'function') bljKotor_();
+  if (IKS_KM_TUNDA_) IKS_KM_TUNDA_[d.idMapel] = true; else try { iksMateri_([d.idMapel], false); } catch (e) {}
+}
+function iksKmTundaMulai_() { IKS_KM_TUNDA_ = {}; }
+function iksKmTundaKirim_() {
+  var t = IKS_KM_TUNDA_; IKS_KM_TUNDA_ = null;
+  if (t && Object.keys(t).length) try { iksMateri_(Object.keys(t), false); } catch (e) {}
 }

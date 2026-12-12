@@ -189,7 +189,10 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
       final berhasil = <dynamic>[], gagal = <dynamic>[];
       for (var i = 0; i < ids.length; i += 20) {
         final bagian = ids.sublist(i, i + 20 > ids.length ? ids.length : i + 20);
-        final h = peta(await Api.instance('waStafMateriStatus', [_t, widget.idMapel, bagian, status], const Duration(minutes: 3)));
+        final h = peta(await tulisBelajar(
+            'km_staf_status',
+            {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_ids': bagian, 'p_status': status},
+            () => Api.instance('waStafMateriStatus', [_t, widget.idMapel, bagian, status], const Duration(minutes: 3))));
         berhasil.addAll(daftar(h['berhasil']));
         gagal.addAll(daftar(h['gagal']));
       }
@@ -218,7 +221,8 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
         '"${teks(item['judul'])}" akan dihapus${teks(item['jenis']) == 'Ujian' ? ' beserta semua soalnya' : ''}.',
         ya: 'Hapus');
     if (!ok || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafMateriHapus', [_t, widget.idMapel, teks(item['id'])]), teksProses: 'Menghapus...');
+    final r = await jalankan(context, () async => tulisBelajar('km_staf_hapus', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id': teks(item['id'])},
+            () => Api.instance('waStafMateriHapus', [_t, widget.idMapel, teks(item['id'])])), teksProses: 'Menghapus...');
     if (r.ok) _muatUlang();
   }
 
@@ -483,10 +487,7 @@ class _EditorItemScreenState extends State<EditorItemScreen> {
     }
     setState(() => _sibuk = true);
     try {
-      await Api.instance('waStafMateriSimpan', [
-        _t,
-        widget.idMapel,
-        {
+      final d = {
           if (!_baru) 'id': teks(widget.item?['id']),
           'jenis': _jenis,
           'judul': _judul.text.trim(),
@@ -495,8 +496,10 @@ class _EditorItemScreenState extends State<EditorItemScreen> {
           'file': _file.text.trim(),
           'sesi': _sesi ?? '',
           'durasi': int.tryParse(_durasi.text.trim()) ?? 0,
-        }
-      ]);
+        };
+      // Migrasi: Supabase dulu; {lama} -> Apps Script (pesan galat validasi tetap dari sana)
+      await tulisBelajar('km_staf_simpan', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_d': d},
+          () => Api.instance('waStafMateriSimpan', [_t, widget.idMapel, d]));
       if (!mounted) return;
       kabar(context, _baru ? 'Tersimpan sebagai Draft.' : 'Perubahan disimpan.');
       Navigator.pop(context, true);

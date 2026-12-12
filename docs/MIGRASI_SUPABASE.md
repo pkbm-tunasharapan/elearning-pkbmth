@@ -110,7 +110,14 @@ Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `t
   `buka_siswa` (gerbang siswa langsung terbuka/tertutup), lalu `bl_antrean` -> `iksBukaSalin_` menambah/menandai baris di
   tab Buka Sesi + Log Aktivitas (idempoten). Setiap penolakan validasi -> `lama`, Apps Script memberi pesan galat yang sama.
 
-Berikutnya: penulisan materi/soal lewat Supabase (pola sama dengan buka sesi).
+### Bagian 5: tulis materi & soal (migrasi `tahap1_kelola_materi_tulis`)
+
+- `km_soal` (tab Soal Ujian) ikut disalin per mapel bersama `km_materi`.
+- Supabase-dulu untuk staf penyusun (Admin/KS/Koordinator Kurikulum): `km_staf_simpan` (Materi & Diskusi),
+  `km_staf_status` (semua jenis, termasuk cek kesiapan soal ujian & kunci jadwal ujian non-admin), `km_staf_hapus`
+  (Materi & Diskusi), `km_staf_soal_daftar/simpan/hapus`. Lalu `bl_antrean` `km_tulis` -> `iksKmTulis_` menerapkan ke tab
+  Materi / Soal Ujian + Log Aktivitas; mapel disalin ulang sekali per putaran antrean.
+- Tetap Apps Script: simpan/hapus item Ujian (penjaga jadwal ujian), Tutor (bukan penyusun), hapus massal, templat diskusi.
 
 ## Migrasi data utuh (Spreadsheet -> Supabase)
 
