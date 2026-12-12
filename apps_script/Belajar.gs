@@ -632,6 +632,22 @@ function ujsBasi_(idUjian, idRombel, nama, paksa) {
   bljRpc_('uj_status_basi', { p_kunci: [k] });
 }
 
+// Versi berkelompok ujsBasi_ untuk tindakan massal (mis. buka susulan/remedial ratusan siswa): satu RPC per 200 kunci,
+// bukan satu RPC per siswa. daftar = [[idUjian, idRombel, nama]].
+function ujsBasiBanyak_(daftar) {
+  daftar = (daftar || []).filter(function(x) { return x && x[0]; });
+  try { if (typeof ulTandaiBanyak_ === 'function') ulTandaiBanyak_(daftar); } catch (eUl) {}   // UL1
+  if (!daftar.length || UJS_DIAM_ || !bljKunci_()) return;
+  var kunci = [];
+  daftar.forEach(function(x) {
+    var k = String(x[0]) + '|' + (x[1] == null ? '*' : String(x[1])) + '|' + (x[2] == null ? '*' : normNama_(x[2]));
+    if (UJS_BASI_[k]) return;
+    UJS_BASI_[k] = 1;
+    kunci.push(k);
+  });
+  for (var i = 0; i < kunci.length; i += 200) bljRpc_('uj_status_basi', { p_kunci: kunci.slice(i, i + 200) });
+}
+
 // v1.104.2: simpan satu status hasil Apps Script ke Supabase (dipanggil waStatusUjian dari aplikasi). Bahan dihapus dari
 // jawaban ke aplikasi. p_ms = awal hitungan: tanda basi yang datang selama hitungan tetap menang.
 function ujsSegarSatu_(r, idUjian, idRombel, idMapel, nama, t0) {

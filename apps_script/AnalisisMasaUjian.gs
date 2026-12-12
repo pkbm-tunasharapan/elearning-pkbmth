@@ -99,12 +99,8 @@ function waStafMasaAnalisisBuka(token, idMasa, item, d) {
     sh.getRange(r0, 1, baris.length, UJ.H.AKSES.length).setNumberFormat('@');
     sh.getRange(r0, 1, baris.length, UJ.H.AKSES.length).setValues(baris);
     // status ujian siswa di Supabase basi -> dihitung ulang
-    var basi = {};
-    dipilih.forEach(function(x) {
-      if (basi[x.kunci]) return;
-      basi[x.kunci] = true;
-      try { ujsBasi_(x.idUjian, x.idRombel, x.nama); } catch (e) {}
-    });
+    // satu RPC berkelompok (ratusan siswa sekaligus tidak lagi melewati batas waktu aplikasi)
+    try { ujsBasiBanyak_(dipilih.map(function(x) { return [x.idUjian, x.idRombel, x.nama]; })); } catch (e) {}
     try { if (typeof ulLembarTandai_ === 'function') ulLembarTandai_('AKSES'); } catch (eUl) {}
     var ns = dipilih.filter(function(x) { return x.jenis === 'Susulan'; }).length, nr = dipilih.length - ns;
     var cat = String(d.catatan || '').replace(/\s+/g, ' ').trim().slice(0, 200);
