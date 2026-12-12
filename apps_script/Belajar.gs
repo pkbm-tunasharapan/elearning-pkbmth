@@ -442,7 +442,7 @@ function bljPemicu() {
   try { if (typeof ahsPemicu_ === 'function') ahsPemicu_(); } catch (eAh) {}   // Tahap 4: absensi harian hari ini
   try { if (typeof itsPemicu_ === 'function') itsPemicu_(false); } catch (eIt) {}   // Tahap 5: data induk, pendaftaran, biodata
   try { if (typeof nsbPemicu_ === 'function') nsbPemicu_(false); } catch (eNs) {}   // Tahap 3: salinan nilai
-  try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian seluruh Spreadsheet
+  try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian dihentikan: hapus pemicu lama
   var sp = PropertiesService.getScriptProperties(), now = Date.now(), akhir = 0, akhirPenuh = 0, kotor = 0;
   try { akhir = Number(sp.getProperty(BLJ.PROP_AKHIR) || 0); akhirPenuh = Number(sp.getProperty(BLJ.PROP_PENUH) || 0); } catch (e) {}
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}

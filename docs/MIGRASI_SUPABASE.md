@@ -209,3 +209,13 @@ Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, tambah `AbsenSupabase.gs`, jalank
 
 Aktivasi: ganti `ApiFlutter.gs`, `Belajar.gs`, `Biodata.gs`, `PendaftaranPersetujuan.gs`, tambah `IndukTampilSupabase.gs`,
 jalankan `itsUji`, perbarui deployment yang sama.
+
+## Prinsip data (keputusan pemilik, 12 Des 2026)
+
+- **Spreadsheet = sumber data utama dan arsip semua semester.** Supabase hanya memegang data **semester berjalan**
+  yang dipakai aplikasi. Arsip semester lalu dibaca langsung dari Spreadsheet (Apps Script) bila perlu, hanya baca,
+  dan tidak pernah dimasukkan kembali ke Supabase.
+- Tahap 6 (layanan Google → Edge Functions/Storage) dan Tahap 7 (pensiun Apps Script) **tidak dikerjakan**:
+  Apps Script tetap menjadi backend layanan Google, penyalin ke Spreadsheet, dan cadangan semua jalur Supabase.
+- Salinan lengkap harian seluruh Spreadsheet (skema `sh`/`data`, `ImporSupabase.gs`) **dihapus**; `ImporSupabase.gs`
+  kini hanya menghapus pemicu lamanya.
