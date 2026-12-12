@@ -18,7 +18,7 @@ import 'referral.dart';
 
 Color warnaTahap(BuildContext c, String s) => switch (s) {
       'Diterima' => Colors.green,
-      'Ditolak' => Theme.of(c).colorScheme.error,
+      'Ditolak' || 'Dibatalkan' => Theme.of(c).colorScheme.error,
       'Menunggu Promotor' || 'Konfirmasi Bayar' => const Color(0xFFD08A1E),
       'Menunggu Persetujuan' || 'Verifikasi Bayar' => const Color(0xFF7C3AED),
       'Menunggu Pembayaran' => const Color(0xFF3B82F6),
@@ -199,6 +199,7 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
             'Verifikasi Bayar' => 'Pembayaran sedang diverifikasi bendahara.',
             'Diterima' => 'Biaya pendaftaran lunas. Petugas segera mengatur kelas Anda dan memberi tahu cara masuk ke aplikasi.',
             'Ditolak' => 'Pendaftaran tidak dapat diproses${teks(d['catatan']).isEmpty ? '' : ': ${teks(d['catatan'])}'}.',
+            'Dibatalkan' => 'Pendaftaran dibatalkan sekolah${teks(d['catatan']).isEmpty ? '' : ': ${teks(d['catatan'])}'}. Tagihan pendaftaran ini tidak berlaku lagi.',
             _ => '',
           };
           return RefreshIndicator(
@@ -641,7 +642,7 @@ class _AdminPendaftaranLinkScreenState extends State<AdminPendaftaranLinkScreen>
           onRefresh: segarkan,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
             Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final t in const ['aktif', 'Menunggu Persetujuan', 'Menunggu Pembayaran', 'Diterima', 'Ditolak', ''])
+              for (final t in const ['aktif', 'Menunggu Persetujuan', 'Menunggu Pembayaran', 'Diterima', 'Ditolak', 'Dibatalkan', ''])
                 ChoiceChip(label: Text(t == 'aktif' ? 'Sedang berjalan' : (t.isEmpty ? 'Semua' : t)), selected: _tahap == t, onSelected: (_) => setState(() => _tahap = t)),
             ]),
             const SizedBox(height: 8),
@@ -702,6 +703,40 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
     }
   }
 
+  // v1.135.0: batalkan pendaftaran yang sudah disetujui tetapi belum dibayar (Admin / KS)
+  Future<void> _batal(String nama) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dl) => AlertDialog(
+        title: Text('Batalkan pendaftaran $nama?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Tagihan pendaftar dinonaktifkan, peserta (status Calon) di Data Induk menjadi Nonaktif, '
+              'promotor dan pendaftar diberi tahu. Hanya untuk pendaftaran yang belum dibayar.', style: TextStyle(fontSize: 13)),
+          TextField(controller: c, maxLines: 2, decoration: const InputDecoration(labelText: 'Alasan pembatalan (wajib)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dl, false), child: const Text('Kembali')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dl).colorScheme.error),
+            onPressed: () => Navigator.pop(dl, true),
+            child: const Text('Batalkan pendaftaran'),
+          ),
+        ],
+      ),
+    );
+    final a = c.text.trim();
+    c.dispose();
+    if (ok != true || !mounted) return;
+    if (a.length < 5) return kabar(context, 'Alasan minimal 5 huruf.', galat: true);
+    final r = await jalankan(context, () => Api.instance('waStafRefVerifLinkBatal', [widget.token, widget.id, a], const Duration(minutes: 2)),
+        teksProses: 'Membatalkan pendaftaran...');
+    if (r.ok && mounted) {
+      kabar(context, 'Pendaftaran dibatalkan. Promotor dan pendaftar sudah diberi tahu.');
+      Navigator.pop(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -749,6 +784,15 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
               ])
             else if (teks(d['tahap']) == 'Menunggu Persetujuan')
               Text('Persetujuan oleh Admin atau Kepala Sekolah.', style: TextStyle(color: cs.onSurfaceVariant)),
+            if (d['bolehBatal'] == true)
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: cs.error),
+                onPressed: () => _batal(teks(d['nama'])),
+                icon: const Icon(Icons.cancel_outlined),
+                label: const Text('Batalkan pendaftaran (belum dibayar)'),
+              ),
+            if (teks(d['tahap']) == 'Dibatalkan' && teks(d['catatanPutusan']).isNotEmpty)
+              Text('${teks(d['catatanPutusan'])} (${teks(d['putusanOleh'])})', style: TextStyle(color: cs.error)),
           ]);
         },
       ),

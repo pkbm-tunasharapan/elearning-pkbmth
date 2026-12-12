@@ -21,7 +21,7 @@ String rpRef(dynamic n) {
 Color warnaStatusRef(BuildContext c, String s) => switch (s) {
       'Selesai' => Colors.green,
       'Perlu Perbaikan' || 'Pembayaran Ditolak' => const Color(0xFFD08A1E),
-      'Ditolak' => Theme.of(c).colorScheme.error,
+      'Ditolak' || 'Dibatalkan' => Theme.of(c).colorScheme.error,
       'Menunggu Pembayaran' => const Color(0xFF3B82F6),
       _ => Theme.of(c).colorScheme.outline,
     };

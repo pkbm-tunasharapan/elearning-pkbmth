@@ -3060,5 +3060,45 @@ tes('batal akses susulan/remedial: hanya yang Terbuka & belum berakhir, ditulis 
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.135.0: batalkan pendaftaran lewat link yang belum dibayar
+tes('batal pendaftaran link: hanya Menunggu Pembayaran tanpa bayar, tagihan dinonaktifkan', () => {
+  const sv = ['rfPetugas_', 'rfCari_', 'rlTfMenunggu_', 'rlTagihanRinci_', 'absBaca_', 'absLupakan_', 'rlWbObj_', 'rlWbStatus_', 'rfUbah_', 'rfNotif_', 'rlEmail_', 'catat_', 'SpreadsheetApp'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    let x = null, bayar = 0, tf = [];
+    const sel = [], ubah = [], wb = [];
+    g.rfPetugas_ = () => ({ admin: true, q: {}, p: { nama: 'Admin', peran: 'Admin' } });
+    g.rfCari_ = () => x;
+    g.rlTfMenunggu_ = () => tf;
+    g.rlTagihanRinci_ = () => [{ dibayar: bayar }];
+    const v = [['ID TAGIHAN', 'KETERANGAN', 'AKTIF'], ['TAG-A', 'Daftar', true], ['TAG-B', 'Lain', true], ['TAG-C', 'Didik', true]];
+    g.absBaca_ = () => ({ v, h: { 'ID TAGIHAN': 0, 'KETERANGAN': 1, 'AKTIF': 2 }, sh: { getRange: (r, c) => ({ setValue: (val) => sel.push([r, c, val]) }) } });
+    g.absLupakan_ = () => {}; g.rlWbObj_ = () => ({ calon: true }); g.rlWbStatus_ = (id, st) => wb.push([id, st]);
+    g.rfUbah_ = (k, b, o) => ubah.push(o); g.rfNotif_ = () => {}; g.rlEmail_ = () => {}; g.catat_ = () => {};
+    g.SpreadsheetApp = { flush() {} };
+    const dasar = { SUMBER: 'Link', TAHAP: 'Menunggu Pembayaran', 'ID TAG DAFTAR': 'TAG-A', 'ID TAG PENDIDIKAN': 'TAG-C', 'ID WB': 'WB-1', KONFIRMASI: '[]', NAMA: 'Calon', ID: 'D1' };
+    const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+    x = dasar;
+    sama(/alasan/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'x'))), true, 'alasan wajib');
+    x = Object.assign({}, dasar, { TAHAP: 'Verifikasi Bayar' });
+    sama(/Tolak buktinya/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar'))), true, 'verifikasi bayar ditolak');
+    x = Object.assign({}, dasar, { TAHAP: 'Diterima' });
+    sama(/menunggu pembayaran/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar'))), true, 'diterima ditolak');
+    x = dasar; bayar = 100000;
+    sama(/sudah membayar/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar'))), true, 'sudah bayar ditolak');
+    bayar = 0; tf = [{}];
+    sama(/bukti transfer/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar'))), true, 'bukti menunggu ditolak');
+    tf = [];
+    g.rfPetugas_ = () => ({ admin: false, q: {}, p: { nama: 'FO' } });
+    sama(/Admin atau Kepala Sekolah/.test(galat(() => g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar'))), true, 'bukan Admin/KS');
+    g.rfPetugas_ = () => ({ admin: false, q: { ks: true }, p: { nama: 'KS', peran: 'Kepala Sekolah' } });
+    const r = g.waStafRefVerifLinkBatal('T', 'D1', 'tidak jadi daftar');
+    sama(r.tagihan, 2);
+    sama(sel.filter((z) => z[1] === 3).map((z) => [z[0], z[2]]), [[2, false], [4, false]], 'TAG-A & TAG-C nonaktif, TAG-B tetap');
+    sama(wb, [['WB-1', 'Nonaktif']]);
+    sama([ubah[0].TAHAP, ubah[0]['CATATAN PUTUSAN']], ['Dibatalkan', 'Dibatalkan: tidak jadi daftar']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

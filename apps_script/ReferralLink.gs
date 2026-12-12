@@ -161,7 +161,7 @@ function waRlDaftar(kode, d, berkas) {
   if (!(kelas >= 1 && kelas <= 12)) throw new Error('Pilih kelas yang dituju.');
   berkas = berkas || {};
   RF.WAJIB_BERKAS.forEach(function(b) { if (!berkas[b]) throw new Error('Unggah ' + RF.BERKAS[b] + '.'); });
-  var dobel = rfBaca_('DAFTAR').filter(function(x) { return x['NIK'] === o.nik && rfStatus_(x) !== 'Ditolak' && rlTahap_(x) !== 'Ditolak'; })[0];
+  var dobel = rfBaca_('DAFTAR').filter(function(x) { return x['NIK'] === o.nik && rfStatus_(x) !== 'Ditolak' && rlTahap_(x) !== 'Ditolak' && rlTahap_(x) !== 'Dibatalkan'; })[0];
   if (dobel) throw new Error('NIK ini sudah terdaftar. Bila ini keliru, hubungi orang yang merekomendasikan Anda.');
   var id = rfId_('DAF-'), simpan = {};
   Object.keys(RF.BERKAS).forEach(function(b) { if (berkas[b]) simpan[b] = rfSimpanBerkas_(berkas[b], id + '_' + b + '_' + o.nama); });
@@ -206,7 +206,7 @@ function rlTfMenunggu_(x) {
 function waRlStatus(kodeStatus) {
   var x = rlCariStatus_(kodeStatus), tahap = rlTahap_(x), at = rlAturan_();
   var o = { id: x['ID'], nama: x['NAMA'], tahap: tahap, waktu: x['WAKTU'], promotor: rlNamaDepan_(x['PROMOTOR NAMA']), kelas: x['KELAS TUJUAN'], program: x['PROGRAM'],
-    catatan: tahap === 'Ditolak' ? (x['CATATAN PUTUSAN'] || x['CATATAN PROMOTOR']) : '',
+    catatan: tahap === 'Ditolak' ? (x['CATATAN PUTUSAN'] || x['CATATAN PROMOTOR']) : (tahap === 'Dibatalkan' ? String(x['CATATAN PUTUSAN'] || '').replace(/^Dibatalkan: /, '') : ''),
     tunai: !/^mitra\|/.test(String(x['PROMOTOR KUNCI'] || '')) };   // v1.104.0: pendaftar lewat mitra promotor wajib transfer
   // rincian biaya hanya setelah disetujui
   if (['Menunggu Pembayaran', 'Konfirmasi Bayar', 'Verifikasi Bayar', 'Diterima'].indexOf(tahap) >= 0) {
@@ -429,6 +429,7 @@ function waStafRefVerifLinkDetail(token, id) {
   var w = rlWajibDidik_(d.tanggalLahir, String(x['WAKTU']).slice(0, 10)), paket = rlPaket_(x['PROGRAM']);
   o.bawaan = { daftar: at.resmiDaftar, pendidikan: w.wajib ? (at.didik[paket] || 0) : 0, alasan: w.alasan };
   o.bolehPutus = (r.admin || r.q.ks) && rlTahap_(x) === 'Menunggu Persetujuan';
+  o.bolehBatal = (r.admin || r.q.ks) && RL_BATAL_TAHAP.indexOf(rlTahap_(x)) >= 0;   // v1.135.0
   return o;
 }
 function waStafRefVerifLinkBerkas(token, id, jenis) {
@@ -508,6 +509,56 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
     catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb, 'OK');
     return { sukses: true, idWb: idWb };
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
+}
+
+// v1.135.0: Admin / KS membatalkan pendaftaran lewat link yang sudah disetujui tetapi belum dibayar
+// (tahap Menunggu Pembayaran / Konfirmasi Bayar). Syarat: belum ada pembayaran tercatat & tidak ada bukti transfer yang
+// sedang diperiksa bendahara. Akibat: tahap Dibatalkan, tagihan pendaftar dinonaktifkan (tidak dihapus), peserta di
+// Data Induk (status Calon) menjadi Nonaktif, promotor & pendaftar diberi tahu.
+var RL_BATAL_TAHAP = ['Menunggu Pembayaran', 'Konfirmasi Bayar'];
+function waStafRefVerifLinkBatal(token, id, alasan) {
+  var r = rfPetugas_(token);
+  if (!(r.admin || r.q.ks)) throw new Error('Pembatalan pendaftaran hanya oleh Admin atau Kepala Sekolah.');
+  alasan = String(alasan || '').replace(/\s+/g, ' ').trim();
+  if (alasan.length < 5) throw new Error('Tulis alasan pembatalan (minimal 5 huruf).');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var x = rfCari_(id);
+    if (x['SUMBER'] !== 'Link') throw new Error('Bukan pendaftaran lewat link.');
+    var tahap = rlTahap_(x);
+    if (RL_BATAL_TAHAP.indexOf(tahap) < 0) {
+      throw new Error(tahap === 'Verifikasi Bayar' ? 'Bukti pembayaran sedang diperiksa bendahara. Tolak buktinya dulu di Tagihan → Bukti transfer.'
+        : 'Hanya pendaftaran yang menunggu pembayaran yang dapat dibatalkan (tahap sekarang: ' + (tahap || '-') + ').');
+    }
+    if (rlTfMenunggu_(x).length) throw new Error('Ada bukti transfer pendaftar yang masih menunggu pemeriksaan bendahara. Tolak buktinya dulu.');
+    var tag = rlTagihanRinci_(x), dibayar = 0;
+    tag.forEach(function(t) { dibayar += Number(t.dibayar) || 0; });
+    if (dibayar > 0) throw new Error('Pendaftar sudah membayar ' + honRp_(dibayar) + '. Pendaftaran yang sudah dibayar tidak dapat dibatalkan di sini.');
+    // tagihan pendaftar dinonaktifkan (riwayat tetap ada)
+    var ids = [x['ID TAG DAFTAR'], x['ID TAG PENDIDIKAN']].filter(String), nonaktif = 0;
+    if (ids.length) {
+      var tt = absBaca_(KEU.TAB_TAG, KEU.HDR_TAG), cA = absCol_(tt, 'AKTIF'), cK = absCol_(tt, 'KETERANGAN');
+      for (var i = 1; i < tt.v.length; i++) {
+        if (ids.indexOf(sTeks_(absNilai_(tt, tt.v[i], 'ID TAGIHAN')).trim()) < 0) continue;
+        if (cA >= 0) tt.sh.getRange(i + 1, cA + 1).setValue(false);
+        if (cK >= 0) tt.sh.getRange(i + 1, cK + 1).setValue((sTeks_(tt.v[i][cK]) + ' · dibatalkan ' + rfWaktu_() + ' ' + r.p.nama).slice(0, 300));
+        nonaktif++;
+      }
+      try { absLupakan_(KEU.TAB_TAG); } catch (eL) {}
+    }
+    var idWb = String(x['ID WB'] || '');
+    if (idWb && idWb !== '-') { var w = rlWbObj_(idWb); if (w && w.calon) rlWbStatus_(idWb, 'Nonaktif'); }
+    var kon = rlJson_(x['KONFIRMASI'], []);
+    kon.forEach(function(k) { if (k.status === 'Menunggu Promotor') k.status = 'Dibatalkan'; });
+    rfUbah_('DAFTAR', x._baris, { 'TAHAP': 'Dibatalkan', 'KONFIRMASI': JSON.stringify(kon), 'CATATAN PUTUSAN': ('Dibatalkan: ' + alasan).slice(0, 300),
+      'PUTUSAN OLEH': r.p.nama, 'PUTUSAN PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
+    rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran dibatalkan: ' + x['NAMA'], alasan);
+    try { rlEmail_(x, 'Pendaftaran dibatalkan', 'Pendaftaran Anda di ' + rlLembaga_() + ' dibatalkan karena: ' + alasan + '. Tagihan atas pendaftaran ini tidak berlaku lagi. ' +
+      'Bila ada pertanyaan, hubungi promotor Anda atau sekolah.', []); } catch (eE) {}
+    catat_(r.p.peran, '-', r.p.nama, 'Batalkan pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' (' + tahap + ', ' + nonaktif + ' tagihan dinonaktifkan): ' + alasan.slice(0, 150), 'OK');
+    return { sukses: true, tagihan: nonaktif };
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
 }
 
