@@ -1002,7 +1002,10 @@ class _TabAbsensi extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafAbsensi', [_t, idMapel])),
+      // Tahap 1 migrasi: rekap absensi dari Supabase; {lama} -> Apps Script.
+      muat: () async =>
+          await rpcBelajar('bl_staf_absensi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': idMapel}) ??
+          peta(await Api.instance('waStafAbsensi', [_t, idMapel])),
       bangun: (context, d, _) {
         final kini = d['kini'] == null ? null : peta(d['kini']);
         final siswa = daftar(d['siswa']).map(peta).toList()..sort((a, b) => (a['persen'] as num? ?? 999).compareTo(b['persen'] as num? ?? 999));

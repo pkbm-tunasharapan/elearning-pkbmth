@@ -81,4 +81,13 @@ Sisa Tahap 1 (masih Apps Script, butuh tabel cermin baru atau logika kalender `t
 | Ujian (staf) | `waStafUjian*`, `waStafUjt*`, `waAdminUjian*`, `waPimpinanUjianPutusan` | jadwal/slot/masa ujian (`uj_paket` sudah ada) |
 | Diskusi templat & AI | `waStafDiskusiTemplat*`, `waStafDiskusiNilaiAi` | Edge Function (Gemini) — Tahap 6 |
 
-Urutan berikut yang disarankan: (1) `ta_info` di SQL (dipakai absensi, sesi, ujian), (2) kelola materi.
+### Bagian 2: sesi tahun ajaran + absensi staf (migrasi `tahap1_ta_sesi_dan_absensi_staf`)
+
+- `ta_konfig` + `ta_sesi`: jadwal sesi dihitung Apps Script (`taPaket_`, termasuk kalender akademik/libur) dan disalin
+  lewat `induk_set('ta')` dari `bljPemicu` serta segera setelah admin menyimpan tahun ajaran/kaldik.
+  Status sesi (mendatang/berjalan/lewat), sesi sekarang & terdekat dihitung di SQL: `private.ta_paket(now)`,
+  `private.ta_info(sesi, now)`, RPC `ta_paket_baca(tanda)`.
+- `bl_staf_absensi(tanda, idMapel)` = `waStafAbsensi` (rekap kehadiran per siswa, sesi wajib tanpa UTS/UAS) dari
+  `bl_absensi` + `bl_siswa` + `bl_izin`. Flutter (Mapel > Absensi) memakai Supabase dulu, Apps Script bila `lama`.
+
+Berikutnya: kelola materi (perluas `bl_materi` + `bl_soal`), lalu sesi baca & buka sesi.

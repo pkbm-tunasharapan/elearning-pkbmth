@@ -4,6 +4,7 @@
 //   (sidik per tabel di Script Properties), dari bljPemicu. Kode akses staf hanya dikirim sebagai hash berpepper.
 // - Aplikasi login staf lewat RPC staf_masuk -> tanda st2.<exp>.<hex id>.<hmac> (12 jam).
 //   stafDariToken_ menerima tanda st2 (diperiksa di sini tanpa memanggil Supabase), jadi semua endpoint lama tetap jalan.
+// - Tahap 1: paket tahun ajaran (taPaket_) -> ta_konfig + ta_sesi; dikirim juga segera setelah admin menyimpan TA/kaldik.
 // - Spreadsheet tetap sumber utama. Editor: iksUji() = salin paksa sekarang.
 // ============================================================================
 var IKS = { PROP_SIDIK: 'IKS_SIDIK_', PROP_CABUT: 'IKS_CABUT_' };
@@ -21,7 +22,12 @@ function iksData_() {
     return { id: p.id, nama: p.nama, peran: p.peran, peranKustom: p.peranKustom || '', aktif: aktif,
       h: aktif && p.kode ? sha256_(pep + ':staf:' + p.id + ':' + String(p.kode).trim().toUpperCase()) : '' };
   });
-  return { rombel: rombel, wb: wb, staf: staf };
+  // Tahap 1: jadwal sesi tahun ajaran (status dihitung Supabase dari mulaiMs/selesaiMs)
+  TA_MEMO_ = null; TA_JADWAL_MEMO_ = null;
+  var cfg = taBaca_(), paket = taPaket_(cfg, 0);
+  paket.adaKaldik = !!taJadwal_(cfg);
+  paket.sesi = paket.sesi.map(function(x) { var o = {}; Object.keys(x).forEach(function(k) { if (k !== 'status') o[k] = x[k]; }); return o; });
+  return { rombel: rombel, wb: wb, staf: staf, ta: [paket] };
 }
 
 // Hasil: {tabel: jumlah | 'sama' | 'gagal'}
