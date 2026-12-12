@@ -247,3 +247,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
   siswa → PDF; '*' = semua ujian tulis siswa itu dalam satu PDF), `waStafMasaKunciSiswa(idMasa, idSlot, idMapel)`
   (kunci semua siswa satu rombel). Layar: Masa ujian → **Naskah tulis per siswa**; kunci: Cek kesiapan ujian →
   ikon unduh → **Kunci per siswa**. Naskah bersama (satu versi per rombel) tetap tersedia.
+
+## v1.133.0 — Buka nilai siswa berdispensasi (Admin / Kepala Sekolah)
+
+- Siswa yang ikut ujian lewat dispensasi kelayakan **Akademik** atau **Keduanya** sebelumnya tidak pernah melihat nilainya (`**`).
+- Menu **Kelayakan Ujian → Permohonan → Dispensasi · buka nilai**: Admin / Kepala Sekolah membuka nilai per siswa atau
+  banyak sekaligus (wajib alasan). Fungsi `waStafKelayakanBukaNilai`; kolom baru `NILAI DIBUKA` di tab PERMOHONAN KELAYAKAN
+  (dibuat otomatis, isi: waktu · oleh · alasan) dan Log Aktivitas.
+- `sbTertahan_` tidak lagi menahan bagian akademik bila `NILAI DIBUKA` terisi. Bagian keuangan tetap: belum lunas = `**`.
+- Sesudah dibuka: status ujian siswa di Supabase ditandai basi (`ujsBasiBanyak_`), beranda rombel basi (`br_basi_rombel`),
+  siswa menerima notifikasi.

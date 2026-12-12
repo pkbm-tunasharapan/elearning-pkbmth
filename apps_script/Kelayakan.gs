@@ -23,7 +23,7 @@ var KL = {
     'PERNYATAAN ORTU', 'JANJI TANGGAL', 'JANJI NOMINAL',
     'REK AKADEMIK', 'REK AKADEMIK CATATAN', 'REK AKADEMIK OLEH', 'REK AKADEMIK PADA',
     'REK KEUANGAN', 'REK KEUANGAN CATATAN', 'REK KEUANGAN OLEH', 'REK KEUANGAN PADA',
-    'STATUS', 'KS OLEH', 'KS CATATAN', 'KS PADA', 'PANGGILAN', 'KEU GUGUR', 'CATATAN SISTEM', 'BUKA ULANG'],
+    'STATUS', 'KS OLEH', 'KS CATATAN', 'KS PADA', 'PANGGILAN', 'KEU GUGUR', 'CATATAN SISTEM', 'BUKA ULANG', 'NILAI DIBUKA'],
   UJIAN: ['UTS', 'UAS', 'UPK'],
   TAMBAH_TM: 0.1,
   SEMUA: ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Bendahara'],
@@ -222,7 +222,7 @@ function klAjuRingkas_(x) {
     janjiTanggal: x['JANJI TANGGAL'], janjiNominal: Number(x['JANJI NOMINAL']) || 0, pernyataan: x['PERNYATAAN ORTU'],
     rekAkademik: x['REK AKADEMIK'], rekAkademikCatatan: x['REK AKADEMIK CATATAN'], rekAkademikOleh: x['REK AKADEMIK OLEH'],
     rekKeuangan: x['REK KEUANGAN'], rekKeuanganCatatan: x['REK KEUANGAN CATATAN'], rekKeuanganOleh: x['REK KEUANGAN OLEH'],
-    ksOleh: x['KS OLEH'], ksCatatan: x['KS CATATAN'], ksPada: x['KS PADA'], panggilan: x['PANGGILAN'], keuGugur: x['KEU GUGUR'], catatanSistem: x['CATATAN SISTEM'], bukaUlang: x['BUKA ULANG'] || '' };
+    ksOleh: x['KS OLEH'], ksCatatan: x['KS CATATAN'], ksPada: x['KS PADA'], panggilan: x['PANGGILAN'], keuGugur: x['KEU GUGUR'], catatanSistem: x['CATATAN SISTEM'], bukaUlang: x['BUKA ULANG'] || '', nilaiDibuka: x['NILAI DIBUKA'] || '' };
 }
 
 // v1.94.0: Tutor / Koordinator Unit hanya boleh bertindak atas siswa dalam cakupannya.
@@ -455,16 +455,23 @@ function waStafKelayakanPermohonan(token, q) {
     keuWbSemua_().forEach(function(w) { wbPeta[w.id] = w; });
     saring = function(x) { var w = wbPeta[x['ID WB']]; return !!w && klPakaiAka_(x) && cak.wb(w); };
   }
-  var data = klAjuPeriode_(d).filter(function(x) { return (q.status === 'semua' || KL.AKTIF.indexOf(x['STATUS']) >= 0) && saring(x); }).reverse().slice(0, 300).map(function(x) {
+  // v1.133.0: q.status 'dispensasi' = permohonan disetujui yang memuat bagian akademik (nilainya ditahan / sudah dibuka)
+  var cocokStatus = function(x) {
+    if (q.status === 'semua') return true;
+    if (q.status === 'dispensasi') return x['STATUS'] === 'Disetujui' && klPakaiAka_(x);
+    return KL.AKTIF.indexOf(x['STATUS']) >= 0;
+  };
+  var data = klAjuPeriode_(d).filter(function(x) { return cocokStatus(x) && saring(x); }).reverse().slice(0, 300).map(function(x) {
     var o = klAjuRingkas_(x);
     o.idWb = x['ID WB']; o.nama = x['NAMA']; o.rombel = x['ROMBEL']; o.sisaSaatAju = Number(x['SISA SAAT AJU']) || 0;
     var aktif = KL.AKTIF.indexOf(x['STATUS']) >= 0;
     o.bolehRekAka = aktif && r.aka && klPakaiAka_(x);
     o.bolehRekKeu = aktif && r.keuAksi && klPakaiKeu_(x);
     o.bolehPutus = r.putus && x['STATUS'] === 'Menunggu KS';
+    o.bolehBukaNilai = r.putus && x['STATUS'] === 'Disetujui' && klPakaiAka_(x) && !x['NILAI DIBUKA'];
     return o;
   });
-  return { data: data, peran: { aka: r.aka, keuAksi: r.keuAksi, putus: r.putus, panggil: r.panggil }, pernyataan: KL.PERNYATAAN };
+  return { data: data, peran: { aka: r.aka, keuAksi: r.keuAksi, putus: r.putus, panggil: r.panggil, bukaNilai: r.putus }, pernyataan: KL.PERNYATAAN };
 }
 function klLengkap_(x) {
   return (!klPakaiAka_(x) || !!x['REK AKADEMIK']) && (!klPakaiKeu_(x) || !!x['REK KEUANGAN']);
@@ -686,6 +693,74 @@ function waStafKelayakanDispensasi(token, q) {
   catat_(p.peran, '-', p.nama, 'Dispensasi langsung ' + ujian, hasil.diberi.length + ' siswa (' + bagian + '): ' + catatan.slice(0, 120), 'OK');
   hasil.ujian = ujian;
   return hasil;
+}
+
+// v1.133.0: Admin / Kepala Sekolah membuka nilai ujian siswa yang ikut ujian dengan dispensasi AKADEMIK (atau Keduanya).
+// Kolom NILAI DIBUKA diisi (waktu · oleh · alasan); sbTertahan_ tidak lagi menahan bagian akademik. Bagian keuangan tetap:
+// bila biaya ujian belum lunas, nilai tetap ** sampai lunas. q: {id: [ID permohonan] | 'id', catatan}
+function waStafKelayakanBukaNilai(token, q) {
+  var p = stafDariToken_(token), r = klPeran_(p);
+  if (!r.putus) throw new Error('Membuka nilai hanya oleh Admin atau Kepala Sekolah.');
+  q = q || {};
+  var catatan = String(q.catatan || '').replace(/\s+/g, ' ').trim();
+  if (catatan.length < 5) throw new Error('Tulis alasan membuka nilai (minimal 5 huruf).');
+  var ids = (Array.isArray(q.id) ? q.id : [q.id]).map(function(x) { return String(x || '').trim(); }).filter(String);
+  if (!ids.length) throw new Error('Pilih permohonan.');
+  if (ids.length > 300) throw new Error('Paling banyak 300 permohonan sekali kirim.');
+  var hasil = { dibuka: [], lewati: [] }, waktu = absWaktu_(), dibuka = [];
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(30000);
+  try {
+    var b = klAjuBaca_(), t = b.t, peta = {};
+    b.data.forEach(function(x) { peta[x['ID']] = x; });
+    if (absCol_(t, 'NILAI DIBUKA') < 0) {
+      var n = t.v[0].length;
+      t.sh.getRange(1, n + 1).setValue('NILAI DIBUKA').setFontWeight('bold');
+      t.h['NILAI DIBUKA'] = n; t.v[0].push('NILAI DIBUKA');
+    }
+    var isi = waktu + ' · ' + p.nama + ' · ' + catatan.slice(0, 300);
+    ids.forEach(function(id) {
+      var x = peta[id];
+      if (!x) { hasil.lewati.push({ id: id, nama: id, alasan: 'permohonan tidak ditemukan' }); return; }
+      if (x['STATUS'] !== 'Disetujui') { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'status ' + (x['STATUS'] || '-') }); return; }
+      if (!klPakaiAka_(x)) { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'dispensasi keuangan saja (nilai terbuka otomatis setelah lunas)' }); return; }
+      if (x['NILAI DIBUKA']) { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'nilai sudah dibuka' }); return; }
+      klAjuUbah_(t, x.baris, { 'NILAI DIBUKA': isi });
+      dibuka.push(x);
+      hasil.dibuka.push({ id: id, nama: x['NAMA'], ujian: x['UJIAN'], keuangan: klPakaiKeu_(x) });
+    });
+    KL_DIS_MEMO_ = null;
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  if (dibuka.length) {
+    try { klBukaNilaiSegarkan_(dibuka); } catch (eS) { console.warn('klBukaNilaiSegarkan_: ' + eS); }
+    try { if (typeof perfGantiVersi_ === 'function') perfGantiVersi_(); } catch (eP) {}
+    try {
+      npKirim_('kl_putus', { judul: 'Nilai ujian dapat dilihat', isi: 'Nilai ujian yang Anda ikuti dengan dispensasi sudah dibuka. Bila biaya ujian belum lunas, nilai tampil setelah lunas.',
+        aksi: 'rekap_nilai', siswa: dibuka.map(function(x) { return x['ID WB']; }), ref: 'nilai|' + Date.now() });
+    } catch (eN) {}
+    catat_(p.peran, '-', p.nama, 'Buka nilai dispensasi', hasil.dibuka.map(function(x) { return x.nama + ' ' + x.ujian; }).join(', ').slice(0, 400) + ' · ' + catatan.slice(0, 120), 'OK');
+  }
+  return hasil;
+}
+// Status ujian & beranda siswa di Supabase yang memuat nilai ** dihitung ulang (aplikasi jatuh ke Apps Script yang segar).
+function klBukaNilaiSegarkan_(daftar) {
+  var bm = nilSiswaBm_(), rombelMapel = {}, ingin = {}, kunci = [], rombel = {};
+  mapelAktifSemua_().forEach(function(m) { rombelMapel[String(m.idMapel)] = String(m.idRombel); });
+  daftar.forEach(function(x) {
+    var nn = normNama_(x['NAMA']);
+    Object.keys(bm).forEach(function(idR) {
+      (bm[idR] || []).forEach(function(s) { if (normNama_(s.nama) === nn) (ingin[idR] = ingin[idR] || {})[x['UJIAN']] = s.nama; });
+    });
+  });
+  ujJadwalSemua_().forEach(function(j) {
+    var idR = rombelMapel[String(j.idMapel)], u = idR && ingin[idR] ? klUjianDariJadwal_(j) : '';
+    if (!u || !ingin[idR][u]) return;
+    kunci.push([j.idUjian, idR, ingin[idR][u]]);
+    rombel[idR] = 1;
+  });
+  if (kunci.length) ujsBasiBanyak_(kunci);
+  var ids = Object.keys(rombel);
+  if (ids.length) bljRpc_('br_basi_rombel', { p_rombel: ids });
 }
 
 // v1.80.0: Admin membuka kembali tombol permohonan siswa (permohonan hanya 1x). q: {idWb, ujian}

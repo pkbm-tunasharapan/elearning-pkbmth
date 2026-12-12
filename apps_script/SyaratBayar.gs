@@ -156,7 +156,8 @@ function sbTertahan_(j, idRombel, nama) {
     var wD = sbWbSiswa_(idRombel, nama), dk = wD ? klDisJadwal_(j, wD) : null;
     if (dk) {
       // v1.124.9: pesan & tombol bayar sesuai jenis dispensasi (Akademik / Keuangan / Keduanya)
-      var jn = String(dk['JENIS'] || ''), aka = jn !== 'Keuangan', keu = jn !== 'Akademik', sisaK = 0;
+      // v1.133.0: NILAI DIBUKA (Admin / KS) -> bagian akademik tidak lagi menahan nilai; keuangan tetap sampai lunas
+      var jn = String(dk['JENIS'] || ''), aka = jn !== 'Keuangan' && !dk['NILAI DIBUKA'], keu = jn !== 'Akademik', sisaK = 0;
       if (keu) { try { var mK = sbMasaDariJadwal_(j); if (mK && sbMasaBayar_(mK).aktif) { var sK = sbStatusWb_(mK, wD); if (sK.wajib && !sK.lunas) sisaK = sK.sisa; } } catch (eK) {} }
       var why = [];
       if (aka) why.push('kriteria akademik belum terpenuhi' + (dk['MAPEL KURANG'] ? ' (' + dk['MAPEL KURANG'] + ')' : ''));
