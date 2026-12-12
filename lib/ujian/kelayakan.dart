@@ -168,6 +168,7 @@ class _InfoAju extends StatelessWidget {
       if (teks(x['ksCatatan']).isNotEmpty) 'Kepala Sekolah: ${teks(x['ksCatatan'])} (${teks(x['ksOleh'])})',
       if (teks(x['panggilan']).isNotEmpty) 'Panggilan:\n${teks(x['panggilan'])}',
       if (teks(x['catatanSistem']).isNotEmpty) teks(x['catatanSistem']),
+      if (teks(x['nilaiDibuka']).isNotEmpty) 'Nilai dibuka: ${teks(x['nilaiDibuka'])}',
     ];
     return Container(
       width: double.infinity,
@@ -537,8 +538,31 @@ class _AntreanPermohonan extends StatefulWidget {
 }
 
 class _AntreanPermohonanState extends State<_AntreanPermohonan> {
-  bool _semua = false;
+  String _saring = 'aktif';   // aktif | dispensasi | semua
+  final Set<String> _pilih = {};
   int _v = 0;
+
+  // v1.133.0: buka nilai siswa yang ikut ujian dengan dispensasi akademik (Admin / Kepala Sekolah)
+  Future<void> _bukaNilai(List<Map<String, dynamic>> xs) async {
+    if (xs.isEmpty) return;
+    final satu = xs.length == 1;
+    final c = await _isiTeks(context, satu ? 'Buka nilai · ${teks(xs.first['nama'])} (${teks(xs.first['ujian'])})' : 'Buka nilai ${xs.length} siswa',
+        label: 'Alasan',
+        keterangan: 'Siswa dapat melihat nilai ujian yang diikutinya dengan dispensasi. Bila biaya ujian belum lunas, '
+            'nilai tetap ** sampai lunas. Tindakan ini dicatat beserta nama Anda.');
+    if (c == null || !mounted) return;
+    final h = await jalankan(context, () => Api.instance('waStafKelayakanBukaNilai', [_t, {'id': xs.map((x) => teks(x['id'])).toList(), 'catatan': c}], const Duration(minutes: 3)),
+        teksProses: 'Membuka nilai...');
+    if (!h.ok || !mounted) return;
+    final d = peta(h.data);
+    final buka = daftar(d['dibuka']), lewat = daftar(d['lewati']).map(peta).toList();
+    kabar(context, 'Nilai ${buka.length} siswa dibuka.'
+        '${lewat.isEmpty ? '' : ' Dilewati ${lewat.length}: ${lewat.map((x) => '${teks(x['nama'])} (${teks(x['alasan'])})').join(', ')}.'}');
+    setState(() {
+      _pilih.clear();
+      _v++;
+    });
+  }
 
   Future<void> _rek(Map<String, dynamic> x, String bagian) async {
     final r = await _pilihPutusan(context, 'Rekomendasi ${bagian == 'akademik' ? 'akademik' : 'keuangan'} · ${teks(x['nama'])}');
@@ -575,21 +599,75 @@ class _AntreanPermohonanState extends State<_AntreanPermohonan> {
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      key: ValueKey('$_v|$_semua'),
-      muat: () async => peta(await Api.instance('waStafKelayakanPermohonan', [_t, {'status': _semua ? 'semua' : 'aktif'}], const Duration(minutes: 2))),
+      key: ValueKey('$_v|$_saring'),
+      muat: () async => peta(await Api.instance('waStafKelayakanPermohonan', [_t, {'status': _saring}], const Duration(minutes: 2))),
       bangun: (context, d, segarkan) {
         final pr = peta(d['peran']);
         final data = daftar(d['data']).map(peta).toList();
+        final bisaBuka = data.where((x) => x['bolehBukaNilai'] == true).toList();
+        final terpilih = bisaBuka.where((x) => _pilih.contains(teks(x['id']))).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, value: _semua, onChanged: (v) => setState(() => _semua = v), title: const Text('Tampilkan juga yang sudah diputus')),
-          if (data.isEmpty) const Kosong(pesan: 'Tidak ada permohonan.', ikon: Icons.inbox_outlined),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final e in [
+              ('aktif', 'Menunggu proses'),
+              if (pr['bukaNilai'] == true) ('dispensasi', 'Dispensasi · buka nilai'),
+              ('semua', 'Semua'),
+            ])
+              ChoiceChip(
+                label: Text(e.$2),
+                selected: _saring == e.$1,
+                onSelected: (_) => setState(() {
+                  _saring = e.$1;
+                  _pilih.clear();
+                }),
+              ),
+          ]),
+          if (_saring == 'dispensasi')
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text('Siswa yang ikut ujian dengan dispensasi akademik tidak melihat nilainya. Buka nilai bila kewajibannya sudah dipenuhi '
+                  '(mis. tugas dilengkapi). Dispensasi keuangan terbuka sendiri setelah biaya ujian lunas.', style: TextStyle(fontSize: 12.5)),
+            ),
+          if (bisaBuka.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                TextButton(
+                  onPressed: () => setState(() {
+                    if (terpilih.length == bisaBuka.length) {
+                      _pilih.clear();
+                    } else {
+                      _pilih.addAll(bisaBuka.map((x) => teks(x['id'])));
+                    }
+                  }),
+                  child: Text(terpilih.length == bisaBuka.length ? 'Batal pilih' : 'Pilih semua (${bisaBuka.length})'),
+                ),
+                FilledButton.icon(
+                  onPressed: terpilih.isEmpty ? null : () => _bukaNilai(terpilih),
+                  icon: const Icon(Icons.visibility_rounded, size: 18),
+                  label: Text('Buka nilai terpilih (${terpilih.length})'),
+                ),
+              ]),
+            ),
+          if (data.isEmpty) Kosong(pesan: _saring == 'dispensasi' ? 'Tidak ada dispensasi akademik yang disetujui semester ini.' : 'Tidak ada permohonan.', ikon: Icons.inbox_outlined),
           for (final x in data)
             Card(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
+                    if (x['bolehBukaNilai'] == true && bisaBuka.length > 1)
+                      Checkbox(
+                        value: _pilih.contains(teks(x['id'])),
+                        onChanged: (v) => setState(() => v == true ? _pilih.add(teks(x['id'])) : _pilih.remove(teks(x['id']))),
+                      ),
                     Expanded(child: Text('${teks(x['nama'])} · ${teks(x['rombel'])}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                    if (teks(x['status']) == 'Disetujui' && teks(x['jenis']) != 'Keuangan')
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Lencana(teks(x['nilaiDibuka']).isNotEmpty ? 'Nilai dibuka' : 'Nilai ditahan',
+                            warna: teks(x['nilaiDibuka']).isNotEmpty ? Colors.green.shade700 : Colors.orange.shade800),
+                      ),
                     Lencana(teks(x['ujian']), warna: Theme.of(context).colorScheme.primary),
                   ]),
                   if (teks(x['mapelKurang']).isNotEmpty) Text('Kurang: ${teks(x['mapelKurang'])}', style: const TextStyle(fontSize: 12.5)),
@@ -600,6 +678,8 @@ class _AntreanPermohonanState extends State<_AntreanPermohonan> {
                     if (x['bolehRekAka'] == true) OutlinedButton(onPressed: () => _rek(x, 'akademik'), child: Text(teks(x['rekAkademik']).isEmpty ? 'Rekomendasi akademik' : 'Ubah rekomendasi akademik')),
                     if (x['bolehRekKeu'] == true) OutlinedButton(onPressed: () => _rek(x, 'keuangan'), child: Text(teks(x['rekKeuangan']).isEmpty ? 'Rekomendasi keuangan' : 'Ubah rekomendasi keuangan')),
                     if (x['bolehPutus'] == true) FilledButton(onPressed: () => _putus(x), child: const Text('Putuskan')),
+                    if (x['bolehBukaNilai'] == true)
+                      OutlinedButton.icon(onPressed: () => _bukaNilai([x]), icon: const Icon(Icons.visibility_rounded, size: 18), label: const Text('Buka nilai')),
                     if (pr['panggil'] == true && teks(x['status']).startsWith('Menunggu')) TextButton.icon(onPressed: () => _panggil(x), icon: const Icon(Icons.campaign_outlined, size: 18), label: const Text('Panggil')),
                   ]),
                 ]),
@@ -628,7 +708,7 @@ class _KelayakanSiswaScreenState extends State<KelayakanSiswaScreen> {
     final alasan = await _isiTeks(context, 'Permohonan kelayakan $ujian', label: 'Alasan', minimal: 10,
         keterangan: 'Permohonan (dispensasi) direkomendasikan ${u['akaOk'] != true && perluJanji ? 'koordinator unit / pengampu mapel dan bagian keuangan' : (perluJanji ? 'bagian keuangan' : 'koordinator unit / pengampu mapel')}, '
             'lalu diputuskan Kepala Sekolah. Bila perlu klarifikasi, Anda akan dipanggil lewat notifikasi.\n\n'
-            'Dispensasi hanya untuk MENGIKUTI ujian: bila disetujui, nilai dan hasil ujian $ujian tetap tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi.\n\n'
+            'Dispensasi hanya untuk MENGIKUTI ujian: bila disetujui, nilai dan hasil ujian $ujian tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi, sampai dibuka oleh Admin atau Kepala Sekolah.\n\n'
             'PERHATIAN: permohonan $ujian hanya bisa diajukan 1 kali, apa pun hasilnya (disetujui atau ditolak). Pastikan alasan sudah lengkap.');
     if (alasan == null || !mounted) return;
     final args = <String, dynamic>{'ujian': ujian, 'alasan': alasan};

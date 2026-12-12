@@ -82,7 +82,7 @@ String _halamanKartu(Map<String, dynamic> k, Map<String, dynamic> masa, Map<Stri
     ..write('<div class="ket">')
     ..write(online ? '<b>Ketentuan${tulis ? ' ujian online' : ''}:</b><ol>${[...ketentuanOnline, 'Kode akses bersifat pribadi. Jangan memberikannya kepada siapa pun.'].map((x) => '<li>$x</li>').join()}</ol>' : '')
     ..write(tulis ? '<b>Ketentuan${online ? ' ujian tulis' : ''}:</b><ol>${ketentuanTulis.map((x) => '<li>$x</li>').join()}</ol>' : '')
-    ..write(masa['dispensasi'] == true ? '<ol style="list-style:none;margin-left:0"><li>Anda mengikuti ujian dengan <b>dispensasi</b>: nilai dan hasil ujian ini tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi.</li></ol>' : '')
+    ..write(masa['dispensasi'] == true ? '<ol style="list-style:none;margin-left:0"><li>Anda mengikuti ujian dengan <b>dispensasi</b>: nilai dan hasil ujian ini tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi, sampai dibuka oleh Admin atau Kepala Sekolah.</li></ol>' : '')
     ..write('</div>')
     ..write('<div class="kaki"><span>Tanggal cetak: ${_esc(dicetak)}</span><span>${_esc(teks(k['nisn'], '-'))} / ${_esc(teks(k['nama']))}</span></div>')
     ..write('</div>');
@@ -287,7 +287,7 @@ class _StatusKelayakan extends StatelessWidget {
           if (kunci && teks(k['alasan']).isNotEmpty) Text('Belum memenuhi: ${teks(k['alasan'])}.', style: const TextStyle(fontSize: 12.5)),
           if (kunci && teks(k['proses']).isNotEmpty) Text('Permohonan dispensasi Anda: ${teks(k['proses'])}.', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           if (!kunci)
-            const Text('Anda boleh mengikuti ujian ini, tetapi nilai dan hasilnya tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi.',
+            const Text('Anda boleh mengikuti ujian ini, tetapi nilai dan hasilnya tidak ditampilkan kepada Anda karena status kelayakan tidak terpenuhi, sampai dibuka oleh Admin atau Kepala Sekolah.',
                 style: TextStyle(fontSize: 12.5)),
           if (kunci)
             Align(

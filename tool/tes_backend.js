@@ -1254,6 +1254,33 @@ tes('dispensasi kelayakan: nilai/hasil ujian ditahan hanya untuk ujian & siswa y
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
 });
 
+// v1.133.0: Admin / KS membuka nilai dispensasi akademik; bagian keuangan tetap menahan sampai lunas
+tes('buka nilai dispensasi: akademik dibuka tidak menahan, Keduanya tetap ditahan bila belum lunas', () => {
+  const sv = ['klAjuBaca_', 'nilPeriode_', 'sbWbSiswa_', 'sbMasaDariJadwal_', 'sbMasaBayar_', 'sbStatusWb_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.KL_DIS_MEMO_ = null;
+    const per = { TAHUN: '2026/2027', SEMESTER: 'Ganjil', UJIAN: 'UAS', STATUS: 'Disetujui' };
+    g.klAjuBaca_ = () => ({ data: [
+      Object.assign({ 'ID WB': 'W1', JENIS: 'Akademik', 'NILAI DIBUKA': '2026-12-12 · Admin · tugas lengkap' }, per),
+      Object.assign({ 'ID WB': 'W2', JENIS: 'Keduanya', 'NILAI DIBUKA': '2026-12-12 · Admin · tugas lengkap' }, per),
+      Object.assign({ 'ID WB': 'W3', JENIS: 'Akademik', 'NILAI DIBUKA': '' }, per)] });
+    g.nilPeriode_ = (q) => (q ? { tahun: q.tahun, semester: q.semester, smt: q.semester === 'Ganjil' ? 1 : 2 } : { tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.sbWbSiswa_ = (r, n) => ({ id: { Ani: 'W1', Budi: 'W2', Cici: 'W3' }[n] });
+    g.sbMasaDariJadwal_ = () => ({ nama: 'UAS' });
+    g.sbMasaBayar_ = () => ({ aktif: true });
+    let sisa = 50000;
+    g.sbStatusWb_ = () => ({ wajib: true, lunas: sisa === 0, sisa });
+    const j = { jenis: 'UAS', smt: 1 };
+    sama(g.sbTertahan_(j, 'BM1', 'Ani'), null, 'akademik dibuka -> nilai tampil');
+    const b = g.sbTertahan_(j, 'BM1', 'Budi');
+    sama([!!b, /belum lunas/.test(b && b.pesan), /akademik/.test(b && b.pesan)], [true, true, false], 'Keduanya: tinggal keuangan');
+    sama(!!g.sbTertahan_(j, 'BM1', 'Cici'), true, 'belum dibuka tetap ditahan');
+    sisa = 0;
+    sama(g.sbTertahan_(j, 'BM1', 'Budi'), null, 'Keduanya dibuka + lunas -> tampil');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
