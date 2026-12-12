@@ -131,7 +131,8 @@ function ksbTampil_(c) {
   c.tags.forEach(function(tag) { t['rinci:' + tag.id] = { tagihan: tag, wb: keuRinci_(tag, c.wbs, c.pb) }; });
   t.daftar = keuDaftarInti_(JSON.parse(JSON.stringify(c.tags)), c.wbs, c.pb);   // salinan: keuDaftarInti_ menambah kolom pada objek tagihan
   t.konfig = { online: c.online, metode: c.metode, rekening: c.rekening, lembaga: c.lembaga, akun: bersama.akun, onlineAktif: bersama.onlineAktif, metodeStaf: bersama.metode,
-    akunSemua: kalAkun_().map(function(a) { return { kode: a.kode }; }), lembagaLengkap: nilLembaga_() };   // K3: validasi akun & kwitansi
+    akunSemua: kalAkun_().map(function(a) { return { kode: a.kode }; }), lembagaLengkap: nilLembaga_(),
+    antreanJenis: ['bayar', 'keringanan', 'tf_terima', 'tf_tolak', 'trx', 'batal'] };   // Tahap 2: jenis antrean yang dikenal ksbTerapkan_   // K3: validasi akun & kwitansi
   t.tf = {};   // K3: bukti transfer yang menunggu verifikasi
   c.tf.forEach(function(x) { if (x.status === 'Menunggu') t.tf[x.id] = { idTagihan: x.idTagihan, idWb: x.idWb, jumlah: x.jumlah }; });
   t.staf = ksbStaf_();
@@ -164,7 +165,8 @@ function ksbTampilKirim_(c, mulai, paksa, ker) {
   var s = JSON.stringify(x), sd = aisSidik_(s);
   // K3: ID yang sudah ada di data salinan ini (transaksi, keringanan, transfer yang sudah diputus) -> antrean termuat
   var termuat = c.trx.map(function(t) { return t.id; }).concat((ker || []).map(function(k) { return k.id; }).filter(String),
-    c.tf.filter(function(t) { return t.status !== 'Menunggu'; }).map(function(t) { return t.id; }));
+    c.tf.filter(function(t) { return t.status !== 'Menunggu'; }).map(function(t) { return t.id; }),
+    c.trx.filter(function(t) { return t.status === 'Dibatalkan'; }).map(function(t) { return 'batal:' + t.id; }));   // Tahap 2
   var r = (!paksa && sp.getProperty(KSB.PROP_TAMPIL) === sd)
     ? bljRpc_('keu_detak', { p_mulai: mulai, p_termuat: termuat })
     : bljRpc_('keu_tampil_set', { p_tampil: x.tampil, p_akun: x.akun, p_sidik: sd, p_mulai: mulai, p_termuat: termuat });
@@ -373,6 +375,14 @@ function ksbTerapkan_(x) {
       throw new Error('Pengajuan ini sudah ' + tf.status + '.');
     }
     keuTfPutusInti_(p, d.idTf, x.jenis === 'tf_terima', d.catatan, d.akun, { idTrx: x.id, tanpaKunci: true });
+  } else if (x.jenis === 'trx') {   // Tahap 2: catat transaksi umum
+    if (keuSemua_().some(function(t) { return t.id === x.id; })) return;
+    keuSimpanInti_(p, d, { id: x.id, tanpaKunci: true });
+  } else if (x.jenis === 'batal') {   // Tahap 2: batal transaksi (id antrean = 'batal:' + ID transaksi)
+    var idB = String(d.idTrx || ''), o = keuSemua_().filter(function(t) { return t.id === idB; })[0];
+    if (!o) throw new Error('Transaksi tidak ditemukan.');
+    if (o.status === 'Dibatalkan') return;
+    keuBatalInti_(p, idB, d.alasan);
   } else throw new Error('Jenis antrean tidak dikenal: ' + x.jenis);
 }
 // Dari doPost sebelum fungsi dijalankan.

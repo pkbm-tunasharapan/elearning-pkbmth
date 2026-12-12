@@ -141,3 +141,23 @@ Atas permintaan: seluruh isi Spreadsheet (+-120 tab) disalin utuh ke Supabase se
 - `shImporHarian` (pemicu tiap +-01.00, dipasang otomatis): salin ulang hanya tab yang berubah (sidik MD5 per tab).
 - `.github/workflows/apps-script.yml`: perubahan `apps_script/` di `main` -> tes -> `clasp push` + `clasp deploy` ke ID
   deployment tetap. Butuh Secret `CLASPRC_JSON` (sekali).
+
+## Status Tahap 2 — Keuangan (v1.127.0)
+
+Sudah ada sebelumnya (K1–K4): cermin `keu_*`, baca tagihan/transaksi/laporan/pajak/arus/VA dari Supabase, tulis
+`keu_tulis` (bayar tagihan, keringanan, terima/tolak bukti transfer). Uji paritas harian `keu_paritas`: selisih 0
+selama ≥ 11 hari berturut-turut (255/255 pasang tagihan-siswa).
+
+Baru di Tahap 2:
+- `keu_trx_tulis(p_tanda, 'trx', isi)`: catat transaksi umum baru (Pemasukan/Pengeluaran) tanpa bukti foto & tanpa
+  PPN/PPh. Validasi kategori (bukan HON/PJK, jenis cocok), akun kas, sumber dana, pihak siswa/staf dari `keu_tampil`.
+- `keu_trx_tulis(p_tanda, 'batal', {id, alasan})`: batal transaksi 2 bulan terakhir (bukan honor/pajak, tanpa PPh).
+  ID antrean `batal:<ID>`; Apps Script menandai termuat setelah status di Sheet = Dibatalkan.
+- Apps Script: `keuSimpanInti_` / `keuBatalInti_` dipisah dari `waStafKeuSimpan` / `waStafKeuBatal`; `ksbTerapkan_`
+  menerapkan jenis `trx` & `batal` (aman diulang).
+- Pengaman: Supabase hanya menerima jenis yang diumumkan Apps Script di `keu_tampil.konfig.antreanJenis`, jadi sebelum
+  file Apps Script baru terpasang aplikasi otomatis memakai jalur lama.
+- Selain itu (ubah transaksi, bukti foto, pajak, mutasi, persetujuan pengeluaran yang butuh cek saldo) tetap Apps Script.
+
+Aktivasi: ganti `ApiFlutter.gs` dan `KeuSupabase.gs` di proyek Apps Script dengan versi GitHub, jalankan
+`keuSupabaseUji`, lalu perbarui deployment yang sama (ID tetap).
