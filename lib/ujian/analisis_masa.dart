@@ -4,6 +4,7 @@ import '../api.dart';
 import '../screens/ujian.dart' show pilihWaktu;
 import '../session.dart';
 import '../widgets.dart';
+import 'pantau_susulan.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -81,6 +82,12 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Susulan & remedial'), actions: [
+        // v1.137.0: dasbor pemantauan
+        IconButton(
+          tooltip: 'Pantau pelaksanaan',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantauSusulanScreen(idMasa: widget.idMasa))),
+          icon: const Icon(Icons.monitor_heart_rounded),
+        ),
         // v1.134.0: daftar akses yang sudah dibuka + pembatalan
         TextButton.icon(
           onPressed: () async {

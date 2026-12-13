@@ -3151,5 +3151,40 @@ tes('absen pengawas: tatap muka tutor pengawas ditolak pada hari ujian', () => {
   } finally { g.apwPengawasHari_ = simpan; }
 });
 
+// v1.137.0: dasbor susulan & remedial (cadangan Apps Script)
+tes('pantau susulan: status dari spreadsheet & tindakan hanya untuk siswa berakses', () => {
+  const sv = ['stafDariToken_', 'muCari_', 'amuAksesMasa_', 'pwIndeksSesi_', 'pwLog_', 'pwTambah_', 'muJadwalMasa_', 'ujtPetaMapel_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.stafDariToken_ = () => ({ id: 'U1', nama: 'Kurikulum', peran: 'Koordinator Kurikulum' });
+    g.muCari_ = () => ({ id: 'MU-1', nama: 'UAS', jenis: 'UAS' });
+    g.muJadwalMasa_ = () => [{ idUjian: 'UJ1', idMapel: 'M1', durasi: 90 }];
+    g.ujtPetaMapel_ = () => ({ M1: { namaMapel: 'IPA', namaRombel: '9A' } });
+    const jam = (ms) => g.Utilities.formatDate(new Date(ms), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm');
+    const kini = Date.now();
+    const ak = (nama, status, mulai, selesai, jenis) => ({ id: 'A-' + nama, idUjian: 'UJ1', idRombel: 'R1', nama, jenis, status, mulai: jam(mulai), selesai: jam(selesai) });
+    g.amuAksesMasa_ = () => [
+      ak('Andi', 'Terbuka', kini - 10 * 3600000, kini + 10 * 3600000, 'Susulan'),
+      ak('Budi', 'Terbuka', kini + 86400000, kini + 2 * 86400000, 'Susulan'),
+      ak('Cici', 'Terbuka', kini - 2 * 86400000, kini - 86400000, 'Remedial'),
+      ak('Dedi', 'Dipakai', kini - 3600000, kini + 3600000, 'Susulan'),
+    ];
+    g.pwIndeksSesi_ = () => ({ [g.pwKunciSiswa_('UJ1', 'R1', 'Dedi')]: { row: ['Selesai', false, kini - 1800000, kini - 600000, 1], c: { status: 1, terkunci: 2, waktuMulai: 3, waktuSelesai: 4, percobaan: 5 } } });
+    g.pwLog_ = () => []; g.pwTambah_ = () => 0;
+    const r = g.waStafMasaPantauSusulan('T', 'MU-1', true);
+    sama(r.ujian, [{ u: 'UJ1', d: 90, mapel: 'IPA', rombel: '9A', idMapel: 'M1' }]);
+    const st = {}; r.siswa.forEach((x) => { st[x.nama] = x.status; });
+    sama(st, { Andi: 'Belum mulai', Budi: 'Terjadwal', Cici: 'Tidak dikerjakan', Dedi: 'Selesai' });
+    sama(g.waStafMasaPantauSusulan('T', 'MU-1', false).siswa, undefined, 'tanpa penuh: hanya data dasar');
+    let galat = '';
+    try { g.waStafMasaSusulanAksi('T', 'MU-1', 'tambah', 'UJ1', 'R1', 'Eko', 'jaringan putus', 10); } catch (e) { galat = e.message; }
+    sama(/tidak punya akses/.test(galat), true, 'siswa tanpa akses ditolak');
+    g.stafDariToken_ = () => ({ id: 'U2', nama: 'Tutor', peran: 'Tutor' });
+    galat = '';
+    try { g.waStafMasaPantauSusulan('T', 'MU-1'); } catch (e) { galat = e.message; }
+    sama(/hanya untuk/.test(galat), true, 'tutor ditolak');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

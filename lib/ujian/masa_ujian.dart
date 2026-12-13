@@ -21,6 +21,7 @@ import 'kartu_ujian.dart';
 import 'kisi_kisi.dart';
 import 'laporan_dinas.dart';
 import 'laporan_kesiapan.dart';
+import 'pantau_susulan.dart';
 import 'pengawas.dart';
 import 'rekap_nilai_masa.dart';
 import 'tinjauan.dart';
@@ -1164,6 +1165,13 @@ class _MasaRinciScreenState extends State<MasaRinciScreen> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalisisMasaScreen(idMasa: widget.id))),
                 icon: const Icon(Icons.rule_rounded),
                 label: const Text('Susulan & remedial'),
+              ),
+            // v1.137.0: dasbor pemantauan susulan & remedial (pengelola ujian)
+            if (!draft && const ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'].contains(Sesi.instance.peran))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantauSusulanScreen(idMasa: widget.id, namaMasa: teks(m['nama'])))),
+                icon: const Icon(Icons.monitor_heart_rounded),
+                label: const Text('Pantau susulan & remedial'),
               ),
           ]),
           const SizedBox(height: 8),
