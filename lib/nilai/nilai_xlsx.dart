@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../absensi/umum.dart' show ambilFoto;
 import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
@@ -43,12 +44,13 @@ Future<String?> _pilihJenis(BuildContext context, String judul, String keteranga
 }
 
 /// Unduh format nilai .xlsx untuk satu kelas (rombel x mapel).
-Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas) async {
+/// [unit] = Koordinator Unit (v1.140.0): hanya siswa unitnya, nilai menunggu konfirmasi pengampu.
+Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, {bool unit = false}) async {
   final jenis = await _pilihJenis(context, 'Unduh format nilai', 'Pilih jenis nilai. Setiap jenis punya format sendiri (warna judul berbeda) agar tidak tertukar.');
   if (jenis == null || !context.mounted) return;
   final r = await jalankan(
     context,
-    () async => peta(await Api.instance('waStafNilaiFormat', [_t, {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis}], const Duration(minutes: 2))),
+    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitFormat' : 'waStafNilaiFormat', [_t, {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis}], const Duration(minutes: 2))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]}...',
   );
   if (!r.ok || r.data == null || !context.mounted) return;
@@ -57,7 +59,7 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas) 
 
 /// Unggah format nilai .xlsx yang sudah diisi: pilih jenis -> pilih file -> pratinjau -> konfirmasi -> simpan.
 /// Mengembalikan true bila ada nilai yang tersimpan.
-Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas) async {
+Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {bool unit = false}) async {
   final jenis = await _pilihJenis(context, 'Unggah nilai (.xlsx)',
       'Pilih jenis nilai yang akan diunggah. Harus sama dengan jenis yang tertulis di file; bila berbeda, unggahan ditolak dan tidak ada nilai yang berubah.');
   if (jenis == null || !context.mounted) return false;
@@ -76,7 +78,7 @@ Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas) a
   }
   final h = await jalankan(
     context,
-    () async => peta(await Api.instance('waStafNilaiUnggahPratinjau', [
+    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitPratinjau' : 'waStafNilaiUnggahPratinjau', [
       _t,
       {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, 'b64': base64Encode(b)}
     ], const Duration(minutes: 3))),
@@ -103,6 +105,7 @@ Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas) a
   final label = teks(p['label']);
   final ok = await showDialog<bool>(context: context, builder: (c) => _DialogPratinjau(p: p, ubah: ubah, ditolak: ditolak, warna: _warnaJenis[teks(p['jenis'])] ?? Colors.blue));
   if (ok != true || !context.mounted) return false;
+  if (p['ku'] == true) return _kirimUnit(context, p, label);
   final s = await jalankan(context, () async => peta(await Api.instance('waStafNilaiUnggahTerapkan', [_t, teks(p['kunci'])], const Duration(minutes: 3))), teksProses: 'Menyimpan nilai $label...');
   if (!s.ok || s.data == null || !context.mounted) return false;
   final tolak2 = daftar(s.data!['ditolak']).map(teks).toList();
@@ -176,4 +179,52 @@ class _DialogPratinjauState extends State<_DialogPratinjau> {
       ],
     );
   }
+}
+
+/// v1.140.0: Koordinator Unit: lampirkan foto bukti + catatan, lalu kirim ke tutor pengampu untuk dikonfirmasi.
+Future<bool> _kirimUnit(BuildContext context, Map<String, dynamic> p, String label) async {
+  final catatan = TextEditingController();
+  String? foto;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setD) => AlertDialog(
+        title: const Text('Kirim ke tutor pengampu'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Nilai belum sah sampai dikonfirmasi tutor pengampu mapel ini. Lampirkan foto bukti (hasil tugas, lembar penilaian, atau kegiatan).',
+                style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: catatan,
+              maxLines: 3,
+              onChanged: (_) => setD(() {}),
+              decoration: const InputDecoration(labelText: 'Catatan (wajib)', hintText: 'mis. Remedial tugas nyata: membuat poster, dinilai 14 Des', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final f = await ambilFoto(bolehGaleri: true, context: c);
+                if (f != null) setD(() => foto = f);
+              },
+              icon: Icon(foto == null ? Icons.add_a_photo_outlined : Icons.check_circle_rounded, color: foto == null ? null : Colors.green.shade700),
+              label: Text(foto == null ? 'Ambil / pilih foto bukti' : 'Foto bukti siap (ganti)'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: foto == null || catatan.text.trim().length < 5 ? null : () => Navigator.pop(c, true), child: const Text('Kirim')),
+        ],
+      ),
+    ),
+  );
+  final isi = catatan.text;
+  catatan.dispose();
+  if (ok != true || foto == null || !context.mounted) return false;
+  final s = await jalankan(context, () async => peta(await Api.instance('waStafNilaiUnitKirim', [_t, teks(p['kunci']), {'bukti': foto, 'catatan': isi}], const Duration(minutes: 3))),
+      teksProses: 'Mengirim nilai $label...');
+  if (!s.ok || s.data == null || !context.mounted) return false;
+  kabar(context, teks(s.data!['pesan'], 'Nilai terkirim ke tutor pengampu.'));
+  return angka(s.data!['terkirim']) > 0;
 }

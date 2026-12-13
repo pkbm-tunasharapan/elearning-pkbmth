@@ -19,6 +19,7 @@ import 'ujian/masa_ujian.dart' show MasaUjianScreen;
 import 'ujian/pengawas.dart' show PengawasScreen;
 import 'ujian/tinjauan.dart' show TinjauanPelanggaranScreen;
 import 'session.dart';
+import 'nilai/nilai_unit.dart';
 import 'siswa/sesi_siswa.dart';
 import 'siswa/tagihan_siswa.dart';
 import 'widgets.dart';
@@ -81,6 +82,8 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
       if (!siswa) layar = const PersetujuanDaftarScreen();
     case 'data_induk':   // v1.93.0: siswa baru lewat link referral lunas pendaftaran -> atur unit, rombel, label
       if (!siswa) layar = _bungkus('Data Induk', const DataIndukScreen());
+    case 'nilai_unit':   // v1.140.0
+      if (!siswa) layar = const NilaiUnitScreen();
     case 'kotak_ujian':
       if (!siswa) layar = _bungkus('Kotak Ujian', const KotakUjianScreen());
     case 'rekap_nilai':

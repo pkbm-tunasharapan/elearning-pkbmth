@@ -331,3 +331,12 @@ jalankan `itsUji`, perbarui deployment yang sama.
 
 - Kasus: siswa yang nama sesinya di aplikasi berbeda huruf besar/kecil dengan tab Siswa (mis. "Nama" vs "NAMA") gagal memulai ujian dengan pesan "Kode akses salah". `cekKodeAksesSiswa_` dan `ujsBahanMulai_` (kodeHash untuk `uj_status` Supabase) mencocokkan nama secara persis, sehingga kodeHash kosong (Supabase menolak dengan alasan "gerbang") dan cadangan Apps Script menolak kode.
 - Kini dicocokkan persis lebih dulu, lalu dengan `normNama_` (huruf besar/kecil & spasi) bila tidak ada yang persis.
+
+## v1.140.0 — Nilai Unit: Koordinator Unit mengunggah, Tutor Pengampu mengonfirmasi
+
+- Menu baru **Nilai Unit** (grup Nilai & Rapor) untuk Koordinator Unit, Tutor, Admin, Superadmin, KS, dan Koordinator Kurikulum.
+- **Koordinator Unit** mengunduh format nilai .xlsx (UTS / UAS / Lainnya) per rombel × mapel yang **hanya berisi siswa unitnya**, mengisinya (mis. remedial tugas nyata tatap muka), lalu mengunggah dengan **foto bukti** dan catatan. Nilai **belum sah**: tersimpan di tab baru `NILAI UNIT` (database Data Induk) berstatus *Menunggu*.
+- **Tutor Pengampu** (Tutor Online mapel itu untuk unit siswa, menurut Penugasan Online) mendapat notifikasi, memeriksa bukti, lalu **Konfirmasi** (nilai ditulis ke tab NILAI lewat jalur input biasa, `DICATAT OLEH` = "koordinator · dikonfirmasi pengampu") atau **Kembalikan** (alasan wajib). Koordinator diberi tahu hasilnya. Admin / Superadmin / KS / Koordinator Kurikulum dapat mengonfirmasi sebagai cadangan.
+- **Format .xlsx tutor** kini punya kolom **CATATAN UNIT**: unit siswa (dan apakah unit itu punya Koordinator Unit) serta unggahan koordinator terakhir dan statusnya. Bila pengampu mengisi langsung nilai siswa yang unggahannya masih menunggu, unggahan itu menjadi *Diganti pengampu* dan koordinator diberi tahu (juga bila nilai yang sudah dikonfirmasi diubah).
+- Status: Menunggu, Dikonfirmasi, Dikembalikan, Diganti (unggahan baru koordinator), Diganti pengampu. Foto bukti di folder Drive "TH.E-Course - Bukti Nilai Unit".
+- Izin: fitur `nilaiUnit` (`waStafNilaiUnit*`). Notifikasi: `nilai_unit_tunggu` (ke tutor), `nilai_unit_putus` (ke koordinator). Tidak ada tabel Supabase baru.

@@ -3167,6 +3167,14 @@ function nilInputInti_(p, d) {
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
   } finally { lock.releaseLock(); }
   catat_(p.peran, kelas.idRombel, p.nama, 'Input nilai ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + simpan + ' nilai', 'OK');
+  // v1.140.0: unggahan Koordinator Unit yang menunggu untuk siswa ini -> "Diganti pengampu" + pemberitahuan
+  try {
+    if (typeof nuSetelahPengampu_ === 'function') {
+      var nb = {};
+      (d.nilai || []).forEach(function(it) { var id = String(it.idWb || ''); if (wbs[id] && String(it.nilai === null || it.nilai === undefined ? '' : it.nilai).trim() !== '') nb[id] = String(nilBulat_(Number(String(it.nilai).replace(',', '.')))); });
+      nuSetelahPengampu_(p, kelas, String(d.jenis), nb);
+    }
+  } catch (eNu) {}
   return { sukses: true, tersimpan: simpan, ditolak: ditolak };
 }
 

@@ -49,6 +49,9 @@ var NP = {
     { kode: 'remedial_diputus', nama: 'Remedial disetujui / ditolak', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
     // v1.61.0: hanya ke koordinator unit siswa terkait (hanyaStaf); kolom peran = sakelar aktif/nonaktif
     { kode: 'unit_pelanggaran', nama: 'Siswa unit Anda melakukan pelanggaran berat saat ujian', grup: 'Unit Belajar', sasaran: 'peran', peran: ['Koordinator Unit'], hanyaStaf: true },
+    // v1.140.0: nilai Koordinator Unit menunggu konfirmasi (ke Tutor Pengampu) & hasil konfirmasinya (ke koordinator)
+    { kode: 'nilai_unit_tunggu', nama: 'Nilai dari Koordinator Unit menunggu konfirmasi Anda', grup: 'Ujian', sasaran: 'tutor', peran: ['Tutor'] },
+    { kode: 'nilai_unit_putus', nama: 'Nilai unit Anda dikonfirmasi / dikembalikan / diubah pengampu', grup: 'Unit Belajar', sasaran: 'peran', peran: ['Koordinator Unit'], hanyaStaf: true },
     { kode: 'unit_mingguan', nama: 'Ringkasan mingguan unit (kehadiran kurang & tunggakan)', grup: 'Unit Belajar', sasaran: 'peran', peran: ['Koordinator Unit'], hanyaStaf: true },
     // v1.64.0: agenda lembaga
     { kode: 'agenda_minta_sah', nama: 'Agenda lembaga menunggu pengesahan', grup: 'Agenda', sasaran: 'peran', peran: ['Kepala Sekolah'], fitur: 'agendaLembaga' },
