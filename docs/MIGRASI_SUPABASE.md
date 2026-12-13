@@ -293,3 +293,15 @@ jalankan `itsUji`, perbarui deployment yang sama.
   `absen` dan menyembunyikan token, `pw_aksi_inti` menolak tindakan sebelum absen. Gerbang di Supabase aktif hanya setelah penanda
   `pw_meta.absen_pw` dinyalakan Apps Script v1.136.0 (dikirim bersama salinan ruang pengawas, `apwSbSemua_`).
 - Honor tidak berubah (absen pengawas hanya dicatat).
+
+## v1.137.0 — Dasbor pemantauan susulan & remedial
+
+- **Masa Ujian → (masa ditetapkan) → Pantau susulan & remedial** (juga ikon di layar Susulan & remedial). Untuk Admin, Superadmin,
+  Kepala Sekolah, Koordinator Kurikulum. Status per siswa: Terjadwal, Belum mulai, Mengerjakan, Terputus, Terkunci, Waktu habis,
+  Selesai (dengan nilai), Tidak dikerjakan (akses berakhir). Saring per status / jenis / mapel / rombel / nama; peringatan pelanggaran baru.
+- Tindakan (alasan wajib, tercatat di log pelanggaran): buka kunci, tambah waktu (maks 60 menit total), izinkan perangkat baru.
+- Data: `waStafMasaPantauSusulan` (data dasar: ujian, durasi, mapel, rombel) sekali; status langsung dari Supabase
+  `ss_pantau(p_tanda, p_ujian)` tiap 15 detik (uj_akses terbaru per siswa + uj_status + uj_detak + uj_tambah + uj_perangkat + pw_log + uj_hasil).
+  Tindakan: `ss_aksi` (salinan ke spreadsheet lewat antrean `ujian_pw`). Cadangan bila Supabase tidak tersedia:
+  `waStafMasaPantauSusulan(..., penuh=true)` (status dari spreadsheet, tiap 60 detik) dan `waStafMasaSusulanAksi`.
+- Hak: `pw_staf.kelola` di Supabase; `ujtKelola_` di Apps Script.
