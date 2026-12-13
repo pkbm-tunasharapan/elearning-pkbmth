@@ -326,3 +326,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Disimpan di satu tempat saja: kolom baru `NILAI TERBUKA` pada tab masa ujian (isi "waktu · oleh" = terbuka, kosong = tertutup). Tidak ada tabel Supabase baru.
 - Saat terbuka, `sbTertahan_` tidak menahan nilai mana pun pada masa itu: dispensasi akademik, dispensasi keuangan, maupun biaya ujian yang belum lunas. Syarat bayar, tagihan, dan dispensasi tidak berubah.
 - Setelah saklar diubah: status ujian siswa di Supabase (`uj_status`) ditandai basi untuk semua ujian masa itu, dan riwayat nilai siswa disinkron penuh pada pemicu berikutnya (beberapa menit).
+
+## v1.139.1 — Kode akses siswa: nama tidak lagi peka huruf besar/kecil
+
+- Kasus: siswa yang nama sesinya di aplikasi berbeda huruf besar/kecil dengan tab Siswa (mis. "Nama" vs "NAMA") gagal memulai ujian dengan pesan "Kode akses salah". `cekKodeAksesSiswa_` dan `ujsBahanMulai_` (kodeHash untuk `uj_status` Supabase) mencocokkan nama secara persis, sehingga kodeHash kosong (Supabase menolak dengan alasan "gerbang") dan cadangan Apps Script menolak kode.
+- Kini dicocokkan persis lebih dulu, lalu dengan `normNama_` (huruf besar/kecil & spasi) bila tidak ada yang persis.

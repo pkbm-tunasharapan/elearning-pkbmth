@@ -1035,6 +1035,9 @@ function ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket) {
     getSheetData(CONFIG.SHEETS.SISWA).forEach(function(r, i) {
       var k = String(r[0]) + '|' + r[1], kode = String(r[3] || '').trim().toUpperCase();
       if (i > 0 && kode && !m.kode.hasOwnProperty(k)) m.kode[k] = kode;
+      // v1.139.1: cadangan nama ternormalisasi (huruf besar/kecil & spasi), mis. "Ismawati" vs "ISMAWATI"
+      var kn = String(r[0]) + '|~' + normNama_(r[1]);
+      if (i > 0 && kode && !m.kode.hasOwnProperty(kn)) m.kode[kn] = kode;
     });
     m.lamaJ = {};
     getSheetData(CONFIG.SHEETS.JAWABAN).forEach(function(r, i) {
@@ -1042,7 +1045,7 @@ function ujsBahanMulai_(bahan, jDasar, idRombel, nama, paket) {
       if (i > 0 && !m.lamaJ.hasOwnProperty(k)) { var n = parseFloat(r[8]); m.lamaJ[k] = isNaN(n) ? null : n; }
     });
   }
-  var kode = m.kode[String(idRombel) + '|' + nama];
+  var kode = m.kode[String(idRombel) + '|' + nama] || m.kode[String(idRombel) + '|~' + normNama_(nama)];
   bahan.kodeHash = kode ? sha256_(kode) : '';
   bahan.pinHash = ''; bahan.pinGaram = '';
   var pr = (m.pin || (m.pin = pinPeta_()))[pinKunci_(nama, pinTglSiswa_(idRombel, nama))];   // v1.113.1: sekali per putaran
