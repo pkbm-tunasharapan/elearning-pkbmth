@@ -14,6 +14,7 @@ var SB = {
   TAB_DIS: 'DISPENSASI BAYAR UJIAN',
   HDR_DIS: ['ID', 'MASA', 'WARGA BELAJAR', 'NAMA WB', 'ALASAN', 'DIBERI OLEH', 'DIBERI PADA', 'AKTIF'],
   PENGATUR: ['Admin', 'Superadmin'],
+  BUKA_NILAI: ['Admin', 'Superadmin', 'Kepala Sekolah'],   // v1.139.0: saklar buka nilai semua siswa per masa ujian
   REMEDIAL_JAM: 48
 };
 
@@ -151,6 +152,8 @@ function sbGerbang_(j, idRombel, nama) {
 }
 // Nilai ditahan untuk siswa (belum lunas). null = tidak ditahan.
 function sbTertahan_(j, idRombel, nama) {
+  // v1.139.0: saklar "Buka nilai semua siswa" di masa ujian -> tidak ada nilai yang ditahan (dispensasi maupun biaya)
+  try { var mB = sbMasaDariJadwal_(j); if (mB && mB.nilaiTerbuka) return null; } catch (eB) {}
   // v1.94.0: ikut ujian lewat dispensasi kelayakan (permohonan disetujui) -> nilai/hasil ujian itu tidak pernah ditampilkan ke siswa
   try {
     var wD = sbWbSiswa_(idRombel, nama), dk = wD ? klDisJadwal_(j, wD) : null;
@@ -314,4 +317,23 @@ function sbUjianSiswa_(s, per, peta) {
     out.kunci = kunci.join(',').slice(0, 120);
   } catch (e) {}
   return out;
+}
+
+// v1.139.0: saklar buka/tutup nilai semua siswa untuk satu masa ujian (Admin / Superadmin / Kepala Sekolah).
+// Disimpan di satu tempat saja: kolom NILAI TERBUKA pada baris masa ujian ("waktu · oleh" = terbuka, kosong = tertutup).
+// Tidak mengubah syarat bayar, tagihan, maupun dispensasi; hanya penahanan nilai (sbTertahan_) yang dilewati.
+function waStafMasaNilaiTerbuka(token, idMasa, buka) {
+  var p = stafDariToken_(token);
+  if (SB.BUKA_NILAI.indexOf(p.peran) < 0) throw new Error('Buka nilai semua siswa hanya untuk Admin, Superadmin, atau Kepala Sekolah.');
+  var m = muCari_(idMasa), isi = buka === true ? Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm') + ' · ' + p.nama : '';
+  muTab_(MU.TAB, MU.HDR).getRange(m.baris, MU.HDR.indexOf('NILAI TERBUKA') + 1).setValue(isi);
+  SB_MASA_ = {};
+  var n = 0;
+  ujJadwalSemua_().forEach(function(j) { if (j.masa === m.id) { try { ujsBasi_(j.idUjian, null, null, true); n++; } catch (e) {} } });
+  // riwayat nilai siswa di Supabase: paksa sinkron penuh pada pemicu berikutnya agar semua nilai dihitung ulang
+  try { CacheService.getScriptCache().remove('blj_status'); bljKotor_(); } catch (eC) {}
+  catat_(p.peran, '', p.nama, buka === true ? 'Buka nilai semua siswa' : 'Tutup nilai semua siswa', m.id + ' ' + m.nama, 'OK');
+  return { sukses: true, nilaiTerbuka: isi, jadwal: n,
+    pesan: buka === true ? 'Nilai semua siswa pada ' + m.nama + ' dibuka, termasuk yang ikut dengan dispensasi atau belum lunas.'
+      : 'Nilai kembali mengikuti syarat: siswa dispensasi / belum lunas tidak melihat nilainya.' };
 }

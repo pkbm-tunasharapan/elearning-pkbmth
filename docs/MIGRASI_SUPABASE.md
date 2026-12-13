@@ -319,3 +319,10 @@ jalankan `itsUji`, perbarui deployment yang sama.
 
 - Sebelumnya dasbor menghitung semua catatan `pw_log` untuk ujian & siswa itu, termasuk catatan dari ujian utama (mis. "Token salah" saat UAS serentak). Akibatnya siswa remedial/susulan tampak punya pelanggaran token padahal susulan/remedial tidak memakai token.
 - `public.ss_pantau` (Supabase, sudah diterapkan) dan cadangan `pssStatusLembar_` (Apps Script) kini hanya menghitung catatan dengan waktu ≥ mulai akses. Jumlah "kunci ke-" dan tanda pelanggaran berat juga dihitung dari rentang yang sama. Data log tidak diubah.
+
+## v1.139.0 — Saklar "Buka nilai semua siswa" per masa ujian
+
+- Letak: **Masa Ujian → pilih masa → Syarat ujian → bagian "Nilai siswa"**. Bisa dibuka dan ditutup kembali; hanya Admin, Superadmin, dan Kepala Sekolah (peran lain melihat saklar dalam keadaan nonaktif).
+- Disimpan di satu tempat saja: kolom baru `NILAI TERBUKA` pada tab masa ujian (isi "waktu · oleh" = terbuka, kosong = tertutup). Tidak ada tabel Supabase baru.
+- Saat terbuka, `sbTertahan_` tidak menahan nilai mana pun pada masa itu: dispensasi akademik, dispensasi keuangan, maupun biaya ujian yang belum lunas. Syarat bayar, tagihan, dan dispensasi tidak berubah.
+- Setelah saklar diubah: status ujian siswa di Supabase (`uj_status`) ditandai basi untuk semua ujian masa itu, dan riwayat nilai siswa disinkron penuh pada pemicu berikutnya (beberapa menit).
