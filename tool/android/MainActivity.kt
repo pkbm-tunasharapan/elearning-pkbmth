@@ -1,6 +1,7 @@
 package PAKET_APLIKASI
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -144,6 +146,10 @@ class MainActivity : FlutterActivity() {
                     }
                     "jadwalkan" -> {
                         NotifPesan.jadwalkan(this, call.argument<Boolean>("aktif") ?: true)
+                        result.success(true)
+                    }
+                    "ingatUjian" -> {
+                        IngatUjian.pasang(this, call.argument<String>("data") ?: "[]")
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -365,5 +371,92 @@ object AlarmUjian {
             if (volumeLama >= 0) (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).setStreamVolume(AudioManager.STREAM_ALARM, volumeLama, 0)
         } catch (e: Throwable) {}
         volumeLama = -1
+    }
+}
+
+
+// v1.138.0: pengingat ujian siswa (-5 menit sebelum mulai, +10 menit bila belum memulai).
+// Dijadwalkan di HP dengan AlarmManager supaya tepat waktu walau aplikasi tertutup / tanpa sinyal.
+// Daftar disimpan (th_ingat) agar dipasang ulang setelah HP dinyalakan ulang. Pengingat +10 dilewati bila
+// aplikasi mencatat siswa sudah memulai ujian itu (shared_preferences "uj_mulai|<id ujian>").
+object IngatUjian {
+    private const val PREF = "th_ingat"
+    const val AKSI = "th.ingat.UJIAN"
+
+    fun pasang(ctx: Context, data: String) {
+        try {
+            val sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            // batalkan semua pengingat lama
+            (sp.getString("kode", "") ?: "").split(",").filter { it.isNotEmpty() }.forEach { k ->
+                try {
+                    val pi = PendingIntent.getBroadcast(ctx, k.toInt(), Intent(ctx, IngatUjianReceiver::class.java).setAction(AKSI), bendera(PendingIntent.FLAG_NO_CREATE))
+                    if (pi != null) { am.cancel(pi); pi.cancel() }
+                } catch (e: Throwable) {}
+            }
+            val arr = JSONArray(data)
+            val kini = System.currentTimeMillis()
+            val kode = ArrayList<String>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val ms = o.optLong("ms", 0L)
+                if (ms <= kini) continue
+                val id = o.optString("id")
+                val k = (id.hashCode() and 0x3fffffff) or 0x40000000
+                val niat = Intent(ctx, IngatUjianReceiver::class.java).setAction(AKSI)
+                    .putExtra("id", id).putExtra("judul", o.optString("judul")).putExtra("isi", o.optString("isi"))
+                    .putExtra("uj", o.optString("uj")).putExtra("cek", o.optBoolean("cek")).putExtra("dasar", o.optLong("dasar", 0L))
+                val pi = PendingIntent.getBroadcast(ctx, k, niat, bendera(PendingIntent.FLAG_UPDATE_CURRENT))
+                try {
+                    if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+                    else if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+                    else am.setExact(AlarmManager.RTC_WAKEUP, ms, pi)
+                } catch (e: SecurityException) {
+                    if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi) else am.set(AlarmManager.RTC_WAKEUP, ms, pi)
+                }
+                kode.add(k.toString())
+            }
+            sp.edit().putString("kode", kode.joinToString(",")).putString("data", data).apply()
+        } catch (e: Throwable) {
+        }
+    }
+
+    fun pasangUlang(ctx: Context) {
+        try { pasang(ctx, ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("data", "[]") ?: "[]") } catch (e: Throwable) {}
+    }
+
+    private fun bendera(f: Int): Int = if (Build.VERSION.SDK_INT >= 23) f or PendingIntent.FLAG_IMMUTABLE else f
+
+    // siswa sudah memulai SEMUA ujian di daftar sejak (dasar - 1 jam)? (dicatat aplikasi di HP ini saat mulai ujian)
+    fun sudahMulai(ctx: Context, uj: String, dasar: Long): Boolean {
+        val sp = ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val ids = uj.split(",").filter { it.isNotEmpty() }
+        if (ids.isEmpty()) return false
+        return ids.all { id ->
+            val v = try { sp.getLong("flutter.uj_mulai|$id", 0L) } catch (e: Throwable) { 0L }
+            v > 0L && v >= dasar - 3600000L
+        }
+    }
+}
+
+class IngatUjianReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        try {
+            if (intent.action != IngatUjian.AKSI) return
+            val uj = intent.getStringExtra("uj") ?: ""
+            if (intent.getBooleanExtra("cek", false) && IngatUjian.sudahMulai(ctx, uj, intent.getLongExtra("dasar", 0L))) return
+            NotifPesan.tampil(ctx, "ingat|" + (intent.getStringExtra("id") ?: ""), intent.getStringExtra("judul") ?: "Pengingat ujian", intent.getStringExtra("isi") ?: "")
+        } catch (e: Throwable) {
+        }
+    }
+}
+
+class IngatBootReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        try {
+            val a = intent.action ?: ""
+            if (a == Intent.ACTION_BOOT_COMPLETED || a == "android.intent.action.MY_PACKAGE_REPLACED") IngatUjian.pasangUlang(ctx)
+        } catch (e: Throwable) {
+        }
     }
 }

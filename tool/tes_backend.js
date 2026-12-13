@@ -3186,5 +3186,28 @@ tes('pantau susulan: status dari spreadsheet & tindakan hanya untuk siswa beraks
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.138.0: pengingat ujian siswa (-5 menit & +10 menit)
+tes('brdIngatUjian_: jadwal mendatang, lewati yang sudah dikerjakan / tertutup / tidak boleh ikut, plus akses susulan', () => {
+  const sv = ['ujBaca_', 'ujJadwalSemua_', 'ujJadwalSiswa_', 'muGerbang_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const kini = Date.now(), d2 = (n) => String(n).padStart(2, '0');
+    const jam = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + d2(d.getMonth() + 1) + '-' + d2(d.getDate()) + ' ' + d2(d.getHours()) + ':' + d2(d.getMinutes()); };   // zona waktu mesin, sama dengan ujMs_
+    const tg = (ms) => jam(ms).split(' ');
+    const j = (id, ms, mode) => ({ idUjian: id, idMapel: 'M1', jenis: 'UAS', tanggal: tg(ms)[0], jam: tg(ms)[1], mode: mode || 'Online' });
+    g.ujJadwalSemua_ = () => [j('U1', kini + 3600000), j('U2', kini + 7200000), j('U3', kini - 3 * 3600000), j('U4', kini + 30 * 86400000),
+      j('U5', kini + 3 * 3600000), j('U6', kini + 4 * 3600000, 'Kertas'), { idUjian: 'U7', idMapel: 'M9', jenis: 'UAS', tanggal: tg(kini + 3600000)[0], jam: '10:00' }];
+    g.ujJadwalSiswa_ = (x) => x;
+    g.muGerbang_ = (x) => (x.idUjian === 'U5' ? 'Belum lunas' : '');
+    g.ujBaca_ = (t) => (t === 'HASIL' ? [{ 'ID Rombel': 'R1', 'Nama Siswa': 'Andi', 'ID Ujian': 'U2' }]
+      : [{ ID: 'AK1', 'ID Ujian': 'U3', 'ID Rombel': 'R1', 'Nama Siswa': 'andi ', Status: 'Terbuka', Jenis: 'Susulan', Mulai: jam(kini + 86400000), Selesai: jam(kini + 2 * 86400000) },
+        { ID: 'AK2', 'ID Ujian': 'U3', 'ID Rombel': 'R1', 'Nama Siswa': 'Budi', Status: 'Terbuka', Mulai: jam(kini), Selesai: jam(kini + 86400000) }]);
+    const r = g.brdIngatUjian_({ nama: 'Andi', idRombel: 'R1' }, { M1: { nama: 'IPA' } });
+    sama(r.map((x) => x.id), ['j|U1', 'j|U6', 'a|AK1']);
+    sama([r[0].judul, r[0].kertas, r[0].masukMs - r[0].ms], ['UAS IPA', false, g.UJ.MASUK_MENIT * 60000]);
+    sama([r[1].kertas, r[2].jenis, r[2].judul], [true, 'akses', 'Susulan IPA']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

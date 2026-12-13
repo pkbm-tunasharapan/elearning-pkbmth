@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../absensi/umum.dart' show lokasiAkurat;
 
 import '../alarm_ujian.dart';
+import '../ingat_ujian.dart';
 import '../api.dart';
 import '../penanda.dart';
 import '../theme.dart';
@@ -1089,6 +1090,7 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
       kabar(context, teks(d['pesan'], 'Ujian belum bisa dimulai.'), galat: true);
       return;
     }
+    unawaited(IngatUjian.tandaiMulai(_idUjian));   // v1.138.0: pengingat "+10 menit belum memulai" tidak muncul
     final hasil = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => KerjakanUjianScreen(idMapel: widget.idMapel, idUjian: _idUjian, judul: teks(widget.item['judul']), kode: kode, data: d),

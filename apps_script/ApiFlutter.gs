@@ -4281,6 +4281,37 @@ function brdAgenda_(bolehBm, bolehSim, hari, siswa) {
     return o;
   });
 }
+// v1.138.0: jadwal pengingat ujian siswa (14 hari ke depan), dijadwalkan aplikasi sebagai notifikasi lokal di HP:
+// -5 menit sebelum mulai, +10 menit sesudah mulai bila siswa belum memulai (dicek di HP). Semua ujian: jadwal ujian
+// (UTS/UAS/masa serentak/ujian mapel, termasuk jadwal khusus unit) dan akses susulan / remedial (Akses Ujian, Terbuka).
+// Ujian yang sudah ada hasilnya atau bukan pesertanya (masa siswa/unit tertentu) dilewati.
+// [{id, ms, masukMs, judul, uj, kertas, jenis}]
+function brdIngatUjian_(s, mapelKu) {
+  var kini = Date.now(), batas = kini + 14 * 86400000, nn = normNama_(s.nama), out = [], sudah = {}, jad = {};
+  ujBaca_('HASIL').forEach(function(h) { if (String(h['ID Rombel']) === String(s.idRombel) && normNama_(h['Nama Siswa']) === nn) sudah[String(h['ID Ujian'])] = true; });
+  ujJadwalSemua_().forEach(function(j0) {
+    if (!mapelKu[j0.idMapel]) return;
+    jad[String(j0.idUjian)] = j0;
+    var j = ujJadwalSiswa_(j0, s.idRombel, s.nama);
+    if (!j || !j.tanggal || !j.jam || sudah[String(j.idUjian)]) return;
+    var ms = ujMs_(j.tanggal, j.jam);
+    if (isNaN(ms) || ms + UJ.MASUK_MENIT * 60000 < kini || ms > batas) return;
+    try { if (muGerbang_(j, s.idRombel, s.nama)) return; } catch (eG) {}
+    out.push({ id: 'j|' + j.idUjian, ms: ms, masukMs: ms + UJ.MASUK_MENIT * 60000, judul: j.jenis + ' ' + mapelKu[j.idMapel].nama, uj: String(j.idUjian),
+      kertas: j.mode === 'Kertas', jenis: 'jadwal' });
+  });
+  ujBaca_('AKSES').forEach(function(a) {
+    if (a['Status'] !== 'Terbuka' || String(a['ID Rombel']).trim() !== String(s.idRombel) || normNama_(a['Nama Siswa']) !== nn) return;
+    var j = jad[String(a['ID Ujian'])];
+    if (!j) return;
+    var ms = ujMsTeks_(a['Mulai']), sl = ujMsTeks_(a['Selesai']);
+    if (!(ms > 0) || !(sl > kini) || ms > batas) return;
+    out.push({ id: 'a|' + a['ID'], ms: ms, masukMs: sl, judul: String(a['Jenis'] || 'Susulan') + ' ' + mapelKu[j.idMapel].nama, uj: String(a['ID Ujian']),
+      kertas: false, jenis: 'akses', sampai: String(a['Selesai'] || '') });
+  });
+  out.sort(function(a, b) { return a.ms - b.ms; });
+  return out.slice(0, 40);
+}
 function brdKartuAgenda_(bolehBm, bolehSim) {
   return { judul: 'Agenda ujian 3 minggu ke depan', ikon: 'agenda', menu: 'kalender', item: brdAgenda_(bolehBm, bolehSim, 21), kosong: 'Belum ada UTS/UAS, susulan, atau remedial dalam 3 minggu ke depan.' };
 }
@@ -4690,6 +4721,7 @@ function brdSiswa_(s, paksa) {
   });
   // v1.38.4: status kondisi belajar (Bahaya / Perlu perhatian / Baik) ditampilkan sebagai spanduk di atas beranda.
   var hasilS = { kartu: k, status: statusBelajar, waktu: absWaktu_() };
+  try { hasilS.ingat = brdIngatUjian_(s, mapelKu); } catch (eIg) {}   // v1.138.0: pengingat ujian di HP siswa
   brdCacheTulis_(cS, ckS, tandaS, hasilS, BRD.CACHE_DETIK);
   return hasilS;
 }

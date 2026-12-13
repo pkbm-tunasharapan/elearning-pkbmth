@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../agenda.dart';
+import '../ingat_ujian.dart';
 import '../api.dart';
 import '../config.dart';
 import '../penanda.dart';
@@ -140,9 +141,12 @@ class _BerandaIsi extends StatelessWidget {
               child: AgendaBeranda(
                 kunci: 'siswa-${s.idRombel}-${s.nama}',
                 // v1.92.8 (R3): beranda dari Supabase (dihitung massal oleh Apps Script); tarik-segarkan / tidak tersedia -> Apps Script
-                muat: (paksa) async =>
-                    (paksa ? null : await rpcBelajar('br_beranda', {'p_tanda': teks(s.data['tandaBelajar']), 'p_nama': s.nama})) ??
-                    await Api.instance('waSiswaBeranda', [s.token, paksa], const Duration(minutes: 2)),
+                muat: (paksa) async {
+                  final r = (paksa ? null : await rpcBelajar('br_beranda', {'p_tanda': teks(s.data['tandaBelajar']), 'p_nama': s.nama})) ??
+                      await Api.instance('waSiswaBeranda', [s.token, paksa], const Duration(minutes: 2));
+                  IngatUjian.jadwalkan(peta(r)['ingat']);   // v1.138.0: pengingat ujian di HP
+                  return r;
+                },
                 onPilih: (m) {
                   if (m == 'kalender') Navigator.of(context).push(MaterialPageRoute(builder: (_) => KalenderSiswaScreen(idRombel: s.idRombel, nama: s.nama)));
                 },
