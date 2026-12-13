@@ -1278,6 +1278,12 @@ tes('buka nilai dispensasi: akademik dibuka tidak menahan, Keduanya tetap ditaha
     sama(!!g.sbTertahan_(j, 'BM1', 'Cici'), true, 'belum dibuka tetap ditahan');
     sisa = 0;
     sama(g.sbTertahan_(j, 'BM1', 'Budi'), null, 'Keduanya dibuka + lunas -> tampil');
+    // v1.139.0: saklar buka nilai semua siswa di masa ujian
+    sisa = 50000;
+    g.sbMasaDariJadwal_ = () => ({ nama: 'UAS', nilaiTerbuka: '2026-12-13 14:00 · Kepala Sekolah' });
+    sama([g.sbTertahan_(j, 'BM1', 'Budi'), g.sbTertahan_(j, 'BM1', 'Cici')], [null, null], 'saklar terbuka: dispensasi & belum lunas tampil');
+    g.sbMasaDariJadwal_ = () => ({ nama: 'UAS', nilaiTerbuka: '' });
+    sama([!!g.sbTertahan_(j, 'BM1', 'Budi'), !!g.sbTertahan_(j, 'BM1', 'Cici')], [true, true], 'saklar ditutup: kembali ditahan');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
 });
 
@@ -3210,6 +3216,28 @@ tes('brdIngatUjian_: jadwal mendatang, lewati yang sudah dikerjakan / tertutup /
     sama(r.map((x) => x.id), ['j|U1', 'j|U6', 'a|AK1']);
     sama([r[0].judul, r[0].kertas, r[0].masukMs - r[0].ms], ['UAS IPA', false, g.UJ.MASUK_MENIT * 60000]);
     sama([r[1].kertas, r[2].jenis, r[2].judul], [true, 'akses', 'Susulan IPA']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('saklar buka nilai semua siswa: hanya Admin/Superadmin/KS, tersimpan di kolom NILAI TERBUKA', () => {
+  const sv = ['stafDariToken_', 'muCari_', 'muTab_', 'ujJadwalSemua_', 'ujsBasi_', 'catat_', 'bljKotor_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const tulis = [], basi = [];
+    g.muCari_ = () => ({ id: 'MU-1', nama: 'UAS Ganjil', baris: 5 });
+    g.muTab_ = () => ({ getRange: (r, c) => ({ setValue: (v) => tulis.push([r, c, v]) }) });
+    g.ujJadwalSemua_ = () => [{ masa: 'MU-1', idUjian: 'U1' }, { masa: 'MU-2', idUjian: 'U2' }];
+    g.ujsBasi_ = (id) => basi.push(id); g.catat_ = () => {}; g.bljKotor_ = () => {};
+    g.stafDariToken_ = () => ({ peran: 'Koordinator Kurikulum', nama: 'K' });
+    let galat = ''; try { g.waStafMasaNilaiTerbuka('T', 'MU-1', true); } catch (e) { galat = e.message; }
+    sama(/hanya untuk/.test(galat), true, 'kurikulum ditolak');
+    g.stafDariToken_ = () => ({ peran: 'Kepala Sekolah', nama: 'Bu KS' });
+    const r = g.waStafMasaNilaiTerbuka('T', 'MU-1', true);
+    const kol = g.MU.HDR.indexOf('NILAI TERBUKA') + 1;
+    sama([r.sukses, tulis[0][0], tulis[0][1], / · Bu KS$/.test(tulis[0][2]), basi], [true, 5, kol, true, ['U1']]);
+    g.waStafMasaNilaiTerbuka('T', 'MU-1', false);
+    sama(tulis[1][2], '', 'tutup = kosong');
+    sama(g.muObj_({ 'NILAI TERBUKA': ' x ' }).nilaiTerbuka, 'x');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 

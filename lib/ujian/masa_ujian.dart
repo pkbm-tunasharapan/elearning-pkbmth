@@ -1772,6 +1772,43 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
     }
   }
 
+  // v1.139.0: saklar buka / tutup nilai semua siswa (Admin, Superadmin, Kepala Sekolah)
+  Future<void> _aturNilaiTerbuka(bool buka) async {
+    if (!await konfirmasi(
+        context,
+        buka ? 'Buka nilai semua siswa?' : 'Tutup kembali nilai?',
+        buka
+            ? 'Semua siswa pada masa ujian ini dapat melihat nilainya, termasuk yang ikut ujian dengan dispensasi (akademik/keuangan) '
+                'atau biaya ujiannya belum lunas. Tagihan, syarat bayar, dan dispensasi tidak berubah.'
+            : 'Nilai kembali mengikuti syarat: siswa yang ikut dengan dispensasi atau belum melunasi biaya ujian tidak melihat nilainya.',
+        ya: buka ? 'Buka nilai' : 'Tutup nilai')) {
+      return;
+    }
+    if (!mounted) return;
+    final r = await jalankan(context, () => Api.instance('waStafMasaNilaiTerbuka', [_t, widget.idMasa, buka]), teksProses: 'Menyimpan...');
+    if (r.ok && mounted) {
+      kabar(context, teks(peta(r.data)['pesan'], buka ? 'Nilai dibuka.' : 'Nilai ditutup.'));
+      setState(() => _v++);
+    }
+  }
+
+  Widget _kartuNilaiTerbuka(Map<String, dynamic> d) {
+    final terbuka = teks(d['nilaiTerbuka']).isNotEmpty;
+    final bisa = d['bisaBukaNilai'] == true;
+    return Card(
+      color: terbuka ? Colors.green.shade50 : null,
+      child: SwitchListTile(
+        value: terbuka,
+        onChanged: bisa ? _aturNilaiTerbuka : null,
+        secondary: Icon(terbuka ? Icons.lock_open_rounded : Icons.lock_outline_rounded, color: terbuka ? Colors.green.shade700 : null),
+        title: const Text('Buka nilai semua siswa', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(terbuka
+            ? 'Terbuka sejak ${teks(d['nilaiTerbuka'])}. Semua siswa melihat nilainya, termasuk yang dispensasi / belum lunas.'
+            : 'Tertutup: siswa dispensasi / belum lunas tidak melihat nilainya.${bisa ? '' : ' Diatur Admin atau Kepala Sekolah.'}'),
+      ),
+    );
+  }
+
   void _awalBayar(Map<String, dynamic> d) {
     if (_bayarAktif != null) return;
     final b = peta(d['bayar']);
@@ -1848,12 +1885,15 @@ class _KehadiranPesertaScreenState extends State<KehadiranPesertaScreen> {
               const Text('Siswa yang memenuhi semua syarat otomatis boleh ujian. Yang belum memenuhi perlu persetujuan (dispensasi) Kepala Sekolah.',
                   style: TextStyle(fontSize: 12.5)),
               const SizedBox(height: 8),
+              // ---------------- v1.139.0: buka nilai semua siswa
+              const JudulBagian('Nilai siswa'),
+              _kartuNilaiTerbuka(d),
               // ---------------- pembayaran
               const JudulBagian('Syarat pembayaran'),
               _kartuBayar(d),
               if (peta(d['bayar'])['aktif'] == true) ...[
                 Text(
-                    'Belum lunas: ${bayar.length} siswa. Siswa yang ikut ujian karena dispensasi pembayaran tetap melihat nilainya sebagai ** sampai biaya dilunasi.',
+                    'Belum lunas: ${bayar.length} siswa.${teks(d['nilaiTerbuka']).isEmpty ? ' Siswa yang ikut ujian karena dispensasi pembayaran tetap melihat nilainya sebagai ** sampai biaya dilunasi.' : ''}',
                     style: const TextStyle(fontSize: 12.5)),
                 for (final x in bayar)
                   Card(

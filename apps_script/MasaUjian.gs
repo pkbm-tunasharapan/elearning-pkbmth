@@ -12,7 +12,7 @@
 // ============================================================================
 var MU = {
   TAB: 'MASA UJIAN',
-  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT', 'LOKASI'],
+  HDR: ['ID', 'NAMA', 'JENIS', 'SEMESTER', 'DARI', 'SAMPAI', 'PESERTA', 'CAKUPAN', 'KKM', 'STATUS', 'DIBUAT OLEH', 'DIBUAT PADA', 'DITETAPKAN OLEH', 'DITETAPKAN PADA', 'CATATAN', 'SYARAT BAYAR', 'KATEGORI BAYAR', 'ID TAGIHAN', 'MODE', 'PISAH UNIT', 'TEMPAT', 'UNIT TEMPAT', 'SESI NONAKTIF', 'PERANGKAT', 'LOKASI', 'NILAI TERBUKA'],
   TAB_SLOT: 'SLOT UJIAN',
   HDR_SLOT: ['ID', 'MASA', 'TANGGAL', 'JAM', 'DURASI', 'KODE MAPEL', 'NAMA MAPEL', 'JUMLAH SOAL', 'MUDAH', 'SEDANG', 'SULIT', 'CATATAN', 'TOKEN', 'ROMBEL', 'MODE', 'TUTUP'],
   // v1.63.0: UPK = Ujian Pendidikan Kesetaraan (ujian kelulusan, kelas akhir: 6 / 9 / 12). Tidak masuk rapor.
@@ -71,7 +71,9 @@ function muObj_(r) {
     // v1.87.1: tempat pelaksanaan: 'Full online' (dari mana saja) atau 'Di unit' (unit tertentu; kosong = unit masing-masing)
     tempat: r['TEMPAT'] === 'Di unit' || r['TEMPAT'] === 'Full online' ? r['TEMPAT'] : '',
     unitTempat: String(r['UNIT TEMPAT'] || '').split(',').map(function(x) { return x.trim(); }).filter(String),
-    sesiNonaktif: r['SESI NONAKTIF'] || '', perangkat: r['PERANGKAT'] === 'APK+Web' ? 'APK+Web' : 'APK', lokasi: muLokasiBaca_(r['LOKASI']), baris: r._baris };
+    sesiNonaktif: r['SESI NONAKTIF'] || '', perangkat: r['PERANGKAT'] === 'APK+Web' ? 'APK+Web' : 'APK', lokasi: muLokasiBaca_(r['LOKASI']),
+    nilaiTerbuka: String(r['NILAI TERBUKA'] || '').trim(),   // v1.139.0: "waktu · oleh" = nilai semua siswa dibuka (tidak ditahan dispensasi/biaya)
+    baris: r._baris };
 }
 
 // v1.87.1: teks tempat pelaksanaan. pendek=true untuk baris agenda / keterangan TTM.
@@ -736,6 +738,7 @@ function waStafMasaHadir(token, idMasa) {
     jenisDis: muJenisDis_(m.jenis),
     // v1.57.0: syarat pembayaran
     bayar: sbMasaBayar_(m), bayarDaftar: sbDaftarMasa_(m), bisaAturBayar: SB.PENGATUR.indexOf(p.peran) >= 0,
+    nilaiTerbuka: m.nilaiTerbuka, bisaBukaNilai: SB.BUKA_NILAI.indexOf(p.peran) >= 0,   // v1.139.0
     kategori: keuKategori_().filter(function(k) { return k.jenis === 'Pemasukan'; }).map(function(k) { return { kode: k.kode, nama: k.nama }; }), kategoriBawaan: sbKategoriBawaan_() };
 }
 // Ajukan persetujuan KS untuk beberapa siswa: item [{idWb, idRombelSim, kode}], alasan wajib.
