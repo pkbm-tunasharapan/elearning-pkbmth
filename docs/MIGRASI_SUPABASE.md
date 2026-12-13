@@ -305,3 +305,12 @@ jalankan `itsUji`, perbarui deployment yang sama.
   Tindakan: `ss_aksi` (salinan ke spreadsheet lewat antrean `ujian_pw`). Cadangan bila Supabase tidak tersedia:
   `waStafMasaPantauSusulan(..., penuh=true)` (status dari spreadsheet, tiap 60 detik) dan `waStafMasaSusulanAksi`.
 - Hak: `pw_staf.kelola` di Supabase; `ujtKelola_` di Apps Script.
+
+## v1.138.0 — Pengingat ujian otomatis untuk siswa (−5 & +10 menit)
+
+- **Apps Script** `brdIngatUjian_` (ApiFlutter.gs) menambahkan daftar `ingat` ke data beranda siswa: ujian 14 hari ke depan untuk mapel siswa (UTS/UAS serentak, ujian unit, sesi khusus lewat `ujJadwalSiswa_`), ditambah akses susulan/remedial berstatus *Terbuka*. Ujian yang sudah ada HASIL-nya atau ditolak `muGerbang_` dilewati. Daftar ikut tersalin ke Supabase lewat `br_set` (seluruh objek beranda), jadi tidak perlu tabel/RPC baru.
+- **Aplikasi (Android)** `lib/ingat_ujian.dart` menyusun alarm lokal setiap kali beranda siswa dimuat:
+  - **−5 menit**: "Ujian dimulai 5 menit lagi" (ujian pada jam yang sama digabung satu notifikasi).
+  - **+10 menit**: "Anda belum memulai …" per ujian, hanya ujian online yang batas masuknya belum lewat; tidak muncul bila siswa sudah memulai ujian itu di HP tersebut (`uj_mulai|<idUjian>` dicatat saat mulai ujian).
+- **Native** (`tool/android/MainActivity.kt`): `IngatUjian` menjadwalkan AlarmManager *exact* (izin `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`), `IngatUjianReceiver` menampilkan notifikasi, `IngatBootReceiver` memasang ulang setelah HP dinyalakan ulang/aplikasi diperbarui.
+- Batasan: pengingat terpasang setelah siswa membuka aplikasi minimal sekali (beranda termuat) sejak jadwal dibuat; versi web tidak mendapat pengingat terjadwal.

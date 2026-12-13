@@ -31,6 +31,19 @@ if not BETA and 'android:scheme="bmstaf"' not in s:   # beta tidak merebut tauta
     )
     i = s.find('</intent-filter>')
     s = s[:i + len('</intent-filter>')] + filt + s[i + len('</intent-filter>'):]
+# v1.138.0: pengingat ujian siswa (AlarmManager tepat waktu; dipasang ulang setelah HP dinyalakan ulang / aplikasi diperbarui)
+if 'android.permission.USE_EXACT_ALARM' not in s:
+    s = s.replace('<application', '<uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    '
+                  '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>\n    <application', 1)
+if 'IngatUjianReceiver' not in s:
+    s = s.replace('</application>',
+                  '    <receiver android:name=".IngatUjianReceiver" android:exported="false"/>\n'
+                  '        <receiver android:name=".IngatBootReceiver" android:exported="true">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+                  '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+                  '            </intent-filter>\n'
+                  '        </receiver>\n    </application>', 1)
 man.write_text(s)
 
 idx = akar / 'web/index.html'
