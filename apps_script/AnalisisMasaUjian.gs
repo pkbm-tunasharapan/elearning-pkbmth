@@ -29,7 +29,7 @@ function amuData_(m, oleh) {
       aktif: a['Status'] === 'Terbuka' && ujMsTeks_(a['Selesai']) > now };
   });
   var out = [], ring = { susulan: 0, remedial: 0, ujian: 0, belumLewat: 0 };
-  var ada = {};
+  var ada = {}, rrT = typeof rrTugasAktif_ === 'function' ? rrTugasAktif_() : {};   // v1.141.0: rencana remedial tugas dari tutor
   r.rombel.forEach(function(rb) {
     rb.mapel.forEach(function(c) {
       var j = jad[c.id];
@@ -46,7 +46,8 @@ function amuData_(m, oleh) {
         ada[k] = true;
         if (ak && !ak.aktif && ak.status === 'Terbuka') ak = null;   // akses lama yang kedaluwarsa tidak dihitung
         out.push({ kunci: k, idUjian: c.id, idRombel: rb.idRombel, rombel: rb.nama, mapel: c.mapel, tanggal: c.tanggal, nama: s.nama, nisn: s.nisn,
-          jenis: jenis, nilai: v ? v.n : null, tanda: v ? v.t : '', kkm: kkm, akses: ak, saran: !(ak && ak.aktif) });
+          jenis: jenis, nilai: v ? v.n : null, tanda: v ? v.t : '', kkm: kkm, akses: ak, rencana: jenis === 'Remedial' ? (rrT[k] || null) : null,
+          saran: !(ak && ak.aktif) && !(jenis === 'Remedial' && rrT[k]) });
         ring[jenis === 'Susulan' ? 'susulan' : 'remedial']++;
       });
     });
@@ -80,7 +81,10 @@ function waStafMasaAnalisisBuka(token, idMasa, item, d) {
   kunci.waitLock(30000);
   try {
     var data = amuData_(m, p.nama), dipilih = data.kandidat.filter(function(x) { return pilih[x.kunci]; });
-    if (!dipilih.length) throw new Error('Centang siswa dulu (daftar mungkin sudah berubah, muat ulang).');
+    // v1.141.0: siswa yang sudah punya rencana remedial tugas dari tutor tidak dibukakan remedial tertulis (rencana tutor berlaku)
+    var nRencana = dipilih.filter(function(x) { return x.rencana; }).length;
+    dipilih = dipilih.filter(function(x) { return !x.rencana; });
+    if (!dipilih.length) throw new Error(nRencana ? 'Siswa terpilih sudah punya rencana remedial tugas dari tutor pengampu (menu Rencana Remedial).' : 'Centang siswa dulu (daftar mungkin sudah berubah, muat ulang).');
     // cabut akses terbuka lama milik siswa terpilih agar tidak bertumpuk
     var cabut = {};
     dipilih.forEach(function(x) { cabut[x.kunci] = true; });
@@ -105,7 +109,8 @@ function waStafMasaAnalisisBuka(token, idMasa, item, d) {
     var cat = String(d.catatan || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     catat_(p.peran, '-', p.nama, 'Buka susulan/remedial massal', m.nama + ': ' + ns + ' susulan, ' + nr + ' remedial · ' + tm + ' s/d ' + ts + (cat ? ' · ' + cat : ''), 'OK');
     return { sukses: true, susulan: ns, remedial: nr, mulai: ujTeksWaktu_(mulai), selesai: ujTeksWaktu_(selesai),
-      pesan: ns + ' susulan dan ' + nr + ' remedial dibuka ' + ujTeksWaktu_(mulai) + ' s/d ' + ujTeksWaktu_(selesai) + '.' };
+      pesan: ns + ' susulan dan ' + nr + ' remedial dibuka ' + ujTeksWaktu_(mulai) + ' s/d ' + ujTeksWaktu_(selesai) + '.' +
+        (nRencana ? ' ' + nRencana + ' siswa dilewati karena remedialnya berupa tugas dari tutor.' : '') };
   } finally {
     kunci.releaseLock();
   }

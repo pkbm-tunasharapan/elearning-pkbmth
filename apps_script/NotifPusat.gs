@@ -47,6 +47,7 @@ var NP = {
     { kode: 'remedial_diajukan', nama: 'Pengajuan remedial siswa (tutor mapel + pemantau)', grup: 'Ujian', sasaran: 'peran', peran: ['Admin', 'Kepala Sekolah'] },
     { kode: 'remedial_lewat', nama: 'Remedial belum diputuskan tutor lebih dari 2 hari', grup: 'Ujian', sasaran: 'peran', peran: ['Admin', 'Kepala Sekolah'] },
     { kode: 'remedial_diputus', nama: 'Remedial disetujui / ditolak', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
+    { kode: 'remedial_rencana', nama: 'Rencana remedial dari tutor (bentuk, tugas, tanggal)', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },   // v1.141.0
     // v1.61.0: hanya ke koordinator unit siswa terkait (hanyaStaf); kolom peran = sakelar aktif/nonaktif
     { kode: 'unit_pelanggaran', nama: 'Siswa unit Anda melakukan pelanggaran berat saat ujian', grup: 'Unit Belajar', sasaran: 'peran', peran: ['Koordinator Unit'], hanyaStaf: true },
     // v1.140.0: nilai Koordinator Unit menunggu konfirmasi (ke Tutor Pengampu) & hasil konfirmasinya (ke koordinator)

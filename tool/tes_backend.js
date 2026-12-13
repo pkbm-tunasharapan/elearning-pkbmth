@@ -3318,5 +3318,87 @@ tes('nilai unit: kirim koordinator -> menunggu, hanya pengampu/pimpinan yang mem
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> dinilai, kartu beranda', () => {
+  const sv = ['stafDariToken_', 'rrTab_', 'nilPeriode_', 'absWaktu_', 'amuData_', 'rrPetaSim_', 'nilKelasBoleh_', 'muJadwalMasa_', 'absWbRombel_', 'ubWbNilai_',
+    'ubPetaSiswa_', 'ubPetaUnit_', 'ubUtama_', 'jadBacaPm_', 'jadLengkapi_', 'jadBerlaku_', 'muCari_', 'muSemua_', 'ujBaca_', 'amuStatusAkses_', 'sbWbSiswa_',
+    'npKirim_', 'catat_', 'brdLupakanSiswa_', 'ujsBasiBanyak_', 'tulisSelSekaligus_', 'absHariIni_', 'brdTgl_', 'ujTabel_', 'absKelasCek_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const H = g.RR.HDR, v = [H.slice()], h = {}; H.forEach((x, i) => { h[x] = i; });
+    const rng = { setNumberFormat: () => rng, setValues: (rows) => rows.forEach((r) => v.push(r.slice())) };
+    const sh = { getLastRow: () => v.length, getRange: () => rng };
+    g.rrTab_ = () => ({ sh, v, h }); g.RR_MEMO_ = null;
+    g.tulisSelSekaligus_ = (x, ed) => ed.forEach((e) => { v[e.r - 1][e.c - 1] = e.v; });
+    g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.absWaktu_ = (() => { let n = 0; return () => '2026-12-14 10:' + String(n++).padStart(2, '0'); })();
+    g.absHariIni_ = () => '2026-12-14';
+    g.brdTgl_ = (n) => { const d = new Date(Date.UTC(2026, 11, 14 + n)); return d.toISOString().slice(0, 10); };
+    const M = { id: 'M1', nama: 'UAS Ganjil', jenis: 'UAS', status: 'Aktif' };
+    g.muCari_ = () => M; g.muSemua_ = () => [M];
+    g.amuData_ = () => ({ kkmAturan: 70, kandidat: [
+      { kunci: 'U1|E1|ani', idUjian: 'U1', idRombel: 'E1', rombel: '12A', mapel: 'Informatika', nama: 'Ani', nisn: '', jenis: 'Remedial', nilai: 50, kkm: 70, akses: { aktif: true } },
+      { kunci: 'U1|E1|budi', idUjian: 'U1', idRombel: 'E1', rombel: '12A', mapel: 'Informatika', nama: 'Budi', nisn: '', jenis: 'Remedial', nilai: 60, kkm: 70, akses: null },
+      { kunci: 'U1|E1|cici', idUjian: 'U1', idRombel: 'E1', rombel: '12A', mapel: 'Informatika', nama: 'Cici', nisn: '', jenis: 'Susulan', nilai: null, kkm: 70 },
+      { kunci: 'U2|E1|ani', idUjian: 'U2', idRombel: 'E1', rombel: '12A', mapel: 'Matematika', nama: 'Ani', nisn: '', jenis: 'Remedial', nilai: 40, kkm: 70 }] });
+    g.muJadwalMasa_ = () => [{ idUjian: 'U1', idMapel: 'M-INF' }, { idUjian: 'U2', idMapel: 'M-MTK' }];
+    g.rrPetaSim_ = () => ({ 'M-INF': 'R1|INF', 'M-MTK': 'R1|MTK' });
+    g.nilKelasBoleh_ = () => [{ idRombel: 'R1', kodeMapel: 'INF', namaMapel: 'Informatika', namaRombel: '12A' }];
+    g.absKelasCek_ = (l, r, k) => l.filter((x) => x.idRombel === r && x.kodeMapel === k)[0] || null;
+    g.absWbRombel_ = () => [{ id: 'W1', nama: 'Ani' }, { id: 'W2', nama: 'Budi' }, { id: 'W3', nama: 'Cici' }];
+    g.ubWbNilai_ = (p, k, w) => w;
+    g.ubPetaSiswa_ = () => ({ W1: { unit: 'LSR' } }); g.ubPetaUnit_ = () => ({ LSR: { nama: 'Losari' }, SMP: { nama: 'Sampiran' } }); g.ubUtama_ = () => 'SMP';
+    g.jadBacaPm_ = () => ({ data: [{ aktif: true, idRombel: 'R1', kodeMapel: 'INF', unit: 'LSR', mulai: '08:00', selesai: '09:30', teksLokasi: 'Ruang 1' }] });
+    g.jadLengkapi_ = (l) => l; g.jadBerlaku_ = (x, tg) => tg === '2026-12-19';
+    const cabut = []; g.ujBaca_ = () => [{ 'ID Ujian': 'U1', 'ID Rombel': 'E1', 'Nama Siswa': 'Ani', 'Status': 'Terbuka', 'ID Permohonan': 'ANALISIS-1', _baris: 5 }];
+    g.amuStatusAkses_ = (b, st) => { cabut.push([b.slice(), st]); return b.length; };
+    g.sbWbSiswa_ = (r, n) => ({ id: { Ani: 'W1', Budi: 'W2' }[n] });
+    const notif = []; g.npKirim_ = (j, o) => notif.push([j, o]); g.catat_ = () => {};
+    const lupa = []; g.brdLupakanSiswa_ = (r, n) => lupa.push(n); g.ujsBasiBanyak_ = () => {};
+    const EKA = { id: 'U-EKA', nama: 'Eka', peran: 'Tutor' };
+    g.stafDariToken_ = () => EKA;
+    // data: hanya kelas yang diampu, hanya remedial; tanggal tatap muka per unit
+    const d = g.waStafRemedialData('T', {});
+    sama([d.kelas.length, d.kelas[0].siswa.map((s) => s.nama + ':' + s.unit), d.kelas[0].tatapMuka.LSR.map((x) => x.tanggal + ' ' + x.jam), d.kelas[0].tatapMuka.SMP.length],
+      [1, ['Ani:LSR', 'Budi:SMP'], ['2026-12-19 08:00–09:30'], 0]);
+    // tanggal unit Sampiran wajib
+    const dasar = { idMasa: 'M1', idUjian: 'U1', idRombel: 'E1', siswa: ['Ani', 'Budi'], bentuk: 'tugas', judul: 'Makalah keamanan data', instruksi: 'Tulis makalah 3 halaman tentang keamanan data pribadi.', cara: 'Dicetak, dikumpulkan saat tatap muka' };
+    let galat = ''; try { g.waStafRemedialSimpan('T', Object.assign({}, dasar, { jadwal: { LSR: { tanggal: '2026-12-19', jam: '08:00–09:30' } } })); } catch (e) { galat = e.message; }
+    sama(/Sampiran/.test(galat), true, 'unit tanpa tanggal ditolak');
+    const r = g.waStafRemedialSimpan('T', Object.assign({}, dasar, { jadwal: { LSR: { tanggal: '2026-12-19', jam: '08:00–09:30', lokasi: 'Ruang 1' }, SMP: { tanggal: '2026-12-20' } } }));
+    sama([r.jumlah, v.length - 1, v[1][h.STATUS], v[1][h.TANGGAL], v[2][h.TANGGAL], v[1][h.ROMBEL] + '|' + v[1][h.MAPEL], v[1][h.JENIS], v[1][h['WARGA BELAJAR']]],
+      [2, 2, 'Aktif', '2026-12-19', '2026-12-20', 'R1|INF', 'UAS', 'W1']);
+    sama([cabut[0][0], cabut[0][1]], [[5], 'Dicabut'], 'akses tertulis Ani yang masih terbuka dibatalkan');
+    sama([notif[0][0], notif[0][1].siswa.sort(), notif[0][1].aksi], ['remedial_rencana', ['W1', 'W2'], 'beranda']);
+    const kA = g.rrKartuSiswa_({ idRombel: 'E1', nama: 'Ani' });
+    sama([kA.rr.length, kA.rr[0].bentuk, kA.rr[0].teksTanggal, kA.item[0].n], [1, 'tugas', 'Sabtu, 19 Desember 2026', '19 Des']);
+    sama(g.rrKartuSiswa_({ idRombel: 'E1', nama: 'Cici' }), null, 'siswa yang tidak dicentang tidak menerima');
+    // ubah: hanya Budi -> Ani batal (diberi tahu), Budi diganti baris baru
+    const idLama = v[1][h.RENCANA];
+    g.waStafRemedialSimpan('T', Object.assign({}, dasar, { siswa: ['Budi'], ganti: idLama, jadwal: { SMP: { tanggal: '2026-12-21' } } }));
+    sama([v[1][h.STATUS], v[2][h.STATUS], v[3][h.STATUS], v[3][h.TANGGAL]], ['Batal', 'Diganti', 'Aktif', '2026-12-21']);
+    sama([notif[notif.length - 1][1].siswa, /dibatalkan/.test(notif[notif.length - 1][1].judul)], [['W1'], true]);
+    sama(g.rrKartuSiswa_({ idRombel: 'E1', nama: 'Ani' }), null, 'kartu Ani hilang');
+    // admin remedial massal melihat rencana tugas aktif
+    sama(Object.keys(g.rrTugasAktif_()), ['U1|E1|budi']);
+    // nilai UAS Budi diisi -> Dinilai, kartu hilang; jenis lain / siswa lain tidak
+    g.rrSetelahNilai_({ idRombel: 'R1', kodeMapel: 'INF' }, 'UTS', { W2: '80' });
+    sama(v[3][h.STATUS], 'Aktif');
+    g.rrSetelahNilai_({ idRombel: 'R1', kodeMapel: 'INF' }, 'UAS', { W2: '80' });
+    sama([v[3][h.STATUS], g.rrKartuSiswa_({ idRombel: 'E1', nama: 'Budi' })], ['Dinilai', null]);
+    // batal: rencana tidak aktif lagi
+    galat = ''; try { g.waStafRemedialBatal('T', v[3][h.RENCANA], 'salah kelas'); } catch (e) { galat = e.message; }
+    sama(/tidak aktif/.test(galat), true);
+    // tutor bukan pengampu tidak melihat kelas
+    g.nilKelasBoleh_ = () => [];
+    sama(g.waStafRemedialData('T', {}).kelas.length, 0);
+    // bentuk ujian: akses remedial tertulis dibuat
+    g.nilKelasBoleh_ = () => [{ idRombel: 'R1', kodeMapel: 'INF', namaMapel: 'Informatika', namaRombel: '12A' }];
+    const ak = []; g.ujTabel_ = () => ({ getLastRow: () => 9, getRange: () => ({ setNumberFormat() {}, setValues: (rows) => rows.forEach((x) => ak.push(x)) }) });
+    g.waStafRemedialSimpan('T', { idMasa: 'M1', idUjian: 'U1', idRombel: 'E1', siswa: ['Ani'], bentuk: 'ujian', mulaiTanggal: '2027-01-05', mulaiJam: '08:00', selesaiTanggal: '2027-01-06', selesaiJam: '20:00' });
+    const iJ = g.UJ.H.AKSES.indexOf('Jenis'), iP = g.UJ.H.AKSES.indexOf('ID Permohonan'), iN = g.UJ.H.AKSES.indexOf('Nama Siswa');
+    sama([ak.length, ak[0][iJ], ak[0][iN], ak[0][iP], v[v.length - 1][h.BENTUK], v[v.length - 1][h['AKSES MULAI']]], [1, 'Remedial', 'Ani', v[v.length - 1][h.RENCANA], 'ujian', g.ujFmt_(g.ujMs_('2027-01-05', '08:00'), 'yyyy-MM-dd HH:mm')]);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.RR_MEMO_ = null; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
