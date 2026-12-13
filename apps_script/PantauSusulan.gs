@@ -66,7 +66,9 @@ function pssStatusLembar_(m, uj) {
       o.terkunci = kunci; o.percobaan = se ? Number(se.row[se.c.percobaan - 1]) || 0 : 0; o.mulai = pwJam_(mulai); o.tambahMenit = tw; o.detak = dt ? pwJam_(dt) : '';
       if (o.status === 'Mengerjakan' || o.status === 'Terputus') o.sisaMenit = Math.max(0, Math.ceil((akhir - now) / 60000));
     }
-    var pel = (lg[k] || []).filter(function(l) { return l.oleh === 'Sistem'; }), rs = pwRingkasSanksi_(lg[k] || []);
+    // v1.138.1: hanya catatan sejak akses susulan/remedial dibuka (log ujian utama, mis. "Token salah", tidak ikut terhitung)
+    var lgA = (lg[k] || []).filter(function(l) { return !mAk || (ujMsTeks_(l.waktu) || 0) >= mAk; });
+    var pel = lgA.filter(function(l) { return l.oleh === 'Sistem'; }), rs = pwRingkasSanksi_(lgA);
     o.pelanggaran = pel.length; o.pelanggaranTerakhir = pel.length ? pel[pel.length - 1].jenis : '';
     o.pelanggaranTerakhirMs = pel.length ? (ujMsTeks_(pel[pel.length - 1].waktu) || 0) : 0;
     o.kunciKe = rs.kunci; o.berat = rs.berat;

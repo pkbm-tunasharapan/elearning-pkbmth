@@ -3170,8 +3170,12 @@ tes('pantau susulan: status dari spreadsheet & tindakan hanya untuk siswa beraks
       ak('Dedi', 'Dipakai', kini - 3600000, kini + 3600000, 'Susulan'),
     ];
     g.pwIndeksSesi_ = () => ({ [g.pwKunciSiswa_('UJ1', 'R1', 'Dedi')]: { row: ['Selesai', false, kini - 1800000, kini - 600000, 1], c: { status: 1, terkunci: 2, waktuMulai: 3, waktuSelesai: 4, percobaan: 5 } } });
-    g.pwLog_ = () => []; g.pwTambah_ = () => 0;
+    const lg = (nama, ms, jenis) => ({ 'WAKTU': jam(ms) + ':00', 'ID UJIAN': 'UJ1', 'ID ROMBEL': 'R1', 'NAMA SISWA': nama, 'JENIS': jenis, 'DETAIL': '', 'OLEH': 'Sistem' });
+    g.pwLog_ = () => [lg('Andi', kini - 2 * 86400000, 'Token salah'), lg('Dedi', kini - 2 * 86400000, 'Token salah'), lg('Dedi', kini - 1800000, 'Keluar aplikasi')];
+    g.pwTambah_ = () => 0;
     const r = g.waStafMasaPantauSusulan('T', 'MU-1', true);
+    const pel = {}; r.siswa.forEach((x) => { pel[x.nama] = [x.pelanggaran, x.pelanggaranTerakhir]; });
+    sama([pel.Andi, pel.Dedi], [[0, ''], [1, 'Keluar aplikasi']], 'log ujian utama (sebelum akses dibuka) tidak dihitung');
     sama(r.ujian, [{ u: 'UJ1', d: 90, mapel: 'IPA', rombel: '9A', idMapel: 'M1' }]);
     const st = {}; r.siswa.forEach((x) => { st[x.nama] = x.status; });
     sama(st, { Andi: 'Belum mulai', Budi: 'Terjadwal', Cici: 'Tidak dikerjakan', Dedi: 'Selesai' });
