@@ -3250,5 +3250,73 @@ tes('cekKodeAksesSiswa_: nama beda huruf besar/kecil tetap cocok (v1.139.1)', ()
   } finally { g.getSheet = simpan; }
 });
 
+// v1.140.0: nilai unit (Koordinator Unit mengunggah, Tutor Pengampu mengonfirmasi)
+tes('nilai unit: kirim koordinator -> menunggu, hanya pengampu/pimpinan yang memutus, pengampu mengganti', () => {
+  const sv = ['stafDariToken_', 'nuTab_', 'nilPeriode_', 'ubUnitSaya_', 'absWbRombel_', 'absKelas_', 'nuWbPerRombel_', 'ubPetaSiswa_', 'ubPetaUnit_', 'ubUtama_',
+    'pgoTutorUnit_', 'nuSimpanBukti_', 'npKirim_', 'catat_', 'tulisSelSekaligus_', 'absTutorSaya_', 'nilInputInti_', 'absWaktu_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const H = g.NU.HDR, v = [H.slice()], h = {}; H.forEach((x, i) => { h[x] = i; });
+    const sh = { getLastRow: () => v.length, getRange: () => ({ setValues: (rows) => rows.forEach((r) => v.push(r.slice())) }) };
+    g.nuTab_ = () => ({ sh, v, h });
+    g.tulisSelSekaligus_ = (x, ed) => ed.forEach((e) => { v[e.r - 1][e.c - 1] = e.v; });
+    g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.absWaktu_ = (() => { let n = 0; return () => '2026-12-14 10:0' + (n++); })();
+    g.ubUnitSaya_ = (p) => (p.id === 'KU1' ? [{ id: 'LSR', nama: 'Losari' }] : []);
+    g.ubPetaSiswa_ = () => ({ W1: { unit: 'LSR' }, W2: { unit: 'LSR' }, W3: { unit: '' } });
+    g.ubPetaUnit_ = () => ({ LSR: { nama: 'Losari' }, SMP: { nama: 'Sampiran' } });
+    g.ubUtama_ = () => 'SMP';
+    const wb = [{ id: 'W1', nama: 'Ani' }, { id: 'W2', nama: 'Budi' }, { id: 'W3', nama: 'Cici' }];
+    g.absWbRombel_ = () => wb.map((x) => Object.assign({}, x));
+    g.nuWbPerRombel_ = () => ({ R1: wb.map((x) => Object.assign({}, x)) });
+    g.absKelas_ = () => [{ idRombel: 'R1', namaRombel: '12A', kodeMapel: 'INF', namaMapel: 'Informatika', idTutor: 'T-EKA' }, { idRombel: 'R9', namaRombel: '7A', kodeMapel: 'INF', namaMapel: 'Informatika' }];
+    g.pgoTutorUnit_ = (key, u) => (u === 'LSR' || u === 'SMP' ? 'T-EKA' : '');
+    g.nuSimpanBukti_ = () => 'FOTO1';
+    const notif = []; g.npKirim_ = (j, o) => notif.push([j, o]); g.catat_ = () => {};
+    const KU = { id: 'KU1', nama: 'Patimah', peran: 'Koordinator Unit' }, EKA = { id: 'U-EKA', nama: 'Eka', peran: 'Tutor' }, LAIN = { id: 'U-X', nama: 'X', peran: 'Tutor' };
+    // cakupan koordinator: hanya siswa Losari, hanya rombel yang punya siswa Losari
+    sama(g.nuWbUnit_(KU, 'R1').map((w) => w.id), ['W1', 'W2']);
+    sama(g.nuKelasKu_(KU).map((k) => k.idRombel + ':' + k.jumlahUnit), ['R1:2']);
+    sama(g.nxlWb_(KU, { idRombel: 'R1' }).map((w) => w.id), ['W1', 'W2']);
+    // kirim
+    let me = KU; g.stafDariToken_ = () => me;
+    const cache = g.CacheService.getScriptCache();
+    cache.put('nxl_K1', JSON.stringify({ oleh: 'KU1', ku: true, idRombel: 'R1', kodeMapel: 'INF', jenis: 'UAS', tahun: '2026/2027', semester: 'Ganjil',
+      ubah: [{ idWb: 'W1', baru: '80', lama: '40', ket: 'tugas nyata' }, { idWb: 'W2', baru: '75', lama: '', ket: '' }, { idWb: 'W3', baru: '90', lama: '', ket: '' }] }));
+    let galat = ''; try { g.waStafNilaiUnitKirim('T', 'K1', { bukti: 'x', catatan: '' }); } catch (e) { galat = e.message; }
+    sama(/catatan/.test(galat), true, 'catatan wajib');
+    const r = g.waStafNilaiUnitKirim('T', 'K1', { bukti: 'x', catatan: 'Remedial poster' });
+    sama([r.terkirim, v.length - 1, v[1][h.STATUS], v[1][h.PENGAMPU], v[1][h.UNIT], v[1][h.BUKTI]], [2, 2, 'Menunggu', 'T-EKA', 'LSR', 'FOTO1'], 'siswa Sampiran (W3) tidak ikut');
+    sama([notif[0][0], notif[0][1].tutor], ['nilai_unit_tunggu', ['T-EKA']]);
+    const batch = v[1][h.BATCH];
+    // daftar & hak
+    g.absTutorSaya_ = (p) => ({ id: p.id === 'U-EKA' ? 'T-EKA' : 'T-LAIN' });
+    me = EKA; const dE = g.waStafNilaiUnitDaftar('T', {});
+    sama([dE.data.length, dE.data[0].menunggu, dE.data[0].bolehPutus], [1, 2, true]);
+    me = LAIN; sama(g.waStafNilaiUnitDaftar('T', {}).data.length, 0, 'tutor lain tidak melihat');
+    galat = ''; try { g.waStafNilaiUnitPutus('T', batch, 'konfirmasi', ''); } catch (e) { galat = e.message; }
+    sama(/tutor pengampu/.test(galat), true, 'tutor lain tidak boleh memutus');
+    me = KU; galat = ''; try { g.waStafNilaiUnitPutus('T', batch, 'konfirmasi', ''); } catch (e) { galat = e.message; }
+    sama(/tutor pengampu/.test(galat), true, 'koordinator tidak memutus sendiri');
+    // konfirmasi oleh pengampu -> nilInputInti_ dengan semua nilai batch
+    const tulis = []; g.nilInputInti_ = (p, d) => { tulis.push([p.peran, d]); return { tersimpan: d.nilai.length, ditolak: [] }; };
+    me = EKA; const k = g.waStafNilaiUnitPutus('T', batch, 'konfirmasi', '');
+    sama([k.tersimpan, tulis[0][1].jenis, tulis[0][1].nilai.map((x) => x.idWb + '=' + x.nilai), v[1][h.STATUS], v[2][h['DIPUTUS OLEH']]],
+      [2, 'UAS', ['W1=80', 'W2=75'], 'Dikonfirmasi', 'Eka']);
+    sama(notif[notif.length - 1][1].staf, ['KU1'], 'koordinator diberi tahu');
+    // unggahan baru, lalu pengampu mengisi langsung -> Diganti pengampu
+    cache.put('nxl_K2', JSON.stringify({ oleh: 'KU1', ku: true, idRombel: 'R1', kodeMapel: 'INF', jenis: 'UAS', tahun: '2026/2027', semester: 'Ganjil', ubah: [{ idWb: 'W2', baru: '70', lama: '75', ket: '' }] }));
+    me = KU; g.waStafNilaiUnitKirim('T', 'K2', { bukti: 'x', catatan: 'Revisi nilai' });
+    sama(v[3][h.STATUS], 'Menunggu');
+    g.nuSetelahPengampu_(EKA, { idRombel: 'R1', kodeMapel: 'INF', namaMapel: 'Informatika', namaRombel: '12A' }, 'UAS', { W2: '78', W1: '85' });
+    sama([v[3][h.STATUS], v[1][h.STATUS]], ['Diganti pengampu', 'Dikonfirmasi']);
+    const akhir = notif[notif.length - 1][1];
+    sama([akhir.staf, /Budi \(70 → 78\)/.test(akhir.isi), /Ani \(80 → 85\)/.test(akhir.isi)], [['KU1'], true, true]);
+    // jalur konfirmasi tidak memicu hook
+    g.NU_KONFIRMASI_ = true; const n0 = notif.length; g.nuSetelahPengampu_(EKA, { idRombel: 'R1', kodeMapel: 'INF' }, 'UAS', { W1: '10' }); g.NU_KONFIRMASI_ = false;
+    sama(notif.length, n0);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
