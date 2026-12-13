@@ -3241,5 +3241,14 @@ tes('saklar buka nilai semua siswa: hanya Admin/Superadmin/KS, tersimpan di kolo
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('cekKodeAksesSiswa_: nama beda huruf besar/kecil tetap cocok (v1.139.1)', () => {
+  const simpan = g.getSheet;
+  try {
+    g.getSheet = () => ({ getDataRange: () => ({ getValues: () => [['ID Rombel', 'Nama Siswa', 'Tgl', 'Kode'], ['R1', 'SITI AMINAH', '', 'KODE01'], ['R1', 'Budi', '', 'KODE02']] }) });
+    sama([g.cekKodeAksesSiswa_('R1', 'Siti Aminah', 'kode01'), g.cekKodeAksesSiswa_('R1', ' siti  aminah ', 'KODE01'), g.cekKodeAksesSiswa_('R1', 'Siti Aminah', 'SALAH1'),
+      g.cekKodeAksesSiswa_('R2', 'Siti Aminah', 'KODE01'), g.cekKodeAksesSiswa_('R1', 'Budi', 'KODE02')], [true, true, false, false, true]);
+  } finally { g.getSheet = simpan; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

@@ -278,6 +278,13 @@ function cekKodeAksesSiswa_(idRombel, nama, kodeAkses) {
       return kodeAsli === String(kodeAkses || '').trim().toUpperCase();
     }
   }
+  // v1.139.1: nama di aplikasi bisa beda huruf besar/kecil atau spasi dengan tab Siswa (mis. "Ismawati" vs "ISMAWATI")
+  var nn = normNama_(nama);
+  for (var j = 1; j < values.length; j++) {
+    if (String(values[j][0]) !== String(idRombel) || normNama_(values[j][1]) !== nn) continue;
+    var kd = String(values[j][3] || '').trim().toUpperCase();
+    if (kd) return kd === String(kodeAkses || '').trim().toUpperCase();
+  }
   return false;
 }
 
