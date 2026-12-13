@@ -127,7 +127,8 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${teks(k['mapel'])} · ${teks(k['rombel'])}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 2),
-          Text('${siswa.length} siswa di bawah KKM ${_angka(k['kkm'])}${punya > 0 ? ' · $punya sudah punya rencana' : ''}',
+          Text('${siswa.length} siswa di bawah KKM ${_angka(k['kkm'])}${punya > 0 ? ' · $punya sudah punya rencana' : ''}'
+              '${siswa.any((s) => s['aju'] is Map) ? ' · ${siswa.where((s) => s['aju'] is Map).length} mengajukan remedial' : ''}',
               style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           for (final r in rencana) _rencana(masa, k, r),
           const SizedBox(height: 6),
@@ -379,6 +380,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
             title: Text(teks(s['nama'])),
             subtitle: Text([
               'Nilai ${_angka(s['nilai'])}',
+              if (s['aju'] is Map) 'MENGAJUKAN remedial${teks(peta(s['aju'])['alasan']).isEmpty ? '' : ': "${teks(peta(s['aju'])['alasan'])}"'} (dialihkan ke rencana ini)',
               if (teks(s['namaUnit']).isNotEmpty) 'Unit ${teks(s['namaUnit'])}',
               if (s['akses'] != null && peta(s['akses'])['aktif'] == true) 'akses tertulis terbuka (akan dibatalkan bila bentuknya tugas)',
               if (s['rencana'] != null && teks(peta(s['rencana'])['status']) == 'Aktif' && teks(peta(s['rencana'])['id']) != teks(widget.lama?['id']))

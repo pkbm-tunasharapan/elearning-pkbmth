@@ -1288,6 +1288,24 @@ class _UjianSiswaScreenState extends State<UjianSiswaScreen> {
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: Text(uj['berlangsung'] == true ? 'Lanjutkan ujian' : 'Mulai ujian'),
                 ),
+              // v1.141.1: remedial sudah ditentukan tutor -> keterangan, bukan tombol ajukan
+              if (tombol.isEmpty && uj['rencanaRemedial'] is Map) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFFD97706).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    const Icon(Icons.assignment_late_rounded, color: Color(0xFFD97706)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                          'Remedial sudah ditentukan tutor: ${teks(peta(uj['rencanaRemedial'])['bentuk']) == 'tugas' ? 'tugas "${teks(peta(uj['rencanaRemedial'])['judul'])}"' : 'ujian tertulis di aplikasi'}'
+                          '${teks(peta(uj['rencanaRemedial'])['teksTanggal']).isEmpty ? '' : ', dikumpulkan ${teks(peta(uj['rencanaRemedial'])['teksTanggal'])}'}. Lihat rinciannya di beranda.',
+                          style: const TextStyle(fontSize: 13)),
+                    ),
+                  ]),
+                ),
+              ],
               if (tombol.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(

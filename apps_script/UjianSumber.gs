@@ -259,7 +259,11 @@ function ujsCerminStafLain_(d) {
   if (d.ssm) ulCerminSsm_(d);
   (d.notif || []).forEach(function(n) {
     try {
-      if (n.fn === 'remedialPutus') sbNotifRemedialPutus_(n.aju, !!n.setuju, n.teks);
+      if (n.fn === 'remedialPutus') {
+        sbNotifRemedialPutus_(n.aju, !!n.setuju, n.teks);
+        // v1.141.1: remedial disetujui lewat Supabase -> rencana remedial aktif siswa itu dibatalkan
+        if (n.setuju && n.aju && typeof rrBatalSiswa_ === 'function') rrBatalSiswa_(n.aju['ID Ujian'], n.aju['ID Rombel'], n.aju['Nama Siswa'], 'Pengajuan remedial disetujui tutor (ujian tertulis)');
+      }
       else if (n.fn === 'remedialBaru') { var jr = ujJadwalDariUjian_(n.idUjian); if (jr) sbNotifRemedialBaru_(jr, n.idRombel, n.nama, n.id); }
     } catch (e) {}
   });

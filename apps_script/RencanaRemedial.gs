@@ -12,6 +12,9 @@
 // akses ujian berakhir, atau 7 hari setelah tanggal pengumpulan. Rencana bisa diubah atau dibatalkan (siswa diberi tahu).
 // Disimpan hanya di spreadsheet (tab RENCANA REMEDIAL di database Data Induk), satu baris per siswa.
 // Status: Aktif | Dinilai | Diganti (diubah tutor) | Batal.
+// v1.141.1: selama rencana aktif, tombol "Ajukan remedial" siswa untuk ujian itu disembunyikan (Apps Script & Supabase);
+// pengajuan remedial yang masih menunggu tutor berstatus "Dialihkan"; bila pengajuan remedial tetap disetujui (akses tertulis),
+// rencana siswa itu dibatalkan.
 // ============================================================================
 var RR = {
   TAB: 'RENCANA REMEDIAL',
@@ -128,7 +131,13 @@ function rrData_(p, m) {
       if (!l || r.WAKTU >= l.WAKTU) rrSiswa[ks] = r;
     }
   });
-  var grup = {}, wbMemo = {};
+  var grup = {}, wbMemo = {}, aju = {};
+  try {   // v1.141.1: pengajuan remedial siswa yang masih menunggu tutor
+    ujBaca_('AJU').forEach(function(r) {
+      if (r['Jenis'] === 'Remedial' && r['Status'] === 'Menunggu Tutor')
+        aju[String(r['ID Ujian']) + '|' + String(r['ID Rombel']).trim() + '|' + normNama_(r['Nama Siswa'])] = { alasan: r['Alasan'] || '', waktu: r['Waktu'] || '' };
+    });
+  } catch (eA) {}
   a.kandidat.forEach(function(x) {
     if (x.jenis !== 'Remedial') return;
     var j = jad[x.idUjian];
@@ -149,7 +158,7 @@ function rrData_(p, m) {
       rombelSim: kelas.idRombel, kodeMapel: kelas.kodeMapel, namaMapelSim: kelas.namaMapel, siswa: [], unit: {} });
     var rs = rrSiswa[gk + '|' + normNama_(x.nama)] || null;
     g.siswa.push({ nama: x.nama, nisn: x.nisn, nilai: x.nilai, tanda: x.tanda, idWb: w ? w.id : '', unit: ue || '', namaUnit: ue && unitPeta[ue] ? unitPeta[ue].nama : '',
-      akses: x.akses, rencana: rs ? { id: rs.RENCANA, bentuk: rs.BENTUK, status: rs.STATUS, judul: rs.JUDUL } : null });
+      akses: x.akses, aju: aju[gk + '|' + normNama_(x.nama)] || null, rencana: rs ? { id: rs.RENCANA, bentuk: rs.BENTUK, status: rs.STATUS, judul: rs.JUDUL } : null });
     g.unit[ue || '-'] = ue && unitPeta[ue] ? unitPeta[ue].nama : (ue ? ue : 'Tanpa unit');
   });
   var pm = [];
@@ -239,7 +248,7 @@ function waStafRemedialSimpan(token, d) {
   var gk = String(d.idUjian || '') + '|' + String(d.idRombel || '').trim();
   var kunci = kmKunciUnik_();
   kunci.waitLock(30000);
-  var dipilih, g, id, batalLama = [];
+  var dipilih, g, id, batalLama = [], dialihkan = 0;
   try {
     var data = rrData_(p, m);
     g = data.kelas.filter(function(x) { return x.kunci === gk; })[0];
@@ -274,6 +283,7 @@ function waStafRemedialSimpan(token, d) {
     });
     // akses tertulis yang masih terbuka untuk siswa terpilih (dan akses milik rencana lama) dibatalkan agar tidak dobel
     rrCabutAkses_(dipilih.map(function(s) { return { idUjian: g.idUjian, idRombel: g.idRombel, nama: s.nama }; }).concat(batalLama), ganti);
+    dialihkan = rrAlihkanAju_(g, dipilih, p, id, judul);
     var tm = '', ts = '';
     if (bentuk === 'ujian') {
       tm = ujFmt_(mulai, 'yyyy-MM-dd HH:mm'); ts = ujFmt_(selesai, 'yyyy-MM-dd HH:mm');
@@ -312,8 +322,9 @@ function waStafRemedialSimpan(token, d) {
     'Bentuk remedial ' + m.nama + ': ' + teksBentuk + '. Lihat rinciannya di beranda.', 'rr|' + id);
   if (batalLama.length) rrNotif_(rrWbIds_(batalLama), 'Remedial ' + g.mapel + ' dibatalkan', 'Anda tidak lagi termasuk rencana remedial ' + g.mapel + ' (' + m.nama + '). Tanyakan ke tutor bila ada pertanyaan.', 'rrb|' + id);
   try { catat_(p.peran, g.rombelSim, p.nama, 'Rencana remedial ' + bentuk, g.mapel + ' ' + g.rombel + ' (' + m.nama + '): ' + dipilih.length + ' siswa · ' + judul + ' (' + id + ')', 'OK'); } catch (eC) {}
-  return { sukses: true, id: id, jumlah: dipilih.length, dikeluarkan: batalLama.length,
-    pesan: 'Rencana remedial tersimpan untuk ' + dipilih.length + ' siswa. Informasinya sudah tampil di beranda siswa.' };
+  return { sukses: true, id: id, jumlah: dipilih.length, dikeluarkan: batalLama.length, dialihkan: dialihkan,
+    pesan: 'Rencana remedial tersimpan untuk ' + dipilih.length + ' siswa. Informasinya sudah tampil di beranda siswa.' +
+      (dialihkan ? ' ' + dialihkan + ' pengajuan remedial siswa dialihkan ke rencana ini.' : '') };
 }
 
 // Batalkan satu rencana (semua siswa yang masih Aktif). alasan wajib.
@@ -369,6 +380,50 @@ function rrSetelahNilai_(kelas, jenis, berubah) {
   tulisSelSekaligus_(t.sh, ed);
   RR_MEMO_ = null;
   kena.forEach(function(x) { try { brdLupakanSiswa_(x.idRombel, x.nama); } catch (e) {} });
+}
+
+// v1.141.1: rencana aktif satu siswa untuk satu ujian (null bila tidak ada). Dipakai ujStatus_ (tombol "Ajukan remedial").
+function rrRencanaSiswa_(idUjian, idRombel, nama) {
+  var nn = normNama_(nama), hasil = null;
+  try {
+    rrSemua_(nilPeriode_()).data.forEach(function(r) {
+      if (r.STATUS !== 'Aktif' || r['ID UJIAN'] !== String(idUjian) || r['ID ROMBEL'] !== String(idRombel).trim() || normNama_(r['NAMA SISWA']) !== nn) return;
+      if (!hasil || r.WAKTU >= hasil.WAKTU) hasil = r;
+    });
+  } catch (e) {}
+  if (!hasil) return null;
+  return { id: hasil.RENCANA, bentuk: hasil.BENTUK, judul: hasil.JUDUL, tanggal: hasil.TANGGAL, teksTanggal: hasil.TANGGAL ? rrTglPanjang_(hasil.TANGGAL) : '',
+    aksesMulai: hasil['AKSES MULAI'], aksesSelesai: hasil['AKSES SELESAI'], tutor: hasil.TUTOR };
+}
+
+// v1.141.1: pengajuan remedial siswa disetujui (akses tertulis dibuka) -> rencana aktif siswa itu untuk ujian yang sama dibatalkan.
+function rrBatalSiswa_(idUjian, idRombel, nama, catatan) {
+  var per = nilPeriode_(), nn = normNama_(nama);
+  RR_MEMO_ = null;
+  var s0 = rrSemua_(per), t = s0.t, waktu = absWaktu_(), ed = [];
+  s0.data.forEach(function(r) {
+    if (r.STATUS !== 'Aktif' || r['ID UJIAN'] !== String(idUjian) || r['ID ROMBEL'] !== String(idRombel).trim() || normNama_(r['NAMA SISWA']) !== nn) return;
+    ed.push({ r: r._baris, c: absCol_(t, 'STATUS') + 1, v: 'Batal' }, { r: r._baris, c: absCol_(t, 'DIUBAH PADA') + 1, v: waktu },
+      { r: r._baris, c: absCol_(t, 'CATATAN STATUS') + 1, v: String(catatan || '').slice(0, 200) });
+  });
+  if (!ed.length) return 0;
+  tulisSelSekaligus_(t.sh, ed);
+  RR_MEMO_ = null;
+  try { brdLupakanSiswa_(idRombel, nama); } catch (e) {}
+  return ed.length / 3;
+}
+
+// v1.141.1: pengajuan remedial siswa yang masih menunggu tutor dialihkan ke rencana remedial (tidak menggantung / diingatkan).
+function rrAlihkanAju_(g, dipilih, p, idRencana, judul) {
+  var nama = {}, n = 0, kini = ujNow_();
+  dipilih.forEach(function(s) { nama[normNama_(s.nama)] = true; });
+  ujBaca_('AJU').forEach(function(a) {
+    if (a['Jenis'] !== 'Remedial' || a['Status'] !== 'Menunggu Tutor' || String(a['ID Ujian']) !== String(g.idUjian) ||
+      String(a['ID Rombel']).trim() !== String(g.idRombel) || !nama[normNama_(a['Nama Siswa'])]) return;
+    ujUbah_('AJU', a._baris, { 'Status': 'Dialihkan', 'Tutor': p.nama, 'Waktu Tutor': kini, 'Catatan Tutor': 'Dialihkan ke rencana remedial ' + idRencana + ': ' + judul });
+    n++;
+  });
+  return n;
 }
 
 // Rencana tugas aktif per 'idUjian|idRombel|namaNormal' (dipakai analisis remedial massal Admin/KS).

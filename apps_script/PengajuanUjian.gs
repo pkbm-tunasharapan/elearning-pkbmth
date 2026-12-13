@@ -320,6 +320,7 @@ function waUjianAjukan(idRombel, nama, idUjian, alasan) {
   kunci.waitLock(20000);
   try {
     var st = ujStatus_(j, idRombel, nama);
+    if (!st.tombol && st.rencanaRemedial) throw new Error('Remedial Anda untuk ujian ini sudah ditentukan tutor. Lihat rinciannya di beranda.');   // v1.141.1
     if (!st.tombol) throw new Error('Saat ini Anda belum dapat mengajukan susulan atau remedial untuk ujian ini.');
     var jenis = st.tombol === 'remedial' ? 'Remedial' : 'Susulan';
     var teks = ujCatatan_(alasan, 300);
@@ -383,6 +384,7 @@ function waStafAjuTutorProses(token, ids, keputusan, catatan, jadwal) {
         var tk = sbBukaRemedial_(a, jadwal, p);
         ujUbah_('AJU', a._baris, { 'Status': 'Akses Dibuka', 'Tutor': p.nama, 'Waktu Tutor': now, 'Catatan Tutor': catatan });
         sbNotifRemedialPutus_(a, true, 'Akses remedial dibuka ' + tk + '.');
+        try { if (typeof rrBatalSiswa_ === 'function') rrBatalSiswa_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], 'Pengajuan remedial disetujui ' + p.nama + ' (ujian tertulis)'); } catch (eRr) {}   // v1.141.1
         dibuka++;
       });
       var grup = {};

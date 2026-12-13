@@ -383,6 +383,7 @@ function ujStatusAju_(a, perm) {
   if (s === 'Ditolak Admin') return 'Ditolak admin' + (perm && perm['Catatan Admin'] ? ': ' + perm['Catatan Admin'] : '.');
   if (s === 'Ditolak Pimpinan') return 'Tidak disetujui' + (perm && perm['Pemutus'] ? ' oleh ' + perm['Pemutus'] : '') + (perm && perm['Catatan Putusan'] ? ': ' + perm['Catatan Putusan'] : '.');
   if (s === 'Akses Dibuka') return 'Disetujui. Akses ujian dibuka.';
+  if (s === 'Dialihkan') return 'Remedial ditentukan tutor lewat rencana remedial. Lihat rinciannya di beranda.';   // v1.141.1
   if (s === 'Diteruskan') {
     var ps = perm ? perm['Status'] : '';
     if (ps === 'Didisposisikan') return 'Diteruskan tutor, sedang ditinjau ' + (perm['Tujuan'] || 'pimpinan') + '.';
@@ -440,6 +441,11 @@ function ujStatus_(j, idRombel, nama) {
     aksesNanti: aksesNanti ? { jenis: aksesNanti['Jenis'], mulaiMs: ujMsTeks_(aksesNanti['Mulai']), selesaiMs: ujMsTeks_(aksesNanti['Selesai']), mulai: aksesNanti['Mulai'], selesai: aksesNanti['Selesai'] } : null,
     pengajuan: aju ? { id: aju['ID'], jenis: aju['Jenis'], status: aju['Status'], teks: ujStatusAju_(aju, perm), waktu: aju['Waktu'], terbuka: ajuTerbuka } : null
   };
+  // v1.141.1: remedial sudah ditentukan tutor (Rencana Remedial) -> tidak bisa mengajukan remedial sendiri
+  var rrS = null;
+  try { rrS = typeof rrRencanaSiswa_ === 'function' ? rrRencanaSiswa_(j.idUjian, idRombel, nama) : null; } catch (eRr) {}
+  out.rencanaRemedial = rrS;
+  if (rrS && String(out.tombol).indexOf('remedial') === 0) out.tombol = '';
   var th = null;   // v1.57.0: nilai ditahan sampai biaya ujian lunas
   try { th = sbTertahan_(j, idRombel, nama); } catch (eTh) {}
   if (th) { out.nilai = null; out.lulus = false; out.nilaiTertahan = th; if (String(out.tombol).indexOf('remedial') === 0) out.tombol = ''; }
@@ -452,7 +458,7 @@ function ujStatus_(j, idRombel, nama) {
         return { jenis: a['Jenis'], mulaiMs: ujMsTeks_(a['Mulai']), selesaiMs: ujMsTeks_(a['Selesai']), mulai: a['Mulai'], selesai: a['Selesai'] };
       }).filter(function (a) { return !isNaN(a.mulaiMs) && !isNaN(a.selesaiMs); }),
       mulaiMs: j.mulaiMs, masukSampaiMs: j.masukSampaiMs, durasi: j.durasi, kkm: j.kkm, mode: j.mode, slot: j.slot || '',
-      tambah: out.tambahMenit || 0, tertahan: !!th
+      tambah: out.tambahMenit || 0, tertahan: !!th, rencana: !!rrS
     };
   }
   return out;
