@@ -354,3 +354,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Remedial massal Admin/KS (Analisis susulan & remedial) melewati siswa yang sudah punya rencana tugas dari tutor.
 - Data: tab baru **RENCANA REMEDIAL** di database Data Induk (satu baris per siswa; status Aktif / Dinilai / Diganti / Batal).
   Tidak ada tabel Supabase baru; kartu beranda ikut tersimpan di `br_beranda` lewat `brdSiswa_` seperti kartu lain.
+
+## v1.141.1 — Pengajuan remedial siswa terkunci dengan Rencana Remedial
+- Selama siswa punya rencana remedial aktif untuk suatu ujian, tombol **Ajukan remedial** diganti keterangan "Remedial sudah ditentukan
+  tutor ... lihat beranda" (`ujStatus_` menambah `rencanaRemedial` dan bahan `rencana`). Pengajuan langsung ditolak dengan pesan yang sama.
+- Supabase (migrasi `uj_rencana_remedial_kunci_tombol`): `uj_status` menyembunyikan tombol remedial bila `bahan.rencana` true;
+  `uj_ajukan` mengembalikan pesan rencana tutor. Kompatibel mundur (bahan lama tanpa kunci `rencana` tidak berubah).
+- Saat tutor menyimpan rencana, pengajuan remedial siswa terpilih yang masih **Menunggu Tutor** menjadi **Dialihkan** (tidak lagi
+  muncul di Kotak Ujian dan tidak memicu pengingat 2 hari). Layar Rencana Remedial menandai siswa yang mengajukan beserta alasannya.
+- Bila pengajuan remedial tetap disetujui (akses tertulis dibuka, lewat Apps Script atau Supabase), rencana aktif siswa itu dibatalkan.
+- Rencana dibatalkan / siswa dikeluarkan -> tombol Ajukan remedial kembali muncul.

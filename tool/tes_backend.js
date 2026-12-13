@@ -3321,7 +3321,7 @@ tes('nilai unit: kirim koordinator -> menunggu, hanya pengampu/pimpinan yang mem
 tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> dinilai, kartu beranda', () => {
   const sv = ['stafDariToken_', 'rrTab_', 'nilPeriode_', 'absWaktu_', 'amuData_', 'rrPetaSim_', 'nilKelasBoleh_', 'muJadwalMasa_', 'absWbRombel_', 'ubWbNilai_',
     'ubPetaSiswa_', 'ubPetaUnit_', 'ubUtama_', 'jadBacaPm_', 'jadLengkapi_', 'jadBerlaku_', 'muCari_', 'muSemua_', 'ujBaca_', 'amuStatusAkses_', 'sbWbSiswa_',
-    'npKirim_', 'catat_', 'brdLupakanSiswa_', 'ujsBasiBanyak_', 'tulisSelSekaligus_', 'absHariIni_', 'brdTgl_', 'ujTabel_', 'absKelasCek_'], simpan = {};
+    'npKirim_', 'catat_', 'brdLupakanSiswa_', 'ujsBasiBanyak_', 'tulisSelSekaligus_', 'absHariIni_', 'brdTgl_', 'ujTabel_', 'absKelasCek_', 'ujUbah_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
     const H = g.RR.HDR, v = [H.slice()], h = {}; H.forEach((x, i) => { h[x] = i; });
@@ -3349,7 +3349,11 @@ tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> d
     g.ubPetaSiswa_ = () => ({ W1: { unit: 'LSR' } }); g.ubPetaUnit_ = () => ({ LSR: { nama: 'Losari' }, SMP: { nama: 'Sampiran' } }); g.ubUtama_ = () => 'SMP';
     g.jadBacaPm_ = () => ({ data: [{ aktif: true, idRombel: 'R1', kodeMapel: 'INF', unit: 'LSR', mulai: '08:00', selesai: '09:30', teksLokasi: 'Ruang 1' }] });
     g.jadLengkapi_ = (l) => l; g.jadBerlaku_ = (x, tg) => tg === '2026-12-19';
-    const cabut = []; g.ujBaca_ = () => [{ 'ID Ujian': 'U1', 'ID Rombel': 'E1', 'Nama Siswa': 'Ani', 'Status': 'Terbuka', 'ID Permohonan': 'ANALISIS-1', _baris: 5 }];
+    const cabut = [], ajuUbah = [];
+    const AJU = [{ 'Jenis': 'Remedial', 'Status': 'Menunggu Tutor', 'ID Ujian': 'U1', 'ID Rombel': 'E1', 'Nama Siswa': 'Budi', 'Alasan': 'mohon remedial', _baris: 3 },
+      { 'Jenis': 'Remedial', 'Status': 'Menunggu Tutor', 'ID Ujian': 'U1', 'ID Rombel': 'E1', 'Nama Siswa': 'Cici', _baris: 4 }];
+    g.ujBaca_ = (k) => (k === 'AJU' ? AJU : [{ 'ID Ujian': 'U1', 'ID Rombel': 'E1', 'Nama Siswa': 'Ani', 'Status': 'Terbuka', 'ID Permohonan': 'ANALISIS-1', _baris: 5 }]);
+    g.ujUbah_ = (k, b, o) => ajuUbah.push([k, b, o.Status]);
     g.amuStatusAkses_ = (b, st) => { cabut.push([b.slice(), st]); return b.length; };
     g.sbWbSiswa_ = (r, n) => ({ id: { Ani: 'W1', Budi: 'W2' }[n] });
     const notif = []; g.npKirim_ = (j, o) => notif.push([j, o]); g.catat_ = () => {};
@@ -3358,6 +3362,7 @@ tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> d
     g.stafDariToken_ = () => EKA;
     // data: hanya kelas yang diampu, hanya remedial; tanggal tatap muka per unit
     const d = g.waStafRemedialData('T', {});
+    sama(d.kelas[0].siswa.map((s) => !!s.aju), [false, true], 'pengajuan Budi tampil');
     sama([d.kelas.length, d.kelas[0].siswa.map((s) => s.nama + ':' + s.unit), d.kelas[0].tatapMuka.LSR.map((x) => x.tanggal + ' ' + x.jam), d.kelas[0].tatapMuka.SMP.length],
       [1, ['Ani:LSR', 'Budi:SMP'], ['2026-12-19 08:00–09:30'], 0]);
     // tanggal unit Sampiran wajib
@@ -3368,6 +3373,8 @@ tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> d
     sama([r.jumlah, v.length - 1, v[1][h.STATUS], v[1][h.TANGGAL], v[2][h.TANGGAL], v[1][h.ROMBEL] + '|' + v[1][h.MAPEL], v[1][h.JENIS], v[1][h['WARGA BELAJAR']]],
       [2, 2, 'Aktif', '2026-12-19', '2026-12-20', 'R1|INF', 'UAS', 'W1']);
     sama([cabut[0][0], cabut[0][1]], [[5], 'Dicabut'], 'akses tertulis Ani yang masih terbuka dibatalkan');
+    sama([ajuUbah, r.dialihkan], [[['AJU', 3, 'Dialihkan']], 1], 'pengajuan Budi dialihkan, Cici (bukan remedial di kelas ini) tidak');
+    sama([g.rrRencanaSiswa_('U1', 'E1', 'ani').bentuk, g.rrRencanaSiswa_('U1', 'E1', 'Cici'), g.rrRencanaSiswa_('U2', 'E1', 'Ani')], ['tugas', null, null]);
     sama([notif[0][0], notif[0][1].siswa.sort(), notif[0][1].aksi], ['remedial_rencana', ['W1', 'W2'], 'beranda']);
     const kA = g.rrKartuSiswa_({ idRombel: 'E1', nama: 'Ani' });
     sama([kA.rr.length, kA.rr[0].bentuk, kA.rr[0].teksTanggal, kA.item[0].n], [1, 'tugas', 'Sabtu, 19 Desember 2026', '19 Des']);
@@ -3395,6 +3402,8 @@ tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> d
     g.nilKelasBoleh_ = () => [{ idRombel: 'R1', kodeMapel: 'INF', namaMapel: 'Informatika', namaRombel: '12A' }];
     const ak = []; g.ujTabel_ = () => ({ getLastRow: () => 9, getRange: () => ({ setNumberFormat() {}, setValues: (rows) => rows.forEach((x) => ak.push(x)) }) });
     g.waStafRemedialSimpan('T', { idMasa: 'M1', idUjian: 'U1', idRombel: 'E1', siswa: ['Ani'], bentuk: 'ujian', mulaiTanggal: '2027-01-05', mulaiJam: '08:00', selesaiTanggal: '2027-01-06', selesaiJam: '20:00' });
+    // pengajuan remedial Ani tetap disetujui (akses tertulis) -> rencananya dibatalkan
+    sama([g.rrBatalSiswa_('U1', 'E1', 'Ani', 'disetujui'), v[v.length - 1][h.STATUS], g.rrRencanaSiswa_('U1', 'E1', 'Ani')], [1, 'Batal', null]);
     const iJ = g.UJ.H.AKSES.indexOf('Jenis'), iP = g.UJ.H.AKSES.indexOf('ID Permohonan'), iN = g.UJ.H.AKSES.indexOf('Nama Siswa');
     sama([ak.length, ak[0][iJ], ak[0][iN], ak[0][iP], v[v.length - 1][h.BENTUK], v[v.length - 1][h['AKSES MULAI']]], [1, 'Remedial', 'Ani', v[v.length - 1][h.RENCANA], 'ujian', g.ujFmt_(g.ujMs_('2027-01-05', '08:00'), 'yyyy-MM-dd HH:mm')]);
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.RR_MEMO_ = null; }
