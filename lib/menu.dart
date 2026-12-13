@@ -25,6 +25,7 @@ import 'keuangan/va_custom.dart';
 import 'nilai/laporan_kelulusan.dart';
 import 'nilai/nilai.dart';
 import 'nilai/nilai_unit.dart';
+import 'nilai/rencana_remedial.dart';
 import 'kalender.dart';
 import 'ruang.dart';
 import 'screens/admin_lain.dart';
@@ -106,6 +107,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'nilaiRapor', judul: 'Nilai & Rapor', ikon: Icons.grading_rounded, peran: {'Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'}, native: () => const NilaiRaporScreen()),
   // v1.140.0: nilai manual Koordinator Unit (siswa unitnya) + konfirmasi Tutor Pengampu
   MenuApp(id: 'nilaiUnit', judul: 'Nilai Unit', ikon: Icons.assignment_turned_in_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Koordinator Unit'}, native: () => const NilaiUnitScreen()),
+  MenuApp(id: 'rencanaRemedial', judul: 'Rencana Remedial', ikon: Icons.assignment_late_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'}, native: () => const RencanaRemedialScreen()),
   MenuApp(id: 'waliKelas', judul: 'Wali Kelas', ikon: Icons.supervisor_account_outlined, peran: {'Admin', 'Kepala Sekolah'}, native: () => const WaliKelasScreen()),
   // v1.63.0: menu Asesmen Tatap Muka & Ujian Kertas Tatap Muka disembunyikan; semua ujian lewat Masa Ujian Serentak
   // (data lamanya tetap dibaca rapor, kalender, dan nilai).
@@ -205,7 +207,7 @@ const _grupMenu = <String, String>{
   'mapelSaya': 'Pembelajaran', 'nilai': 'Pembelajaran', 'progres': 'Pembelajaran', 'rpp': 'Pembelajaran', 'rppSemua': 'Pembelajaran',
   'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran', 'penyelesaianAdmin': 'Pembelajaran',
   'masaUjian': 'Ujian', 'kotakUjian': 'Ujian', 'pengawasUjian': 'Ujian', 'kelayakanUjian': 'Ujian', 'dispensasi': 'Ujian', 'asesmen': 'Ujian', 'ujianTerpusat': 'Ujian',
-  'nilaiRapor': 'Nilai & Rapor', 'nilaiUnit': 'Nilai & Rapor', 'kelulusan': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
+  'nilaiRapor': 'Nilai & Rapor', 'nilaiUnit': 'Nilai & Rapor', 'rencanaRemedial': 'Nilai & Rapor', 'kelulusan': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
   'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
   'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
@@ -222,6 +224,7 @@ const _grupMenu = <String, String>{
 const _kataKunci = <String, String>{
   'nilaiRapor': 'raport leger cetak cover biodata kenaikan kelulusan naik kelas lulus',
   'nilaiUnit': 'koordinator unit remedial tugas nyata tatap muka konfirmasi pengampu unggah xlsx nilai manual bukti',
+  'rencanaRemedial': 'remedial tugas makalah non tulis ujian tertulis bentuk tanggal pengumpulan tatap muka beranda siswa kkm',
   'broadcast': 'notifikasi pengumuman siaran pesan massal info kabar',
   'templatDiskusi': 'unggah upload excel xlsx nilai diskusi tatap muka format templat template',
   'penyelesaianAdmin': 'selesaikan tuntas absensi materi diskusi tatap muka modul cetak kendala perangkat siswa pindahan',

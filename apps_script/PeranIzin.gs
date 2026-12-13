@@ -65,6 +65,7 @@ var IZN = {
       /^wa(Staf(BelumDinilai|SesiDiskusi|DiskusiJawaban|DiskusiNilaiAi|DiskusiSimpanNilai|DiskusiTemplat(Kelas|Unduh|Pratinjau|Terapkan)|CatatanNilai)|AdminTugasNilaiOtomatis)$/],
     // v1.140.0: nilai manual Koordinator Unit (format .xlsx siswa unitnya) + konfirmasi Tutor Pengampu
     ['nilaiUnit', 'Nilai Unit (Koordinator Unit & konfirmasi pengampu)', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Koordinator Unit'], /^waStafNilaiUnit\w*$/],
+    ['rencanaRemedial', 'Rencana Remedial (tugas / ujian tertulis per kelas)', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'], /^waStafRemedial\w*$/],
     ['otoNilai', 'Penilaian Otomatis', 'Nilai & Ujian', ['Admin', 'Superadmin'], /^waAdminOtoNilai\w*$/],
     ['aturNilai', 'Aturan Nilai', 'Nilai & Ujian', ['Admin'], /^waAdminNilaiAturanSimpan$/],
     ['rpp', 'Dokumen RPP', 'Akademik', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Superadmin', 'Dinas Pendidikan'], /^waStafRpp\w*$/],

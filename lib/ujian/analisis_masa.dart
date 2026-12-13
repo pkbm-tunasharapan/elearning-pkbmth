@@ -209,6 +209,7 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
   Widget _baris(Map<String, dynamic> x) {
     final k = teks(x['kunci']);
     final ak = x['akses'] == null ? null : peta(x['akses']);
+    final rr = x['rencana'] == null ? null : peta(x['rencana']);   // v1.141.0: rencana remedial tugas dari tutor
     final rem = teks(x['jenis']) == 'Remedial';
     final tanda = teks(x['tanda']);
     return Card(
@@ -220,7 +221,8 @@ class _AnalisisMasaScreenState extends State<AnalisisMasaScreen> {
         title: Text(teks(x['nama'])),
         subtitle: Text(
             '${rem ? 'Nilai ${_angka(x['nilai'])}${tanda.isEmpty ? '' : ' ($tanda)'} < KKM ${_angka(x['kkm'])}' : 'Belum ada hasil'}'
-            '${ak == null ? '' : '\nAkses ${teks(ak['jenis'])} ${teks(ak['status']).toLowerCase()} ${teks(ak['mulai'])} s/d ${teks(ak['selesai'])}'}'),
+            '${ak == null ? '' : '\nAkses ${teks(ak['jenis'])} ${teks(ak['status']).toLowerCase()} ${teks(ak['mulai'])} s/d ${teks(ak['selesai'])}'}'
+            '${rr == null ? '' : '\nRemedial tugas dari ${teks(rr['tutor'])}: ${teks(rr['judul'])} (tidak dibuka tertulis)'}'),
         secondary: Lencana(teks(x['jenis']), warna: rem ? Colors.orange.shade800 : Colors.blue.shade700),
       ),
     );

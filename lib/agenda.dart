@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'nilai/rencana_remedial.dart' show KartuRemedialSiswa;
 import 'simpan_lokal.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -82,7 +83,12 @@ class _AgendaBerandaState extends State<AgendaBeranda> {
     if (kartu.isEmpty && status == null) return const Kosong(pesan: 'Belum ada agenda untuk ditampilkan.', ikon: Icons.event_available_rounded);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (status != null) _SpandukStatus(s: status),
-      for (final k in kartu) _KartuAgenda(k: k, onPilih: widget.onPilih, bolehMenu: widget.bolehMenu, onPilihItem: widget.onPilihItem),
+      for (final k in kartu)
+        // v1.141.0: kartu remedial (rencana tutor) tampil lengkap: bentuk, instruksi, tanggal pengumpulan
+        if (daftar(k['rr']).isNotEmpty)
+          KartuRemedialSiswa(rr: daftar(k['rr']).map(peta).toList())
+        else
+          _KartuAgenda(k: k, onPilih: widget.onPilih, bolehMenu: widget.bolehMenu, onPilihItem: widget.onPilihItem),
       if (_galat != null) Text(_galat!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
     ]);
   }

@@ -340,3 +340,17 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - **Format .xlsx tutor** kini punya kolom **CATATAN UNIT**: unit siswa (dan apakah unit itu punya Koordinator Unit) serta unggahan koordinator terakhir dan statusnya. Bila pengampu mengisi langsung nilai siswa yang unggahannya masih menunggu, unggahan itu menjadi *Diganti pengampu* dan koordinator diberi tahu (juga bila nilai yang sudah dikonfirmasi diubah).
 - Status: Menunggu, Dikonfirmasi, Dikembalikan, Diganti (unggahan baru koordinator), Diganti pengampu. Foto bukti di folder Drive "TH.E-Course - Bukti Nilai Unit".
 - Izin: fitur `nilaiUnit` (`waStafNilaiUnit*`). Notifikasi: `nilai_unit_tunggu` (ke tutor), `nilai_unit_putus` (ke koordinator). Tidak ada tabel Supabase baru.
+
+## v1.141.0 — Rencana Remedial: tutor menentukan bentuk remedial (tugas / ujian tertulis)
+- Menu baru **Rencana Remedial** (Tutor, Admin, Superadmin, KS, Koordinator Kurikulum). Pilih masa ujian (UTS/UAS) dan kelas
+  yang diampu; siswa dengan nilai terbaik di bawah KKM dicentang otomatis (bisa diubah). Tutor hanya melihat siswa unit yang diampunya.
+- Bentuk **tugas (non-tulis)**: judul, instruksi, cara pengumpulan, dan tanggal pengumpulan per unit, dipilih dari jadwal tatap muka
+  unit itu (45 hari ke depan; mapel itu dulu, bila tidak ada tatap muka rombel mapel lain) atau tanggal lain dari kalender.
+  Akses remedial tertulis yang masih terbuka untuk siswa itu dibatalkan (tidak dobel).
+- Bentuk **ujian tertulis**: baris Akses Ujian jenis Remedial (ID Permohonan = ID rencana), sama seperti remedial massal.
+- Siswa terpilih (bukan seluruh rombel) melihat kartu **Informasi remedial** paling atas di beranda + notifikasi `remedial_rencana`.
+  Kartu hilang setelah nilai UTS/UAS siswa itu diisi (input nilai, .xlsx, atau konfirmasi Nilai Unit), setelah akses ujian berakhir,
+  atau 7 hari setelah tanggal pengumpulan. Rencana bisa diubah (siswa yang dikeluarkan diberi tahu) atau dibatalkan (alasan wajib).
+- Remedial massal Admin/KS (Analisis susulan & remedial) melewati siswa yang sudah punya rencana tugas dari tutor.
+- Data: tab baru **RENCANA REMEDIAL** di database Data Induk (satu baris per siswa; status Aktif / Dinilai / Diganti / Batal).
+  Tidak ada tabel Supabase baru; kartu beranda ikut tersimpan di `br_beranda` lewat `brdSiswa_` seperti kartu lain.

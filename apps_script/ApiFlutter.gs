@@ -3135,7 +3135,7 @@ function nilInputInti_(p, d) {
       if (sTeks_(absNilai_(t, x, 'TAHUN PELAJARAN')).trim() !== per.tahun || sTeks_(absNilai_(t, x, 'SEMESTER')).trim() !== per.semester) continue;
       ada[[sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim(), sTeks_(absNilai_(t, x, 'ROMBEL')).trim(), sTeks_(absNilai_(t, x, 'MAPEL')).trim(), sTeks_(absNilai_(t, x, 'JENIS ASESMEN')).trim()].join('|')] = i + 1;
     }
-    var simpan = 0, ditolak = [], baru = [], ed = [];
+    var simpan = 0, ditolak = [], baru = [], ed = [], berubah = {};
     (d.nilai || []).forEach(function(it) {
       var w = wbs[String(it.idWb || '')];
       if (!w) { if (luar[String(it.idWb || '')]) ditolak.push(luar[String(it.idWb || '')].nama + ' (siswa unit lain)'); return; }
@@ -3151,11 +3151,13 @@ function nilInputInti_(p, d) {
       var ket = String(it.ket || '').slice(0, 200);
       if (ada[kunci]) {
         var baris = ada[kunci];
+        if (s !== '' && sTeks_(absNilai_(t, t.v[baris - 1], 'NILAI')).trim() !== s) berubah[w.id] = s;   // v1.141.0
         // v1.124.10: kumpulkan dulu, tulis sekaligus (hindari waktu habis E102)
         ed.push({ r: baris, c: absCol_(t, 'NILAI') + 1, v: s }, { r: baris, c: absCol_(t, 'KETERANGAN') + 1, v: ket },
           { r: baris, c: absCol_(t, 'TANGGAL') + 1, v: absHariIni_() }, { r: baris, c: absCol_(t, 'DICATAT OLEH') + 1, v: p.nama });
         simpan++;
       } else if (s !== '') {
+        berubah[w.id] = s;
         baru.push(absBaris_(t, {
           'ID NILAI': absId_(), 'TANGGAL': absHariIni_(), 'ROMBEL': kelas.idRombel, 'MAPEL': kelas.kodeMapel, 'JENIS ASESMEN': d.jenis,
           'WARGA BELAJAR': w.id, 'NILAI': s, 'KETERANGAN': ket, 'TUTOR': kelas.idTutor || '', 'TAHUN PELAJARAN': per.tahun, 'SEMESTER': per.semester, 'DICATAT OLEH': p.nama
@@ -3175,6 +3177,8 @@ function nilInputInti_(p, d) {
       nuSetelahPengampu_(p, kelas, String(d.jenis), nb);
     }
   } catch (eNu) {}
+  // v1.141.0: rencana remedial siswa yang nilainya baru diisi -> Dinilai (kartu remedial di beranda hilang)
+  try { if (typeof rrSetelahNilai_ === 'function') rrSetelahNilai_(kelas, String(d.jenis), berubah); } catch (eRr) {}
   return { sukses: true, tersimpan: simpan, ditolak: ditolak };
 }
 
@@ -4728,6 +4732,8 @@ function brdSiswa_(s, paksa) {
     return { judul: 'Tagihan belum lunas', ikon: 'tagihan', menu: '', ringkas: brdRp_(sisa), item: item, kosong: '' };
   });
   // v1.38.4: status kondisi belajar (Bahaya / Perlu perhatian / Baik) ditampilkan sebagai spanduk di atas beranda.
+  // v1.141.0: rencana remedial dari tutor (tugas / ujian tertulis) tampil paling atas
+  try { var kRr = typeof rrKartuSiswa_ === 'function' ? rrKartuSiswa_(s) : null; if (kRr) k.unshift(kRr); } catch (eRr) {}
   var hasilS = { kartu: k, status: statusBelajar, waktu: absWaktu_() };
   try { hasilS.ingat = brdIngatUjian_(s, mapelKu); } catch (eIg) {}   // v1.138.0: pengingat ujian di HP siswa
   brdCacheTulis_(cS, ckS, tandaS, hasilS, BRD.CACHE_DETIK);
