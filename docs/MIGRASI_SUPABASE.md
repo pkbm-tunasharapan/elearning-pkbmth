@@ -314,3 +314,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
   - **+10 menit**: "Anda belum memulai …" per ujian, hanya ujian online yang batas masuknya belum lewat; tidak muncul bila siswa sudah memulai ujian itu di HP tersebut (`uj_mulai|<idUjian>` dicatat saat mulai ujian).
 - **Native** (`tool/android/MainActivity.kt`): `IngatUjian` menjadwalkan AlarmManager *exact* (izin `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`), `IngatUjianReceiver` menampilkan notifikasi, `IngatBootReceiver` memasang ulang setelah HP dinyalakan ulang/aplikasi diperbarui.
 - Batasan: pengingat terpasang setelah siswa membuka aplikasi minimal sekali (beranda termuat) sejak jadwal dibuat; versi web tidak mendapat pengingat terjadwal.
+
+## v1.138.1 — Dasbor susulan & remedial: pelanggaran hanya sejak akses dibuka
+
+- Sebelumnya dasbor menghitung semua catatan `pw_log` untuk ujian & siswa itu, termasuk catatan dari ujian utama (mis. "Token salah" saat UAS serentak). Akibatnya siswa remedial/susulan tampak punya pelanggaran token padahal susulan/remedial tidak memakai token.
+- `public.ss_pantau` (Supabase, sudah diterapkan) dan cadangan `pssStatusLembar_` (Apps Script) kini hanya menghitung catatan dengan waktu ≥ mulai akses. Jumlah "kunci ke-" dan tanda pelanggaran berat juga dihitung dari rentang yang sama. Data log tidak diubah.
