@@ -3969,6 +3969,7 @@ function keuTagObj_(t, r, i) {
 function keuTagSemua_() {
   var t = absBaca_(KEU.TAB_TAG, KEU.HDR_TAG), out = [];
   for (var i = 1; i < t.v.length; i++) { var o = keuTagObj_(t, t.v[i], i); if (o.id) out.push(o); }
+  try { if (typeof bpKecualiPasang_ === 'function') bpKecualiPasang_(out); } catch (eK) {}   // v1.142.0: anti tagihan ujian dobel
   return { t: t, data: out };
 }
 function keuWbSemua_() {
@@ -3984,6 +3985,7 @@ function keuWbSemua_() {
   return out;
 }
 function keuKena_(tag, w) {
+  if (tag.kecuali && tag.kecuali[w.id]) return false;   // v1.142.0: ujian yang sama sudah ditagih per siswa (bpKecualiPasang_)
   // v1.93.0: calon peserta (pendaftaran referral, belum lunas) hanya terkena tagihan yang menyebut ID-nya langsung
   if (!w.aktif && !(w.calon && tag.sasaran === 'Siswa')) return false;
   if (tag.sasaran === 'Program') return w.program === tag.nilaiSasaran;

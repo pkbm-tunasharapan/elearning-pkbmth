@@ -9,6 +9,7 @@ import '../keuangan/kwitansi.dart';
 import '../penanda.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'bayar_gabungan.dart';
 import 'sesi_siswa.dart';
 import 'surat_diterima.dart' show unduhSuratDiterima;
 
@@ -146,6 +147,16 @@ class _TagihanSiswaScreenState extends State<TagihanSiswaScreen> {
                       style: TextStyle(fontSize: total > 0 ? 28 : 20, fontWeight: FontWeight.w800, color: total > 0 ? cs.error : Colors.green.shade700)),
                   const SizedBox(height: 4),
                   Text('${teks(peta(d['wb'])['nama'])} · ${teks(peta(d['wb'])['rombel'])}', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                  // v1.142.0: satu transfer untuk beberapa tagihan - lunasi seluruhnya (termasuk ujian mendatang) atau sebagian berprioritas
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const BayarGabunganScreen()));
+                      if (ok == true && mounted) setState(() => _v++);
+                    },
+                    icon: const Icon(Icons.playlist_add_check_rounded),
+                    label: Text(total > 0 ? 'Bayar sekaligus / lunasi seluruhnya' : 'Lunasi biaya ujian di muka'),
+                  ),
                 ]),
               ),
               // v1.99.1: siswa baru - Surat Keterangan Diterima setelah tagihan pendaftaran lunas & terverifikasi

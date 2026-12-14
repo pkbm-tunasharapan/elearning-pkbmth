@@ -364,3 +364,26 @@ jalankan `itsUji`, perbarui deployment yang sama.
   muncul di Kotak Ujian dan tidak memicu pengingat 2 hari). Layar Rencana Remedial menandai siswa yang mengajukan beserta alasannya.
 - Bila pengajuan remedial tetap disetujui (akses tertulis dibuka, lewat Apps Script atau Supabase), rencana aktif siswa itu dibatalkan.
 - Rencana dibatalkan / siswa dikeluarkan -> tombol Ajukan remedial kembali muncul.
+
+## v1.142.0 — Waktu bayar per item & pembayaran gabungan berprioritas
+- Berkas baru `apps_script/BayarPrioritas.gs`.
+- **Rincian Biaya** (PDF lampiran email "Pendaftaran Anda DITERIMA") dan isi email kini memuat SELURUH biaya sampai kelas akhir,
+  masing-masing dengan waktu bayarnya: pendaftaran (paling lambat H+7), aktivasi QR ID Card (setelah akun aktif, sebelum kartu dipakai
+  absensi), biaya pendidikan (rencana bayar), tiap UTS/UAS (ditagih H-6, paling lambat hari pertama ujian) dan UPK di kelas akhir.
+  Tanggal ujian tahun berjalan dari masa ujian yang ditetapkan / draft kalender akademik; tahun berikutnya bertanda *perkiraan*.
+  Disertai pilihan pembayaran: lunasi seluruhnya, atau sebagian dengan urutan prioritas.
+- **Tagihan Saya → Bayar sekaligus** (`waSiswaTagihanAlokasi`, `waSiswaBayarGabungan`): satu bukti transfer untuk beberapa tagihan.
+  - *Lunasi seluruhnya*: tagihan ujian yang belum terbit sampai kelas akhir dibuat atas nama siswa (kategori BSUTS/BSUAS/BSUPK,
+    keterangan `UJ|jenis|tahun|semester|MUKA|`) sehingga Biaya Standar otomatis tidak menagih ulang.
+  - *Sebagian*: dibagi otomatis: 1 pendaftaran, 2 aktivasi QR, 3 biaya pendidikan, 4 ujian yang sudah terlewati (dan tagihan lain
+    yang sudah jatuh tempo), 5 ujian yang akan datang, lalu tagihan lain. Tagihan yang sedang diperiksa bendahara dilewati.
+  - Tercatat satu baris TAGIHAN TRANSFER per tagihan (bukti sama, kode `GB-…` di catatan); bendahara memverifikasi seperti biasa.
+- Pembagian bawaan konfirmasi pembayaran pendaftar referral memakai urutan prioritas yang sama.
+- **Anti tagihan ujian dobel** (`bpKecualiPasang_`, dipanggil `keuTagSemua_`, dibaca `keuKena_`): siswa yang sudah punya tagihan ujian
+  PRIBADI (kategori BSUTS/BSUAS/BSUPK, sasaran Siswa — lunasi di muka atau Biaya Standar otomatis) tidak terkena tagihan ujian UMUM
+  (manual: Semua / Rombel / Program / daftar siswa) untuk ujian yang sama (jenis, tahun pelajaran, semester; aturan `bsTagihanSejenis_`).
+  Berlaku di Tagihan Saya, rincian & daftar tagihan staf, notifikasi tagihan baru, dan Biaya Standar. Bila siswa sudah membayar tagihan
+  umum itu (dan belum membayar yang pribadi), justru tagihan pribadi yang dikecualikan — pembayaran tidak pernah tersembunyi.
+- Supabase (migrasi `keu_tagihan_kecuali_anti_dobel`): kolom `keu_tagihan.kecuali` (ID WB dipisah koma, dihitung Apps Script dan disalin
+  lewat `keu_cermin_set`); `private.keu_kena` mengecualikan siswa itu sehingga uji kesamaan harian tetap nol. Kompatibel mundur.
+- Penulisan menandai salinan keuangan "kotor" (`ksbKotor_`) seperti pembayaran lain.

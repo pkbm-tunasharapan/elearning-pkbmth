@@ -3409,5 +3409,112 @@ tes('rencana remedial: data kelas tutor, simpan tugas per unit, ubah, nilai -> d
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.RR_MEMO_ = null; }
 });
 
+tes('bayar gabungan: jadwal ujian per siswa, prioritas 1-5, alokasi sebagian, lunasi seluruhnya membuat tagihan ujian di muka', () => {
+  const sv = ['taBaca_', 'muSemua_', 'absHariIni_', 'siswaDariSesi_', 'ksWb_', 'keuTagSemua_', 'keuBayarPeta_', 'ksTfBaca_', 'rfAturan_', 'keuSimpanBukti_', 'absBaca_',
+    'rfKategori_', 'npKirim_', 'catat_', 'absLupakan_', 'aqrTagihan_', 'absWaktu_', 'bsAturan_', 'SpreadsheetApp'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.taBaca_ = () => ({ label: '2026/2027', mulai: '2026-07-27', sesiPerSemester: 18, uts: 9, uas: 18, upk: 0, jumlahSemester: 2 });
+    g.muSemua_ = () => [{ status: 'Ditetapkan', jenis: 'UTS', smt: 2, dari: '2027-01-20' }];
+    g.absHariIni_ = () => '2026-12-14'; g.absWaktu_ = () => '2026-12-14 10:00';
+    g.bsAturan_ = () => JSON.parse(JSON.stringify(g.BS.BAWAAN));
+    // kelas X daftar Desember: UTS/UAS semester 1 sudah lewat; XI 4 ujian; XII 4 ujian + UPK
+    const j = g.bpJadwalUjian_({ kelas: 10, akhir: 12, hari: '2026-12-14', a: g.bsAturan_() });
+    sama([j.length, j.reduce((s, u) => s + u.jumlah, 0), j[0].jenis, j[0].tanggal, j[0].perkiraan, j[j.length - 1].jenis], [11, 300000, 'UTS', '2027-01-20', false, 'UPK']);
+    sama([j[2].tahun, j[2].perkiraan], ['2027/2028', true]);
+    // prioritas
+    const P = (kategori, nama, jatuhTempo) => g.bpPrioritas_({ kategori, nama, jatuhTempo }, '2026-12-14');
+    sama([P('DAF', 'Biaya Pendaftaran (DAF-1)', '2026-12-21'), P('AQR', 'Aktivasi QR ID Card', ''), P('DIK', 'Biaya Pendidikan (DAF-1)', '2027-02-01'), P('BPMCO', 'Biaya pendidikan non cut off', ''),
+      P('ASM', 'ASAS 1 2026/2027', '2026-12-08'), P('BSUTS', 'Biaya UTS Semester 2 2026/2027', '2027-01-20'), P('LAIN', 'Seragam', '2027-05-01')], [1, 2, 3, 3, 4, 5, 6]);
+    // data siswa: 4 tagihan (satu sedang diperiksa), lunasi seluruhnya
+    const w = { id: 'W1', nama: 'Ani', namaRombel: 'Kelas 10', idRombel: 'R10', program: 'Paket C', aktif: true };
+    const tags = [
+      { id: 'T-UJ', nama: 'ASAS 1 2026/2027', kategori: 'ASM', jumlah: 25000, sasaran: 'Semua', jatuhTempo: '2026-12-08', aktif: true, tahun: '2026/2027' },
+      { id: 'T-DIK', nama: 'Biaya Pendidikan (DAF-1)', kategori: 'DIK', jumlah: 1500000, sasaran: 'Siswa', nilaiSasaran: 'W1', jatuhTempo: '2027-02-01', aktif: true },
+      { id: 'T-AQR', nama: 'Aktivasi QR ID Card', kategori: 'AQR', jumlah: 20000, sasaran: 'Semua', jatuhTempo: '', aktif: true },
+      { id: 'T-UTS2', nama: 'Biaya UTS Semester 2 2026/2027', kategori: 'BSUTS', jumlah: 25000, sasaran: 'Siswa', nilaiSasaran: 'W1', jatuhTempo: '2027-01-20', aktif: true, tahun: '2026/2027', keterangan: 'UJ|UTS|2026/2027|2|M|' },
+      { id: 'T-DAF', nama: 'Biaya Pendaftaran (DAF-1)', kategori: 'DAF', jumlah: 200000, sasaran: 'Siswa', nilaiSasaran: 'W1', jatuhTempo: '2026-12-21', aktif: true }
+    ];
+    g.keuTagSemua_ = () => ({ data: tags });
+    g.keuBayarPeta_ = () => ({ bayar: { 'T-DAF|W1': 50000 }, ker: {} });
+    const tf = [];
+    g.ksTfBaca_ = () => ({ data: tf });
+    const o = g.bpSiswa_(w);
+    sama(o.tagihan.map((t) => [t.id, t.prioritas, t.sisa]), [['T-DAF', 1, 150000], ['T-AQR', 2, 20000], ['T-DIK', 3, 1500000], ['T-UJ', 4, 25000], ['T-UTS2', 5, 25000]]);
+    sama([o.muka.length, o.muka[0].nama, o.totalSekarang, o.totalSemua], [10, 'Biaya UAS Semester 2 2026/2027', 1720000, 1720000 + 275000]);
+    // alokasi sebagian 400rb: pendaftaran, QR, lalu pendidikan
+    sama(g.bpAlokasi_(o.tagihan, 400000).rincian.map((r) => [r.id, r.jumlah]), [['T-DAF', 150000], ['T-AQR', 20000], ['T-DIK', 230000]]);
+    // endpoint: lunasi seluruhnya -> 10 tagihan ujian di muka + 15 baris transfer
+    const rowsTag = [], rowsTf = [];
+    const lembar = (rows) => ({ getLastRow: () => 1, getRange: () => ({ setValues: (r) => r.forEach((x) => rows.push(x)) }), appendRow: (r) => rows.push(r) });
+    g.absBaca_ = (nama, hdr) => ({ sh: lembar(nama === g.KS.TAB_TF ? rowsTf : rowsTag), h: Object.fromEntries(hdr.map((k, i) => [k, i])), v: [hdr] });
+    g.siswaDariSesi_ = () => ({ nama: 'Ani', idRombel: 'E1' }); g.ksWb_ = () => w;
+    g.rfAturan_ = () => ({ rekening: [{ bank: 'BRI', nomor: '1', atasNama: 'PKBM' }] });
+    g.keuSimpanBukti_ = () => 'F1'; g.rfKategori_ = () => {}; g.npKirim_ = () => {}; g.catat_ = () => {}; g.absLupakan_ = () => {}; g.aqrTagihan_ = () => null;
+    g.SpreadsheetApp = { flush() {} };
+    let galat = '';
+    try { g.waSiswaBayarGabungan('T', { lunasSemua: true, jumlah: 1720000, bukti: 'x' }); } catch (e) { galat = e.message; }
+    sama(/berubah/.test(galat), true, 'total lunas harus sama');
+    const r = g.waSiswaBayarGabungan('T', { lunasSemua: true, jumlah: 1995000, bukti: 'x' });
+    sama([r.rincian.length, r.tagihanBaru, rowsTag.length, rowsTf.length], [15, 10, 10, 15]);
+    const hT = g.KEU.HDR_TAG, hF = g.KS.HDR_TF;
+    const tg0 = rowsTag[0];
+    sama([tg0[hT.indexOf('KATEGORI')], tg0[hT.indexOf('NILAI SASARAN')], tg0[hT.indexOf('TAHUN PELAJARAN')], /\|2026\/2027\|2\|/.test(tg0[hT.indexOf('KETERANGAN')])], ['BSUAS', 'W1', '2026/2027', true]);
+    // tagihan di muka dikenali Biaya Standar sebagai sejenis -> tidak ditagih ulang
+    const baru = { id: 'X', kategori: 'BSUAS', nama: tg0[hT.indexOf('NAMA')], keterangan: tg0[hT.indexOf('KETERANGAN')], tahun: '2026/2027', sasaran: 'Siswa', nilaiSasaran: 'W1', aktif: true };
+    sama(g.bsTagihanSejenis_([baru], 'UAS', '2026/2027', 2, '2027-03-29').length, 1);
+    sama([rowsTf[0][hF.indexOf('TAGIHAN')], rowsTf[0][hF.indexOf('JUMLAH')], rowsTf[14][hF.indexOf('JUMLAH')], rowsTf[0][hF.indexOf('BUKTI')], /lunasi seluruhnya/.test(rowsTf[0][hF.indexOf('CATATAN SISWA')])],
+      ['T-DAF', 150000, 50000, 'F1', true]);
+    // sebagian dengan tagihan yang sedang diperiksa: tagihan terkunci dilewati
+    tf.push({ status: 'Menunggu', idWb: 'W1', idTagihan: 'T-DAF', jumlah: 150000 });
+    rowsTf.length = 0;
+    const r2 = g.waSiswaBayarGabungan('T', { jumlah: 30000, bukti: 'x' });
+    sama(r2.rincian.map((x) => x.nama), ['Aktivasi QR ID Card', 'Biaya Pendidikan (DAF-1)']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('rincian biaya pendaftar: waktu bayar per item sampai kelas akhir + pilihan pembayaran', () => {
+  const sv = ['taBaca_', 'muSemua_', 'absHariIni_', 'rlTagihanRinci_', 'aqrTagihan_', 'bsAturan_'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.taBaca_ = () => ({ label: '2026/2027', mulai: '2026-07-27', sesiPerSemester: 18, uts: 9, uas: 18, upk: 0, jumlahSemester: 2 });
+    g.muSemua_ = () => []; g.absHariIni_ = () => '2026-12-14'; g.aqrTagihan_ = () => ({ jumlah: 20000 });
+    g.bsAturan_ = () => JSON.parse(JSON.stringify(g.BS.BAWAAN));
+    g.rlTagihanRinci_ = () => [{ jenis: 'daftar', jumlah: 200000, jatuhTempo: '2026-12-21' }, { jenis: 'pendidikan', jumlah: 1500000, jatuhTempo: '2027-01-15' }];
+    const j = g.bpJadwalPendaftar_({ 'KELAS TUJUAN': '10', PROGRAM: 'Paket C' });
+    sama([j.item.length, j.total, j.item[0].prioritas, j.item[1].uraian, j.item[2].prioritas], [14, 2020000, 1, 'Aktivasi QR ID Card', 3]);
+    const teks = g.bpTeksJadwal_(j);
+    sama([/1\. Biaya pendaftaran .*Paling lambat 21 Desember 2026/.test(teks), /Biaya UTS Semester 2 2026\/2027 \(kelas 10\)/.test(teks), /Total seluruhnya sampai kelas akhir: Rp ?2\.020\.000/.test(teks)], [true, true, true]);
+    sama(/1\. Biaya pendaftaran, 2\. Aktivasi QR ID Card, 3\. Biaya pendidikan, 4\. Biaya ujian yang sudah terlewati, 5\. Biaya ujian yang akan datang/.test(g.bpTeksPilihan_()), true);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('anti tagihan ujian dobel: tagihan umum ujian yang sama tidak mengenai siswa bertagihan pribadi (kecuali sudah dibayar)', () => {
+  const simpan = { keuBayarPeta_: g.keuBayarPeta_ };
+  try {
+    const W1 = { id: 'W1', aktif: true }, W2 = { id: 'W2', aktif: true };
+    const mk = () => [
+      { id: 'T-UMUM', nama: 'Biaya UAS Semester 2 2026/2027', kategori: 'UJN', sasaran: 'Semua', jatuhTempo: '2027-03-29', aktif: true, tahun: '2026/2027' },
+      { id: 'T-ASAS1', nama: 'ASAS 1 2026/2027', kategori: 'ASM', sasaran: 'Semua', jatuhTempo: '2026-12-08', aktif: true, tahun: '2026/2027' },
+      { id: 'T-SERAGAM', nama: 'Seragam', kategori: 'LAIN', sasaran: 'Semua', aktif: true },
+      { id: 'M-W1', nama: 'Biaya UAS Semester 2 2026/2027', kategori: 'BSUAS', sasaran: 'Siswa', nilaiSasaran: 'W1', jatuhTempo: '2027-03-29', aktif: true, tahun: '2026/2027',
+        keterangan: 'Dilunasi di muka oleh siswa · UJ|UAS|2026/2027|2|MUKA|' }
+    ];
+    g.keuBayarPeta_ = () => ({ bayar: {}, ker: {} });
+    let tags = g.bpKecualiPasang_(mk());
+    const K = (id, w) => g.keuKena_(tags.find((t) => t.id === id), w);
+    sama([K('T-UMUM', W1), K('T-UMUM', W2), K('M-W1', W1), K('T-ASAS1', W1), K('T-SERAGAM', W1)], [false, true, true, true, true]);
+    // sudah membayar tagihan umum -> tagihan pribadi yang dikecualikan
+    g.keuBayarPeta_ = () => ({ bayar: { 'T-UMUM|W1': 25000 }, ker: {} });
+    tags = g.bpKecualiPasang_(mk());
+    sama([K('T-UMUM', W1), K('M-W1', W1)], [true, false]);
+    // salinan Supabase membawa daftar kecuali
+    g.keuBayarPeta_ = () => ({ bayar: {}, ker: {} });
+    tags = g.bpKecualiPasang_(mk());
+    const d = g.ksbData_({ wbs: [], tags, trx: [] });
+    sama(d.tagihan.find((t) => t.id === 'T-UMUM').kecuali, 'W1');
+  } finally { Object.assign(g, simpan); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
