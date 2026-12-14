@@ -24,7 +24,8 @@ var RL = {
   // kolom tambahan di tab REFERRAL DAFTAR (ditambahkan di kanan)
   KOLOM: ['SUMBER', 'KODE PROMOTOR', 'KODE STATUS', 'EMAIL', 'KELAS TUJUAN', 'TAHAP', 'BIAYA DAFTAR', 'BIAYA PENDIDIKAN', 'WAJIB PENDIDIKAN',
     'JADWAL PENDIDIKAN', 'CATATAN PROMOTOR', 'TTD PROMOTOR', 'DITINJAU PADA', 'PUTUSAN OLEH', 'PUTUSAN PADA', 'CATATAN PUTUSAN',
-    'ID TAG DAFTAR', 'ID TAG PENDIDIKAN', 'KONFIRMASI', 'DOKUMEN', 'SALDO DIKREDIT'],
+    'ID TAG DAFTAR', 'ID TAG PENDIDIKAN', 'KONFIRMASI', 'DOKUMEN', 'SALDO DIKREDIT',
+    'KELAS AWAL', 'ALASAN KELAS'],   // v1.143.0: kelas pilihan pendaftar & alasan penyesuaian kelas oleh promotor
   RESMI_DAFTAR: 200000,
   DIDIK: { A: 1000000, B: 1300000, C: 1500000 },
   USIA: 21, BULAN_BATAS: 8,
@@ -213,6 +214,7 @@ function waRlStatus(kodeStatus) {
     o.tagihan = rlTagihanRinci_(x);
     o.rekening = at.rekening;
     o.dokumen = Object.keys(rlJson_(x['DOKUMEN'], {}));
+    if (rlKelasBeda_(x)) o.penyesuaianKelas = { dari: String(x['KELAS AWAL']), ke: String(x['KELAS TUJUAN']), alasan: String(x['ALASAN KELAS'] || '') };   // v1.143.0
     try { o.suratDiterima = skdStatusUntuk_(x['ID WB'], x['KELAS TUJUAN'], x['PROGRAM']); } catch (eS) {}   // v1.99.1
     o.konfirmasi = rlJson_(x['KONFIRMASI'], []).map(function(k) { return { waktu: k.waktu, jumlah: k.jumlah, metode: k.metode, status: k.status, catatan: k.catatanPetugas || '' }; });
     o.menungguPeriksa = rlJson_(x['KONFIRMASI'], []).some(function(k) { return k.status === 'Menunggu Promotor'; }) || rlTfMenunggu_(x).length > 0;   // v1.124.0
@@ -296,7 +298,8 @@ function rlRingkas_(x, lengkap) {
   var o = { id: x['ID'], waktu: x['WAKTU'], nama: x['NAMA'], program: x['PROGRAM'], kelas: x['KELAS TUJUAN'], tahap: rlTahap_(x), promotor: x['PROMOTOR NAMA'],
     biayaDaftar: Number(x['BIAYA DAFTAR']) || 0, biayaPendidikan: Number(x['BIAYA PENDIDIKAN']) || 0, wajibPendidikan: x['WAJIB PENDIDIKAN'] === 'Ya',
     jadwalPendidikan: x['JADWAL PENDIDIKAN'], catatanPromotor: x['CATATAN PROMOTOR'], catatanPutusan: x['CATATAN PUTUSAN'], putusanOleh: x['PUTUSAN OLEH'],
-    konfirmasiMenunggu: rlJson_(x['KONFIRMASI'], []).filter(function(k) { return k.status === 'Menunggu Promotor'; }).length, idWb: x['ID WB'] || '' };
+    konfirmasiMenunggu: rlJson_(x['KONFIRMASI'], []).filter(function(k) { return k.status === 'Menunggu Promotor'; }).length, idWb: x['ID WB'] || '',
+    kelasAwal: rlKelasBeda_(x) ? String(x['KELAS AWAL']) : '', alasanKelas: rlKelasBeda_(x) ? String(x['ALASAN KELAS'] || '') : '' };
   if (lengkap) {
     o.data = d; o.berkas = Object.keys(rlJson_(x['BERKAS'], {})); o.email = x['EMAIL']; o.hp = x['HP'];
     o.konfirmasi = rlJson_(x['KONFIRMASI'], []).map(function(k) { var c = JSON.parse(JSON.stringify(k)); c.adaBukti = !!k.bukti; delete c.bukti; return c; });
@@ -314,9 +317,28 @@ function waRefTinjau(token, id) {
   o.bawaan = { daftar: at.resmiDaftar, pendidikan: w.wajib ? (at.didik[paket] || 0) : 0, wajibPendidikan: w.wajib, alasan: w.alasan, cashback: at.cashback,
     bonusPersen: rfSbPersen_() };   // v1.122.0
   o.kelasAkhir = ['6', '9', '12'].indexOf(String(x['KELAS TUJUAN'])) >= 0;
+  // v1.143.0: promotor dapat menyesuaikan kelas (dalam paket yang sama) dengan alasan
+  o.kelasPilihan = rlKelasPilihan_(paket, x);
+  o.kelasDipilih = String(x['KELAS AWAL'] || x['KELAS TUJUAN']);
   return o;
 }
-// d: {biayaDaftar, biayaPendidikan, jadwalPendidikan (yyyy-mm-dd), catatan, ttd (dataUrl PNG)}
+// ---------------- penyesuaian kelas (v1.143.0) ----------------
+function rlKelasBeda_(x) { return !!String(x['KELAS AWAL'] || '').trim() && String(x['KELAS AWAL']) !== String(x['KELAS TUJUAN']); }
+function rlKelasPilihan_(paket, x) {
+  var semua = rlKelasDaftar_();
+  if (!paket) paket = bsPaketKelas_(Number(x['KELAS AWAL'] || x['KELAS TUJUAN']) || 0);
+  return semua.filter(function(k) { return !paket || k.paket === paket; }).map(function(k) { return k.kelas; });
+}
+// -> {ubah: {kolom}, dari, ke} ; galat bila tidak sah
+function rlKelasUbah_(x, paket, kelas, alasan) {
+  var awal = String(x['KELAS AWAL'] || x['KELAS TUJUAN']), ke = String(kelas === undefined || kelas === null || kelas === '' ? x['KELAS TUJUAN'] : parseInt(kelas, 10));
+  if (ke === awal) return { ubah: { 'KELAS TUJUAN': awal, 'KELAS AWAL': '', 'ALASAN KELAS': '' }, dari: awal, ke: awal };
+  if (rlKelasPilihan_(paket, x).indexOf(Number(ke)) < 0) throw new Error('Kelas ' + ke + ' tidak tersedia untuk program ini. Pilih kelas dalam paket yang sama, atau tolak pendaftaran agar pendaftar memilih program lain.');
+  alasan = String(alasan || '').trim();
+  if (alasan.length < 15) throw new Error('Tulis alasan penyesuaian kelas (minimal 15 huruf). Alasan dicantumkan di surat untuk pendaftar.');
+  return { ubah: { 'KELAS TUJUAN': ke, 'KELAS AWAL': awal, 'ALASAN KELAS': alasan.slice(0, 600) }, dari: awal, ke: ke };
+}
+// d: {biayaDaftar, biayaPendidikan, jadwalPendidikan (yyyy-mm-dd), catatan, ttd (dataUrl PNG), kelas, alasanKelas (v1.143.0)}
 function waRefTinjauKirim(token, id, d) {
   var m = rlMilikLink_(token, id), x = m.x, at = rlAturan_();
   if (rlTahap_(x) !== 'Menunggu Promotor') throw new Error('Pendaftaran ini sudah ' + rlTahap_(x) + '.');
@@ -331,15 +353,18 @@ function waRefTinjauKirim(token, id, d) {
     jadwal = absTglSah_(d.jadwalPendidikan);
     if (jadwal < absHariIni_()) throw new Error('Tanggal rencana bayar biaya pendidikan tidak boleh sebelum hari ini.');
   }
+  var kls = rlKelasUbah_(x, info.paket, d.kelas, d.alasanKelas);
   if (!d.ttd) throw new Error('Tanda tangani tinjauan Anda terlebih dahulu.');
   var ttd = rfSimpanBerkas_(d.ttd, x['ID'] + '_ttd_promotor');
+  rfUbah_('DAFTAR', x._baris, kls.ubah);
   rfUbah_('DAFTAR', x._baris, { 'BIAYA DAFTAR': bd, 'BIAYA PENDIDIKAN': bp, 'WAJIB PENDIDIKAN': info.bawaan.wajibPendidikan ? 'Ya' : 'Tidak', 'JADWAL PENDIDIKAN': jadwal,
     'CATATAN PROMOTOR': String(d.catatan || '').slice(0, 300), 'TTD PROMOTOR': ttd, 'DITINJAU PADA': rfWaktu_(), 'STATUS BERKAS': 'Terverifikasi',
     'VERIF BERKAS OLEH': x['PROMOTOR NAMA'] + ' (promotor)', 'VERIF BERKAS PADA': rfWaktu_(), 'TAHAP': 'Menunggu Persetujuan', 'DIPERBARUI': rfWaktu_() });
-  var lebih = (bd > at.resmiDaftar ? ' · daftar di atas resmi' : '') + (bp > info.bawaan.pendidikan ? ' · pendidikan di atas bawaan' : '');
+  var lebih = (bd > at.resmiDaftar ? ' · daftar di atas resmi' : '') + (bp > info.bawaan.pendidikan ? ' · pendidikan di atas bawaan' : '') +
+    (kls.dari !== kls.ke ? ' · kelas disesuaikan ' + kls.dari + ' → ' + kls.ke : '');
   npKirim_('referral_tinjau', { judul: 'Pendaftaran menunggu persetujuan: ' + x['NAMA'], isi: 'Promotor ' + x['PROMOTOR NAMA'] + ' · daftar ' + honRp_(bd) + (bp ? ' · pendidikan ' + honRp_(bp) : '') + lebih,
     aksi: 'referral_admin', ref: 'rltinjau|' + x['ID'] });
-  try { catat_(m.a.peran, '', m.a.nama, 'Tinjau pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' daftar ' + bd + ' pendidikan ' + bp, 'OK'); } catch (e) {}
+  try { catat_(m.a.peran, '', m.a.nama, 'Tinjau pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' daftar ' + bd + ' pendidikan ' + bp + (kls.dari !== kls.ke ? ' kelas ' + kls.dari + '->' + kls.ke : ''), 'OK'); } catch (e) {}
   return { sukses: true };
 }
 function waRefTinjauTolak(token, id, alasan) {
@@ -503,12 +528,20 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       dok.diterima = rfFolder_().createFile(b1).getId();
       dok.biaya = rfFolder_().createFile(b2).getId();
       lampiran = [b1, b2];
+      if (rlKelasBeda_(x)) {   // v1.143.0: lembar terpisah alasan penyesuaian kelas
+        var b3 = rlPdf_(rlHtmlPenyesuaianKelas_(x, r.p), 'Surat_Penyesuaian_Kelas_' + x['ID']);
+        dok.kelas = rfFolder_().createFile(b3).getId();
+        lampiran.push(b3);
+      }
       rfUbah_('DAFTAR', x._baris, { 'DOKUMEN': JSON.stringify(dok) });
     } catch (eD) { try { catat_('Sistem', '-', 'Referral', 'Gagal membuat dokumen pendaftaran', x['ID'] + ': ' + eD.message, 'GAGAL'); } catch (e9) {} }
     // v1.142.0: waktu pembayaran per item (pendaftaran, aktivasi QR, biaya pendidikan, tiap ujian sampai kelas akhir) + pilihan pembayaran
     var jdw = '';
     try { jdw = '\n\nRincian biaya dan waktu pembayarannya:\n' + bpTeksJadwal_(bpJadwalPendaftar_(x)) + '\n\n' + bpTeksPilihan_(); } catch (eJ) { jdw = ''; }
-    rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Selamat, pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui. Terlampir Surat Pernyataan Diterima dan Rincian Biaya. ' +
+    var kelasTeks = rlKelasBeda_(x) ? 'Kelas yang Anda pilih saat mendaftar (kelas ' + x['KELAS AWAL'] + ') disesuaikan menjadi KELAS ' + x['KELAS TUJUAN'] +
+      '. Alasannya dijelaskan pada Surat Keterangan Penyesuaian Kelas terlampir. ' : '';
+    rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Selamat, pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui. Terlampir Surat Pernyataan Diterima' +
+      (kelasTeks ? ', Surat Keterangan Penyesuaian Kelas,' : '') + ' dan Rincian Biaya. ' + kelasTeks +
       'Biaya pendaftaran wajib dibayar paling lambat ' + rlTglIndo_(jtDaftar) + '. Setelah membayar, lakukan konfirmasi pembayaran lewat halaman status pendaftaran Anda.' + jdw, lampiran);
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
     catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb, 'OK');
@@ -679,6 +712,27 @@ function rlHtmlSuratDiterima_(x, oleh) {
     baris('Program', x['PROGRAM']) + baris('Kelas yang dituju', x['KELAS TUJUAN']) + baris('Alamat', d.alamat) + '</table>' +
     '<p>telah <b>DITERIMA</b> sebagai peserta didik ' + esc(k.nama || 'PKBM') + '. Penempatan kelas dan rombongan belajar ditetapkan setelah biaya pendaftaran dilunasi, ' +
     'sesuai rincian biaya yang diterbitkan bersama surat ini.</p><p>Demikian surat pernyataan ini dibuat untuk dipergunakan sebagaimana mestinya.</p>' +
+    '<table style="margin-top:24px"><tr><td style="width:50%"></td><td style="text-align:center">' + esc(k.kota ? k.kota + ', ' : '') + rlTglIndo_(absHariIni_()) +
+    '<br>Kepala ' + esc(k.nama || 'PKBM') + '<br><br><br><br>' + (k.kepala ? ttdKsNama_('<b><u>' + esc(k.kepala) + '</u></b>') : '<b><u>..............................</u></b>') +
+    '<div style="font-size:8pt;color:#555">Disetujui melalui sistem oleh ' + esc(oleh.nama) + ' (' + esc(oleh.peran) + ')</div></td></tr></table></body></html>';
+}
+// v1.143.0: lembar terpisah - alasan kelas pendaftar disesuaikan (mis. memilih kelas 12, ditetapkan kelas 11)
+function rlHtmlPenyesuaianKelas_(x, oleh) {
+  var d = rlJson_(x['DATA'], {}), k = {};
+  try { k = kwKop_(); } catch (e) {}
+  var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var baris = function(a, b) { return '<tr><td style="width:38%">' + a + '</td><td>: ' + b + '</td></tr>'; };
+  return '<html><head><meta charset="utf-8">' + rlCss_() + '</head><body>' + rlKopHtml_() +
+    '<h2>SURAT KETERANGAN PENYESUAIAN KELAS<br><span style="font-size:10pt;font-weight:normal">Nomor: ' + esc(x['ID']) + '/KLS</span></h2>' +
+    '<p>Yang bertanda tangan di bawah ini, Kepala ' + esc(k.nama || 'PKBM') + ', menerangkan bahwa calon peserta didik:</p><table>' +
+    baris('Nama lengkap', esc(d.nama || x['NAMA'])) + baris('NIK', esc(d.nik || x['NIK'])) + baris('Tempat, tanggal lahir', esc(d.tempatLahir) + ', ' + esc(rlTglIndo_(d.tanggalLahir))) +
+    baris('Program', esc(x['PROGRAM'])) + baris('Sekolah asal', esc(d.sekolahAsal || '-')) +
+    baris('Kelas yang dipilih saat mendaftar', '<b>Kelas ' + esc(x['KELAS AWAL']) + '</b>') + baris('Kelas yang ditetapkan', '<b>Kelas ' + esc(x['KELAS TUJUAN']) + '</b>') + '</table>' +
+    '<p>tidak dapat ditempatkan di kelas ' + esc(x['KELAS AWAL']) + ' dengan alasan sebagai berikut:</p>' +
+    '<div style="border:1px solid #555;padding:8px 10px;margin:6px 0 10px">' + esc(x['ALASAN KELAS']).replace(/\n/g, '<br>') + '</div>' +
+    '<p>Penyesuaian ini ditetapkan berdasarkan pemeriksaan berkas oleh ' + esc(x['PROMOTOR NAMA']) + ' (yang merekomendasikan) dan disetujui pimpinan. ' +
+    'Peserta didik selanjutnya mengikuti pembelajaran di kelas ' + esc(x['KELAS TUJUAN']) + ' beserta rincian biaya yang terlampir. ' +
+    'Bila ada keberatan atau dokumen pendukung yang belum dilampirkan (mis. rapor terakhir), silakan menghubungi sekretariat sebelum melakukan pembayaran.</p>' +
     '<table style="margin-top:24px"><tr><td style="width:50%"></td><td style="text-align:center">' + esc(k.kota ? k.kota + ', ' : '') + rlTglIndo_(absHariIni_()) +
     '<br>Kepala ' + esc(k.nama || 'PKBM') + '<br><br><br><br>' + (k.kepala ? ttdKsNama_('<b><u>' + esc(k.kepala) + '</u></b>') : '<b><u>..............................</u></b>') +
     '<div style="font-size:8pt;color:#555">Disetujui melalui sistem oleh ' + esc(oleh.nama) + ' (' + esc(oleh.peran) + ')</div></td></tr></table></body></html>';

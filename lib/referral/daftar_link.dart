@@ -207,6 +207,8 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
               Text(teks(d['nama']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
               Text('${teks(d['id'])} · ${teks(d['program'])} · kelas ${teks(d['kelas'])}', style: TextStyle(color: cs.onSurfaceVariant)),
+              if (d['penyesuaianKelas'] is Map)
+                _InfoKelas(dari: teks(peta(d['penyesuaianKelas'])['dari']), ke: teks(peta(d['penyesuaianKelas'])['ke']), alasan: teks(peta(d['penyesuaianKelas'])['alasan'])),
               const SizedBox(height: 10),
               Card(
                 color: warnaTahap(context, tahap).withValues(alpha: 0.10),
@@ -220,6 +222,8 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
                 const JudulBagian('Dokumen'),
                 if (dok.contains('diterima'))
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Surat Pernyataan Diterima'), onTap: () => _dokumen('diterima', 'Surat'))),
+                if (dok.contains('kelas'))
+                  Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Surat Keterangan Penyesuaian Kelas'), onTap: () => _dokumen('kelas', 'Surat Kelas'))),
                 if (dok.contains('biaya'))
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Rincian Biaya'), onTap: () => _dokumen('biaya', 'Rincian'))),
               ],
@@ -405,8 +409,9 @@ class TinjauLinkScreen extends StatefulWidget {
 
 class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
   int _v = 0;
-  final _daftar = TextEditingController(), _didik = TextEditingController(), _catatan = TextEditingController();
+  final _daftar = TextEditingController(), _didik = TextEditingController(), _catatan = TextEditingController(), _alasanKelas = TextEditingController();
   String _jadwal = '';
+  String _kelas = '';   // v1.143.0: kelas yang ditetapkan promotor (awal = pilihan pendaftar)
   String? _ttd;
   bool _isi = false;
 
@@ -415,6 +420,7 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
     _daftar.dispose();
     _didik.dispose();
     _catatan.dispose();
+    _alasanKelas.dispose();
     super.dispose();
   }
 
@@ -427,8 +433,13 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
       if (_angkaDari(_didik) < angka(bw['pendidikan'])) return kabar(context, 'Biaya pendidikan tidak boleh di bawah ${rpRef(bw['pendidikan'])}.', galat: true);
       if (_jadwal.isEmpty) return kabar(context, 'Pilih tanggal rencana pembayaran biaya pendidikan.', galat: true);
     }
+    final dipilih = teks(d['kelasDipilih'], teks(d['kelas']));
+    final ubahKelas = _kelas.isNotEmpty && _kelas != dipilih;
+    if (ubahKelas && _alasanKelas.text.trim().length < 15) {
+      return kabar(context, 'Tulis alasan penyesuaian kelas (minimal 15 huruf). Alasan ini dikirim ke pendaftar.', galat: true);
+    }
     if (_ttd == null) return kabar(context, 'Tanda tangani dulu.', galat: true);
-    if (!await konfirmasi(context, 'Kirim ke pimpinan?', 'Berkas dinyatakan sesuai. Biaya: pendaftaran ${rpRef(_angkaDari(_daftar))}'
+    if (!await konfirmasi(context, 'Kirim ke pimpinan?', '${ubahKelas ? 'Kelas disesuaikan: kelas $dipilih → kelas $_kelas. ' : ''}Berkas dinyatakan sesuai. Biaya: pendaftaran ${rpRef(_angkaDari(_daftar))}'
         '${bw['wajibPendidikan'] == true ? ', pendidikan ${rpRef(_angkaDari(_didik))} (rencana bayar ${tglIndo(_jadwal)})' : ''}. Admin/KS akan menyetujui.', ya: 'Kirim')) {
       return;
     }
@@ -438,7 +449,8 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
         () => Api.instance('waRefTinjauKirim', [
               widget.token,
               widget.id,
-              {'biayaDaftar': _angkaDari(_daftar), 'biayaPendidikan': _angkaDari(_didik), 'jadwalPendidikan': _jadwal, 'catatan': _catatan.text.trim(), 'ttd': _ttd}
+              {'biayaDaftar': _angkaDari(_daftar), 'biayaPendidikan': _angkaDari(_didik), 'jadwalPendidikan': _jadwal, 'catatan': _catatan.text.trim(), 'ttd': _ttd,
+                'kelas': ubahKelas ? _kelas : dipilih, 'alasanKelas': ubahKelas ? _alasanKelas.text.trim() : ''}
             ], const Duration(minutes: 2)),
         teksProses: 'Mengirim...');
     if (r.ok && mounted) {
@@ -507,7 +519,10 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
             _isi = true;
             _daftar.text = '${angka(bw['daftar'])}';
             _didik.text = '${angka(bw['pendidikan'])}';
+            _kelas = teks(d['kelasDipilih'], teks(d['kelas']));
           }
+          final dipilih = teks(d['kelasDipilih'], teks(d['kelas']));
+          final pilihanKelas = daftar(d['kelasPilihan']).map((k) => teks(k)).toList();
           final kon = daftar(d['konfirmasi']).map(peta).toList();
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
             Text(teks(d['nama']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
@@ -529,7 +544,31 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
             ]),
             if (d['kelasAkhir'] == true && !daftar(d['berkas']).map(teks).contains('rapor'))
               Padding(padding: const EdgeInsets.only(top: 6), child: Text('Rapor belum diunggah (dianjurkan untuk kelas akhir).', style: TextStyle(color: cs.error, fontSize: 12.5))),
+            if (tahap != 'Menunggu Promotor' && teks(d['kelasAwal']).isNotEmpty)
+              _InfoKelas(dari: teks(d['kelasAwal']), ke: teks(d['kelas']), alasan: teks(d['alasanKelas'])),
             if (tahap == 'Menunggu Promotor') ...[
+              // v1.143.0: penyesuaian kelas (mis. memilih kelas 12, hanya memungkinkan kelas 11) + alasan untuk pendaftar
+              const JudulBagian('Kelas', sub: 'Sesuaikan bila pendaftar tidak memungkinkan di kelas pilihannya'),
+              DropdownButtonFormField<String>(
+                initialValue: pilihanKelas.contains(_kelas) ? _kelas : null,
+                isDense: true,
+                decoration: InputDecoration(labelText: 'Kelas yang ditetapkan (pilihan pendaftar: kelas $dipilih)', isDense: true),
+                items: [for (final k in pilihanKelas) DropdownMenuItem(value: k, child: Text('Kelas $k${k == dipilih ? ' (pilihan pendaftar)' : ''}'))],
+                onChanged: (v) => setState(() => _kelas = v ?? dipilih),
+              ),
+              if (_kelas.isNotEmpty && _kelas != dipilih) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _alasanKelas,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: 'Alasan tidak bisa di kelas $dipilih *',
+                    hintText: 'mis. Rapor terakhir baru sampai semester 2 kelas 10, sehingga perlu menyelesaikan kelas 11 terlebih dahulu.',
+                    helperText: 'Dicantumkan di Surat Keterangan Penyesuaian Kelas yang dikirim ke email pendaftar setelah disetujui',
+                    helperMaxLines: 2,
+                  ),
+                ),
+              ],
               const JudulBagian('Biaya & teknis pembayaran', sub: 'Hanya terlihat oleh Anda dan petugas; tidak ditampilkan kepada pendaftar sebelum disetujui'),
               TextField(controller: _daftar, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Biaya pendaftaran (min. ${rpRef(bw['daftar'])}) · wajib lunas', isDense: true)),
               const SizedBox(height: 10),
@@ -765,6 +804,7 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
                   label: Text(b == 'ttdPromotor' ? 'TTD promotor' : b),
                 ),
             ]),
+            if (teks(d['kelasAwal']).isNotEmpty) _InfoKelas(dari: teks(d['kelasAwal']), ke: teks(d['kelas']), alasan: teks(d['alasanKelas'])),
             const JudulBagian('Biaya dari promotor'),
             Text('Pendaftaran ${rpRef(d['biayaDaftar'])} (resmi ${rpRef(bw['daftar'])})'
                 '${angka(d['biayaDaftar']) > angka(bw['daftar']) ? ' · DI ATAS RESMI' : ''}'),
@@ -837,6 +877,25 @@ class PenjelasanBonusRef extends StatelessWidget {
           const SizedBox(height: 4),
           for (final b in baris) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• $b', style: const TextStyle(fontSize: 12.5))),
         ]),
+      ),
+    );
+  }
+}
+
+/// v1.143.0: kelas pendaftar disesuaikan promotor (pilihan -> ditetapkan) beserta alasannya.
+class _InfoKelas extends StatelessWidget {
+  const _InfoKelas({required this.dari, required this.ke, required this.alasan});
+  final String dari, ke, alasan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      color: const Color(0xFFFFF4DB),
+      child: ListTile(
+        leading: const Icon(Icons.swap_vert_rounded, color: Color(0xFFB7791F)),
+        title: Text('Kelas disesuaikan: kelas $dari → kelas $ke', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87)),
+        subtitle: Text('Alasan: $alasan', style: const TextStyle(color: Colors.black87, height: 1.35)),
       ),
     );
   }
