@@ -27,6 +27,10 @@ function waStafMasaPantauSusulan(token, idMasa, penuh) {
   var m = muCari_(idMasa), uj = pssUjian_(m);
   var o = { masa: { id: m.id, nama: m.nama, jenis: m.jenis }, ujian: Object.keys(uj).map(function(k) { return uj[k]; }), sekarangMs: Date.now(),
     pimpinan: PW.PIMPINAN.indexOf(p.peran) >= 0 };
+  // v1.142.1: masa per unit / siswa tertentu berbagi ID ujian dengan masa lain (mis. Unit Sampiran & Unit Losari) ->
+  // aplikasi menyaring status Supabase (ss_pantau, hanya per ID ujian) dengan nama peserta masa ini. null = semua siswa rombel.
+  var pilih = muPilihNama_(m);
+  o.peserta = pilih ? Object.keys(pilih) : null;
   if (penuh) { o.siswa = pssStatusLembar_(m, uj); o.sumber = 'apps'; }
   return o;
 }

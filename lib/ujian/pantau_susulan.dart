@@ -85,7 +85,12 @@ class _PantauSusulanScreenState extends State<PantauSusulanScreen> {
         d = peta(await Api.instance('waStafMasaPantauSusulan', [_t, widget.idMasa, true], const Duration(minutes: 2)));
       }
       if (!mounted) return;
-      final siswa = daftar(d['siswa']).map(peta).toList();
+      var siswa = daftar(d['siswa']).map(peta).toList();
+      // v1.142.1: hanya peserta masa ini (masa per unit berbagi ID ujian dengan masa unit lain)
+      if (_dasar!['peserta'] is List) {
+        final ikut = daftar(_dasar!['peserta']).map((x) => teks(x)).toSet();
+        siswa = siswa.where((s) => ikut.contains(teks(s['nama']).toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim())).toList();
+      }
       _periksaBaru(siswa);
       final srv = angka(d['sekarangMs']).toInt();
       setState(() {
