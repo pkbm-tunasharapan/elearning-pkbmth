@@ -379,6 +379,11 @@ jalankan `itsUji`, perbarui deployment yang sama.
     yang sudah jatuh tempo), 5 ujian yang akan datang, lalu tagihan lain. Tagihan yang sedang diperiksa bendahara dilewati.
   - Tercatat satu baris TAGIHAN TRANSFER per tagihan (bukti sama, kode `GB-…` di catatan); bendahara memverifikasi seperti biasa.
 - Pembagian bawaan konfirmasi pembayaran pendaftar referral memakai urutan prioritas yang sama.
-- Catatan: tagihan ujian manual dengan sasaran **Semua** tetap mengenai siswa yang sudah melunasi di muka. Agar tidak dobel, tagihan ujian
-  sebaiknya dibuat per siswa lewat Biaya Standar otomatis (Pengaturan → Biaya Standar).
-- Tidak ada perubahan skema Supabase. Penulisan menandai salinan keuangan "kotor" (`ksbKotor_`) seperti pembayaran lain.
+- **Anti tagihan ujian dobel** (`bpKecualiPasang_`, dipanggil `keuTagSemua_`, dibaca `keuKena_`): siswa yang sudah punya tagihan ujian
+  PRIBADI (kategori BSUTS/BSUAS/BSUPK, sasaran Siswa — lunasi di muka atau Biaya Standar otomatis) tidak terkena tagihan ujian UMUM
+  (manual: Semua / Rombel / Program / daftar siswa) untuk ujian yang sama (jenis, tahun pelajaran, semester; aturan `bsTagihanSejenis_`).
+  Berlaku di Tagihan Saya, rincian & daftar tagihan staf, notifikasi tagihan baru, dan Biaya Standar. Bila siswa sudah membayar tagihan
+  umum itu (dan belum membayar yang pribadi), justru tagihan pribadi yang dikecualikan — pembayaran tidak pernah tersembunyi.
+- Supabase (migrasi `keu_tagihan_kecuali_anti_dobel`): kolom `keu_tagihan.kecuali` (ID WB dipisah koma, dihitung Apps Script dan disalin
+  lewat `keu_cermin_set`); `private.keu_kena` mengecualikan siswa itu sehingga uji kesamaan harian tetap nol. Kompatibel mundur.
+- Penulisan menandai salinan keuangan "kotor" (`ksbKotor_`) seperti pembayaran lain.

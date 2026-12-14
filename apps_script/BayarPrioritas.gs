@@ -54,6 +54,38 @@ function bpAlokasi_(daftar, jumlah) {
   return { rincian: rincian, lebih: sisa };
 }
 
+// ---------- anti tagihan ujian dobel (v1.142.0) ----------
+// Siswa yang sudah punya tagihan ujian PRIBADI (kategori biaya standar, sasaran Siswa: lunasi di muka / Biaya Standar otomatis)
+// tidak terkena tagihan ujian UMUM (manual: Semua / Rombel / Program / daftar siswa) untuk ujian yang sama (jenis, tahun, semester -
+// aturan bsTagihanSejenis_). Bila siswa sudah membayar tagihan umum itu (dan belum membayar yang pribadi), yang pribadi dikecualikan.
+// Hasil: tag.kecuali = {idWb: true}; dibaca keuKena_ dan disalin ke Supabase (keu_tagihan.kecuali) agar rumus SQL sama.
+function bpKecualiPasang_(tags) {
+  var cats = {};
+  Object.keys(BS.KAT).forEach(function(k) { cats[BS.KAT[k]] = k; });
+  var per = tags.filter(function(t) { return t.aktif && cats[t.kategori] && t.sasaran === 'Siswa' && t.nilaiSasaran; });
+  if (!per.length) return tags;
+  var luas = tags.filter(function(t) { return t.aktif && !cats[t.kategori] && !bsIsDidik_(t) && !/pendaftaran/i.test(t.nama) && bpUjianJenis_(t.kategori, t.nama); });
+  if (!luas.length) return tags;
+  var pasang = [];
+  per.forEach(function(m) {
+    var jenis = cats[m.kategori], k = /UJ\|(?:UTS|UAS|UPK)\|([^|]*)\|(\d)\|/.exec(m.keterangan || '');
+    var tahun = k ? k[1] : m.tahun, smt = k ? Number(k[2]) : bsSmtNama_(m.nama);
+    var ids = String(m.nilaiSasaran).replace(/\s+/g, '').split(',').filter(String);
+    luas.forEach(function(t) {
+      if (t.id !== m.id && bsTagihanSejenis_([t], jenis, tahun, smt, m.jatuhTempo).length) ids.forEach(function(id) { pasang.push([t, m, id]); });
+    });
+  });
+  if (!pasang.length) return tags;
+  var pb = null;
+  try { pb = keuBayarPeta_(); } catch (e) { pb = null; }
+  var ada = function(t, id) { var x = t.id + '|' + id; return !!pb && ((pb.bayar[x] || 0) + (pb.ker[x] || 0)) > 0; };
+  pasang.forEach(function(p) {
+    var buang = ada(p[0], p[2]) && !ada(p[1], p[2]) ? p[1] : p[0];
+    (buang.kecuali = buang.kecuali || {})[p[2]] = true;
+  });
+  return tags;
+}
+
 // ---------- jadwal ujian per siswa ----------
 function bpGeserTahun_(iso, n) {
   iso = String(iso || '').slice(0, 10);

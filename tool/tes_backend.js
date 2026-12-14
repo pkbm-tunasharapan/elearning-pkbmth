@@ -3489,5 +3489,32 @@ tes('rincian biaya pendaftar: waktu bayar per item sampai kelas akhir + pilihan 
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('anti tagihan ujian dobel: tagihan umum ujian yang sama tidak mengenai siswa bertagihan pribadi (kecuali sudah dibayar)', () => {
+  const simpan = { keuBayarPeta_: g.keuBayarPeta_ };
+  try {
+    const W1 = { id: 'W1', aktif: true }, W2 = { id: 'W2', aktif: true };
+    const mk = () => [
+      { id: 'T-UMUM', nama: 'Biaya UAS Semester 2 2026/2027', kategori: 'UJN', sasaran: 'Semua', jatuhTempo: '2027-03-29', aktif: true, tahun: '2026/2027' },
+      { id: 'T-ASAS1', nama: 'ASAS 1 2026/2027', kategori: 'ASM', sasaran: 'Semua', jatuhTempo: '2026-12-08', aktif: true, tahun: '2026/2027' },
+      { id: 'T-SERAGAM', nama: 'Seragam', kategori: 'LAIN', sasaran: 'Semua', aktif: true },
+      { id: 'M-W1', nama: 'Biaya UAS Semester 2 2026/2027', kategori: 'BSUAS', sasaran: 'Siswa', nilaiSasaran: 'W1', jatuhTempo: '2027-03-29', aktif: true, tahun: '2026/2027',
+        keterangan: 'Dilunasi di muka oleh siswa · UJ|UAS|2026/2027|2|MUKA|' }
+    ];
+    g.keuBayarPeta_ = () => ({ bayar: {}, ker: {} });
+    let tags = g.bpKecualiPasang_(mk());
+    const K = (id, w) => g.keuKena_(tags.find((t) => t.id === id), w);
+    sama([K('T-UMUM', W1), K('T-UMUM', W2), K('M-W1', W1), K('T-ASAS1', W1), K('T-SERAGAM', W1)], [false, true, true, true, true]);
+    // sudah membayar tagihan umum -> tagihan pribadi yang dikecualikan
+    g.keuBayarPeta_ = () => ({ bayar: { 'T-UMUM|W1': 25000 }, ker: {} });
+    tags = g.bpKecualiPasang_(mk());
+    sama([K('T-UMUM', W1), K('M-W1', W1)], [true, false]);
+    // salinan Supabase membawa daftar kecuali
+    g.keuBayarPeta_ = () => ({ bayar: {}, ker: {} });
+    tags = g.bpKecualiPasang_(mk());
+    const d = g.ksbData_({ wbs: [], tags, trx: [] });
+    sama(d.tagihan.find((t) => t.id === 'T-UMUM').kecuali, 'W1');
+  } finally { Object.assign(g, simpan); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

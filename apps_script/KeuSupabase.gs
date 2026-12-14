@@ -25,7 +25,8 @@ function ksbData_(c) {
   c = c || {};
   var wb = (c.wbs || keuWbSemua_()).map(function(w) { return { id: w.id, nisn: w.nisn, nama: w.nama, idRombel: w.idRombel, namaRombel: w.namaRombel, program: w.program, aktif: !!w.aktif, calon: !!w.calon }; });
   var tag = (c.tags || keuTagSemua_().data).map(function(t) { return { id: t.id, nama: t.nama, kategori: t.kategori, jumlah: t.jumlah, sasaran: t.sasaran, nilaiSasaran: t.nilaiSasaran,
-    jatuhTempo: t.jatuhTempo, keterangan: t.keterangan, tahun: t.tahun, aktif: !!t.aktif, dibuatOleh: t.dibuatOleh }; });
+    jatuhTempo: t.jatuhTempo, keterangan: t.keterangan, tahun: t.tahun, aktif: !!t.aktif, dibuatOleh: t.dibuatOleh,
+    kecuali: t.kecuali ? Object.keys(t.kecuali).sort().join(',') : '' }; });   // v1.142.0: kolom keu_tagihan.kecuali (private.keu_kena)
   var trx = (c.trx || keuSemua_()).map(function(x) { var o = {}; Object.keys(x).forEach(function(k) { if (k !== 'baris') o[k] = x[k]; }); return o; });
   var ker = [], t = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
   for (var i = 1; i < t.v.length; i++) {
