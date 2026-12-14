@@ -3522,5 +3522,37 @@ tes('anti tagihan ujian dobel: tagihan umum ujian yang sama tidak mengenai siswa
   } finally { Object.assign(g, simpan); }
 });
 
+tes('penyesuaian kelas oleh promotor: kelas 12 -> 11 wajib alasan, dalam paket sama, surat terpisah', () => {
+  const sv = ['rfAkun_', 'rfCari_', 'rlAturan_', 'rfSbPersen_', 'rlTagihanRinci_', 'rfSimpanBerkas_', 'rfUbah_', 'npKirim_', 'catat_', 'absHariIni_', 'kwKop_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const dasar = { ID: 'DAF-1', SUMBER: 'Link', TAHAP: 'Menunggu Promotor', NAMA: 'PUTRI CONTOH', PROGRAM: 'Paket C', 'KELAS TUJUAN': '12', 'PROMOTOR KUNCI': 'P1',
+      'PROMOTOR NAMA': 'Promotor A', WAKTU: '2026-12-14 09:00', DATA: JSON.stringify({ nama: 'PUTRI CONTOH', tanggalLahir: '2008-05-01', sekolahAsal: 'SMA X' }), KONFIRMASI: '[]', _baris: 7 };
+    let x = Object.assign({}, dasar);
+    const ubah = [], notif = [];
+    g.rfAkun_ = () => ({ kunci: 'P1', nama: 'Promotor A', peran: 'Promotor' }); g.rfCari_ = () => x;
+    g.rlAturan_ = () => ({ resmiDaftar: 200000, didik: { A: 1000000, B: 1300000, C: 1500000 }, cashback: 50000 });
+    g.rfSbPersen_ = () => 10; g.rlTagihanRinci_ = () => []; g.rfSimpanBerkas_ = () => 'F-TTD'; g.catat_ = () => {};
+    g.rfUbah_ = (k, b, o) => { ubah.push(o); Object.assign(x, o); }; g.npKirim_ = (k, o) => notif.push(o); g.absHariIni_ = () => '2026-12-14';
+    const t = g.waRefTinjau('T', 'DAF-1');
+    sama([t.kelasPilihan, t.kelasDipilih], [[10, 11, 12], '12']);
+    const kirim = (d) => { try { g.waRefTinjauKirim('T', 'DAF-1', Object.assign({ biayaDaftar: 200000, biayaPendidikan: 1500000, jadwalPendidikan: '2027-01-15', ttd: 'x' }, d)); return ''; } catch (e) { return e.message; } };
+    sama(/alasan penyesuaian kelas/.test(kirim({ kelas: 11, alasanKelas: 'rapor' })), true, 'alasan wajib');
+    sama(/tidak tersedia/.test(kirim({ kelas: 9, alasanKelas: 'belum lulus paket B sama sekali' })), true, 'paket lain ditolak');
+    sama(kirim({ kelas: 11, alasanKelas: 'Rapor terakhir baru semester 2 kelas 10, perlu menyelesaikan kelas 11.' }), '');
+    sama([x['KELAS TUJUAN'], x['KELAS AWAL'], x.TAHAP, /12 → 11/.test(notif[0].isi)], ['11', '12', 'Menunggu Persetujuan', true]);
+    const r = g.rlRingkas_(x, false);
+    sama([r.kelas, r.kelasAwal, /semester 2 kelas 10/.test(r.alasanKelas)], ['11', '12', true]);
+    sama(g.waRefTinjau('T', 'DAF-1').kelasDipilih, '12', 'pilihan pendaftar tetap terlihat');
+    g.kwKop_ = () => ({ nama: 'PKBM Contoh', kepala: '' });
+    const h = g.rlHtmlPenyesuaianKelas_(x, { nama: 'Admin', peran: 'Admin' });
+    sama([/SURAT KETERANGAN PENYESUAIAN KELAS/.test(h), /<b>Kelas 12<\/b>/.test(h), /<b>Kelas 11<\/b>/.test(h), /perlu menyelesaikan kelas 11/.test(h)], [true, true, true, true]);
+    // kembali ke kelas pilihan -> penyesuaian hilang
+    x.TAHAP = 'Menunggu Promotor';
+    sama(kirim({ kelas: 12 }), '');
+    sama([x['KELAS TUJUAN'], x['KELAS AWAL'], g.rlKelasBeda_(x)], ['12', '', false]);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

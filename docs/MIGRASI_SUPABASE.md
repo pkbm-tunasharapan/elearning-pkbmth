@@ -393,3 +393,14 @@ jalankan `itsUji`, perbarui deployment yang sama.
   Supabase `ss_pantau` yang hanya menyaring per ID ujian, sehingga akses susulan/remedial siswa unit lain ikut tampil.
 - `waStafMasaPantauSusulan` kini mengirim `peserta` (nama ternormalisasi peserta masa; null untuk masa per rombel) dan aplikasi
   menyaring hasil `ss_pantau` dengan daftar itu (sama dengan jalur cadangan Apps Script `amuAksesMasa_`). Tanpa perubahan Supabase.
+
+## v1.143.0 — Promotor menyesuaikan kelas pendaftar beserta alasannya
+- Tinjauan promotor (`waRefTinjau` / `waRefTinjauKirim`): pilihan **Kelas yang ditetapkan** (kelas dalam paket yang sama dengan
+  program, mis. Paket C: 10–12). Bila berbeda dari pilihan pendaftar, **alasan wajib** (min. 15 huruf).
+- Kolom baru di tab REFERRAL DAFTAR (ditambahkan otomatis di kanan): `KELAS AWAL` (pilihan pendaftar) dan `ALASAN KELAS`.
+  `KELAS TUJUAN` berisi kelas yang ditetapkan -> Surat Diterima, Data Induk (keterangan kelas tujuan), Rincian Biaya (jadwal ujian) ikut kelas baru.
+- Pimpinan melihat "Kelas disesuaikan: kelas 12 → kelas 11 · Alasan" sebelum menyetujui.
+- Saat disetujui, email "Pendaftaran Anda DITERIMA" menyebut penyesuaian kelas dan melampirkan lembar terpisah
+  **Surat Keterangan Penyesuaian Kelas** (nomor `DAF-…/KLS`, berisi kelas pilihan, kelas ditetapkan, alasan, TTD Kepala). Dokumen juga
+  dapat diunduh di halaman status pendaftaran (dokumen `kelas`), yang menampilkan kartu penyesuaian kelas.
+- Tidak ada perubahan Supabase.
