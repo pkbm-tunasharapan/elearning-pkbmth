@@ -3159,11 +3159,12 @@ tes('absen pengawas: tatap muka tutor pengawas ditolak pada hari ujian', () => {
 
 // v1.137.0: dasbor susulan & remedial (cadangan Apps Script)
 tes('pantau susulan: status dari spreadsheet & tindakan hanya untuk siswa berakses', () => {
-  const sv = ['stafDariToken_', 'muCari_', 'amuAksesMasa_', 'pwIndeksSesi_', 'pwLog_', 'pwTambah_', 'muJadwalMasa_', 'ujtPetaMapel_'], simpan = {};
+  const sv = ['stafDariToken_', 'muCari_', 'amuAksesMasa_', 'pwIndeksSesi_', 'pwLog_', 'pwTambah_', 'muJadwalMasa_', 'ujtPetaMapel_', 'muPilihNama_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
     g.stafDariToken_ = () => ({ id: 'U1', nama: 'Kurikulum', peran: 'Koordinator Kurikulum' });
     g.muCari_ = () => ({ id: 'MU-1', nama: 'UAS', jenis: 'UAS' });
+    g.muPilihNama_ = () => null;
     g.muJadwalMasa_ = () => [{ idUjian: 'UJ1', idMapel: 'M1', durasi: 90 }];
     g.ujtPetaMapel_ = () => ({ M1: { namaMapel: 'IPA', namaRombel: '9A' } });
     const jam = (ms) => g.Utilities.formatDate(new Date(ms), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm');
@@ -3185,7 +3186,12 @@ tes('pantau susulan: status dari spreadsheet & tindakan hanya untuk siswa beraks
     sama(r.ujian, [{ u: 'UJ1', d: 90, mapel: 'IPA', rombel: '9A', idMapel: 'M1' }]);
     const st = {}; r.siswa.forEach((x) => { st[x.nama] = x.status; });
     sama(st, { Andi: 'Belum mulai', Budi: 'Terjadwal', Cici: 'Tidak dikerjakan', Dedi: 'Selesai' });
+    g.muPilihNama_ = () => null;
     sama(g.waStafMasaPantauSusulan('T', 'MU-1', false).siswa, undefined, 'tanpa penuh: hanya data dasar');
+    sama(g.waStafMasaPantauSusulan('T', 'MU-1', false).peserta, null, 'masa per rombel: tanpa saringan');
+    // v1.142.1: masa per unit (Sampiran / Losari berbagi ID ujian) -> nama peserta masa ini untuk menyaring ss_pantau
+    g.muPilihNama_ = () => ({ 'andi': true, 'dedi rahma': true });
+    sama(g.waStafMasaPantauSusulan('T', 'MU-1', false).peserta, ['andi', 'dedi rahma']);
     let galat = '';
     try { g.waStafMasaSusulanAksi('T', 'MU-1', 'tambah', 'UJ1', 'R1', 'Eko', 'jaringan putus', 10); } catch (e) { galat = e.message; }
     sama(/tidak punya akses/.test(galat), true, 'siswa tanpa akses ditolak');

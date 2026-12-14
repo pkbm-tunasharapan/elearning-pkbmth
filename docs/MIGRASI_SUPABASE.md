@@ -387,3 +387,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Supabase (migrasi `keu_tagihan_kecuali_anti_dobel`): kolom `keu_tagihan.kecuali` (ID WB dipisah koma, dihitung Apps Script dan disalin
   lewat `keu_cermin_set`); `private.keu_kena` mengecualikan siswa itu sehingga uji kesamaan harian tetap nol. Kompatibel mundur.
 - Penulisan menandai salinan keuangan "kotor" (`ksbKotor_`) seperti pembayaran lain.
+
+## v1.142.1 — Pantau Susulan & Remedial: siswa tidak tercampur antarmasa unit
+- Masa per unit (mis. UAS Unit Sampiran & UAS Unit Losari) memakai ID ujian yang sama dengan jadwal khusus unit. Dasbor membaca status dari
+  Supabase `ss_pantau` yang hanya menyaring per ID ujian, sehingga akses susulan/remedial siswa unit lain ikut tampil.
+- `waStafMasaPantauSusulan` kini mengirim `peserta` (nama ternormalisasi peserta masa; null untuk masa per rombel) dan aplikasi
+  menyaring hasil `ss_pantau` dengan daftar itu (sama dengan jalur cadangan Apps Script `amuAksesMasa_`). Tanpa perubahan Supabase.
