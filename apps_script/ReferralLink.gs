@@ -372,10 +372,11 @@ function waRefKonfirmasiTeruskan(token, id, d) {
     return { sukses: true };
   }
   var tag = rlTagihanRinci_(x), rinci = Array.isArray(d.rincian) ? d.rincian : [];
-  // bawaan: lunasi pendaftaran dulu, sisanya ke biaya pendidikan
+  // bawaan (v1.142.0): urutan prioritas pembayaran - pendaftaran, biaya pendidikan (lalu tagihan lain menurut prioritas)
   if (!rinci.length) {
-    var sisaK = k.jumlah;
-    tag.sort(function(a, b) { return a.jenis === 'daftar' ? -1 : (b.jenis === 'daftar' ? 1 : 0); }).forEach(function(t) {
+    var sisaK = k.jumlah, hariK = absHariIni_();
+    tag.map(function(t) { return { t: t, p: t.jenis === 'daftar' ? 1 : (t.jenis === 'pendidikan' ? 3 : bpPrioritas_(t, hariK)) }; })
+      .sort(function(a, b) { return a.p - b.p; }).map(function(z) { return z.t; }).forEach(function(t) {
       var j = Math.min(sisaK, t.sisa); if (j > 0) { rinci.push({ idTagihan: t.id, jumlah: j }); sisaK -= j; }
     });
   }
@@ -504,8 +505,11 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       lampiran = [b1, b2];
       rfUbah_('DAFTAR', x._baris, { 'DOKUMEN': JSON.stringify(dok) });
     } catch (eD) { try { catat_('Sistem', '-', 'Referral', 'Gagal membuat dokumen pendaftaran', x['ID'] + ': ' + eD.message, 'GAGAL'); } catch (e9) {} }
+    // v1.142.0: waktu pembayaran per item (pendaftaran, aktivasi QR, biaya pendidikan, tiap ujian sampai kelas akhir) + pilihan pembayaran
+    var jdw = '';
+    try { jdw = '\n\nRincian biaya dan waktu pembayarannya:\n' + bpTeksJadwal_(bpJadwalPendaftar_(x)) + '\n\n' + bpTeksPilihan_(); } catch (eJ) { jdw = ''; }
     rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Selamat, pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui. Terlampir Surat Pernyataan Diterima dan Rincian Biaya. ' +
-      'Biaya pendaftaran wajib dibayar paling lambat ' + rlTglIndo_(jtDaftar) + '. Setelah membayar, lakukan konfirmasi pembayaran lewat halaman status pendaftaran Anda.', lampiran);
+      'Biaya pendaftaran wajib dibayar paling lambat ' + rlTglIndo_(jtDaftar) + '. Setelah membayar, lakukan konfirmasi pembayaran lewat halaman status pendaftaran Anda.' + jdw, lampiran);
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
     catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb, 'OK');
     return { sukses: true, idWb: idWb };
@@ -638,7 +642,7 @@ function rlEmail_(x, judul, isi, lampiran) {
   if (!email || !emailValid_(email)) return;
   try {
     var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><p>Yth. ' + esc(x['NAMA']) + ',</p><p>' + esc(isi) + '</p>' +
+    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><p>Yth. ' + esc(x['NAMA']) + ',</p><p>' + esc(isi).replace(/\n/g, '<br>') + '</p>' +
       '<p>Kode pendaftaran: <b>' + esc(x['ID']) + '</b><br>Halaman status pendaftaran: <a href="' + rlLinkStatus_(x) + '">' + rlLinkStatus_(x) + '</a></p>' +
       '<p>Hormat kami,<br>' + esc(rlLembaga_()) + '</p></div>';
     var o = { name: rlLembaga_(), htmlBody: html };
@@ -683,12 +687,32 @@ function rlHtmlRincianBiaya_(x) {
   var at = rlAturan_(), tag = rlTagihanRinci_(x), k = {};
   try { k = kwKop_(); } catch (e) {}
   var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var total = 0;
-  var rows = tag.map(function(t, i) {
-    total += t.jumlah;
-    return '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(t.jenis === 'daftar' ? 'Biaya Pendaftaran (wajib lunas)' : 'Biaya Pendidikan') + '</td><td>' +
-      esc(t.jenis === 'daftar' ? 'Paling lambat ' + rlTglIndo_(t.jatuhTempo) : 'Rencana bayar ' + rlTglIndo_(t.jatuhTempo)) + '</td><td class="r">' + honRp_(t.jumlah) + '</td></tr>';
-  }).join('');
+  var total = 0, rows = '', pilihan = '';
+  // v1.142.0: seluruh biaya sampai kelas akhir, waktu bayar per item, dan pilihan pembayaran (lunas seluruhnya / bertahap berprioritas)
+  var jdw = null;
+  try { jdw = bpJadwalPendaftar_(x); } catch (eJ) { jdw = null; }
+  if (jdw && jdw.item.length) {
+    var baris = function(t) { return '<tr><td style="text-align:center">' + t.no + '</td><td>' + esc(t.uraian) + '</td><td>' + esc(t.kapan) + '</td><td class="r">' + honRp_(t.jumlah) + '</td></tr>'; };
+    var awal = jdw.item.filter(function(t) { return t.prioritas <= 3; }), uj = jdw.item.filter(function(t) { return t.prioritas > 3; });
+    var sub = function(l) { return l.reduce(function(a, t) { return a + t.jumlah; }, 0); };
+    total = jdw.total;
+    rows = '<tr><td colspan="4"><b>A. Biaya awal</b></td></tr>' + awal.map(baris).join('') +
+      '<tr><td colspan="3" class="r">Jumlah A</td><td class="r">' + honRp_(sub(awal)) + '</td></tr>' +
+      (uj.length ? '<tr><td colspan="4"><b>B. Biaya ujian sampai kelas akhir</b> (tagihan muncul ' + jdw.aturan.hariSebelum + ' hari sebelum ujian)</td></tr>' + uj.map(baris).join('') +
+        '<tr><td colspan="3" class="r">Jumlah B</td><td class="r">' + honRp_(sub(uj)) + '</td></tr>' : '');
+    pilihan = '<p><b>Pilihan pembayaran</b></p><ol>' +
+      '<li><b>Lunasi seluruhnya</b> (' + honRp_(total) + '): bayar biaya pendaftaran (dan biaya pendidikan) lewat halaman status pendaftaran; setelah akun siswa aktif, ' +
+      'sisanya dapat dilunasi sekaligus di aplikasi, menu <i>Tagihan &rsaquo; Bayar sekaligus &rsaquo; Lunasi seluruhnya</i> (termasuk biaya ujian yang akan datang).</li>' +
+      '<li><b>Bayar sebagian / bertahap</b>: setiap pembayaran dibagi otomatis dengan urutan prioritas: 1. Biaya pendaftaran, 2. Aktivasi QR ID Card, 3. Biaya pendidikan, ' +
+      '4. Biaya ujian yang sudah terlewati, 5. Biaya ujian yang akan datang.</li></ol>' +
+      '<p style="font-size:9pt">Tanggal ujian bertanda <i>perkiraan</i> mengikuti kalender akademik tahun berjalan dan dapat bergeser sesuai kalender yang ditetapkan. Besaran biaya ujian sesuai biaya standar lembaga pada tanggal surat ini.</p>';
+  } else {
+    rows = tag.map(function(t, i) {
+      total += t.jumlah;
+      return '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(t.jenis === 'daftar' ? 'Biaya Pendaftaran (wajib lunas)' : 'Biaya Pendidikan') + '</td><td>' +
+        esc(t.jenis === 'daftar' ? 'Paling lambat ' + rlTglIndo_(t.jatuhTempo) : 'Rencana bayar ' + rlTglIndo_(t.jatuhTempo)) + '</td><td class="r">' + honRp_(t.jumlah) + '</td></tr>';
+    }).join('');
+  }
   var rek = (at.rekening || []).map(function(r) { return '<li>' + esc(r.bank) + ' · <b>' + esc(r.nomor) + '</b> · a.n. ' + esc(r.atasNama) + '</li>'; }).join('');
   var ttd = '';
   try { if (x['TTD PROMOTOR']) { var bl = DriveApp.getFileById(x['TTD PROMOTOR']).getBlob(); ttd = '<img src="data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) + '" style="height:60px">'; } } catch (e2) {}
@@ -696,7 +720,7 @@ function rlHtmlRincianBiaya_(x) {
     '<h2>RINCIAN BIAYA PENDIDIKAN<br><span style="font-size:10pt;font-weight:normal">Nomor: ' + esc(x['ID']) + '</span></h2>' +
     '<table><tr><td style="width:30%">Nama</td><td>: ' + esc(x['NAMA']) + '</td></tr><tr><td>Program / kelas</td><td>: ' + esc(x['PROGRAM']) + ' / kelas ' + esc(x['KELAS TUJUAN']) + '</td></tr></table>' +
     '<table class="b" style="margin-top:10px"><tr><th>No</th><th>Uraian</th><th>Waktu pembayaran</th><th>Jumlah</th></tr>' + rows +
-    '<tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>' + honRp_(total) + '</b></td></tr></table>' +
+    '<tr><td colspan="3" class="r"><b>Total' + (jdw ? ' seluruhnya sampai kelas akhir' : '') + '</b></td><td class="r"><b>' + honRp_(total) + '</b></td></tr></table>' + pilihan +
     '<p><b>Cara pembayaran</b></p><ol><li>Transfer ke rekening resmi lembaga:<ul>' + (rek || '<li>Hubungi sekretariat untuk nomor rekening.</li>') + '</ul></li>' +
     '<li>Atau bayar tunai di sekretariat ' + esc(k.nama || 'lembaga') + '.</li>' +
     '<li>Setelah membayar, lakukan <b>konfirmasi pembayaran</b> lewat halaman status pendaftaran: ' + esc(rlLinkStatus_(x)) + '</li></ol>' +
