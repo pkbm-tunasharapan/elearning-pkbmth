@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../session.dart';
@@ -21,6 +22,98 @@ class PenawaranMitraScreen extends StatefulWidget {
 class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
   int _v = 0;
 
+  /// v1.146.0: lembaga sudah bersedia (lisan / chat / balasan email) -> langsung jadi Mitra Promotor. Admin / Kepala Sekolah.
+  Future<void> _jadikanMitra(Map<String, dynamic> r) async {
+    var setuju = false;
+    var cara = '';
+    final ket = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, ubah) => AlertDialog(
+          title: const Text('Jadikan Mitra Promotor'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(teks(r['lembaga']), style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text('${teks(r['nomor'])} · ${teks(r['jenis'])}', style: const TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 10),
+              Text(
+                  'Akun mitra langsung aktif tanpa formulir pendaftaran.\n• Username: ${teks(r['email'])}\n• Sandi awal: 123456\n'
+                  'Saat pertama masuk, mitra wajib membuat PIN; setelah itu sandi awal tidak berlaku. Petunjuk masuk dikirim ke email lembaga.',
+                  style: const TextStyle(fontSize: 13, height: 1.4)),
+              const SizedBox(height: 12),
+              const Text('Lembaga menyatakan bersedia melalui:', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final x in const ['Lisan', 'Chat WhatsApp', 'Balasan email', 'Lainnya']) ChoiceChip(label: Text(x), selected: cara == x, onSelected: (_) => ubah(() => cara = x)),
+              ]),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ket,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  labelText: cara == 'Lainnya' ? 'Keterangan (wajib)' : 'Keterangan (opsional)',
+                  hintText: 'mis. disampaikan Bpk. Budi via WA 15/12',
+                  isDense: true,
+                ),
+              ),
+              CheckboxListTile(
+                value: setuju,
+                onChanged: (v) => ubah(() => setuju = v == true),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Saya memastikan lembaga ini sudah bersedia menjadi mitra.', style: TextStyle(fontSize: 13)),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            FilledButton(
+              onPressed: setuju && cara.isNotEmpty && (cara != 'Lainnya' || ket.text.trim().length >= 5) ? () => Navigator.pop(c, true) : null,
+              child: const Text('Jadikan mitra'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final h = await jalankan(
+        context,
+        () async => peta(await Api.instance('waStafMouTetapkanMitra', [
+              _t,
+              teks(r['id']),
+              {'setuju': true, 'cara': cara, 'keterangan': ket.text.trim()}
+            ])),
+        teksProses: 'Membuat akun mitra...');
+    if (!h.ok || h.data == null || !mounted) return;
+    final x = h.data!;
+    final salin = 'Akun Mitra Promotor ${teks(x['nama'])} sudah aktif.\nMasuk: ${teks(x['link'])}\nUsername: ${teks(x['username'])}\nSandi awal: ${teks(x['sandi'])}\n'
+        'Saat pertama masuk, wajib membuat PIN 6 angka; setelah itu sandi awal tidak berlaku.';
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Mitra aktif'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(teks(x['pesan'])),
+          const SizedBox(height: 10),
+          SelectableText('Username: ${teks(x['username'])}\nSandi awal: ${teks(x['sandi'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: salin));
+              if (c.mounted) kabar(c, 'Pesan disalin. Tempel di WhatsApp lembaga.');
+            },
+            icon: const Icon(Icons.copy_rounded),
+            label: const Text('Salin pesan'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Selesai')),
+        ],
+      ),
+    );
+    if (mounted) setState(() => _v++);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -31,6 +124,7 @@ class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
         muat: () async => peta(await Api.instance('waStafMouData', [_t], const Duration(minutes: 1))),
         bangun: (context, d, segarkan) {
           final riwayat = daftar(d['riwayat']).map(peta).toList();
+          final bolehMitra = d['bolehMitra'] == true;
           return Stack(children: [
             RefreshIndicator(
               onRefresh: segarkan,
@@ -50,24 +144,47 @@ class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
                 if (riwayat.isEmpty) const Kosong(pesan: 'Belum ada penawaran.', ikon: Icons.handshake_outlined),
                 for (final r in riwayat)
                   Card(
-                    child: ListTile(
-                      leading: Icon(Icons.handshake_rounded, color: teks(r['status']) == 'Terkirim' ? Colors.green : cs.error),
-                      title: Text(teks(r['lembaga']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text([
-                        '${teks(r['nomor'])} · ${teks(r['jenis'])}',
-                        '${teks(r['jabatan'])} ${teks(r['pimpinan'])} · ${teks(r['email'])}',
-                        '${teks(r['status'])} · ${teks(r['waktu'])} · oleh ${teks(r['oleh'])}',
-                        if (teks(r['keterangan']).isNotEmpty) teks(r['keterangan']),
-                      ].join('\n')),
-                      isThreeLine: true,
-                      trailing: r['adaBerkas'] == true
-                          ? IconButton(
-                              tooltip: 'Unduh PDF',
-                              icon: const Icon(Icons.picture_as_pdf_rounded),
-                              onPressed: () => lihatBerkasRef(context, () => Api.instance('waStafMouUnduh', [_t, teks(r['id'])], const Duration(minutes: 2))),
-                            )
-                          : null,
-                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      ListTile(
+                        leading: Icon(Icons.handshake_rounded, color: const {'Terkirim', 'Menjadi mitra'}.contains(teks(r['status'])) ? Colors.green : cs.error),
+                        title: Text(teks(r['lembaga']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text([
+                          '${teks(r['nomor'])} · ${teks(r['jenis'])}',
+                          '${teks(r['jabatan'])} ${teks(r['pimpinan'])} · ${teks(r['email'])}',
+                          '${teks(r['status'])} · ${teks(r['waktu'])} · oleh ${teks(r['oleh'])}',
+                          if (teks(r['keterangan']).isNotEmpty) teks(r['keterangan']),
+                        ].join('\n')),
+                        isThreeLine: true,
+                        trailing: r['adaBerkas'] == true
+                            ? IconButton(
+                                tooltip: 'Unduh PDF',
+                                icon: const Icon(Icons.picture_as_pdf_rounded),
+                                onPressed: () => lihatBerkasRef(context, () => Api.instance('waStafMouUnduh', [_t, teks(r['id'])], const Duration(minutes: 2))),
+                              )
+                            : null,
+                      ),
+                      // v1.146.0: status akun mitra / tombol jadikan mitra (Admin & Kepala Sekolah)
+                      if (r['mitra'] is Map)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Text(
+                            'Mitra Promotor ${teks(peta(r['mitra'])['status'])}${peta(r['mitra'])['belumPin'] == true ? ' · belum masuk / belum membuat PIN' : ' · terakhir masuk ${teks(peta(r['mitra'])['terakhirMasuk'], '-')}'}',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.green),
+                          ),
+                        )
+                      else if (bolehMitra && const {'Terkirim', 'Gagal kirim'}.contains(teks(r['status'])))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => _jadikanMitra(r),
+                              icon: const Icon(Icons.verified_user_outlined),
+                              label: const Text('Jadikan Mitra Promotor'),
+                            ),
+                          ),
+                        ),
+                    ]),
                   ),
               ]),
             ),
@@ -99,8 +216,14 @@ class _FormPenawaran extends StatefulWidget {
 }
 
 class _FormPenawaranState extends State<_FormPenawaran> {
-  final _lembaga = TextEditingController(), _legalitas = TextEditingController(), _alamat = TextEditingController(), _pimpinan = TextEditingController(),
-      _jabatan = TextEditingController(), _email = TextEditingController(), _hp = TextEditingController(), _catatan = TextEditingController(),
+  final _lembaga = TextEditingController(),
+      _legalitas = TextEditingController(),
+      _alamat = TextEditingController(),
+      _pimpinan = TextEditingController(),
+      _jabatan = TextEditingController(),
+      _email = TextEditingController(),
+      _hp = TextEditingController(),
+      _catatan = TextEditingController(),
       _hpPengirim = TextEditingController();
   String _jenis = '';
   int _masa = 12;
@@ -114,9 +237,18 @@ class _FormPenawaranState extends State<_FormPenawaran> {
   }
 
   Map<String, dynamic> _data({bool pratinjau = false}) => {
-        'jenis': _jenis, 'lembaga': _lembaga.text.trim(), 'legalitas': _legalitas.text.trim(), 'alamat': _alamat.text.trim(), 'pimpinan': _pimpinan.text.trim(),
-        'jabatan': _jabatan.text.trim(), 'email': _email.text.trim(), 'hp': _hp.text.trim(), 'masa': _masa, 'catatan': _catatan.text.trim(),
-        'hpPengirim': _hpPengirim.text.trim(), 'pratinjau': pratinjau,
+        'jenis': _jenis,
+        'lembaga': _lembaga.text.trim(),
+        'legalitas': _legalitas.text.trim(),
+        'alamat': _alamat.text.trim(),
+        'pimpinan': _pimpinan.text.trim(),
+        'jabatan': _jabatan.text.trim(),
+        'email': _email.text.trim(),
+        'hp': _hp.text.trim(),
+        'masa': _masa,
+        'catatan': _catatan.text.trim(),
+        'hpPengirim': _hpPengirim.text.trim(),
+        'pratinjau': pratinjau,
       };
 
   String? _periksa() {
@@ -138,8 +270,8 @@ class _FormPenawaranState extends State<_FormPenawaran> {
   Future<void> _kirim() async {
     final g = _periksa();
     if (g != null) return kabar(context, g, galat: true);
-    if (!await konfirmasi(context, 'Kirim penawaran?',
-        'Surat penawaran, draft MoU, dan lampiran skema pendapatan dikirim ke ${_email.text.trim()} (${_lembaga.text.trim()}). Nomor surat diberikan otomatis.',
+    if (!await konfirmasi(
+        context, 'Kirim penawaran?', 'Surat penawaran, draft MoU, dan lampiran skema pendapatan dikirim ke ${_email.text.trim()} (${_lembaga.text.trim()}). Nomor surat diberikan otomatis.',
         ya: 'Kirim')) {
       return;
     }

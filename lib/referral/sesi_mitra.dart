@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 
-/// v1.104.0: sesi Mitra Promotor (orang luar, akun khusus menu Referral). Masuk dengan nomor HP + PIN.
+/// v1.104.0: sesi Mitra Promotor (orang luar, akun khusus menu Referral). Masuk dengan nomor HP / email + PIN.
 class SesiMitra extends ChangeNotifier {
   SesiMitra._();
   static final SesiMitra instance = SesiMitra._();
@@ -39,17 +39,39 @@ class SesiMitra extends ChangeNotifier {
     }
   }
 
-  /// Mengembalikan pesan galat, atau null bila berhasil.
-  Future<String?> masukPin(String hp, String pin) async {
-    final r = peta(await Api.instance('waMitraMasuk', [hp.trim(), pin.trim()]));
-    if (r['sukses'] != true || teks(r['token']).isEmpty) return teks(r['pesan'], 'Nomor HP atau PIN salah.');
+  /// v1.146.0: akun mitra lembaga yang masih memakai sandi awal: token sekali pakai untuk membuat PIN.
+  static const perluPin = '__PERLU_PIN__';
+  String? tokenBuatPin;
+  String namaBuatPin = '';
+
+  /// [id] = nomor HP atau email. Mengembalikan pesan galat, null bila berhasil, atau [perluPin] bila wajib membuat PIN dulu.
+  Future<String?> masukPin(String id, String pin) async {
+    final r = peta(await Api.instance('waMitraMasuk', [id.trim(), pin.trim()]));
+    if (r['sukses'] == true && r['wajibPin'] == true && teks(r['tokenPin']).isNotEmpty) {
+      tokenBuatPin = teks(r['tokenPin']);
+      namaBuatPin = teks(r['nama']);
+      return perluPin;
+    }
+    if (r['sukses'] != true || teks(r['token']).isEmpty) return teks(r['pesan'], 'Nomor HP/email atau PIN salah.');
+    await _simpanSesi(r);
+    return null;
+  }
+
+  /// Membuat PIN pertama (wajib); sandi awal gugur dan sesi langsung dimulai.
+  Future<void> buatPinPertama(String pin) async {
+    final r = peta(await Api.instance('waMitraBuatPin', [tokenBuatPin ?? '', pin.trim()]));
+    if (r['sukses'] != true || teks(r['token']).isEmpty) throw StateError(teks(r['pesan'], 'PIN gagal dibuat.'));
+    tokenBuatPin = null;
+    await _simpanSesi(r);
+  }
+
+  Future<void> _simpanSesi(Map<String, dynamic> r) async {
     token = teks(r['token']);
     profil = peta(r['profil']);
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_kunci, token!);
     pesanKeluar = null;
     notifyListeners();
-    return null;
   }
 
   Future<void> keluar({bool lokal = false, String? pesan}) async {

@@ -13,15 +13,17 @@
 var MTR = {
   TAB: 'MITRA PROMOTOR',
   HDR: ['ID', 'WAKTU', 'NAMA', 'HP', 'EMAIL', 'NIK', 'ALAMAT', 'PEKERJAAN', 'INFO', 'KTP', 'FOTO', 'TTD', 'BANK', 'NOMOR', 'ATAS NAMA',
-    'STATUS', 'SALT', 'PIN', 'CATATAN', 'DIPROSES OLEH', 'DIPROSES PADA', 'TERAKHIR MASUK'],
+    'STATUS', 'SALT', 'PIN', 'CATATAN', 'DIPROSES OLEH', 'DIPROSES PADA', 'TERAKHIR MASUK',
+    'JENIS', 'SANDI AWAL', 'ID PENAWARAN'],   // v1.146.0: mitra lembaga dari penawaran MoU (masuk dengan email + sandi awal -> wajib buat PIN)
   PERAN: 'Mitra Promotor',
   AWAL: 'mitra_', DURASI: 21600,
   GAGAL_MAKS: 5, GAGAL_DETIK: 1800,
-  BERKAS: { ktp: 'Foto KTP', foto: 'Foto selfie', ttd: 'Tanda tangan' }
+  BERKAS: { ktp: 'Foto KTP', foto: 'Foto selfie', ttd: 'Tanda tangan' },
+  SANDI_AWAL: '123456', AWAL_PIN: 'mtrawal_', PIN_DETIK: 900
 };
 
 if (typeof API_FLUTTER !== 'undefined' && API_FLUTTER && API_FLUTTER.TAMBAHAN) {
-  ['waMitraDaftar', 'waMitraMasuk', 'waMitraProfil', 'waMitraKeluar', 'waMitraGantiPin'].forEach(function(f) { API_FLUTTER.TAMBAHAN[f] = true; });
+  ['waMitraDaftar', 'waMitraMasuk', 'waMitraBuatPin', 'waMitraProfil', 'waMitraKeluar', 'waMitraGantiPin'].forEach(function(f) { API_FLUTTER.TAMBAHAN[f] = true; });
 }
 
 // ---------------- tabel ----------------
@@ -84,7 +86,8 @@ function mtrNamaCocok_(a, b) {
 }
 function mtrPublik_(x, lengkap) {
   var o = { id: x['ID'], waktu: x['WAKTU'], nama: x['NAMA'], hp: x['HP'], email: x['EMAIL'], status: x['STATUS'], catatan: x['CATATAN'],
-    diprosesOleh: x['DIPROSES OLEH'], diprosesPada: x['DIPROSES PADA'], terakhirMasuk: x['TERAKHIR MASUK'] };
+    diprosesOleh: x['DIPROSES OLEH'], diprosesPada: x['DIPROSES PADA'], terakhirMasuk: x['TERAKHIR MASUK'],
+    jenis: x['JENIS'] || 'Perorangan', belumPin: x['SANDI AWAL'] === 'Ya', idPenawaran: x['ID PENAWARAN'] || '' };
   if (lengkap) {
     o.nik = x['NIK']; o.alamat = x['ALAMAT']; o.pekerjaan = x['PEKERJAAN']; o.info = x['INFO'];
     o.rekening = { bank: x['BANK'], nomor: x['NOMOR'], atasNama: x['ATAS NAMA'] };
@@ -137,25 +140,60 @@ function waMitraDaftar(d, berkas) {
 }
 
 // ---------------- masuk / sesi ----------------
-function waMitraMasuk(hp, pin) {
-  hp = mtrHp_(hp);
-  var kg = 'mtrgagal_' + hp;
-  if (bacaHitung_(kg) >= MTR.GAGAL_MAKS) return { sukses: false, pesan: 'Terlalu banyak percobaan yang salah. Tunggu 30 menit lalu coba lagi, atau minta admin me-reset PIN.' };
-  var x = mtrBaca_().filter(function(r) { return r['HP'] === hp; }).sort(function(a, b) { return (a['STATUS'] === 'Ditolak') - (b['STATUS'] === 'Ditolak'); })[0];
-  if (!x || !x['SALT'] || mtrHashPin_(x['SALT'], pin) !== x['PIN']) {
-    hitung_(kg, MTR.GAGAL_DETIK);
-    try { catat_('Mitra', '', hp, 'Masuk mitra', 'HP atau PIN salah', 'GAGAL'); } catch (e) {}
-    return { sukses: false, pesan: 'Nomor HP atau PIN salah.' };
-  }
-  if (x['STATUS'] === 'Menunggu') return { sukses: false, pesan: 'Pendaftaran mitra Anda masih diperiksa admin. Coba lagi setelah disetujui.' };
-  if (x['STATUS'] === 'Ditolak') return { sukses: false, pesan: 'Pendaftaran mitra Anda ditolak' + (x['CATATAN'] ? ': ' + x['CATATAN'] : '.') };
-  if (x['STATUS'] !== 'Aktif') return { sukses: false, pesan: 'Akun mitra Anda dinonaktifkan. Hubungi admin.' };
-  if (mtAktif_()) return { sukses: false, pesan: mtPesan_() };
+// v1.146.0: masuk dengan nomor HP ATAU email (mitra lembaga dari penawaran MoU memakai email lembaga).
+function mtrEmail_(e) { return String(e || '').trim().toLowerCase(); }
+function mtrCariMasuk_(semua, id) {
+  id = String(id || '').trim();
+  var surel = id.indexOf('@') > 0, kunci = surel ? mtrEmail_(id) : mtrHp_(id);
+  return { kunci: kunci, x: semua.filter(function(r) { return surel ? mtrEmail_(r['EMAIL']) === kunci : r['HP'] === kunci; })
+    .sort(function(a, b) { return (a['STATUS'] === 'Ditolak') - (b['STATUS'] === 'Ditolak'); })[0] };
+}
+function mtrSesiBaru_(x) {
   var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   CacheService.getScriptCache().put(MTR.AWAL + token, JSON.stringify({ id: x['ID'], s: x['SALT'] }), MTR.DURASI);
   mtrUbah_(x._baris, { 'TERAKHIR MASUK': rfWaktu_() });
   try { catat_('Mitra', '', x['NAMA'], 'Masuk mitra', '', 'OK'); } catch (e2) {}
   return { sukses: true, token: token, profil: mtrProfil_(x) };
+}
+function waMitraMasuk(hp, pin) {
+  var c = mtrCariMasuk_(mtrBaca_(), hp), x = c.x;
+  var kg = 'mtrgagal_' + c.kunci;
+  if (bacaHitung_(kg) >= MTR.GAGAL_MAKS) return { sukses: false, pesan: 'Terlalu banyak percobaan yang salah. Tunggu 30 menit lalu coba lagi, atau minta admin me-reset PIN.' };
+  if (!c.kunci || !x || !x['SALT'] || mtrHashPin_(x['SALT'], pin) !== x['PIN']) {
+    hitung_(kg, MTR.GAGAL_DETIK);
+    try { catat_('Mitra', '', c.kunci, 'Masuk mitra', 'HP/email atau PIN salah', 'GAGAL'); } catch (e) {}
+    return { sukses: false, pesan: 'Nomor HP/email atau PIN salah.' };
+  }
+  if (x['STATUS'] === 'Menunggu') return { sukses: false, pesan: 'Pendaftaran mitra Anda masih diperiksa admin. Coba lagi setelah disetujui.' };
+  if (x['STATUS'] === 'Ditolak') return { sukses: false, pesan: 'Pendaftaran mitra Anda ditolak' + (x['CATATAN'] ? ': ' + x['CATATAN'] : '.') };
+  if (x['STATUS'] !== 'Aktif') return { sukses: false, pesan: 'Akun mitra Anda dinonaktifkan. Hubungi admin.' };
+  if (mtAktif_()) return { sukses: false, pesan: mtPesan_() };
+  try { CacheService.getScriptCache().remove(kg); } catch (e1) {}
+  // v1.146.0: masih memakai sandi awal -> belum diberi sesi; wajib membuat PIN dulu (token sekali pakai, 15 menit)
+  if (x['SANDI AWAL'] === 'Ya') {
+    var tp = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    CacheService.getScriptCache().put(MTR.AWAL_PIN + tp, JSON.stringify({ id: x['ID'], s: x['SALT'] }), MTR.PIN_DETIK);
+    return { sukses: true, wajibPin: true, tokenPin: tp, nama: x['NAMA'],
+      pesan: 'Ini pertama kali Anda masuk. Buat PIN 6 angka; setelah itu sandi awal tidak berlaku lagi.' };
+  }
+  return mtrSesiBaru_(x);
+}
+// v1.146.0: buat PIN pertama (wajib) untuk akun yang masih memakai sandi awal. Sandi awal langsung gugur.
+function waMitraBuatPin(tokenPin, pin) {
+  var c = CacheService.getScriptCache(), k = MTR.AWAL_PIN + String(tokenPin || ''), raw = tokenPin ? c.get(k) : null;
+  if (!raw) throw new Error('Waktu membuat PIN habis. Masuk lagi dengan email dan sandi awal.');
+  var s = JSON.parse(raw), x = mtrBaca_().filter(function(r) { return r['ID'] === s.id; })[0];
+  if (!x || x['SALT'] !== s.s || x['SANDI AWAL'] !== 'Ya') { c.remove(k); throw new Error('Sesi tidak berlaku lagi. Masuk lagi.'); }
+  if (x['STATUS'] !== 'Aktif') { c.remove(k); throw new Error('Akun mitra Anda tidak aktif. Hubungi admin.'); }
+  var gp = mtrPinSah_(pin);
+  if (gp) throw new Error(gp);
+  if (String(pin).trim() === MTR.SANDI_AWAL) throw new Error('PIN tidak boleh sama dengan sandi awal.');
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  mtrUbah_(x._baris, { 'SALT': salt, 'PIN': mtrHashPin_(salt, pin), 'SANDI AWAL': '' });
+  c.remove(k);
+  x['SALT'] = salt; x['PIN'] = mtrHashPin_(salt, pin); x['SANDI AWAL'] = '';
+  try { catat_('Mitra', '', x['NAMA'], 'Buat PIN pertama mitra (sandi awal gugur)', x['ID'], 'OK'); } catch (e) {}
+  return mtrSesiBaru_(x);
 }
 // Mitra aktif dari token. Galat: SESI_HABIS / MAINTENANCE. PIN di-reset atau dinonaktifkan -> sesi lama gugur.
 function mitraDariToken_(token) {
@@ -235,17 +273,19 @@ function waStafMitraPutus(token, id, aksi, catatan) {
     baru = 'Nonaktif';
   } else throw new Error('Aksi tidak dikenal.');
   mtrUbah_(x._baris, { 'STATUS': baru, 'CATATAN': catatan, 'DIPROSES OLEH': p.nama, 'DIPROSES PADA': rfWaktu_() });
-  var kunci = 'mitra|' + x['ID'];
-  if (baru === 'Aktif') {
-    rlKodeUntuk_({ kunci: kunci, nama: x['NAMA'], peran: MTR.PERAN });   // kode & link referral pribadi
-    try {
-      if (!rfRekening_(kunci)) rfTambah_('PROMOTOR', { 'KUNCI': kunci, 'NAMA': x['NAMA'], 'PERAN': MTR.PERAN, 'METODE': /ovo|dana|gopay|shopee|linkaja/i.test(x['BANK']) ? 'E-Wallet' : 'Transfer Bank',
-        'BANK': x['BANK'], 'NOMOR': x['NOMOR'], 'ATAS NAMA': x['ATAS NAMA'], 'HP': x['HP'], 'DIPERBARUI': rfWaktu_() });
-    } catch (eR) {}
-    rfNotif_(kunci, 'Akun mitra promotor aktif', 'Selamat bergabung. Bagikan link pendaftaran Anda dari menu Referral.');
-  }
+  if (baru === 'Aktif') mtrAktifkan_(x);
   try { catat_(p.peran, '-', p.nama, 'Mitra promotor: ' + aksi, x['ID'] + ' ' + x['NAMA'] + (catatan ? ' - ' + catatan : ''), 'OK'); } catch (e) {}
   return { sukses: true, status: baru };
+}
+// Kode & link referral pribadi + rekening pencairan (bila sudah diisi) + notifikasi.
+function mtrAktifkan_(x) {
+  var kunci = 'mitra|' + x['ID'];
+  rlKodeUntuk_({ kunci: kunci, nama: x['NAMA'], peran: MTR.PERAN });
+  try {
+    if (x['NOMOR'] && !rfRekening_(kunci)) rfTambah_('PROMOTOR', { 'KUNCI': kunci, 'NAMA': x['NAMA'], 'PERAN': MTR.PERAN, 'METODE': /ovo|dana|gopay|shopee|linkaja/i.test(x['BANK']) ? 'E-Wallet' : 'Transfer Bank',
+      'BANK': x['BANK'], 'NOMOR': x['NOMOR'], 'ATAS NAMA': x['ATAS NAMA'], 'HP': x['HP'], 'DIPERBARUI': rfWaktu_() });
+  } catch (eR) {}
+  try { rfNotif_(kunci, 'Akun mitra promotor aktif', 'Selamat bergabung. Bagikan link pendaftaran Anda dari menu Referral.'); } catch (eN) {}
 }
 // PIN baru dibuat sistem, ditampilkan sekali ke petugas untuk diteruskan ke mitra. Sesi lama mitra gugur.
 function waStafMitraResetPin(token, id) {
@@ -254,8 +294,8 @@ function waStafMitraResetPin(token, id) {
   var pin = buatOtp_();
   while (mtrPinSah_(pin)) pin = buatOtp_();
   var salt = Utilities.getUuid().replace(/-/g, '');
-  mtrUbah_(x._baris, { 'SALT': salt, 'PIN': mtrHashPin_(salt, pin) });
-  try { CacheService.getScriptCache().remove('mtrgagal_' + x['HP']); } catch (e0) {}
+  mtrUbah_(x._baris, { 'SALT': salt, 'PIN': mtrHashPin_(salt, pin), 'SANDI AWAL': '' });
+  try { CacheService.getScriptCache().remove('mtrgagal_' + x['HP']); CacheService.getScriptCache().remove('mtrgagal_' + mtrEmail_(x['EMAIL'])); } catch (e0) {}
   try { catat_(p.peran, '-', p.nama, 'Reset PIN mitra promotor', x['ID'] + ' ' + x['NAMA'], 'OK'); } catch (e) {}
   return { sukses: true, pin: pin, hp: x['HP'], nama: x['NAMA'] };
 }
