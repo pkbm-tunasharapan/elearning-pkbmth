@@ -441,3 +441,15 @@ jalankan `itsUji`, perbarui deployment yang sama.
   (15 menit), bukan sesi. `waMitraBuatPin` menyimpan PIN baru (tidak boleh mudah ditebak / sama dengan sandi awal), mengosongkan `SANDI AWAL`, lalu membuka sesi.
   Setelah itu sandi awal tidak berlaku. Reset PIN oleh admin juga mengosongkan `SANDI AWAL`.
 - Link `?mitra=masuk` (web) langsung membuka halaman masuk mitra. Tidak ada perubahan Supabase.
+
+## v1.147.0 — Draft MoU otomatis menjadi Nota Kesepahaman SAH saat "Jadikan Mitra Promotor"
+- Saat Admin / Kepala Sekolah menekan **Jadikan Mitra Promotor**, sistem langsung menerbitkan PDF **Nota Kesepahaman sah** bertanggal hari itu
+  (`pmSahkan_`): isi pasal & lampiran skema sama dengan draft yang dikirim (skema diambil dari kolom SKEMA penawaran = yang disetujui lembaga,
+  bukan aturan terbaru), tanpa surat penawaran dan tanpa tanda DRAFT.
+- "Pada hari ini <hari> tanggal <terbilang> bulan <bulan> tahun <terbilang>" diisi otomatis; jangka waktu ditulis "sejak <tanggal sah> sampai dengan <tanggal akhir>"
+  (+ masa bulan − 1 hari); Pasal Penutup memuat dasar pengesahan (pernyataan kesediaan PIHAK KEDUA melalui lisan / chat WhatsApp / balasan email, tercatat di sistem,
+  UU ITE) dan opsi tanda tangan basah bermeterai tanpa mengubah tanggal berlaku. Kolom PIHAK KEDUA: cap "Menyatakan bersedia melalui ... <tanggal>"; PIHAK PERTAMA: TTD digital Kepala.
+- PDF disimpan di folder referral; tab PENAWARAN MITRA mendapat kolom baru `MOU SAH`, `TANGGAL SAH`, `CARA SETUJU` (ditambahkan otomatis).
+  MoU sah dilampirkan pada email akun mitra. Riwayat: tombol **MoU sah · <tanggal>** (unduh, `waStafMouUnduh(token, id, 'sah')`).
+- Mitra yang dibuat sebelum versi ini: tombol **Terbitkan MoU sah** (`waStafMouTerbitkanSah`, Admin / Kepala Sekolah) — tanggal = tanggal dijadikan mitra.
+- Tidak ada perubahan Supabase.

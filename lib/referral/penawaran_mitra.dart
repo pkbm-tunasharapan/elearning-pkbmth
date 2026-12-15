@@ -5,6 +5,7 @@ import '../api.dart';
 import '../session.dart';
 import '../honor/honor.dart' show rp;
 import '../widgets.dart';
+import '../absensi/umum.dart' show tglIndo, tglIso;
 import 'referral.dart' show lihatBerkasRef;
 
 String? get _t => Sesi.instance.token;
@@ -21,6 +22,19 @@ class PenawaranMitraScreen extends StatefulWidget {
 
 class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
   int _v = 0;
+
+  /// v1.147.0: mitra yang dibuat sebelum MoU sah otomatis -> terbitkan (tanggal = saat dijadikan mitra).
+  Future<void> _terbitkanSah(Map<String, dynamic> r) async {
+    if (!await konfirmasi(context, 'Terbitkan MoU sah?', '${teks(r['lembaga'])}\nNota Kesepahaman sah diberi tanggal saat lembaga ini dijadikan Mitra Promotor, lalu dikirim ke ${teks(r['email'])}.',
+        ya: 'Terbitkan')) {
+      return;
+    }
+    if (!mounted) return;
+    final h = await jalankan(context, () async => peta(await Api.instance('waStafMouTerbitkanSah', [_t, teks(r['id'])], const Duration(minutes: 2))), teksProses: 'Menerbitkan MoU sah...');
+    if (!h.ok || h.data == null || !mounted) return;
+    kabar(context, teks(h.data!['pesan']));
+    setState(() => _v++);
+  }
 
   /// v1.146.0: lembaga sudah bersedia (lisan / chat / balasan email) -> langsung jadi Mitra Promotor. Admin / Kepala Sekolah.
   Future<void> _jadikanMitra(Map<String, dynamic> r) async {
@@ -39,7 +53,9 @@ class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
               const SizedBox(height: 10),
               Text(
                   'Akun mitra langsung aktif tanpa formulir pendaftaran.\n• Username: ${teks(r['email'])}\n• Sandi awal: 123456\n'
-                  'Saat pertama masuk, mitra wajib membuat PIN; setelah itu sandi awal tidak berlaku. Petunjuk masuk dikirim ke email lembaga.',
+                  'Saat pertama masuk, mitra wajib membuat PIN; setelah itu sandi awal tidak berlaku.\n'
+                  'Draft MoU otomatis menjadi Nota Kesepahaman SAH bertanggal hari ini (${tglIndo(tglIso(DateTime.now()))}). '
+                  'MoU sah dan petunjuk masuk dikirim ke email lembaga.',
                   style: const TextStyle(fontSize: 13, height: 1.4)),
               const SizedBox(height: 12),
               const Text('Lembaga menyatakan bersedia melalui:', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -167,10 +183,26 @@ class _PenawaranMitraScreenState extends State<PenawaranMitraScreen> {
                       if (r['mitra'] is Map)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: Text(
-                            'Mitra Promotor ${teks(peta(r['mitra'])['status'])}${peta(r['mitra'])['belumPin'] == true ? ' · belum masuk / belum membuat PIN' : ' · terakhir masuk ${teks(peta(r['mitra'])['terakhirMasuk'], '-')}'}',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.green),
-                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              'Mitra Promotor ${teks(peta(r['mitra'])['status'])}${peta(r['mitra'])['belumPin'] == true ? ' · belum masuk / belum membuat PIN' : ' · terakhir masuk ${teks(peta(r['mitra'])['terakhirMasuk'], '-')}'}',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.green),
+                            ),
+                            const SizedBox(height: 6),
+                            // v1.147.0: Nota Kesepahaman sah (tanggal = saat dijadikan mitra)
+                            if (r['mouSah'] == true)
+                              OutlinedButton.icon(
+                                onPressed: () => lihatBerkasRef(context, () => Api.instance('waStafMouUnduh', [_t, teks(r['id']), 'sah'], const Duration(minutes: 2))),
+                                icon: const Icon(Icons.verified_rounded, color: Colors.green),
+                                label: Text('MoU sah · ${tglIndo(teks(r['tanggalSah']))}'),
+                              )
+                            else if (bolehMitra)
+                              FilledButton.tonalIcon(
+                                onPressed: () => _terbitkanSah(r),
+                                icon: const Icon(Icons.verified_outlined),
+                                label: const Text('Terbitkan MoU sah'),
+                              ),
+                          ]),
                         )
                       else if (bolehMitra && const {'Terkirim', 'Gagal kirim'}.contains(teks(r['status'])))
                         Padding(

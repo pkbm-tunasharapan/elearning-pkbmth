@@ -10,7 +10,8 @@
 var PM = {
   TAB: 'PENAWARAN MITRA',
   HDR: ['ID', 'NOMOR', 'WAKTU', 'JENIS LEMBAGA', 'NAMA LEMBAGA', 'LEGALITAS', 'ALAMAT', 'PIMPINAN', 'JABATAN', 'EMAIL', 'HP', 'MASA (BULAN)',
-    'CATATAN', 'SKEMA', 'STATUS', 'BERKAS', 'DIBUAT OLEH', 'PERAN', 'KETERANGAN'],
+    'CATATAN', 'SKEMA', 'STATUS', 'BERKAS', 'DIBUAT OLEH', 'PERAN', 'KETERANGAN',
+    'MOU SAH', 'TANGGAL SAH', 'CARA SETUJU'],   // v1.147.0: PDF Nota Kesepahaman sah (tanggal = saat dijadikan mitra)
   JENIS: ['Pondok Pesantren', 'LPK / P3MI (PJTKI)', 'Yayasan / Lembaga Sosial', 'Perusahaan', 'Lembaga Lainnya'],
   MASA: [6, 12, 24, 36],
   ROMAWI: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
@@ -23,6 +24,9 @@ function pmTab_() {
     sh.getRange(1, 1, 1, PM.HDR.length).setValues([PM.HDR]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange(2, 1, 1000, PM.HDR.length).setNumberFormat('@');
+  } else if (sh.getLastColumn() < PM.HDR.length) {
+    var ada = sh.getLastColumn();
+    sh.getRange(1, ada + 1, 1, PM.HDR.length - ada).setValues([PM.HDR.slice(ada)]).setFontWeight('bold');
   }
   return sh;
 }
@@ -74,10 +78,39 @@ function pmCss_() {
     'td,th{padding:3px 6px;vertical-align:top}.b td,.b th{border:1px solid #444}.b th{background:#eee}.r{text-align:right}.c{text-align:center}' +
     'h2{text-align:center;font-size:13pt;margin:6px 0 2px}h3{text-align:center;font-size:11.5pt;margin:12px 0 4px}.sub{text-align:center;font-size:10.5pt;margin-bottom:10px}' +
     '.hal{page-break-before:always}p{margin:5px 0;text-align:justify}ol,ul{margin:3px 0 3px 0;padding-left:22px}li{margin:2px 0;text-align:justify}' +
-    '.mtr{border:1px dashed #777;width:70px;height:46px;margin:6px auto;font-size:8pt;color:#777;text-align:center;padding-top:12px}.kk{font-size:9.5pt;color:#333}</style>';
+    '.mtr{border:1px dashed #777;width:70px;height:46px;margin:6px auto;font-size:8pt;color:#777;text-align:center;padding-top:12px}.kk{font-size:9.5pt;color:#333}' +
+    '.sah{border:1.5px solid #15803d;color:#15803d;border-radius:6px;width:150px;margin:8px auto;padding:6px 4px;font-size:9pt;font-weight:bold}' +
+    '.sahpita{border:1px solid #15803d;color:#15803d;text-align:center;font-size:9pt;font-weight:bold;padding:3px;margin-bottom:8px}</style>';
 }
 // x: data penawaran {nomor, tanggal, jenis, lembaga, legalitas, alamat, pimpinan, jabatan, email, hp, masa, catatan}, s: skema, oleh: staf
-function pmHtml_(x, s, oleh) {
+// v1.147.0: sah = {tanggal: 'yyyy-MM-dd', cara, ket, idMitra, oleh} -> NOTA KESEPAHAMAN SAH (tanpa surat & tanda DRAFT),
+// bertanggal saat "Jadikan Mitra Promotor"; PIHAK KEDUA menyatakan bersedia secara elektronik (lisan/chat/email tercatat).
+function pmCaraTeks_(c) { return { 'Lisan': 'lisan', 'Chat WhatsApp': 'chat WhatsApp', 'Balasan email': 'balasan email', 'Lainnya': 'cara lain' }[c] || String(c || '').toLowerCase(); }
+function pmHariIndo_(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] : '';
+}
+// tanggal berakhir: + masa bulan - 1 hari (mis. 15 Des 2026 + 12 bln -> 14 Des 2027)
+function pmTglAkhir_(iso, bulan) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return '';
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1 + Number(bulan || 0), +m[3]));
+  if (d.getUTCDate() !== +m[3]) d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0));   // 31 -> akhir bulan
+  d = new Date(d.getTime() - 86400000);
+  return d.toISOString().slice(0, 10);
+}
+function pmTerbilang_(n) {
+  var a = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  n = Math.floor(Number(n) || 0);
+  if (n < 12) return a[n];
+  if (n < 20) return pmTerbilang_(n - 10) + ' belas';
+  if (n < 100) return pmTerbilang_(Math.floor(n / 10)) + ' puluh' + (n % 10 ? ' ' + pmTerbilang_(n % 10) : '');
+  if (n < 200) return 'seratus' + (n - 100 ? ' ' + pmTerbilang_(n - 100) : '');
+  if (n < 1000) return pmTerbilang_(Math.floor(n / 100)) + ' ratus' + (n % 100 ? ' ' + pmTerbilang_(n % 100) : '');
+  if (n < 2000) return 'seribu' + (n - 1000 ? ' ' + pmTerbilang_(n - 1000) : '');
+  return pmTerbilang_(Math.floor(n / 1000)) + ' ribu' + (n % 1000 ? ' ' + pmTerbilang_(n % 1000) : '');
+}
+function pmHtml_(x, s, oleh, sah) {
   var k = {};
   try { k = kwKop_(); } catch (e) {}
   var e = pmEsc_, kon = pmKonteks_(x.jenis), lem = k.nama || 'PKBM', kepala = k.kepala || '..............................';
@@ -168,7 +201,9 @@ function pmHtml_(x, s, oleh) {
     'Data pribadi hanya digunakan untuk keperluan pendaftaran dan layanan pendidikan dan tidak boleh diberikan kepada pihak lain tanpa persetujuan pemilik data.',
     'Kewajiban kerahasiaan tetap berlaku setelah Nota Kesepahaman ini berakhir.']));
   P('JANGKA WAKTU', ol([
-    'Nota Kesepahaman ini berlaku selama ' + x.masa + ' (' + pmTerbilangBulan_(x.masa) + ') bulan sejak tanggal ditandatangani dan dapat diperpanjang atas kesepakatan PARA PIHAK.',
+    sah ? 'Nota Kesepahaman ini berlaku selama ' + x.masa + ' (' + pmTerbilangBulan_(x.masa) + ') bulan, terhitung sejak tanggal ' + rlTglIndo_(sah.tanggal) + ' sampai dengan tanggal ' +
+      rlTglIndo_(pmTglAkhir_(sah.tanggal, x.masa)) + ', dan dapat diperpanjang atas kesepakatan PARA PIHAK.'
+      : 'Nota Kesepahaman ini berlaku selama ' + x.masa + ' (' + pmTerbilangBulan_(x.masa) + ') bulan sejak tanggal ditandatangani dan dapat diperpanjang atas kesepakatan PARA PIHAK.',
     'Peserta didik yang telah terdaftar sebelum Nota Kesepahaman berakhir tetap dilayani hingga selesai, dan imbalan atas pembayaran yang telah terverifikasi tetap menjadi hak PIHAK KEDUA.']));
   P('EVALUASI, SANKSI, DAN PENGAKHIRAN', ol([
     'PARA PIHAK melakukan evaluasi pelaksanaan kerja sama sekurang-kurangnya setiap 6 (enam) bulan.',
@@ -182,12 +217,24 @@ function pmHtml_(x, s, oleh) {
     'Apabila musyawarah tidak mencapai mufakat dalam 30 (tiga puluh) hari, PARA PIHAK sepakat menyelesaikannya melalui Pengadilan Negeri' + (k.kota ? ' ' + e(k.kota) : ' di wilayah kedudukan PIHAK PERTAMA') + '.']));
   P('PENUTUP', ol([
     'Hal-hal yang belum diatur dalam Nota Kesepahaman ini akan diatur kemudian dalam addendum yang disepakati dan ditandatangani PARA PIHAK.',
-    'Nota Kesepahaman ini dibuat dalam rangkap 2 (dua), masing-masing bermeterai cukup dan mempunyai kekuatan hukum yang sama.']));
-  var ttdBersama = '<table style="margin-top:22px;page-break-inside:avoid"><tr><td class="c" style="width:50%">PIHAK KEDUA<br>' + e(x.lembaga) + '<div class="mtr">Meterai<br>Rp10.000</div><br><b><u>' + e(x.pimpinan) + '</u></b><br>' + e(x.jabatan) + '</td>' +
+    sah ? 'Nota Kesepahaman ini disahkan pada tanggal ' + rlTglIndo_(sah.tanggal) + ' berdasarkan pernyataan kesediaan PIHAK KEDUA atas draft Nota Kesepahaman nomor ' + e(x.nomor) +
+      '/MoU yang telah diterimanya, yang disampaikan melalui ' + e(pmCaraTeks_(sah.cara)) + (sah.ket ? ' (' + e(sah.ket) + ')' : '') + ' dan tercatat pada sistem PIHAK PERTAMA. ' +
+      'Dokumen elektronik ini sah dan mengikat PARA PIHAK sesuai Undang-Undang Nomor 11 Tahun 2008 tentang Informasi dan Transaksi Elektronik beserta perubahannya.'
+      : 'Nota Kesepahaman ini dibuat dalam rangkap 2 (dua), masing-masing bermeterai cukup dan mempunyai kekuatan hukum yang sama.',
+    ].concat(sah ? ['Apabila diperlukan, PARA PIHAK dapat menandatangani salinan cetak Nota Kesepahaman ini di atas meterai tanpa mengubah tanggal berlakunya.'] : [])));
+  var ttdKedua = function() {
+    return sah ? 'PIHAK KEDUA<br>' + e(x.lembaga) + '<div class="sah">Menyatakan bersedia<br>melalui ' + e(pmCaraTeks_(sah.cara)) + '<br>' + rlTglIndo_(sah.tanggal) + '</div><b><u>' + e(x.pimpinan) + '</u></b><br>' + e(x.jabatan) : '';
+  };
+  var ttdPertama = function() { return 'PIHAK PERTAMA<br>' + e(lem) + '<br><br><br><br>' + (k.kepala ? ttdKsNama_('<b><u>' + e(kepala) + '</u></b>') : '<b><u>' + e(kepala) + '</u></b>') + '<br>Kepala'; };
+  var ttdBersama = sah ? '<p style="margin-top:14px">' + e(k.kota ? k.kota + ', ' : '') + rlTglIndo_(sah.tanggal) + '</p><table style="margin-top:6px;page-break-inside:avoid"><tr><td class="c" style="width:50%">' + ttdKedua() +
+    '</td><td class="c">' + ttdPertama() + '</td></tr></table>' : '<table style="margin-top:22px;page-break-inside:avoid"><tr><td class="c" style="width:50%">PIHAK KEDUA<br>' + e(x.lembaga) + '<div class="mtr">Meterai<br>Rp10.000</div><br><b><u>' + e(x.pimpinan) + '</u></b><br>' + e(x.jabatan) + '</td>' +
     '<td class="c">PIHAK PERTAMA<br>' + e(lem) + '<div class="mtr">Meterai<br>Rp10.000</div><br><b><u>' + e(kepala) + '</u></b><br>Kepala</td></tr></table>';
-  var mou = '<div class="hal"></div><h2>NOTA KESEPAHAMAN (MEMORANDUM OF UNDERSTANDING)</h2><div class="sub">ANTARA<br><b>' + e(String(lem).toUpperCase()) + '</b><br>DENGAN<br><b>' +
-    e(String(x.lembaga).toUpperCase()) + '</b><br>TENTANG<br><b>KERJA SAMA KEMITRAAN LAYANAN PENDIDIKAN KESETARAAN</b><br>Nomor: ' + e(x.nomor) + '/MoU<br><i>(DRAFT)</i></div>' +
-    '<p>Pada hari ini ............... tanggal ............... bulan ............... tahun ............... , yang bertanda tangan di bawah ini:</p>' +
+  var mou = (sah ? '<div class="sahpita">NOTA KESEPAHAMAN SAH · berlaku ' + rlTglIndo_(sah.tanggal) + ' s.d. ' + rlTglIndo_(pmTglAkhir_(sah.tanggal, x.masa)) +
+    (sah.idMitra ? ' · Mitra ' + e(sah.idMitra) : '') + '</div>' : '<div class="hal"></div>') + '<h2>NOTA KESEPAHAMAN (MEMORANDUM OF UNDERSTANDING)</h2><div class="sub">ANTARA<br><b>' + e(String(lem).toUpperCase()) + '</b><br>DENGAN<br><b>' +
+    e(String(x.lembaga).toUpperCase()) + '</b><br>TENTANG<br><b>KERJA SAMA KEMITRAAN LAYANAN PENDIDIKAN KESETARAAN</b><br>Nomor: ' + e(x.nomor) + '/MoU' + (sah ? '' : '<br><i>(DRAFT)</i>') + '</div>' +
+    (sah ? '<p>Pada hari ini <b>' + pmHariIndo_(sah.tanggal) + '</b> tanggal <b>' + pmTerbilang_(sah.tanggal.slice(8, 10)) + '</b> bulan <b>' + rlTglIndo_(sah.tanggal).split(' ')[1] +
+      '</b> tahun <b>' + pmTerbilang_(sah.tanggal.slice(0, 4)) + '</b> (' + rlTglIndo_(sah.tanggal) + '), yang bertanda tangan di bawah ini:</p>'
+      : '<p>Pada hari ini ............... tanggal ............... bulan ............... tahun ............... , yang bertanda tangan di bawah ini:</p>') +
     '<table><tr><td style="width:4%">1.</td><td style="width:26%">Nama</td><td>: <b>' + e(kepala) + '</b></td></tr><tr><td></td><td>Jabatan</td><td>: Kepala ' + e(lem) + '</td></tr>' +
     '<tr><td></td><td>Alamat</td><td>: ' + e(alamat1 || '-') + '</td></tr>' +
     '<tr><td></td><td colspan="2">dalam hal ini bertindak untuk dan atas nama ' + e(lem) + ', selanjutnya disebut <b>PIHAK PERTAMA</b>.</td></tr>' +
@@ -218,9 +265,11 @@ function pmHtml_(x, s, oleh) {
       'Pembayaran peserta didik digabung lalu dialokasikan berurutan: biaya pendaftaran terlebih dahulu, kemudian biaya pendidikan.',
       'Saldo dapat dicairkan melalui menu penarikan di aplikasi dengan jumlah minimal ' + pmRp_(s.minTarik) + ' per pengajuan, ke rekening atas nama pemilik akun Mitra Promotor.',
       'Pembayaran yang dibatalkan, dikembalikan, atau ditolak saat verifikasi tidak menimbulkan imbalan.',
-      'Besaran pada lampiran ini mengikuti ketentuan PIHAK PERTAMA pada tanggal ' + tgl + '. Perubahan ketentuan diberitahukan secara tertulis dan tidak berlaku surut atas pembayaran yang telah terverifikasi.']) +
-    '<table style="margin-top:18px"><tr><td class="c" style="width:50%">PIHAK KEDUA<br><br><br><br><b><u>' + e(x.pimpinan) + '</u></b></td><td class="c">PIHAK PERTAMA<br><br><br><br><b><u>' + e(kepala) + '</u></b></td></tr></table>';
-  return '<html><head><meta charset="utf-8">' + pmCss_() + '</head><body>' + surat + mou + lampiran + '</body></html>';
+      'Besaran pada lampiran ini mengikuti ketentuan PIHAK PERTAMA pada tanggal ' + tgl + (sah ? ' sebagaimana tercantum dalam draft yang disetujui PIHAK KEDUA' : '') +
+      '. Perubahan ketentuan diberitahukan secara tertulis dan tidak berlaku surut atas pembayaran yang telah terverifikasi.']) +
+    (sah ? '<table style="margin-top:18px;page-break-inside:avoid"><tr><td class="c" style="width:50%">' + ttdKedua() + '</td><td class="c">' + ttdPertama() + '</td></tr></table>'
+      : '<table style="margin-top:18px"><tr><td class="c" style="width:50%">PIHAK KEDUA<br><br><br><br><b><u>' + e(x.pimpinan) + '</u></b></td><td class="c">PIHAK PERTAMA<br><br><br><br><b><u>' + e(kepala) + '</u></b></td></tr></table>');
+  return '<html><head><meta charset="utf-8">' + pmCss_() + '</head><body>' + (sah ? '' : surat) + mou + lampiran + '</body></html>';
 }
 
 // ---------- data & validasi ----------
@@ -268,6 +317,7 @@ function waStafMouData(token) {
       var m = mitra[r['ID']];
       return { id: r['ID'], nomor: r['NOMOR'], waktu: r['WAKTU'], jenis: r['JENIS LEMBAGA'], lembaga: r['NAMA LEMBAGA'], pimpinan: r['PIMPINAN'], jabatan: r['JABATAN'],
         email: r['EMAIL'], hp: r['HP'], status: r['STATUS'], keterangan: r['KETERANGAN'], oleh: r['DIBUAT OLEH'], adaBerkas: !!r['BERKAS'],
+        mouSah: !!r['MOU SAH'], tanggalSah: r['TANGGAL SAH'] || '',
         mitra: m ? { id: m['ID'], status: m['STATUS'], belumPin: m['SANDI AWAL'] === 'Ya', terakhirMasuk: m['TERAKHIR MASUK'] } : null };
     }) };
 }
@@ -290,7 +340,7 @@ function waStafMouKirim(token, d) {
     var sh = pmTab_();
     baris = sh.getLastRow() + 1;
     sh.getRange(baris, 1, 1, PM.HDR.length).setNumberFormat('@').setValues([[id, x.nomor, rfWaktu_(), x.jenis, x.lembaga, x.legalitas, x.alamat, x.pimpinan, x.jabatan,
-      x.email, x.hp, String(x.masa), x.catatan, JSON.stringify(s), 'Diproses', '', p.nama, p.peran, '']]);
+      x.email, x.hp, String(x.masa), x.catatan, JSON.stringify(s), 'Diproses', '', p.nama, p.peran, ''].concat(PM.HDR.slice(19).map(function() { return ''; }))]);
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   var blob = pmPdf_(x, s, oleh), status = 'Terkirim', ket = '', idBerkas = '';
@@ -304,10 +354,15 @@ function waStafMouKirim(token, d) {
   if (status !== 'Terkirim') throw new Error('Penawaran ' + x.nomor + ' tercatat, tetapi email gagal dikirim. ' + ket + ' Unduh PDF di riwayat lalu kirim manual, atau kirim ulang.');
   return { sukses: true, id: id, nomor: x.nomor, pesan: 'Penawaran ' + x.nomor + ' terkirim ke ' + x.email + '.' };
 }
-function waStafMouUnduh(token, id) {
+// jenis: '' = PDF penawaran (surat + draft), 'sah' = Nota Kesepahaman sah (v1.147.0)
+function waStafMouUnduh(token, id, jenis) {
   stafDariToken_(token);
   var r = pmBaca_().filter(function(z) { return z['ID'] === String(id); })[0];
   if (!r) throw new Error('Penawaran tidak ditemukan.');
+  if (jenis === 'sah') {
+    if (!r['MOU SAH']) throw new Error('Nota Kesepahaman sah belum diterbitkan untuk penawaran ini.');
+    return rfBerkasB64_(r['MOU SAH']);
+  }
   if (!r['BERKAS']) throw new Error('PDF penawaran ini tidak tersimpan.');
   return rfBerkasB64_(r['BERKAS']);
 }
@@ -326,7 +381,7 @@ function waStafMouTetapkanMitra(token, id, d) {
   if (cara === 'Lainnya' && ket.length < 5) throw new Error('Tulis keterangan cara lembaga menyatakan bersedia.');
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
-  var r, idMitra, email;
+  var r, idMitra, email, tanggal = absHariIni_();
   try {
     r = pmBaca_().filter(function(z) { return z['ID'] === String(id); })[0];
     if (!r) throw new Error('Penawaran tidak ditemukan.');
@@ -357,13 +412,59 @@ function waStafMouTetapkanMitra(token, id, d) {
     row._baris = b;
     mtrAktifkan_(row);
   } finally { lock.releaseLock(); }
+  // v1.147.0: draft MoU otomatis menjadi Nota Kesepahaman SAH bertanggal hari ini
+  var mou = null, galatMou = '';
+  try { mou = pmSahkan_(r, { tanggal: tanggal, cara: cara, ket: ket, idMitra: idMitra }); } catch (eS) { galatMou = String(eS && eS.message || eS).slice(0, 150); }
   var terkirim = true;
-  try { pmEmailMitra_(r, email); } catch (eM) { terkirim = false; }
+  try { pmEmailMitra_(r, email, mou ? mou.blob : null, tanggal); } catch (eM) { terkirim = false; }
   try { catat_(p.peran, p.id, p.nama, 'Jadikan mitra promotor dari penawaran', r['NOMOR'] + ' · ' + r['NAMA LEMBAGA'] + ' · ' + idMitra, 'OK'); } catch (eC) {}
   return { sukses: true, id: idMitra, nama: r['NAMA LEMBAGA'], username: email, sandi: MTR.SANDI_AWAL, emailTerkirim: terkirim, link: rlLinkWeb_(false) + '?mitra=masuk',
-    pesan: r['NAMA LEMBAGA'] + ' kini Mitra Promotor.' + (terkirim ? ' Petunjuk masuk dikirim ke ' + email + '.' : ' Email petunjuk gagal dikirim; sampaikan data masuk secara langsung.') };
+    mouSah: !!mou, tanggalSah: tanggal,
+    pesan: r['NAMA LEMBAGA'] + ' kini Mitra Promotor.' +
+      (mou ? ' Nota Kesepahaman sah bertanggal ' + rlTglIndo_(tanggal) + ' diterbitkan.' : ' Nota Kesepahaman sah gagal dibuat (' + galatMou + '); terbitkan ulang dari riwayat.') +
+      (terkirim ? ' Petunjuk masuk' + (mou ? ' dan MoU sah' : '') + ' dikirim ke ' + email + '.' : ' Email gagal dikirim; sampaikan data masuk secara langsung.') };
 }
-function pmEmailMitra_(r, email) {
+// Nota Kesepahaman sah dari data & skema penawaran (yang disetujui lembaga). Disimpan di folder referral, dicatat di baris penawaran.
+// sah: {tanggal, cara, ket, idMitra}
+function pmSahkan_(r, sah) {
+  var x = { nomor: r['NOMOR'], tanggal: String(r['WAKTU'] || '').slice(0, 10), jenis: r['JENIS LEMBAGA'], lembaga: r['NAMA LEMBAGA'], legalitas: r['LEGALITAS'],
+    alamat: r['ALAMAT'], pimpinan: r['PIMPINAN'], jabatan: r['JABATAN'], masa: Number(r['MASA (BULAN)']) || 12, catatan: '' };
+  var s = rfJson_(r['SKEMA'], null) || pmSkema_();
+  var aman = function(t) { return String(t || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
+  var blob = rlPdf_(pmHtml_(x, s, { nama: '', hp: '' }, sah), 'MoU_SAH_' + aman(x.nomor) + '_' + aman(x.lembaga));
+  var idBerkas = rfFolder_().createFile(blob).getId();
+  var sh = pmTab_();
+  sh.getRange(r._baris, PM.HDR.indexOf('MOU SAH') + 1).setValue(idBerkas);
+  sh.getRange(r._baris, PM.HDR.indexOf('TANGGAL SAH') + 1).setValue(sah.tanggal);
+  sh.getRange(r._baris, PM.HDR.indexOf('CARA SETUJU') + 1).setValue(sah.cara + (sah.ket ? ' - ' + sah.ket : ''));
+  return { blob: blob, id: idBerkas };
+}
+// Terbitkan MoU sah untuk penawaran yang sudah "Menjadi mitra" sebelum v1.147.0 (tanggal = tanggal dijadikan mitra). Admin / Kepala Sekolah.
+function waStafMouTerbitkanSah(token, id) {
+  var p = mtrPetugas_(token);
+  var r = pmBaca_().filter(function(z) { return z['ID'] === String(id); })[0];
+  if (!r) throw new Error('Penawaran tidak ditemukan.');
+  if (r['STATUS'] !== 'Menjadi mitra') throw new Error('Nota Kesepahaman sah hanya untuk penawaran yang sudah dijadikan mitra.');
+  if (r['MOU SAH']) throw new Error('Nota Kesepahaman sah sudah diterbitkan (' + rlTglIndo_(r['TANGGAL SAH']) + ').');
+  var m = mtrBaca_().filter(function(z) { return z['ID PENAWARAN'] === r['ID'] && z['STATUS'] !== 'Ditolak'; })[0];
+  if (!m) throw new Error('Akun mitra dari penawaran ini tidak ditemukan.');
+  var cat = /^Bersedia: ([^-]+?)(?: - (.*))?$/.exec(String(m['CATATAN'] || '')) || [];
+  var tanggal = String(m['DIPROSES PADA'] || m['WAKTU'] || absHariIni_()).slice(0, 10);
+  var mou = pmSahkan_(r, { tanggal: tanggal, cara: (cat[1] || 'Lisan').trim(), ket: (cat[2] || '').trim(), idMitra: m['ID'] });
+  var terkirim = true;
+  try { pmEmailSah_(r, mtrEmail_(m['EMAIL'] || r['EMAIL']), mou.blob, tanggal); } catch (eM) { terkirim = false; }
+  try { catat_(p.peran, p.id, p.nama, 'Terbitkan MoU sah mitra', r['NOMOR'] + ' · ' + r['NAMA LEMBAGA'] + ' · ' + tanggal, 'OK'); } catch (eC) {}
+  return { sukses: true, tanggalSah: tanggal, emailTerkirim: terkirim,
+    pesan: 'Nota Kesepahaman sah bertanggal ' + rlTglIndo_(tanggal) + ' diterbitkan' + (terkirim ? ' dan dikirim ke email lembaga.' : '; email gagal dikirim, unduh dari riwayat.') };
+}
+function pmEmailSah_(r, email, blob, tanggal) {
+  var lem = rlLembaga_();
+  var isi = 'Yth. ' + r['JABATAN'] + ' ' + r['NAMA LEMBAGA'] + ' (u.p. ' + r['PIMPINAN'] + '),\n\n' +
+    'Bersama email ini kami sampaikan Nota Kesepahaman kerja sama kemitraan nomor ' + r['NOMOR'] + '/MoU yang telah sah dan berlaku sejak ' + rlTglIndo_(tanggal) +
+    ', beserta lampiran skema pendapatan mitra (PDF terlampir). Mohon disimpan sebagai arsip lembaga.\n\nHormat kami,\n' + lem;
+  MailApp.sendEmail(email, 'Nota Kesepahaman sah - ' + lem, isi, { name: lem, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">' + pmEsc_(isi).replace(/\n/g, '<br>') + '</div>', attachments: [blob] });
+}
+function pmEmailMitra_(r, email, blobSah, tanggal) {
   var lem = rlLembaga_(), link = rlLinkWeb_(false) + '?mitra=masuk';
   var isi = 'Yth. ' + r['JABATAN'] + ' ' + r['NAMA LEMBAGA'] + ' (u.p. ' + r['PIMPINAN'] + '),\n\n' +
     'Terima kasih atas kesediaan ' + r['NAMA LEMBAGA'] + ' menjadi mitra kerja sama ' + lem + ' (penawaran nomor ' + r['NOMOR'] + '). ' +
@@ -372,7 +473,8 @@ function pmEmailMitra_(r, email) {
     '2. Username: ' + email + '\n3. Sandi awal: ' + MTR.SANDI_AWAL + '\n' +
     '4. Saat pertama kali masuk, Anda WAJIB membuat PIN 6 angka. Setelah PIN dibuat, sandi awal tidak berlaku lagi; selanjutnya masuk dengan email ini dan PIN Anda.\n\n' +
     'Setelah masuk, lengkapi rekening pencairan (atas nama lembaga) di menu Referral, lalu bagikan link pendaftaran khusus lembaga Anda kepada calon peserta didik.\n\n' +
+    (blobSah ? 'Terlampir Nota Kesepahaman nomor ' + r['NOMOR'] + '/MoU yang telah SAH dan berlaku sejak ' + rlTglIndo_(tanggal) + ' (sesuai draft yang telah Anda setujui), beserta lampiran skema pendapatan. Mohon disimpan sebagai arsip lembaga.\n\n' : '') +
     'Demi keamanan, segera masuk dan buat PIN. Jangan bagikan PIN kepada siapa pun.\n\nHormat kami,\n' + lem;
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">' + pmEsc_(isi).replace(/\n/g, '<br>') + '</div>';
-  MailApp.sendEmail(email, 'Akun Mitra Promotor aktif - ' + lem, isi, { name: lem, htmlBody: html });
+  MailApp.sendEmail(email, 'Akun Mitra Promotor aktif' + (blobSah ? ' & Nota Kesepahaman sah' : '') + ' - ' + lem, isi, blobSah ? { name: lem, htmlBody: html, attachments: [blobSah] } : { name: lem, htmlBody: html });
 }

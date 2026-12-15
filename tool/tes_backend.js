@@ -3670,14 +3670,18 @@ tes('unduh nilai ujian & templat diskusi per rombel: zip satu xlsx per mapel, ko
 
 tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wajib buat PIN, sandi awal gugur', () => {
   const sv = ['stafDariToken_', 'pmBaca_', 'pmTab_', 'mtrBaca_', 'mtrTab_', 'mtrUbah_', 'mtAktif_', 'rfWaktu_', 'catat_', 'rlKodeUntuk_', 'rfRekening_', 'rfNotif_', 'MailApp',
-    'SpreadsheetApp', 'pepper_', 'kwKop_', 'hitung_', 'bacaHitung_'], simpan = {};
+    'SpreadsheetApp', 'pepper_', 'kwKop_', 'hitung_', 'bacaHitung_', 'rlPdf_', 'rfFolder_', 'absHariIni_', 'ttdKsNama_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
     let peran = 'Bendahara';
     g.stafDariToken_ = () => ({ id: 'S1', nama: 'Petugas', peran });
     const pRows = [Object.fromEntries(g.PM.HDR.map((h) => [h, '']))];
     Object.assign(pRows[0], { _baris: 2, 'ID': 'PKS-1', 'NOMOR': '001/PKS-MITRA/XII/2026', 'NAMA LEMBAGA': 'LPK Contoh', 'JENIS LEMBAGA': 'LPK / P3MI (PJTKI)',
-      'ALAMAT': 'Jl. Contoh No. 1', 'PIMPINAN': 'Budi', 'JABATAN': 'Direktur', 'EMAIL': 'Info@LPK-Contoh.id', 'HP': '0812 3456 7890', 'STATUS': 'Terkirim' });
+      'ALAMAT': 'Jl. Contoh No. 1', 'PIMPINAN': 'Budi', 'JABATAN': 'Direktur', 'EMAIL': 'Info@LPK-Contoh.id', 'HP': '0812 3456 7890', 'STATUS': 'Terkirim',
+      'WAKTU': '2026-12-01 09:00', 'MASA (BULAN)': '12', 'SKEMA': JSON.stringify({ cashback: 75000, resmiDaftar: 200000, persen: 10, didik: { A: 1, B: 2, C: 3 }, minTarik: 150000, usia: 21, bulanBatas: 8 }) });
+    const pdf = []; g.rlPdf_ = (html, nama) => { pdf.push({ html, nama }); return { nama, getName: () => nama + '.pdf', getBytes: () => [] }; };
+    g.rfFolder_ = () => ({ createFile: () => ({ getId: () => 'FILE-SAH-' + pdf.length }) });
+    g.absHariIni_ = () => '2026-12-15'; g.ttdKsNama_ = (h) => h;
     g.pmBaca_ = () => pRows.map((r) => Object.assign({}, r));
     g.pmTab_ = () => ({ getRange: (b, c) => ({ setValue: (v) => { pRows[b - 2][g.PM.HDR[c - 1]] = v; } }) });
     const mRows = [];
@@ -3703,6 +3707,24 @@ tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wa
     sama([r.username, r.sandi, r.emailTerkirim, m['STATUS'], m['JENIS'], m['SANDI AWAL'], m['EMAIL'], m['HP'], m['NAMA'], m['ID PENAWARAN'], kode.length, pRows[0]['STATUS']],
       ['info@lpk-contoh.id', '123456', true, 'Aktif', 'Lembaga', 'Ya', 'info@lpk-contoh.id', '6281234567890', 'LPK Contoh', 'PKS-1', 1, 'Menjadi mitra']);
     sama([mail[0][0], /Sandi awal: 123456/.test(mail[0][2]), /WAJIB membuat PIN/.test(mail[0][2]), /\?mitra=masuk/.test(mail[0][2])], ['info@lpk-contoh.id', true, true, true]);
+    // v1.147.0: draft MoU otomatis jadi Nota Kesepahaman SAH bertanggal saat diklik
+    const h = pdf[0].html;
+    sama([r.mouSah, r.tanggalSah, pRows[0]['MOU SAH'], pRows[0]['TANGGAL SAH'], pRows[0]['CARA SETUJU'], mail[0][3].attachments.length, /MoU yang telah SAH/.test(mail[0][2])],
+      [true, '2026-12-15', 'FILE-SAH-1', '2026-12-15', 'Chat WhatsApp', 1, true]);
+    sama([/\(DRAFT\)/.test(h), /Perihal/.test(h), /Pada hari ini <b>Selasa<\/b> tanggal <b>lima belas<\/b> bulan <b>Desember<\/b> tahun <b>dua ribu dua puluh enam<\/b> \(15 Desember 2026\)/.test(h),
+      /sejak tanggal 15 Desember 2026 sampai dengan tanggal 14 Desember 2027/.test(h), /melalui chat WhatsApp/.test(h), /Informasi dan Transaksi Elektronik/.test(h),
+      /Rp75\.000 \/ peserta/.test(h), /ketentuan PIHAK PERTAMA pada tanggal 1 Desember 2026 sebagaimana tercantum dalam draft/.test(h), /NOTA KESEPAHAMAN SAH · berlaku 15 Desember 2026 s\.d\. 14 Desember 2027/.test(h)],
+      [false, false, true, true, true, true, true, true, true]);
+    sama([g.pmTglAkhir_('2027-01-31', 1), g.pmTglAkhir_('2026-03-01', 6), g.pmHariIndo_('2027-01-01'), g.pmTerbilang_(2031), g.pmTerbilang_(11)], ['2027-02-27', '2026-08-31', 'Jumat', 'dua ribu tiga puluh satu', 'sebelas']);
+    sama(g.waStafMouData('T').riwayat[0].mouSah, true);
+    // terbitkan ulang (mitra lama sebelum v1.147.0): tanggal = tanggal dijadikan mitra
+    sama(/sudah diterbitkan/.test(galat(() => g.waStafMouTerbitkanSah('T', 'PKS-1'))), true);
+    pRows[0]['MOU SAH'] = ''; g.absHariIni_ = () => '2027-01-10';
+    const t = g.waStafMouTerbitkanSah('T', 'PKS-1');
+    sama([t.tanggalSah, pRows[0]['MOU SAH'], /Pada hari ini <b>Selasa<\/b>/.test(pdf[1].html), mail[1][3].attachments.length], ['2026-12-15', 'FILE-SAH-2', true, 1]);
+    peran = 'Bendahara';
+    sama(/hanya untuk Admin dan Kepala Sekolah/.test(galat(() => g.waStafMouTerbitkanSah('T', 'PKS-1'))), true);
+    peran = 'Kepala Sekolah';
     sama(g.waStafMouData('T').riwayat[0].mitra.belumPin, true);
     // tidak dobel
     pRows[0]['STATUS'] = 'Terkirim';
