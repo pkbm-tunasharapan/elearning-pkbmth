@@ -258,13 +258,17 @@ function pmEmail_(x, blob, oleh) {
 
 // ---------- endpoint (Admin, Superadmin, Kepala Sekolah, Bendahara: IZN 'penawaranMitra') ----------
 function waStafMouData(token) {
-  stafDariToken_(token);
-  var k = {};
+  var p = stafDariToken_(token), q = absPeran_(p);
+  var k = {}, mitra = {};
   try { k = kwKop_(); } catch (e) {}
+  try { mtrBaca_().forEach(function(m) { if (m['ID PENAWARAN'] && m['STATUS'] !== 'Ditolak') mitra[m['ID PENAWARAN']] = m; }); } catch (e2) {}
   return { jenis: PM.JENIS, masa: PM.MASA, skema: pmSkema_(), lembaga: { nama: k.nama || '', kepala: k.kepala || '' },
+    bolehMitra: !!(q.admin || q.ks),   // v1.146.0: keputusan menjadi mitra hanya Admin / Kepala Sekolah
     riwayat: pmBaca_().reverse().slice(0, 200).map(function(r) {
+      var m = mitra[r['ID']];
       return { id: r['ID'], nomor: r['NOMOR'], waktu: r['WAKTU'], jenis: r['JENIS LEMBAGA'], lembaga: r['NAMA LEMBAGA'], pimpinan: r['PIMPINAN'], jabatan: r['JABATAN'],
-        email: r['EMAIL'], status: r['STATUS'], keterangan: r['KETERANGAN'], oleh: r['DIBUAT OLEH'], adaBerkas: !!r['BERKAS'] };
+        email: r['EMAIL'], hp: r['HP'], status: r['STATUS'], keterangan: r['KETERANGAN'], oleh: r['DIBUAT OLEH'], adaBerkas: !!r['BERKAS'],
+        mitra: m ? { id: m['ID'], status: m['STATUS'], belumPin: m['SANDI AWAL'] === 'Ya', terakhirMasuk: m['TERAKHIR MASUK'] } : null };
     }) };
 }
 // d: data lembaga + {pratinjau: bool, hpPengirim}. pratinjau -> hanya PDF (tidak disimpan / dikirim).
@@ -306,4 +310,69 @@ function waStafMouUnduh(token, id) {
   if (!r) throw new Error('Penawaran tidak ditemukan.');
   if (!r['BERKAS']) throw new Error('PDF penawaran ini tidak tersimpan.');
   return rfBerkasB64_(r['BERKAS']);
+}
+
+// ---------- v1.146.0: lembaga bersedia -> langsung jadi Mitra Promotor (Admin / Kepala Sekolah) ----------
+// Tanpa formulir pendaftaran: data diambil dari penawaran. Username = email lembaga, sandi awal 123456.
+// Saat pertama masuk, mitra WAJIB membuat PIN; setelah itu sandi awal tidak berlaku (MitraPromotor.gs: waMitraBuatPin).
+// d: {setuju: true, cara: 'Lisan' | 'Chat WhatsApp' | 'Balasan email' | 'Lainnya', keterangan}
+var PM_CARA = ['Lisan', 'Chat WhatsApp', 'Balasan email', 'Lainnya'];
+function waStafMouTetapkanMitra(token, id, d) {
+  var p = mtrPetugas_(token);   // Admin / Kepala Sekolah saja
+  d = d || {};
+  if (d.setuju !== true) throw new Error('Pastikan lembaga sudah menyatakan bersedia menjadi mitra.');
+  var cara = String(d.cara || '').trim(), ket = String(d.keterangan || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (PM_CARA.indexOf(cara) < 0) throw new Error('Pilih cara lembaga menyatakan bersedia.');
+  if (cara === 'Lainnya' && ket.length < 5) throw new Error('Tulis keterangan cara lembaga menyatakan bersedia.');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
+  var r, idMitra, email;
+  try {
+    r = pmBaca_().filter(function(z) { return z['ID'] === String(id); })[0];
+    if (!r) throw new Error('Penawaran tidak ditemukan.');
+    if (['Terkirim', 'Gagal kirim'].indexOf(r['STATUS']) < 0) throw new Error('Penawaran ini berstatus ' + (r['STATUS'] || '-') + '; hanya penawaran yang sudah dikirim yang bisa dijadikan mitra.');
+    email = mtrEmail_(r['EMAIL']);
+    if (!emailValid_(email)) throw new Error('Email lembaga pada penawaran ini tidak valid.');
+    var semua = mtrBaca_();
+    var dobel = semua.filter(function(m) { return m['STATUS'] !== 'Ditolak' && (m['ID PENAWARAN'] === r['ID'] || mtrEmail_(m['EMAIL']) === email); })[0];
+    if (dobel) throw new Error('Email ' + email + ' sudah terdaftar sebagai mitra (' + dobel['NAMA'] + ', status ' + dobel['STATUS'] + ').');
+    var hp = mtrHp_(r['HP']);
+    if (!mtrHpSah_(hp)) hp = '';
+    else if (semua.some(function(m) { return m['HP'] === hp && m['STATUS'] !== 'Ditolak'; })) hp = '';   // HP sudah dipakai mitra lain: masuk cukup dengan email
+    idMitra = rfId_('MTR-');
+    var salt = Utilities.getUuid().replace(/-/g, ''), waktu = rfWaktu_();
+    var info = 'Mitra lembaga dari penawaran ' + r['NOMOR'] + ' · u.p. ' + r['PIMPINAN'] + ' (' + r['JABATAN'] + ')' + (r['LEGALITAS'] ? ' · ' + r['LEGALITAS'] : '');
+    var row = {
+      'ID': idMitra, 'WAKTU': waktu, 'NAMA': r['NAMA LEMBAGA'], 'HP': hp, 'EMAIL': email, 'ALAMAT': r['ALAMAT'], 'PEKERJAAN': r['JENIS LEMBAGA'], 'INFO': info,
+      'STATUS': 'Aktif', 'SALT': salt, 'PIN': mtrHashPin_(salt, MTR.SANDI_AWAL),
+      'CATATAN': 'Bersedia: ' + cara + (ket ? ' - ' + ket : ''), 'DIPROSES OLEH': p.nama, 'DIPROSES PADA': waktu,
+      'JENIS': 'Lembaga', 'SANDI AWAL': 'Ya', 'ID PENAWARAN': r['ID']
+    };
+    var sh = mtrTab_(), b = sh.getLastRow() + 1;
+    sh.getRange(b, 1, 1, MTR.HDR.length).setNumberFormat('@').setValues([MTR.HDR.map(function(h) { return row[h] === undefined ? '' : row[h]; })]);
+    var shP = pmTab_();
+    shP.getRange(r._baris, PM.HDR.indexOf('STATUS') + 1).setValue('Menjadi mitra');
+    shP.getRange(r._baris, PM.HDR.indexOf('KETERANGAN') + 1).setValue('Mitra ' + idMitra + ' · bersedia: ' + cara + (ket ? ' - ' + ket : '') + ' · oleh ' + p.nama + ', ' + waktu);
+    SpreadsheetApp.flush();
+    row._baris = b;
+    mtrAktifkan_(row);
+  } finally { lock.releaseLock(); }
+  var terkirim = true;
+  try { pmEmailMitra_(r, email); } catch (eM) { terkirim = false; }
+  try { catat_(p.peran, p.id, p.nama, 'Jadikan mitra promotor dari penawaran', r['NOMOR'] + ' · ' + r['NAMA LEMBAGA'] + ' · ' + idMitra, 'OK'); } catch (eC) {}
+  return { sukses: true, id: idMitra, nama: r['NAMA LEMBAGA'], username: email, sandi: MTR.SANDI_AWAL, emailTerkirim: terkirim, link: rlLinkWeb_(false) + '?mitra=masuk',
+    pesan: r['NAMA LEMBAGA'] + ' kini Mitra Promotor.' + (terkirim ? ' Petunjuk masuk dikirim ke ' + email + '.' : ' Email petunjuk gagal dikirim; sampaikan data masuk secara langsung.') };
+}
+function pmEmailMitra_(r, email) {
+  var lem = rlLembaga_(), link = rlLinkWeb_(false) + '?mitra=masuk';
+  var isi = 'Yth. ' + r['JABATAN'] + ' ' + r['NAMA LEMBAGA'] + ' (u.p. ' + r['PIMPINAN'] + '),\n\n' +
+    'Terima kasih atas kesediaan ' + r['NAMA LEMBAGA'] + ' menjadi mitra kerja sama ' + lem + ' (penawaran nomor ' + r['NOMOR'] + '). ' +
+    'Akun Mitra Promotor lembaga Anda sudah aktif.\n\n' +
+    'Cara masuk:\n1. Buka ' + link + ' atau aplikasi TH.E-Course, pilih "Mitra promotor? Masuk atau daftar".\n' +
+    '2. Username: ' + email + '\n3. Sandi awal: ' + MTR.SANDI_AWAL + '\n' +
+    '4. Saat pertama kali masuk, Anda WAJIB membuat PIN 6 angka. Setelah PIN dibuat, sandi awal tidak berlaku lagi; selanjutnya masuk dengan email ini dan PIN Anda.\n\n' +
+    'Setelah masuk, lengkapi rekening pencairan (atas nama lembaga) di menu Referral, lalu bagikan link pendaftaran khusus lembaga Anda kepada calon peserta didik.\n\n' +
+    'Demi keamanan, segera masuk dan buat PIN. Jangan bagikan PIN kepada siapa pun.\n\nHormat kami,\n' + lem;
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">' + pmEsc_(isi).replace(/\n/g, '<br>') + '</div>';
+  MailApp.sendEmail(email, 'Akun Mitra Promotor aktif - ' + lem, isi, { name: lem, htmlBody: html });
 }

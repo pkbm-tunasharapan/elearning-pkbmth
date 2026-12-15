@@ -13,6 +13,7 @@ import 'sesi_mitra.dart';
 /// Daftar sendiri -> disetujui Admin/Kepala Sekolah -> masuk dengan nomor HP + PIN -> hanya menu Referral.
 
 bool mitraDaftarDariUrl() => Uri.base.queryParameters['mitra']?.trim().toLowerCase() == 'daftar';
+bool mitraMasukDariUrl() => Uri.base.queryParameters['mitra']?.trim().toLowerCase() == 'masuk';   // v1.146.0: link di email mitra lembaga
 
 const _ketentuan = [
   'Mitra promotor bukan pegawai atau tutor lembaga; hubungannya sebatas kemitraan referral.',
@@ -52,7 +53,7 @@ class _MitraMasukScreenState extends State<MitraMasukScreen> {
   }
 
   Future<void> _masuk() async {
-    if (_hp.text.trim().isEmpty || _pin.text.trim().length != 6) return setState(() => _galat = 'Isi nomor HP dan PIN 6 angka.');
+    if (_hp.text.trim().isEmpty || _pin.text.trim().length != 6) return setState(() => _galat = 'Isi nomor HP / email dan PIN (6 angka).');
     setState(() {
       _sibuk = true;
       _galat = null;
@@ -64,6 +65,15 @@ class _MitraMasukScreenState extends State<MitraMasukScreen> {
       g = e is ApiException ? e.ramah : '$e';
     }
     if (!mounted) return;
+    if (g == SesiMitra.perluPin) {
+      // v1.146.0: masuk pertama dengan sandi awal -> wajib buat PIN (tidak bisa dilewati)
+      setState(() => _sibuk = false);
+      _pin.clear();
+      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const BuatPinMitraScreen()));
+      if (!mounted) return;
+      if (ok == true) Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
     if (g == null) {
       Navigator.of(context).popUntil((r) => r.isFirst);
       return;
@@ -93,9 +103,10 @@ class _MitraMasukScreenState extends State<MitraMasukScreen> {
               const SizedBox(height: 20),
               TextField(
                 controller: _hp,
-                keyboardType: TextInputType.phone,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(hintText: 'Nomor HP / WhatsApp', prefixIcon: Icon(Icons.phone_rounded)),
+                decoration: const InputDecoration(hintText: 'Nomor HP / WhatsApp atau email lembaga', prefixIcon: Icon(Icons.person_rounded)),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -105,7 +116,7 @@ class _MitraMasukScreenState extends State<MitraMasukScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
                 onSubmitted: (_) => _masuk(),
                 decoration: InputDecoration(
-                  hintText: 'PIN 6 angka',
+                  hintText: 'PIN 6 angka (atau sandi awal)',
                   prefixIcon: const Icon(Icons.key_rounded),
                   suffixIcon: IconButton(onPressed: () => setState(() => _lihat = !_lihat), icon: Icon(_lihat ? Icons.visibility_off_rounded : Icons.visibility_rounded)),
                 ),
@@ -132,6 +143,112 @@ class _MitraMasukScreenState extends State<MitraMasukScreen> {
               const SizedBox(height: 6),
               Text('Lupa PIN? Hubungi admin untuk reset PIN.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
             ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// v1.146.0: mitra lembaga (dibuat dari penawaran MoU) pertama kali masuk dengan sandi awal -> wajib membuat PIN.
+/// Setelah PIN dibuat, sandi awal tidak berlaku lagi.
+class BuatPinMitraScreen extends StatefulWidget {
+  const BuatPinMitraScreen({super.key});
+
+  @override
+  State<BuatPinMitraScreen> createState() => _BuatPinMitraScreenState();
+}
+
+class _BuatPinMitraScreenState extends State<BuatPinMitraScreen> {
+  final _pin = TextEditingController();
+  final _ulang = TextEditingController();
+  bool _sibuk = false, _lihat = false;
+  String? _galat;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    _ulang.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    final a = _pin.text.trim(), b = _ulang.text.trim();
+    if (a.length != 6) return setState(() => _galat = 'PIN harus 6 angka.');
+    if (a != b) return setState(() => _galat = 'Ulangi PIN belum sama.');
+    if (a == '123456') return setState(() => _galat = 'PIN tidak boleh sama dengan sandi awal.');
+    setState(() {
+      _sibuk = true;
+      _galat = null;
+    });
+    try {
+      await SesiMitra.instance.buatPinPertama(a);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sibuk = false;
+        _galat = e is ApiException ? e.ramah : (e is StateError ? e.message : '$e');
+      });
+    }
+  }
+
+  Widget _f(TextEditingController c, String hint, {bool akhir = false}) => TextField(
+        controller: c,
+        obscureText: !_lihat,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+        textInputAction: akhir ? TextInputAction.done : TextInputAction.next,
+        onSubmitted: akhir ? (_) => _simpan() : null,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.key_rounded),
+          suffixIcon: IconButton(onPressed: () => setState(() => _lihat = !_lihat), icon: Icon(_lihat ? Icons.visibility_off_rounded : Icons.visibility_rounded)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: !_sibuk,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Buat PIN')),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Icon(Icons.lock_reset_rounded, size: 64, color: cs.primary),
+                const SizedBox(height: 8),
+                Text('Selamat datang${SesiMitra.instance.namaBuatPin.isEmpty ? '' : ', ${SesiMitra.instance.namaBuatPin}'}',
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('Ini pertama kali Anda masuk. Buat PIN rahasia 6 angka (wajib). Setelah PIN dibuat, sandi awal tidak berlaku lagi; '
+                    'selanjutnya masuk dengan email/nomor HP dan PIN ini.',
+                    textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 18),
+                _f(_pin, 'PIN baru (6 angka)'),
+                const SizedBox(height: 12),
+                _f(_ulang, 'Ulangi PIN', akhir: true),
+                const SizedBox(height: 6),
+                Text('Hindari angka kembar (111111) atau berurutan (123456).', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                if (_galat != null)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(14)),
+                    child: Text(_galat!, style: TextStyle(color: cs.onErrorContainer)),
+                  ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _sibuk ? null : _simpan,
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  child: _sibuk ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Text('Simpan PIN & masuk'),
+                ),
+              ]),
+            ),
           ),
         ),
       ),
@@ -564,7 +681,8 @@ class _AdminMitraScreenState extends State<AdminMitraScreen> {
             Card(
               child: ListTile(
                 title: Text(teks(m['nama']), style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${teks(m['hp'])} · ${teks(m['pekerjaan'], 'mitra')} · daftar ${teks(m['waktu'])}\n${angka(m['pendaftar'])} pendaftar · saldo ${rpRef(m['saldo'])}'),
+                subtitle: Text('${teks(m['jenis']) == 'Lembaga' ? 'Lembaga · ${teks(m['email'])}' : teks(m['hp'])} · ${teks(m['pekerjaan'], 'mitra')} · daftar ${teks(m['waktu'])}\n'
+                    '${angka(m['pendaftar'])} pendaftar · saldo ${rpRef(m['saldo'])}${m['belumPin'] == true ? ' · belum membuat PIN' : ''}'),
                 isThreeLine: true,
                 trailing: Lencana(teks(m['status']), warna: _warna(context, teks(m['status']))),
                 onTap: () => _detail(m),

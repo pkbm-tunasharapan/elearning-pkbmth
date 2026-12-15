@@ -161,6 +161,8 @@ class _AplikasiStafState extends State<AplikasiStaf> {
           final ss = SesiSiswa.instance;
           final sm = SesiMitra.instance;
           if (!s.siap || !ss.siap || !sm.siap) return const _Pembuka();
+          // v1.146.0: ?mitra=masuk (link di email akun mitra lembaga) -> langsung ke halaman masuk mitra
+          if (kIsWeb && !sm.masuk && mitraMasukDariUrl()) return const MitraMasukScreen();
           // v1.39.0: masa tenggang PIN habis / PIN di-reset -> wajib buat PIN dulu
           if (ss.masuk) {
             if (ss.wajibPin && !ModeLihat.instance.aktif) return const BuatPinScreen(wajib: true);

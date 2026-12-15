@@ -428,3 +428,16 @@ jalankan `itsUji`, perbarui deployment yang sama.
   disebutkan. Tab jawaban dibaca sekali.
 - Izin sama dengan unduh per mapel (fitur nilaiRapor / nilaiUnit / nilai). Tidak ada perubahan Supabase.
 - Perbaikan: surat penawaran mitra (v1.144.0) — kolom Nomor / Lampiran / Perihal kini rata (titik dua di kolom sendiri, baris lanjutan sejajar).
+
+## v1.146.0 — Penawaran MoU langsung menjadi Mitra Promotor (lembaga)
+- Di riwayat **Penawaran Kerja Sama Mitra**, penawaran berstatus Terkirim / Gagal kirim punya tombol **Jadikan Mitra Promotor**.
+  Keputusan hanya oleh **Admin / Kepala Sekolah** (`waStafMouTetapkanMitra` memakai `mtrPetugas_`); Bendahara tetap bisa membuat & mengirim penawaran.
+- Wajib: centang "lembaga sudah bersedia" + cara menyatakan bersedia (Lisan / Chat WhatsApp / Balasan email / Lainnya + keterangan). Tercatat di CATATAN mitra
+  dan KETERANGAN penawaran (status penawaran -> "Menjadi mitra").
+- Akun tab MITRA PROMOTOR dibuat langsung **Aktif** dari data penawaran (tanpa KTP/selfie): NAMA = nama lembaga, EMAIL = email lembaga (username),
+  HP dari penawaran bila belum dipakai mitra lain, kolom baru `JENIS` = Lembaga, `SANDI AWAL` = Ya, `ID PENAWARAN`. Kode/link referral langsung dibuat;
+  rekening pencairan (atas nama lembaga) diisi mitra sendiri di menu Referral. Email petunjuk masuk dikirim ke lembaga (+ tombol salin pesan WhatsApp).
+- Sandi awal **123456** hanya bisa dipakai untuk membuat PIN: `waMitraMasuk` (kini menerima nomor HP **atau email**) mengembalikan `wajibPin` + token sekali pakai
+  (15 menit), bukan sesi. `waMitraBuatPin` menyimpan PIN baru (tidak boleh mudah ditebak / sama dengan sandi awal), mengosongkan `SANDI AWAL`, lalu membuka sesi.
+  Setelah itu sandi awal tidak berlaku. Reset PIN oleh admin juga mengosongkan `SANDI AWAL`.
+- Link `?mitra=masuk` (web) langsung membuka halaman masuk mitra. Tidak ada perubahan Supabase.

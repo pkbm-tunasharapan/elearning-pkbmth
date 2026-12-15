@@ -3668,5 +3668,61 @@ tes('unduh nilai ujian & templat diskusi per rombel: zip satu xlsx per mapel, ko
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); Utilities.newBlob = uSimpan.newBlob; Utilities.zip = uSimpan.zip; }
 });
 
+tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wajib buat PIN, sandi awal gugur', () => {
+  const sv = ['stafDariToken_', 'pmBaca_', 'pmTab_', 'mtrBaca_', 'mtrTab_', 'mtrUbah_', 'mtAktif_', 'rfWaktu_', 'catat_', 'rlKodeUntuk_', 'rfRekening_', 'rfNotif_', 'MailApp',
+    'SpreadsheetApp', 'pepper_', 'kwKop_', 'hitung_', 'bacaHitung_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    let peran = 'Bendahara';
+    g.stafDariToken_ = () => ({ id: 'S1', nama: 'Petugas', peran });
+    const pRows = [Object.fromEntries(g.PM.HDR.map((h) => [h, '']))];
+    Object.assign(pRows[0], { _baris: 2, 'ID': 'PKS-1', 'NOMOR': '001/PKS-MITRA/XII/2026', 'NAMA LEMBAGA': 'LPK Contoh', 'JENIS LEMBAGA': 'LPK / P3MI (PJTKI)',
+      'ALAMAT': 'Jl. Contoh No. 1', 'PIMPINAN': 'Budi', 'JABATAN': 'Direktur', 'EMAIL': 'Info@LPK-Contoh.id', 'HP': '0812 3456 7890', 'STATUS': 'Terkirim' });
+    g.pmBaca_ = () => pRows.map((r) => Object.assign({}, r));
+    g.pmTab_ = () => ({ getRange: (b, c) => ({ setValue: (v) => { pRows[b - 2][g.PM.HDR[c - 1]] = v; } }) });
+    const mRows = [];
+    g.mtrBaca_ = () => mRows.map((r, i) => Object.assign({ _baris: i + 2 }, r));
+    g.mtrTab_ = () => ({ getLastRow: () => mRows.length + 1, getRange: () => ({ setNumberFormat() { return this; }, setValues: (v) => mRows.push(Object.fromEntries(g.MTR.HDR.map((h, j) => [h, String(v[0][j])]))) }) });
+    g.mtrUbah_ = (b, o) => Object.assign(mRows[b - 2], o);
+    g.mtAktif_ = () => false; g.rfWaktu_ = () => '2026-12-15 10:00'; g.catat_ = () => {}; g.pepper_ = () => 'lada';
+    const kode = []; g.rlKodeUntuk_ = (o) => kode.push(o.kunci); g.rfRekening_ = () => null; g.rfNotif_ = () => {};
+    const mail = []; g.MailApp = { sendEmail: (...a) => mail.push(a) };
+    g.SpreadsheetApp = { flush() {} }; g.kwKop_ = () => ({ nama: 'PKBM Contoh' });
+    const hit = {}; g.hitung_ = (k) => (hit[k] = (hit[k] || 0) + 1); g.bacaHitung_ = (k) => hit[k] || 0;
+    const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+    const d = { setuju: true, cara: 'Chat WhatsApp' };
+    // Bendahara boleh membuat penawaran tetapi tidak memutuskan kemitraan
+    sama(/hanya untuk Admin dan Kepala Sekolah/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', d))), true);
+    sama(g.waStafMouData('T').bolehMitra, false);
+    peran = 'Kepala Sekolah';
+    sama(g.waStafMouData('T').bolehMitra, true);
+    sama(/bersedia/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', { cara: 'Lisan' }))), true);
+    sama(/keterangan/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', { setuju: true, cara: 'Lainnya' }))), true);
+    const r = g.waStafMouTetapkanMitra('T', 'PKS-1', d);
+    const m = mRows[0];
+    sama([r.username, r.sandi, r.emailTerkirim, m['STATUS'], m['JENIS'], m['SANDI AWAL'], m['EMAIL'], m['HP'], m['NAMA'], m['ID PENAWARAN'], kode.length, pRows[0]['STATUS']],
+      ['info@lpk-contoh.id', '123456', true, 'Aktif', 'Lembaga', 'Ya', 'info@lpk-contoh.id', '6281234567890', 'LPK Contoh', 'PKS-1', 1, 'Menjadi mitra']);
+    sama([mail[0][0], /Sandi awal: 123456/.test(mail[0][2]), /WAJIB membuat PIN/.test(mail[0][2]), /\?mitra=masuk/.test(mail[0][2])], ['info@lpk-contoh.id', true, true, true]);
+    sama(g.waStafMouData('T').riwayat[0].mitra.belumPin, true);
+    // tidak dobel
+    pRows[0]['STATUS'] = 'Terkirim';
+    sama(/sudah terdaftar sebagai mitra/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', d))), true);
+    // masuk pertama: email + sandi awal -> belum ada sesi, wajib buat PIN
+    const a = g.waMitraMasuk(' INFO@lpk-contoh.id ', '123456');
+    sama([a.sukses, a.wajibPin, !!a.tokenPin, a.token], [true, true, true, undefined]);
+    sama(/terlalu mudah/.test(galat(() => g.waMitraBuatPin(a.tokenPin, '123456'))), true);
+    sama(/Waktu membuat PIN habis/.test(galat(() => g.waMitraBuatPin('palsu', '481937'))), true);
+    const b = g.waMitraBuatPin(a.tokenPin, '481937');
+    sama([b.sukses, !!b.token, b.profil.nama, mRows[0]['SANDI AWAL']], [true, true, 'LPK Contoh', '']);
+    sama(g.mitraDariToken_(b.token).id, m['ID']);
+    sama(/habis|tidak berlaku/.test(galat(() => g.waMitraBuatPin(a.tokenPin, '592846'))), true);   // token sekali pakai
+    // sandi awal tidak berlaku lagi; PIN baru berlaku lewat email maupun HP
+    sama(g.waMitraMasuk('info@lpk-contoh.id', '123456').sukses, false);
+    const c = g.waMitraMasuk('info@lpk-contoh.id', '481937');
+    sama([c.sukses, c.wajibPin, !!c.token], [true, undefined, true]);
+    sama(g.waMitraMasuk('081234567890', '481937').sukses, true);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
