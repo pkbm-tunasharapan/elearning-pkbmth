@@ -404,3 +404,17 @@ jalankan `itsUji`, perbarui deployment yang sama.
   **Surat Keterangan Penyesuaian Kelas** (nomor `DAF-…/KLS`, berisi kelas pilihan, kelas ditetapkan, alasan, TTD Kepala). Dokumen juga
   dapat diunduh di halaman status pendaftaran (dokumen `kelas`), yang menampilkan kartu penyesuaian kelas.
 - Tidak ada perubahan Supabase.
+
+## v1.144.0 — Penawaran Kerja Sama Mitra Lembaga (MoU) otomatis
+- Menu baru **Penawaran Kerja Sama Mitra** (Admin, Superadmin, Kepala Sekolah, Bendahara; izin `penawaranMitra`, fungsi `waStafMou*`,
+  berkas `apps_script/PenawaranMitra.gs`, layar `lib/referral/penawaran_mitra.dart`).
+- Tujuan selalu **lembaga**: Pondok Pesantren, LPK / P3MI (PJTKI), Yayasan / Lembaga Sosial, Perusahaan, Lembaga Lainnya. Isian: nama,
+  legalitas (opsional), alamat, pimpinan & jabatan, email (wajib), HP, jangka waktu (6/12/24/36 bulan), paragraf tambahan.
+- Satu PDF: (1) surat resmi penawaran bernomor `NNN/PKS-MITRA/<bulan romawi>/<tahun>` dengan TTD Kepala; (2) draft Nota Kesepahaman
+  13 pasal (maksud & tujuan, ruang lingkup, hak & kewajiban PIHAK PERTAMA dan PIHAK KEDUA, tata cara pendaftaran & pembayaran — tanpa
+  tunai, imbalan, larangan, pelindungan data pribadi (UU 27/2022), jangka waktu, evaluasi & pengakhiran, keadaan kahar, perselisihan,
+  penutup; kolom meterai); (3) lampiran skema pendapatan mitra promotor + contoh perhitungan.
+- Skema diambil dari aturan referral yang berlaku (cashback, biaya resmi pendaftaran, biaya pendidikan bawaan per paket, persen bagi
+  hasil dari Supabase `rf_persen`, minimal penarikan) — sama dengan perhitungan saldo promotor di aplikasi.
+- Pratinjau PDF tanpa menyimpan; Kirim -> nomor surat, PDF disimpan di folder referral, dikirim ke email lembaga (lampiran), tercatat di
+  tab baru **PENAWARAN MITRA** (status Terkirim / Gagal kirim). Riwayat dapat mengunduh ulang PDF. Tidak ada perubahan Supabase.

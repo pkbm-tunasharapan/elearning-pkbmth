@@ -14,6 +14,7 @@ import 'induk/unit_belajar.dart';
 import 'jadwal/agenda_lembaga.dart';
 import 'jadwal/jadwal.dart';
 import 'referral/referral.dart';
+import 'referral/penawaran_mitra.dart';
 import 'referral/referral_admin.dart';
 import 'ujian/masa_ujian.dart';
 import 'ujian/kelayakan.dart';
@@ -114,6 +115,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'masaUjian', judul: 'Masa Ujian Serentak', ikon: Icons.date_range_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const MasaUjianScreen()),
   MenuApp(id: 'pengawasUjian', judul: 'Pengawas Ujian', ikon: Icons.badge_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => const PengawasScreen()),
   MenuApp(id: 'referral', judul: 'Referral Pendaftaran', ikon: Icons.campaign_outlined, peran: {'Admin', 'Superadmin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => ReferralScreen(token: Sesi.instance.token ?? '')),
+  MenuApp(id: 'penawaranMitra', judul: 'Penawaran Kerja Sama Mitra', ikon: Icons.handshake_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Bendahara'}, native: () => const PenawaranMitraScreen()),
   MenuApp(id: 'referralAdmin', judul: 'Kelola Referral & Pendaftaran', ikon: Icons.how_to_reg_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office', 'Bendahara'}, native: () => const ReferralAdminScreen()),
   MenuApp(id: 'broadcast', judul: 'Broadcast Pemberitahuan', ikon: Icons.notifications_active_outlined, peran: _admin, native: () => const BroadcastScreen()),
   MenuApp(id: 'promosi', judul: 'Popup Promosi', ikon: Icons.campaign_rounded, peran: {'Admin'}, native: () => const PromosiAdminScreen()),
@@ -213,7 +215,7 @@ const _grupMenu = <String, String>{
   'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
   'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'daftarSetuju': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'laporanDapodik': 'Warga Belajar', 'lengkapiPemutakhiran': 'Warga Belajar', 'suratDiterima': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
   'ganda': 'Warga Belajar', 'unitBelajar': 'Warga Belajar', 'pantauanUnit': 'Warga Belajar',
-  'keuangan': 'Keuangan', 'biayaStandar': 'Keuangan', 'kwitansiSaya': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan',
+  'keuangan': 'Keuangan', 'biayaStandar': 'Keuangan', 'kwitansiSaya': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan', 'penawaranMitra': 'Keuangan',
   'rekapHonor': 'Keuangan', 'aturHonor': 'Keuangan', 'honorSaya': 'Keuangan',
   'pengguna': 'Pengguna', 'peranIzin': 'Pengguna', 'lihatSebagai': 'Pengguna', 'pengajuanTutor': 'Pengguna', 'kinerja': 'Pengguna',
   'broadcast': 'Komunikasi', 'promosi': 'Komunikasi', 'ruangStaf': 'Komunikasi', 'aturNotif': 'Komunikasi',
@@ -256,6 +258,7 @@ const _kataKunci = <String, String>{
   'daftarSetuju': 'persetujuan pendaftaran mandiri siswa baru daftar sendiri aktifkan akun data ganda',
   'promosi': 'iklan banner popup pengumuman promo',
   'referralAdmin': 'verifikasi pendaftaran berkas pembayaran penarikan cashback qris',
+  'penawaranMitra': 'mou kerja sama mitra lembaga pondok pesantren lpk p3mi pjtki penawaran surat skema pendapatan promotor',
   'pengawasUjian': 'pengawas ujian token pantau berita acara daftar hadir ruang awas',
   'pantauanUnit': 'pantau unit koordinator kehadiran tunggakan siswa flexi reguler',
   'agendaLembaga': 'agenda kegiatan tka libur khusus acara lembaga sasaran pengesahan',
