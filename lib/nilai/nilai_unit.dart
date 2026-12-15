@@ -121,6 +121,28 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
     );
   }
 
+  Future<void> _unduhRombel(List<Map<String, dynamic>> kelas) async {
+    final rombel = <String, String>{};
+    final jumlah = <String, int>{};
+    for (final k in kelas) {
+      rombel[teks(k['idRombel'])] = teks(k['namaRombel']);
+      jumlah[teks(k['idRombel'])] = (jumlah[teks(k['idRombel'])] ?? 0) + 1;
+    }
+    final urut = rombel.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    final id = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Pilih rombel'),
+        children: [
+          for (final e in urut)
+            SimpleDialogOption(onPressed: () => Navigator.pop(c, e.key), child: Text('${e.value} · ${jumlah[e.key]} mapel')),
+        ],
+      ),
+    );
+    if (id == null || !mounted) return;
+    await unduhFormatNilaiRombel(context, id, rombel[id]!, unit: true);
+  }
+
   Widget _kelasKoord(List<Map<String, dynamic>> kelas) {
     final q = _cari.text.trim().toLowerCase();
     final tampil = kelas.where((k) => q.isEmpty || '${teks(k['namaMapel'])} ${teks(k['namaRombel'])}'.toLowerCase().contains(q)).toList();
@@ -131,6 +153,12 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
         decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari mapel / rombel', isDense: true, border: OutlineInputBorder()),
       ),
       const SizedBox(height: 6),
+      // v1.145.0: satu .zip berisi format semua mapel satu rombel (satu .xlsx per mapel)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(onPressed: () => _unduhRombel(kelas), icon: const Icon(Icons.folder_zip_outlined), label: const Text('Unduh format semua mapel per rombel')),
+      ),
+      const SizedBox(height: 4),
       for (final k in tampil.take(60))
         Card(
           margin: const EdgeInsets.symmetric(vertical: 3),

@@ -324,6 +324,12 @@ function waStafNilaiUnitFormat(token, d) {
   if (!nuKoord_(p)) throw new Error('Format nilai unit hanya untuk Koordinator Unit. Tutor memakai menu Nilai & Rapor.');
   return waStafNilaiFormat(token, d);
 }
+// v1.145.0: semua mapel satu rombel sekaligus (.zip, satu .xlsx per mapel, hanya siswa unitnya)
+function waStafNilaiUnitFormatRombel(token, d) {
+  var p = stafDariToken_(token);
+  if (!nuKoord_(p)) throw new Error('Format nilai unit hanya untuk Koordinator Unit. Tutor memakai menu Nilai & Rapor.');
+  return waStafNilaiFormatRombel(token, d);
+}
 function waStafNilaiUnitPratinjau(token, d) {
   var p = stafDariToken_(token);
   if (!nuKoord_(p)) throw new Error('Unggah nilai unit hanya untuk Koordinator Unit. Tutor memakai menu Nilai & Rapor.');

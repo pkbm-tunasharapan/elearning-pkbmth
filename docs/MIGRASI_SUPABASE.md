@@ -418,3 +418,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
   hasil dari Supabase `rf_persen`, minimal penarikan) — sama dengan perhitungan saldo promotor di aplikasi.
 - Pratinjau PDF tanpa menyimpan; Kirim -> nomor surat, PDF disimpan di folder referral, dikirim ke email lembaga (lampiran), tercatat di
   tab baru **PENAWARAN MITRA** (status Terkirim / Gagal kirim). Riwayat dapat mengunduh ulang PDF. Tidak ada perubahan Supabase.
+
+## v1.145.0 — Unduh format nilai ujian & templat nilai diskusi per rombel
+- Selain unduh per mapel, kini ada unduh **semua mapel satu rombel sekaligus**: satu `.zip` berisi satu `.xlsx` per mapel.
+  Isi & kode format tiap file sama persis dengan unduh per mapel, jadi **unggah tetap per mapel** (tidak ada perubahan cara unggah).
+- Nilai ujian (UTS / UAS / Ujian Lainnya): `waStafNilaiFormatRombel` (Nilai & Rapor, tombol "Unduh semua mapel" di judul tiap rombel,
+  semester berjalan) dan `waStafNilaiUnitFormatRombel` (Koordinator Unit, hanya siswa unitnya). Tab NILAI dibaca sekali untuk semua mapel.
+- Nilai diskusi: `waStafDiskusiTemplatUnduhRombel` (Templat Nilai Diskusi). Mapel yang belum punya diskusi berjalan/lewat dilewati dan
+  disebutkan. Tab jawaban dibaca sekali.
+- Izin sama dengan unduh per mapel (fitur nilaiRapor / nilaiUnit / nilai). Tidak ada perubahan Supabase.
+- Perbaikan: surat penawaran mitra (v1.144.0) — kolom Nomor / Lampiran / Perihal kini rata (titik dua di kolom sendiri, baris lanjutan sejajar).

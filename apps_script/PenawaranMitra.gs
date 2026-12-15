@@ -70,7 +70,7 @@ function pmKonteks_(jenis) {
   return { sasaran: 'anggota, binaan, dan masyarakat di lingkungan lembaga', manfaat: 'memperoleh layanan pendidikan kesetaraan (Paket A, Paket B, dan Paket C) yang diakui negara' };
 }
 function pmCss_() {
-  return '<style>body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;color:#111;line-height:1.45}table{border-collapse:collapse;width:100%}' +
+  return '<style>body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;color:#111;line-height:1.45}table{border-collapse:collapse;width:100%}table.ident td{vertical-align:top;padding:1px 0}table.ident td.lb{width:72px;white-space:nowrap}table.ident td.tt{width:12px;text-align:center}' +
     'td,th{padding:3px 6px;vertical-align:top}.b td,.b th{border:1px solid #444}.b th{background:#eee}.r{text-align:right}.c{text-align:center}' +
     'h2{text-align:center;font-size:13pt;margin:6px 0 2px}h3{text-align:center;font-size:11.5pt;margin:12px 0 4px}.sub{text-align:center;font-size:10.5pt;margin-bottom:10px}' +
     '.hal{page-break-before:always}p{margin:5px 0;text-align:justify}ol,ul{margin:3px 0 3px 0;padding-left:22px}li{margin:2px 0;text-align:justify}' +
@@ -88,8 +88,11 @@ function pmHtml_(x, s, oleh) {
   };
   // 1. SURAT PENAWARAN
   var surat = rlKopHtml_() +
-    '<table><tr><td style="width:62%"><table><tr><td style="width:22%">Nomor</td><td>: ' + e(x.nomor) + '</td></tr><tr><td>Lampiran</td><td>: 1 (satu) berkas draft Nota Kesepahaman beserta lampirannya</td></tr>' +
-    '<tr><td>Perihal</td><td>: <b>Penawaran Kerja Sama Kemitraan Layanan Pendidikan Kesetaraan</b></td></tr></table></td><td class="r">' + e(kota) + tgl + '</td></tr></table>' +
+    '<table><tr><td style="width:66%;vertical-align:top;padding:0"><table class="ident">' +
+    '<tr><td class="lb">Nomor</td><td class="tt">:</td><td>' + e(x.nomor) + '</td></tr>' +
+    '<tr><td class="lb">Lampiran</td><td class="tt">:</td><td>1 (satu) berkas draft Nota Kesepahaman beserta lampirannya</td></tr>' +
+    '<tr><td class="lb">Perihal</td><td class="tt">:</td><td><b>Penawaran Kerja Sama Kemitraan Layanan Pendidikan Kesetaraan</b></td></tr></table></td>' +
+    '<td class="r" style="vertical-align:top">' + e(kota) + tgl + '</td></tr></table>' +
     '<p style="margin-top:12px">Kepada Yth.<br><b>' + e(x.jabatan) + ' ' + e(x.lembaga) + '</b><br>u.p. ' + e(x.pimpinan) + '<br>' + e(x.alamat) + '</p>' +
     '<p style="margin-top:10px">Dengan hormat,</p>' +
     '<p>Puji syukur kami panjatkan ke hadirat Tuhan Yang Maha Esa. Semoga Bapak/Ibu beserta seluruh keluarga besar ' + e(x.lembaga) + ' senantiasa dalam keadaan sehat dan sukses dalam menjalankan tugas.</p>' +

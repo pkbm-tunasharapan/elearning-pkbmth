@@ -72,8 +72,8 @@ function nxlTimpaUnit_(p, ada, kelas, jenis, per) {
   return ada;
 }
 // { idWb: {nilai, ket} } nilai tersimpan untuk kelas, jenis, dan periode ini.
-function nxlNilaiAda_(kelas, jenis, per) {
-  var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), out = {};
+function nxlNilaiAda_(kelas, jenis, per, tNilai) {
+  var t = tNilai || absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), out = {};
   for (var i = 1; i < t.v.length; i++) {
     var x = t.v[i];
     if (sTeks_(absNilai_(t, x, 'TAHUN PELAJARAN')).trim() !== per.tahun || sTeks_(absNilai_(t, x, 'SEMESTER')).trim() !== per.semester) continue;
@@ -165,8 +165,14 @@ function waStafNilaiFormat(token, d) {
   var p = stafDariToken_(token);
   d = d || {};
   var jenis = nxlJenis_(d.jenis), kelas = nxlKelas_(p, d.idRombel, d.kodeMapel), per = nilPeriode_();
+  var f = nxlFormatBuat_(p, kelas, jenis, per);
+  try { catat_(p.peran, kelas.idRombel, p.nama, 'Unduh format nilai ' + jenis, kelas.namaMapel + ' ' + kelas.namaRombel, 'OK'); } catch (e) {}
+  return { nama: f.nama, b64: Utilities.base64Encode(f.blob.getBytes()), jumlah: f.jumlah, ku: f.ku };
+}
+// Satu file format nilai (.xlsx) untuk satu kelas (rombel x mapel). tNilai = tab NILAI yang sudah dibaca (opsional, untuk unduh per rombel).
+function nxlFormatBuat_(p, kelas, jenis, per, tNilai) {
   var wbs = nxlWb_(p, kelas), ku = typeof nuKoord_ === 'function' && nuKoord_(p);
-  var ada = nxlTimpaUnit_(p, nxlNilaiAda_(kelas, jenis, per), kelas, jenis, per);
+  var ada = nxlTimpaUnit_(p, nxlNilaiAda_(kelas, jenis, per, tNilai), kelas, jenis, per);
   var cat = {};
   try { cat = nuCatatanXlsx_(per, kelas, jenis, wbs); } catch (eCat) {}   // v1.140.0: kolom CATATAN UNIT
   var label = NXL.LABEL[jenis], judulNilai = jenis === 'Lainnya' ? 'NILAI UJIAN LAINNYA' : 'NILAI ' + jenis;
@@ -190,8 +196,36 @@ function waStafNilaiFormat(token, d) {
   var aman = function(s) { return String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
   var nama = 'Nilai_' + (jenis === 'Lainnya' ? 'UjianLainnya' : jenis) + '_' + aman(kelas.namaMapel) + '_' + aman(kelas.namaRombel) + '_' + per.semester + '_' + per.tahun.replace('/', '-') + '.xlsx';
   var blob = nxlZip_(namaLembar, nxlSheetXml_(baris, [5, 14, 14, 34, 16, 30, 46], ['A1:G1']), nxlStylesXml_(NXL.WARNA[jenis]), nama);
-  try { catat_(p.peran, kelas.idRombel, p.nama, 'Unduh format nilai ' + jenis, kelas.namaMapel + ' ' + kelas.namaRombel, 'OK'); } catch (e) {}
-  return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), jumlah: wbs.length, ku: ku };
+  return { nama: nama, blob: blob, jumlah: wbs.length, ku: ku };
+}
+
+// ---------- endpoint: unduh format SEMUA MAPEL satu rombel (v1.145.0) ----------
+// Hanya untuk efisiensi: hasilnya satu .zip berisi satu .xlsx per mapel (isi & kode format sama persis dengan unduh per mapel),
+// jadi unggah tetap per mapel seperti biasa. d: {idRombel, jenis}
+function waStafNilaiFormatRombel(token, d) {
+  var p = stafDariToken_(token);
+  d = d || {};
+  var jenis = nxlJenis_(d.jenis), idRombel = String(d.idRombel || '').trim(), per = nilPeriode_();
+  var ku = typeof nuKoord_ === 'function' && nuKoord_(p);
+  if (!idRombel) throw new Error('Pilih rombel.');
+  if (!ku && !nilPeran_(p).input) throw new Error('Peran Anda tidak dapat menginput nilai.');
+  var kelas = (ku ? nuKelasKu_(p) : nilKelasBoleh_(p)).filter(function(k) { return String(k.idRombel) === idRombel; });
+  if (!kelas.length) throw new Error(ku ? 'Rombel ini tidak punya siswa di unit Anda.' : 'Tidak ada mapel di rombel ini yang dapat Anda nilai.');
+  kelas.sort(function(a, b) { return String(a.namaMapel).localeCompare(String(b.namaMapel), 'id', { numeric: true }); });
+  var tNilai = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), berkas = [], dipakai = {}, daftar = [];
+  kelas.forEach(function(k) {
+    var f = nxlFormatBuat_(p, k, jenis, per, tNilai), nama = f.nama, i = 2;
+    while (dipakai[nama]) nama = f.nama.replace(/\.xlsx$/, '_' + (i++) + '.xlsx');
+    dipakai[nama] = 1;
+    f.blob.setName(nama);
+    berkas.push(f.blob);
+    daftar.push({ mapel: k.namaMapel, siswa: f.jumlah });
+  });
+  var aman = function(s) { return String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
+  var nama = 'Nilai_' + (jenis === 'Lainnya' ? 'UjianLainnya' : jenis) + '_' + aman(kelas[0].namaRombel) + '_SemuaMapel_' + per.semester + '_' + per.tahun.replace('/', '-') + '.zip';
+  var zip = Utilities.zip(berkas, nama);
+  try { catat_(p.peran, idRombel, p.nama, 'Unduh format nilai ' + jenis + ' per rombel', kelas[0].namaRombel + ' (' + kelas.length + ' mapel)', 'OK'); } catch (e) {}
+  return { nama: nama, b64: Utilities.base64Encode(zip.getBytes()), mapel: daftar.length, daftar: daftar, ku: ku };
 }
 
 // ---------- endpoint: unggah -> pratinjau ----------

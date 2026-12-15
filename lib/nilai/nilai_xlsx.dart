@@ -57,6 +57,22 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
   await bagikanXlsx(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_$jenis.xlsx'));
 }
 
+/// v1.145.0: unduh format nilai SEMUA MAPEL satu rombel sekaligus (.zip berisi satu .xlsx per mapel).
+/// Isi tiap file sama persis dengan unduh per mapel, jadi unggah tetap per mapel.
+Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, String namaRombel, {bool unit = false}) async {
+  final jenis = await _pilihJenis(context, 'Unduh format semua mapel · $namaRombel',
+      'Satu file .zip berisi format nilai setiap mapel di rombel ini (satu file .xlsx per mapel). Setelah diisi, unggah tetap per mapel.');
+  if (jenis == null || !context.mounted) return;
+  final r = await jalankan(
+    context,
+    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitFormatRombel' : 'waStafNilaiFormatRombel', [_t, {'idRombel': idRombel, 'jenis': jenis}], const Duration(minutes: 5))),
+    teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]} semua mapel $namaRombel...',
+  );
+  if (!r.ok || r.data == null || !context.mounted) return;
+  await bagikanZip(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_${jenis}_$namaRombel.zip'));
+  if (context.mounted) kabar(context, '${teks(r.data!['mapel'])} format mapel diunduh dalam satu .zip. Ekstrak dulu, lalu unggah per mapel.');
+}
+
 /// Unggah format nilai .xlsx yang sudah diisi: pilih jenis -> pilih file -> pratinjau -> konfirmasi -> simpan.
 /// Mengembalikan true bila ada nilai yang tersimpan.
 Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {bool unit = false}) async {

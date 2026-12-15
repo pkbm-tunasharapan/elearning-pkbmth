@@ -147,7 +147,18 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
             ),
             if (ids.isEmpty) const Kosong(pesan: 'Belum ada mapel yang Anda ampu.', ikon: Icons.grading_rounded),
             for (final id in ids) ...[
-              JudulBagian(teks(rombel[id]!.first['namaRombel']), sub: namaProgram(teks(rombel[id]!.first['program']))),
+              JudulBagian(
+                teks(rombel[id]!.first['namaRombel']),
+                sub: namaProgram(teks(rombel[id]!.first['program'])),
+                // v1.145.0: unduh format nilai semua mapel rombel ini sekaligus (.zip, satu .xlsx per mapel)
+                aksi: peran['input'] == true && kini && bolehUnduh && rombel[id]!.length > 1
+                    ? TextButton.icon(
+                        onPressed: () => unduhFormatNilaiRombel(context, id, teks(rombel[id]!.first['namaRombel'])),
+                        icon: const Icon(Icons.folder_zip_outlined, size: 18),
+                        label: const Text('Unduh semua mapel'),
+                      )
+                    : null,
+              ),
               Card(
                 child: Column(children: [
                   for (final k in rombel[id]!)

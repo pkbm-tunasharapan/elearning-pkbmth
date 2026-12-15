@@ -31,6 +31,18 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
     await bagikanXlsx(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_Diskusi.xlsx'));
   }
 
+  /// v1.145.0: templat semua mapel rombel ini sekaligus (.zip, satu .xlsx per mapel; unggah tetap per mapel).
+  Future<void> _unduhRombel(String idRombel, String namaRombel) async {
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafDiskusiTemplatUnduhRombel', [_t, idRombel], const Duration(minutes: 5))),
+        teksProses: 'Menyiapkan templat semua mapel $namaRombel...');
+    if (!r.ok || r.data == null || !mounted) return;
+    await bagikanZip(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_Diskusi_$namaRombel.zip'));
+    if (!mounted) return;
+    final lewat = daftar(r.data!['lewat']).map(teks).toList();
+    kabar(context, '${teks(r.data!['mapel'])} templat mapel diunduh dalam satu .zip. Ekstrak dulu, lalu unggah per mapel.'
+        '${lewat.isEmpty ? '' : ' Belum ada diskusi berjalan/lewat: ${lewat.join(', ')}.'}');
+  }
+
   Future<void> _unggah(Map<String, dynamic> k) async {
     final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx'], withData: true);
     if (f == null || f.files.isEmpty || !mounted) return;
@@ -113,7 +125,7 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
               color: Theme.of(context).colorScheme.primaryContainer,
               child: const Padding(
                 padding: EdgeInsets.all(14),
-                child: Text('Pilih rombel, lalu unduh templat mapelnya. Templat sudah berisi daftar siswa dan satu kolom per diskusi '
+                child: Text('Pilih rombel, lalu unduh templat per mapel atau semua mapel sekaligus (.zip). Templat sudah berisi daftar siswa dan satu kolom per diskusi '
                     '(Sesi · Semester) yang sedang berjalan atau sudah lewat. Isi nilai 0–100, lalu unggah kembali. '
                     'Siswa yang belum menjawab di aplikasi tetap bisa dinilai (dicatat sebagai diskusi tatap muka).'),
               ),
@@ -128,6 +140,14 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
               ],
               onChanged: (v) => setState(() => _rombel = v ?? ''),
             ),
+            if (mapel.length > 1) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                onPressed: () => _unduhRombel(pilih, rombel[pilih]!),
+                icon: const Icon(Icons.folder_zip_outlined),
+                label: Text('Unduh templat semua mapel ${rombel[pilih]} (${mapel.length} mapel, .zip)'),
+              ),
+            ],
             const SizedBox(height: 8),
             for (final k in mapel)
               Card(
