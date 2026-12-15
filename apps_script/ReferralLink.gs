@@ -704,7 +704,7 @@ function rlHtmlSuratDiterima_(x, oleh) {
   var d = rlJson_(x['DATA'], {}), k = {};
   try { k = kwKop_(); } catch (e) {}
   var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var baris = function(a, b) { return '<tr><td style="width:35%">' + a + '</td><td>: ' + esc(b) + '</td></tr>'; };
+  var baris = function(a, b) { return '<tr><td style="width:35%">' + a + '</td><td style="width:8px;padding:4px 0">:</td><td>' + esc(b) + '</td></tr>'; };   // v1.148.0: titik dua sendiri, isi panjang sejajar
   return '<html><head><meta charset="utf-8">' + rlCss_() + '</head><body>' + rlKopHtml_() +
     '<h2>SURAT PERNYATAAN DITERIMA<br><span style="font-size:10pt;font-weight:normal">Nomor: ' + esc(x['ID']) + '</span></h2>' +
     '<p>Yang bertanda tangan di bawah ini, Kepala ' + esc(k.nama || 'PKBM') + ', menyatakan bahwa:</p><table>' +
@@ -721,7 +721,7 @@ function rlHtmlPenyesuaianKelas_(x, oleh) {
   var d = rlJson_(x['DATA'], {}), k = {};
   try { k = kwKop_(); } catch (e) {}
   var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var baris = function(a, b) { return '<tr><td style="width:38%">' + a + '</td><td>: ' + b + '</td></tr>'; };
+  var baris = function(a, b) { return '<tr><td style="width:38%">' + a + '</td><td style="width:8px;padding:4px 0">:</td><td>' + b + '</td></tr>'; };
   return '<html><head><meta charset="utf-8">' + rlCss_() + '</head><body>' + rlKopHtml_() +
     '<h2>SURAT KETERANGAN PENYESUAIAN KELAS<br><span style="font-size:10pt;font-weight:normal">Nomor: ' + esc(x['ID']) + '/KLS</span></h2>' +
     '<p>Yang bertanda tangan di bawah ini, Kepala ' + esc(k.nama || 'PKBM') + ', menerangkan bahwa calon peserta didik:</p><table>' +
@@ -772,7 +772,7 @@ function rlHtmlRincianBiaya_(x) {
   try { if (x['TTD PROMOTOR']) { var bl = DriveApp.getFileById(x['TTD PROMOTOR']).getBlob(); ttd = '<img src="data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) + '" style="height:60px">'; } } catch (e2) {}
   return '<html><head><meta charset="utf-8">' + rlCss_() + '</head><body>' + rlKopHtml_() +
     '<h2>RINCIAN BIAYA PENDIDIKAN<br><span style="font-size:10pt;font-weight:normal">Nomor: ' + esc(x['ID']) + '</span></h2>' +
-    '<table><tr><td style="width:30%">Nama</td><td>: ' + esc(x['NAMA']) + '</td></tr><tr><td>Program / kelas</td><td>: ' + esc(x['PROGRAM']) + ' / kelas ' + esc(x['KELAS TUJUAN']) + '</td></tr></table>' +
+    '<table><tr><td style="width:30%">Nama</td><td style="width:8px;padding:4px 0">:</td><td>' + esc(x['NAMA']) + '</td></tr><tr><td>Program / kelas</td><td style="padding:4px 0">:</td><td>' + esc(x['PROGRAM']) + ' / kelas ' + esc(x['KELAS TUJUAN']) + '</td></tr></table>' +
     '<table class="b" style="margin-top:10px"><tr><th>No</th><th>Uraian</th><th>Waktu pembayaran</th><th>Jumlah</th></tr>' + rows +
     '<tr><td colspan="3" class="r"><b>Total' + (jdw ? ' seluruhnya sampai kelas akhir' : '') + '</b></td><td class="r"><b>' + honRp_(total) + '</b></td></tr></table>' + pilihan +
     '<p><b>Cara pembayaran</b></p><ol><li>Transfer ke rekening resmi lembaga:<ul>' + (rek || '<li>Hubungi sekretariat untuk nomor rekening.</li>') + '</ul></li>' +

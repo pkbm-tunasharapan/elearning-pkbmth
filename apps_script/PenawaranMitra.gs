@@ -80,11 +80,41 @@ function pmCss_() {
     '.hal{page-break-before:always}p{margin:5px 0;text-align:justify}ol,ul{margin:3px 0 3px 0;padding-left:22px}li{margin:2px 0;text-align:justify}' +
     '.mtr{border:1px dashed #777;width:70px;height:46px;margin:6px auto;font-size:8pt;color:#777;text-align:center;padding-top:12px}.kk{font-size:9.5pt;color:#333}' +
     '.sah{border:1.5px solid #15803d;color:#15803d;border-radius:6px;width:150px;margin:8px auto;padding:6px 4px;font-size:9pt;font-weight:bold}' +
+    'table.pihak td{padding:1px 4px;vertical-align:top}table.pihak td.no{width:22px}table.pihak td.lb{width:140px;white-space:nowrap}table.pihak td.tt{width:8px;padding:1px 0}' +
+    '.wm{position:fixed;top:50%;left:50%;width:110mm;height:110mm;margin:-55mm 0 0 -55mm;opacity:.07;z-index:-1;text-align:center}.wm img{width:110mm;height:110mm;object-fit:contain}' +
     '.sahpita{border:1px solid #15803d;color:#15803d;text-align:center;font-size:9pt;font-weight:bold;padding:3px;margin-bottom:8px}</style>';
 }
 // x: data penawaran {nomor, tanggal, jenis, lembaga, legalitas, alamat, pimpinan, jabatan, email, hp, masa, catatan}, s: skema, oleh: staf
 // v1.147.0: sah = {tanggal: 'yyyy-MM-dd', cara, ket, idMitra, oleh} -> NOTA KESEPAHAMAN SAH (tanpa surat & tanda DRAFT),
 // bertanggal saat "Jadikan Mitra Promotor"; PIHAK KEDUA menyatakan bersedia secara elektronik (lisan/chat/email tercatat).
+// v1.148.0: baris identitas para pihak: no | label | : | isi (isi panjang turun sejajar, tidak di bawah titik dua)
+function pmBarisPihak_(no, label, isiHtml) {
+  return '<tr><td class="no">' + no + '</td><td class="lb">' + label + '</td><td class="tt">:</td><td>' + isiHtml + '</td></tr>';
+}
+// Identitas PKBM dari baris kop (PENGATURAN > KOP KWITANSI), dipisah: Alamat, Izin operasional, Akta notaris, SK Kemenkumham.
+// Contoh kop: "Ijin Ops. 400.3.3.1/ 1990/Opr.PKBM/BPNF, Akta Notaris Saleh Bafadal, SH. No 37 ..., SK KEMENKUMHAM NOMOR AHU-..., Sekretariat : Jl. ..., eMail : ..."
+function pmIdentitasPkbm_(k) {
+  var t = (k.baris || []).join(', ').replace(/\s+/g, ' ').trim();
+  var batas = '(?=,\\s*(?:I[jz]in\\b|Akta\\b|SK\\b|Sekretariat\\b|Alamat\\b|e-?mail\\b|Telp\\b|Tlp\\b|HP\\b|NPSN\\b|Website\\b)|$)';
+  var ambil = function(pola) { var m = new RegExp(pola + '\\s*:?\\s*(.+?)' + batas, 'i').exec(t); return m ? m[1].replace(/[\s,]+$/, '').trim() : ''; };
+  var izin = ambil('\\bI[jz]in\\s+Op(?:s|erasional)?\\.?');
+  var akta = ambil('\\bAkta\\s+(?:Pendirian\\s+)?(?:Notaris)?');
+  var sk = ambil('\\bSK\\s+(?:KEMENKUMHAM|KEMENKUM\\s*HAM|MENKUMHAM)(?:\\s+(?:NOMOR|NO\\.?))?');
+  var alamat = ambil('\\b(?:Sekretariat|Alamat)') || String(k.alamat || '').trim();
+  var out = [];
+  if (alamat) out.push(['Alamat', alamat]);
+  if (izin) out.push(['Izin operasional', izin]);
+  if (akta) out.push(['Akta notaris', akta]);
+  if (sk) out.push(['SK Kemenkumham', /^AHU/i.test(sk) ? 'Nomor ' + sk : sk]);
+  if (!out.length) out.push(['Alamat', t || '-']);
+  return out;
+}
+// v1.148.0: watermark logo lembaga samar di tengah SETIAP halaman (PDF dibuat Chromium: position:fixed diulang per halaman).
+function pmWatermark_(k) {
+  var b64 = (typeof LOGO_KOP_B64 !== 'undefined' && LOGO_KOP_B64) || (k && k.logo) || '';
+  if (!b64) return '';
+  return '<div class="wm"><img src="data:image/png;base64,' + b64 + '"></div>';
+}
 function pmCaraTeks_(c) { return { 'Lisan': 'lisan', 'Chat WhatsApp': 'chat WhatsApp', 'Balasan email': 'balasan email', 'Lainnya': 'cara lain' }[c] || String(c || '').toLowerCase(); }
 function pmHariIndo_(iso) {
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
@@ -114,7 +144,6 @@ function pmHtml_(x, s, oleh, sah) {
   var k = {};
   try { k = kwKop_(); } catch (e) {}
   var e = pmEsc_, kon = pmKonteks_(x.jenis), lem = k.nama || 'PKBM', kepala = k.kepala || '..............................';
-  var alamat1 = (k.baris || []).join(', ');
   var tgl = rlTglIndo_(x.tanggal), kota = k.kota ? k.kota + ', ' : '';
   var ttdKs = function() {
     return '<br>Kepala ' + e(lem) + '<br><br><br><br>' + (k.kepala ? ttdKsNama_('<b><u>' + e(kepala) + '</u></b>') : '<b><u>' + e(kepala) + '</u></b>');
@@ -235,12 +264,14 @@ function pmHtml_(x, s, oleh, sah) {
     (sah ? '<p>Pada hari ini <b>' + pmHariIndo_(sah.tanggal) + '</b> tanggal <b>' + pmTerbilang_(sah.tanggal.slice(8, 10)) + '</b> bulan <b>' + rlTglIndo_(sah.tanggal).split(' ')[1] +
       '</b> tahun <b>' + pmTerbilang_(sah.tanggal.slice(0, 4)) + '</b> (' + rlTglIndo_(sah.tanggal) + '), yang bertanda tangan di bawah ini:</p>'
       : '<p>Pada hari ini ............... tanggal ............... bulan ............... tahun ............... , yang bertanda tangan di bawah ini:</p>') +
-    '<table><tr><td style="width:4%">1.</td><td style="width:26%">Nama</td><td>: <b>' + e(kepala) + '</b></td></tr><tr><td></td><td>Jabatan</td><td>: Kepala ' + e(lem) + '</td></tr>' +
-    '<tr><td></td><td>Alamat</td><td>: ' + e(alamat1 || '-') + '</td></tr>' +
-    '<tr><td></td><td colspan="2">dalam hal ini bertindak untuk dan atas nama ' + e(lem) + ', selanjutnya disebut <b>PIHAK PERTAMA</b>.</td></tr>' +
-    '<tr><td>2.</td><td>Nama</td><td>: <b>' + e(x.pimpinan) + '</b></td></tr><tr><td></td><td>Jabatan</td><td>: ' + e(x.jabatan) + ' ' + e(x.lembaga) + '</td></tr>' +
-    '<tr><td></td><td>Jenis lembaga</td><td>: ' + e(x.jenis) + (x.legalitas ? ' · ' + e(x.legalitas) : '') + '</td></tr><tr><td></td><td>Alamat</td><td>: ' + e(x.alamat) + '</td></tr>' +
-    '<tr><td></td><td colspan="2">dalam hal ini bertindak untuk dan atas nama ' + e(x.lembaga) + ', selanjutnya disebut <b>PIHAK KEDUA</b>.</td></tr></table>' +
+    // v1.148.0: identitas per baris (alamat, izin operasional, akta notaris, SK Kemenkumham dipisah); titik dua di kolom sendiri -> baris lanjutan sejajar
+    '<table class="pihak">' +
+    pmBarisPihak_('1.', 'Nama', '<b>' + e(kepala) + '</b>') + pmBarisPihak_('', 'Jabatan', 'Kepala ' + e(lem)) +
+    pmIdentitasPkbm_(k).map(function(b) { return pmBarisPihak_('', b[0], e(b[1])); }).join('') +
+    '<tr><td></td><td colspan="3">dalam hal ini bertindak untuk dan atas nama ' + e(lem) + ', selanjutnya disebut <b>PIHAK PERTAMA</b>.</td></tr>' +
+    pmBarisPihak_('2.', 'Nama', '<b>' + e(x.pimpinan) + '</b>') + pmBarisPihak_('', 'Jabatan', e(x.jabatan) + ' ' + e(x.lembaga)) +
+    pmBarisPihak_('', 'Jenis lembaga', e(x.jenis)) + (x.legalitas ? pmBarisPihak_('', 'Legalitas', e(x.legalitas)) : '') + pmBarisPihak_('', 'Alamat', e(x.alamat)) +
+    '<tr><td></td><td colspan="3">dalam hal ini bertindak untuk dan atas nama ' + e(x.lembaga) + ', selanjutnya disebut <b>PIHAK KEDUA</b>.</td></tr></table>' +
     '<p>PIHAK PERTAMA dan PIHAK KEDUA selanjutnya secara bersama-sama disebut <b>PARA PIHAK</b>. PARA PIHAK terlebih dahulu menerangkan bahwa PIHAK PERTAMA adalah satuan pendidikan nonformal ' +
     'penyelenggara pendidikan kesetaraan, dan PIHAK KEDUA adalah lembaga berjenis ' + e(x.jenis) + ' yang memiliki ' + e(kon.sasaran) + '. Berdasarkan hal tersebut, PARA PIHAK sepakat mengadakan ' +
     'Nota Kesepahaman dengan ketentuan sebagai berikut:</p>' + pasal.join('') + ttdBersama;
@@ -269,7 +300,7 @@ function pmHtml_(x, s, oleh, sah) {
       '. Perubahan ketentuan diberitahukan secara tertulis dan tidak berlaku surut atas pembayaran yang telah terverifikasi.']) +
     (sah ? '<table style="margin-top:18px;page-break-inside:avoid"><tr><td class="c" style="width:50%">' + ttdKedua() + '</td><td class="c">' + ttdPertama() + '</td></tr></table>'
       : '<table style="margin-top:18px"><tr><td class="c" style="width:50%">PIHAK KEDUA<br><br><br><br><b><u>' + e(x.pimpinan) + '</u></b></td><td class="c">PIHAK PERTAMA<br><br><br><br><b><u>' + e(kepala) + '</u></b></td></tr></table>');
-  return '<html><head><meta charset="utf-8">' + pmCss_() + '</head><body>' + (sah ? '' : surat) + mou + lampiran + '</body></html>';
+  return '<html><head><meta charset="utf-8">' + pmCss_() + '</head><body>' + pmWatermark_(k) + (sah ? '' : surat) + mou + lampiran + '</body></html>';
 }
 
 // ---------- data & validasi ----------
