@@ -3554,5 +3554,51 @@ tes('penyesuaian kelas oleh promotor: kelas 12 -> 11 wajib alasan, dalam paket s
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('penawaran kerja sama mitra lembaga: validasi, nomor, PDF 3 bagian dari aturan referral, email ke lembaga', () => {
+  const sv = ['stafDariToken_', 'pmBaca_', 'pmTab_', 'rlAturan_', 'rfAturan_', 'rfSbPersen_', 'kwKop_', 'rlPdf_', 'rfFolder_', 'MailApp', 'catat_', 'absHariIni_', 'SpreadsheetApp', 'ttdKsNama_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.stafDariToken_ = () => ({ id: 'S1', nama: 'Bendahara A', peran: 'Bendahara' });
+    const rows = [];
+    g.pmBaca_ = () => rows.map((r, i) => Object.assign({ _baris: i + 2 }, Object.fromEntries(g.PM.HDR.map((h, j) => [h, String(r[j])]))));
+    const sel = [];
+    g.pmTab_ = () => ({ getLastRow: () => rows.length + 1, getRange: (r, c) => ({ setNumberFormat() { return this; }, setValues: (v) => rows.push(v[0].slice()), setValue: (val) => { sel.push([r, c, val]); rows[r - 2][c - 1] = val; } }) });
+    g.rlAturan_ = () => ({ resmiDaftar: 200000, didik: { A: 1000000, B: 1300000, C: 1500000 }, cashback: 50000 });
+    g.rfAturan_ = () => ({ minTarik: 150000 }); g.rfSbPersen_ = () => 10;
+    g.kwKop_ = () => ({ nama: 'PKBM Contoh', kepala: 'Kepala Contoh', kota: 'Cirebon', baris: ['Jl. Contoh No. 1'] });
+    g.ttdKsNama_ = (h) => h;
+    let html = '';
+    g.rlPdf_ = (h, nama) => { html = h; return { getBytes: () => [1, 2], getName: () => nama + '.pdf' }; };
+    g.rfFolder_ = () => ({ createFile: () => ({ getId: () => 'FILE-1' }) });
+    const mail = []; g.MailApp = { sendEmail: (...a) => mail.push(a) };
+    g.catat_ = () => {}; g.absHariIni_ = () => '2026-12-15'; g.SpreadsheetApp = { flush() {} };
+    const dasar = { jenis: 'Pondok Pesantren', lembaga: 'Pondok Pesantren Contoh', alamat: 'Jl. Pesantren No. 5, Desa Contoh', pimpinan: 'K.H. Contoh', jabatan: 'Pengasuh',
+      email: 'ponpes@contoh.id', masa: 12 };
+    const galat = (d) => { try { g.waStafMouKirim('T', d); return ''; } catch (e) { return e.message; } };
+    sama(/jenis lembaga/.test(galat(Object.assign({}, dasar, { jenis: 'Perorangan' }))), true, 'harus lembaga');
+    sama(/email/.test(galat(Object.assign({}, dasar, { email: 'salah' }))), true);
+    // pratinjau: tidak tersimpan / tidak terkirim
+    const pv = g.waStafMouKirim('T', Object.assign({ pratinjau: true }, dasar));
+    sama([pv.mime, rows.length, mail.length], ['application/pdf', 0, 0]);
+    const r = g.waStafMouKirim('T', dasar);
+    sama([r.nomor, rows.length, mail.length, mail[0][0], rows[0][g.PM.HDR.indexOf('STATUS')], rows[0][g.PM.HDR.indexOf('BERKAS')]],
+      ['001/PKS-MITRA/XII/2026', 1, 1, 'ponpes@contoh.id', 'Terkirim', 'FILE-1']);
+    sama(mail[0][3].attachments.length, 1);
+    // tiga bagian + skema dari aturan + konteks pesantren
+    sama([/Perihal<\/td><td>: <b>Penawaran Kerja Sama/.test(html), /NOTA KESEPAHAMAN/.test(html), /HAK DAN KEWAJIBAN PIHAK PERTAMA/.test(html), /HAK DAN KEWAJIBAN PIHAK KEDUA/.test(html),
+      /SKEMA PENDAPATAN MITRA PROMOTOR/.test(html), /Rp50\.000 \/ peserta/.test(html), /10% × pembayaran/.test(html), /Rp150\.000/.test(html), /santri/.test(html),
+      /tidak diperkenankan menerima pembayaran tunai/.test(html), /Rp200\.000<\/b>/.test(html), /class="hal"/.test(html)], Array(12).fill(true));
+    // contoh 2: 50.000 + 10% x 1.500.000 = 200.000; contoh 3: 50.000 + 50.000 + 250.000 = 350.000
+    sama(g.pmContoh_(g.pmSkema_()).map((c) => c.jumlah), [50000, 200000, 350000]);
+    // nomor berikutnya
+    sama(g.waStafMouKirim('T', Object.assign({}, dasar, { jenis: 'LPK / P3MI (PJTKI)', lembaga: 'LPK Contoh' })).nomor, '002/PKS-MITRA/XII/2026');
+    sama(/calon Pekerja Migran Indonesia/.test(html), true);
+    // email gagal -> tercatat Gagal kirim, galat jelas
+    g.MailApp = { sendEmail: () => { throw new Error('kuota habis'); } };
+    sama(/email gagal dikirim/.test(galat(dasar)), true);
+    sama(rows[2][g.PM.HDR.indexOf('STATUS')], 'Gagal kirim');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
