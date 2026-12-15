@@ -60,8 +60,8 @@ function dtSiswa_(r) {
   (nilSiswaBm_()[String(r.m.idRombel)] || []).forEach(function(s) { nisn[normNama_(s.nama)] = s.nisn || ''; });
   return ros.map(function(s) { return { nama: s.nama, k: s.k, nisn: nisn[s.k] || '' }; });
 }
-function dtNilaiAda_(idMapel) {
-  var v = getSheet(CONFIG.SHEETS.JAWABAN).getDataRange().getValues(), out = {};
+function dtNilaiAda_(idMapel, vJawaban) {
+  var v = vJawaban || getSheet(CONFIG.SHEETS.JAWABAN).getDataRange().getValues(), out = {};
   if (v.length < 2) return out;
   var k = ndKolomJawaban_(v[0]);
   for (var i = 1; i < v.length; i++) {
@@ -73,9 +73,16 @@ function dtNilaiAda_(idMapel) {
 
 // ---------- unduh templat ----------
 function waStafDiskusiTemplatUnduh(token, idMapel) {
-  var r = wajibPengampu_(token, idMapel), it = dtItem_(idMapel), item = it.item;
-  if (!item.length) throw new Error('Belum ada diskusi pada sesi yang sedang berjalan atau sudah lewat untuk mapel ini.');
-  var siswa = dtSiswa_(r), ada = dtNilaiAda_(idMapel), ids = item.map(function(x) { return x.id; });
+  var r = wajibPengampu_(token, idMapel), f = dtTemplatBuat_(r, idMapel);
+  if (!f) throw new Error('Belum ada diskusi pada sesi yang sedang berjalan atau sudah lewat untuk mapel ini.');
+  try { kmCatat_(r.p, idMapel, 'Unduh templat nilai diskusi', f.diskusi + ' diskusi, ' + f.siswa + ' siswa', 'OK'); } catch (e) {}
+  return { nama: f.nama, b64: Utilities.base64Encode(f.blob.getBytes()), siswa: f.siswa, diskusi: f.diskusi };
+}
+// Satu templat (.xlsx) untuk satu mapel; null bila belum ada diskusi berjalan/lewat. vJawaban = isi tab jawaban (opsional, unduh per rombel).
+function dtTemplatBuat_(r, idMapel, vJawaban) {
+  var it = dtItem_(idMapel), item = it.item;
+  if (!item.length) return null;
+  var siswa = dtSiswa_(r), ada = dtNilaiAda_(idMapel, vJawaban), ids = item.map(function(x) { return x.id; });
   var kode = [DTK.VERSI, String(idMapel), it.tahun, dtTanda_(String(idMapel), it.tahun, ids)].join('|');
   var lebarIsi = 3 + item.length, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var judul = [{ v: 'FORMAT NILAI DISKUSI', s: 1 }].concat(kosong(lebarIsi - 1));
@@ -101,8 +108,37 @@ function waStafDiskusiTemplatUnduh(token, idMapel) {
   var aman = function(t) { return String(t || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
   var nama = 'Nilai_Diskusi_' + aman(r.m.namaMapel) + '_' + aman(r.m.namaRombel) + '_' + aman(it.tahun) + '.xlsx';
   var blob = nxlZip_('NILAI DISKUSI', nxlSheetXml_(baris, lebar, ['A1:' + nxlKol_(lebarIsi - 1) + '1']), nxlStylesXml_(DTK.WARNA), nama);
-  try { kmCatat_(r.p, idMapel, 'Unduh templat nilai diskusi', item.length + ' diskusi, ' + siswa.length + ' siswa', 'OK'); } catch (e) {}
-  return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), siswa: siswa.length, diskusi: item.length };
+  return { nama: nama, blob: blob, siswa: siswa.length, diskusi: item.length };
+}
+
+// ---------- unduh templat SEMUA MAPEL satu rombel (v1.145.0) ----------
+// Hanya untuk efisiensi: satu .zip berisi satu templat .xlsx per mapel (isi & kode format sama dengan unduh per mapel),
+// unggah tetap per mapel. Mapel yang belum punya diskusi berjalan/lewat dilewati dan disebutkan.
+function waStafDiskusiTemplatUnduhRombel(token, idRombel) {
+  var p = stafDariToken_(token);
+  idRombel = String(idRombel || '').trim();
+  if (!idRombel) throw new Error('Pilih rombel.');
+  var mapel = dtKelasBoleh_(p).filter(function(m) { return String(m.idRombel) === idRombel; });
+  if (!mapel.length) throw new Error('Tidak ada mapel di rombel ini yang dapat Anda nilai.');
+  mapel.sort(function(a, b) { return String(a.namaMapel).localeCompare(String(b.namaMapel), 'id', { numeric: true }); });
+  var vJawaban = getSheet(CONFIG.SHEETS.JAWABAN).getDataRange().getValues();
+  var berkas = [], dipakai = {}, daftar = [], lewat = [];
+  mapel.forEach(function(m) {
+    var f = dtTemplatBuat_({ p: p, m: m }, m.idMapel, vJawaban);
+    if (!f) { lewat.push(m.namaMapel); return; }
+    var nama = f.nama, i = 2;
+    while (dipakai[nama]) nama = f.nama.replace(/\.xlsx$/, '_' + (i++) + '.xlsx');
+    dipakai[nama] = 1;
+    f.blob.setName(nama);
+    berkas.push(f.blob);
+    daftar.push({ mapel: m.namaMapel, siswa: f.siswa, diskusi: f.diskusi });
+  });
+  if (!berkas.length) throw new Error('Belum ada diskusi pada sesi yang sedang berjalan atau sudah lewat untuk semua mapel di rombel ini.');
+  var aman = function(t) { return String(t || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
+  var nama = 'Nilai_Diskusi_' + aman(mapel[0].namaRombel) + '_SemuaMapel_' + aman(dtItem_(mapel[0].idMapel).tahun) + '.zip';
+  var zip = Utilities.zip(berkas, nama);
+  try { kmCatat_(p, mapel[0].idMapel, 'Unduh templat nilai diskusi per rombel', mapel[0].namaRombel + ': ' + daftar.length + ' mapel', 'OK'); } catch (e) {}
+  return { nama: nama, b64: Utilities.base64Encode(zip.getBytes()), mapel: daftar.length, daftar: daftar, lewat: lewat };
 }
 
 // ---------- unggah -> pratinjau ----------

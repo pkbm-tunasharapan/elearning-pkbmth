@@ -3585,7 +3585,7 @@ tes('penawaran kerja sama mitra lembaga: validasi, nomor, PDF 3 bagian dari atur
       ['001/PKS-MITRA/XII/2026', 1, 1, 'ponpes@contoh.id', 'Terkirim', 'FILE-1']);
     sama(mail[0][3].attachments.length, 1);
     // tiga bagian + skema dari aturan + konteks pesantren
-    sama([/Perihal<\/td><td>: <b>Penawaran Kerja Sama/.test(html), /NOTA KESEPAHAMAN/.test(html), /HAK DAN KEWAJIBAN PIHAK PERTAMA/.test(html), /HAK DAN KEWAJIBAN PIHAK KEDUA/.test(html),
+    sama([/Perihal<\/td><td class="tt">:<\/td><td><b>Penawaran Kerja Sama/.test(html), /NOTA KESEPAHAMAN/.test(html), /HAK DAN KEWAJIBAN PIHAK PERTAMA/.test(html), /HAK DAN KEWAJIBAN PIHAK KEDUA/.test(html),
       /SKEMA PENDAPATAN MITRA PROMOTOR/.test(html), /Rp50\.000 \/ peserta/.test(html), /10% × pembayaran/.test(html), /Rp150\.000/.test(html), /santri/.test(html),
       /tidak diperkenankan menerima pembayaran tunai/.test(html), /Rp200\.000<\/b>/.test(html), /class="hal"/.test(html)], Array(12).fill(true));
     // contoh 2: 50.000 + 10% x 1.500.000 = 200.000; contoh 3: 50.000 + 50.000 + 250.000 = 350.000
@@ -3598,6 +3598,74 @@ tes('penawaran kerja sama mitra lembaga: validasi, nomor, PDF 3 bagian dari atur
     sama(/email gagal dikirim/.test(galat(dasar)), true);
     sama(rows[2][g.PM.HDR.indexOf('STATUS')], 'Gagal kirim');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('unduh nilai ujian & templat diskusi per rombel: zip satu xlsx per mapel, kode format sama dengan per mapel, izin', () => {
+  const sv = ['stafDariToken_', 'nuKoord_', 'nilPeran_', 'nilKelasBoleh_', 'nilPeriode_', 'absBaca_', 'nxlWb_', 'nuCatatanXlsx_', 'catat_',
+    'dtKelasBoleh_', 'dtItem_', 'dtSiswa_', 'getSheet', 'kmCatat_'], simpan = {}, uSimpan = { newBlob: Utilities.newBlob, zip: Utilities.zip };
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const blob = (isi, tipe, nama) => ({ isi, nama, getName() { return this.nama; }, setName(n) { this.nama = n; return this; }, getBytes: () => Buffer.from(String(isi)) });
+  Utilities.newBlob = blob;
+  Utilities.zip = (bs, nama) => Object.assign(blob('zip', 'application/zip', nama), { berkas: bs.map((b) => b.nama), isiBerkas: bs });
+  let zipTerakhir = null;
+  const zipAsli = Utilities.zip;
+  Utilities.zip = (bs, nama) => { const z = zipAsli(bs, nama); if (/\.zip$/.test(nama)) zipTerakhir = z; return z; };
+  try {
+    g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
+    g.nuKoord_ = () => false;
+    g.nilPeran_ = () => ({ input: true });
+    const per = { tahun: '2026/2027', semester: 'Ganjil' };
+    g.nilPeriode_ = () => per;
+    const kelas = [
+      { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'MTK', namaMapel: 'Matematika' },
+      { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'BIN', namaMapel: 'Bahasa Indonesia' },
+      { idRombel: 'R2', namaRombel: 'C11 A', kodeMapel: 'MTK', namaMapel: 'Matematika' },
+    ];
+    g.nilKelasBoleh_ = () => kelas;
+    let bacaNilai = 0;
+    g.absBaca_ = () => { bacaNilai++; return { h: {}, v: [[]] }; };
+    g.nxlWb_ = () => [{ id: 'WB-1', nisn: '1', nama: 'Siti' }];
+    g.nuCatatanXlsx_ = () => ({}); g.catat_ = () => {};
+    const r = g.waStafNilaiFormatRombel('T', { idRombel: 'R1', jenis: 'UTS' });
+    sama([r.mapel, r.nama, bacaNilai], [2, 'Nilai_UTS_C12_A_SemuaMapel_Ganjil_2026-2027.zip', 1]);
+    sama(zipTerakhir.berkas, ['Nilai_UTS_Bahasa_Indonesia_C12_A_Ganjil_2026-2027.xlsx', 'Nilai_UTS_Matematika_C12_A_Ganjil_2026-2027.xlsx']);
+    // kode format di tiap file = kode unduh per mapel -> unggah per mapel tetap sah
+    const sheet = (z, i) => z.isiBerkas[i].isi;
+    sama(zipTerakhir.isiBerkas.map((x) => x.nama), zipTerakhir.berkas);
+    const kodeMtk = g.nxlKode_('UTS', kelas[0], per);
+    const satu = g.nxlFormatBuat_(g.stafDariToken_(), kelas[0], 'UTS', per);
+    sama([satu.nama, /zip/.test(sheet(zipTerakhir, 1))], ['Nilai_UTS_Matematika_C12_A_Ganjil_2026-2027.xlsx', true]);
+    sama(kodeMtk.split('|').slice(0, 4), ['NILAIv1', 'UTS', 'R1', 'MTK']);
+    let galat = '';
+    try { g.waStafNilaiFormatRombel('T', { idRombel: 'R9', jenis: 'UAS' }); } catch (e) { galat = e.message; }
+    sama(/Tidak ada mapel di rombel ini/.test(galat), true);
+    galat = '';
+    try { g.waStafNilaiFormatRombel('T', { idRombel: 'R1', jenis: 'PTS' }); } catch (e) { galat = e.message; }
+    sama(/Jenis nilai/.test(galat), true);
+
+    // diskusi: mapel tanpa diskusi berjalan dilewati, tab jawaban dibaca sekali
+    g.dtKelasBoleh_ = () => [
+      { idMapel: 'M1', namaMapel: 'Matematika', idRombel: 'E1', namaRombel: 'C12 A' },
+      { idMapel: 'M2', namaMapel: 'Sejarah', idRombel: 'E1', namaRombel: 'C12 A' },
+      { idMapel: 'M3', namaMapel: 'Fisika', idRombel: 'E2', namaRombel: 'C11 A' },
+    ];
+    g.dtItem_ = (id) => ({ tahun: '2026/2027', item: id === 'M2' ? [] : [{ id: 'D-' + id, smt: 1, n: 1, label: 'Sesi 1 · Smt 1' }] });
+    g.dtSiswa_ = () => [{ nama: 'Siti', k: 'siti', nisn: '1' }];
+    let bacaJawab = 0;
+    g.getSheet = () => ({ getDataRange: () => ({ getValues: () => { bacaJawab++; return [['h']]; } }) });
+    g.kmCatat_ = () => {};
+    const d = g.waStafDiskusiTemplatUnduhRombel('T', 'E1');
+    sama([d.mapel, d.lewat, bacaJawab, d.nama], [1, ['Sejarah'], 1, 'Nilai_Diskusi_C12_A_SemuaMapel_2026_2027.zip']);
+    sama(zipTerakhir.berkas, ['Nilai_Diskusi_Matematika_C12_A_2026_2027.xlsx']);
+    g.dtItem_ = (id) => ({ tahun: '2026/2027', item: [] });
+    galat = '';
+    try { g.waStafDiskusiTemplatUnduhRombel('T', 'E1'); } catch (e) { galat = e.message; }
+    sama(/semua mapel di rombel ini/.test(galat), true);
+
+    // izin: fitur sama dengan unduh per mapel, cukup izin lihat (seperti waStafNilaiFormat)
+    sama([g.izFitur_('waStafNilaiFormatRombel'), g.izFitur_('waStafNilaiUnitFormatRombel'), g.izFitur_('waStafDiskusiTemplatUnduhRombel')], ['nilaiRapor', 'nilaiUnit', 'nilai']);
+    sama([g.izAksi_('waStafNilaiFormatRombel'), g.izAksi_('waStafNilaiUnitFormatRombel'), g.izAksi_('waStafDiskusiTemplatUnduhRombel')], ['lihat', 'lihat', g.izAksi_('waStafDiskusiTemplatUnduh')]);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); Utilities.newBlob = uSimpan.newBlob; Utilities.zip = uSimpan.zip; }
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
