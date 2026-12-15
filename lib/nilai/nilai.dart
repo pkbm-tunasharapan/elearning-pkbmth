@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'cover_rapor.dart';
 import 'dokumen_akhir.dart';
+import 'nilai_siswa.dart';
 import 'nilai_xlsx.dart';
 import 'opsi_rapor.dart';
 import '../pratinjau/pratinjau_html.dart';
@@ -95,7 +96,7 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      muat: () async => await keuBaca(_t, 'nl_staf_kelas', {}) ?? peta(await Api.instance('waStafNilaiKelas', [_t])),   // Tahap 3
+      muat: () async => await keuBaca(_t, 'nl_staf_kelas', {}) ?? peta(await Api.instance('waStafNilaiKelas', [_t])), // Tahap 3
       bangun: (context, d, segarkan) {
         final kelas = daftar(d['kelas']).map(peta).where((k) => _cari.isEmpty || '${teks(k['namaRombel'])} ${teks(k['namaMapel'])}'.toLowerCase().contains(_cari)).toList();
         final rapor = daftar(d['rombelRapor']).map(peta).toList();
@@ -122,7 +123,8 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
               onChanged: (i) => setState(() => _per = i == null || i == 0 ? null : semester[i]),
             ),
             const SizedBox(height: 6),
-            Text('Nilai akhir = Diskusi ${nilT(b['diskusi'])}% · UTS ${nilT(b['uts'])}% · UAS ${nilT(b['uas'])}% · KKM ${nilT(at['kkm'])} · syarat hadir ≥ ${nilT(at['syaratHadir'])}%', style: const TextStyle(fontSize: 12.5)),
+            Text('Nilai akhir = Diskusi ${nilT(b['diskusi'])}% · UTS ${nilT(b['uts'])}% · UAS ${nilT(b['uas'])}% · KKM ${nilT(at['kkm'])} · syarat hadir ≥ ${nilT(at['syaratHadir'])}%',
+                style: const TextStyle(fontSize: 12.5)),
             if (rapor.isNotEmpty) ...[
               JudulBagian('Rapor', sub: peran['tutor'] == true ? 'Rombel yang Anda walikan' : 'Semua mapel per rombel'),
               Card(
@@ -150,12 +152,25 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
               JudulBagian(
                 teks(rombel[id]!.first['namaRombel']),
                 sub: namaProgram(teks(rombel[id]!.first['program'])),
-                // v1.145.0: unduh format nilai semua mapel rombel ini sekaligus (.zip, satu .xlsx per mapel)
-                aksi: peran['input'] == true && kini && bolehUnduh && rombel[id]!.length > 1
-                    ? TextButton.icon(
-                        onPressed: () => unduhFormatNilaiRombel(context, id, teks(rombel[id]!.first['namaRombel'])),
-                        icon: const Icon(Icons.folder_zip_outlined, size: 18),
-                        label: const Text('Unduh semua mapel'),
+                // v1.145.0: unduh format semua mapel rombel ini (.zip, satu .xlsx per mapel)
+                // v1.150.0: format per siswa (1 siswa x banyak mapel: UTS, UAS, Ujian Lainnya)
+                aksi: peran['input'] == true && kini
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Format nilai rombel ini',
+                        icon: const Icon(Icons.table_view_rounded),
+                        onSelected: (v) {
+                          final nama = teks(rombel[id]!.first['namaRombel']);
+                          if (v == 'zip') {
+                            unduhFormatNilaiRombel(context, id, nama);
+                          } else {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.ujian, idRombel: id, namaRombel: nama)));
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (bolehUnduh && rombel[id]!.length > 1)
+                            const PopupMenuItem(value: 'zip', child: ListTile(dense: true, leading: Icon(Icons.folder_zip_outlined), title: Text('Unduh format semua mapel (.zip)'))),
+                          const PopupMenuItem(value: 'siswa', child: ListTile(dense: true, leading: Icon(Icons.person_outline_rounded), title: Text('Format per siswa (unduh / unggah)'))),
+                        ],
                       )
                     : null,
               ),
@@ -195,7 +210,7 @@ class RekapNilaiScreen extends StatefulWidget {
 class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
   int _v = 0;
   Map<String, dynamic>? _data;
-  String _unit = '';   // v1.73.0: leger per unit (staf); tutor otomatis unit penugasannya
+  String _unit = ''; // v1.73.0: leger per unit (staf); tutor otomatis unit penugasannya
 
   Future<void> _ekspor(bool excel) async {
     final d = _data;
@@ -216,7 +231,9 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
   Future<String?> _pilihTtd(Map<String, dynamic> d) async {
     if (teks(d['koordinatorUnit']).isEmpty) return 'utama';
     var awal = 'utama';
-    try { awal = (await SharedPreferences.getInstance()).getString('legerTtd') ?? 'utama'; } catch (_) {}
+    try {
+      awal = (await SharedPreferences.getInstance()).getString('legerTtd') ?? 'utama';
+    } catch (_) {}
     if (!mounted) return null;
     final p = await showDialog<String>(
       context: context,
@@ -231,7 +248,9 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
       ]),
     );
     if (p != null) {
-      try { await (await SharedPreferences.getInstance()).setString('legerTtd', p); } catch (_) {}
+      try {
+        await (await SharedPreferences.getInstance()).setString('legerTtd', p);
+      } catch (_) {}
     }
     return p;
   }
@@ -255,9 +274,11 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
             Text(teks(w['nama']), style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             Text('NISN ${teks(w['nisn'], '-')}${w['terhubung'] == true ? '' : ' · belum terhubung ke akun e-Learning'}', style: const TextStyle(fontSize: 12.5)),
             const SizedBox(height: 10),
-            _baris('Kehadiran', '${angka(w['hadir'])} / ${angka(w['totalSesi'])} sesi (${w['persen'] == null ? '–' : '${nilT(w['persen'])}%'})'
-                '\nTH.E-Course ${angka(peta(w['hadirOnline'])['hadir'])}/${angka(peta(w['hadirOnline'])['total'])}'
-                '${angka(peta(w['hadirTatapMuka'])['total']) > 0 ? ' · tatap muka ${angka(peta(w['hadirTatapMuka'])['hadir'])}/${angka(peta(w['hadirTatapMuka'])['total'])}' : ''}'),
+            _baris(
+                'Kehadiran',
+                '${angka(w['hadir'])} / ${angka(w['totalSesi'])} sesi (${w['persen'] == null ? '–' : '${nilT(w['persen'])}%'})'
+                    '\nTH.E-Course ${angka(peta(w['hadirOnline'])['hadir'])}/${angka(peta(w['hadirOnline'])['total'])}'
+                    '${angka(peta(w['hadirTatapMuka'])['total']) > 0 ? ' · tatap muka ${angka(peta(w['hadirTatapMuka'])['hadir'])}/${angka(peta(w['hadirTatapMuka'])['total'])}' : ''}'),
             _baris('Syarat ujian', teks(w['syarat']) + (dis.isEmpty ? '' : ' — ${teks(dis['alasan'])} (${teks(dis['oleh'])})')),
             _baris('Rata-rata diskusi', '${nilT(w['diskusi'])} (${angka(w['jmlDiskusi'])} jawaban dinilai)'),
             for (final j in ['uts', 'uas'])
@@ -272,8 +293,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
             const SizedBox(height: 12),
             if (boleh && teks(w['syarat']) == 'Kurang')
               FilledButton.icon(onPressed: () => Navigator.pop(c, 'beri'), icon: const Icon(Icons.verified_user_outlined), label: const Text('Beri dispensasi ujian')),
-            if (boleh && dis.isNotEmpty)
-              OutlinedButton.icon(onPressed: () => Navigator.pop(c, 'cabut'), icon: const Icon(Icons.remove_moderator_outlined), label: const Text('Cabut dispensasi')),
+            if (boleh && dis.isNotEmpty) OutlinedButton.icon(onPressed: () => Navigator.pop(c, 'cabut'), icon: const Icon(Icons.remove_moderator_outlined), label: const Text('Cabut dispensasi')),
           ]),
         ),
       ),
@@ -282,7 +302,13 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
     if (aksi == 'beri') {
       final alasan = await mintaTeks(context, 'Dispensasi ujian ${teks(w['nama'])}', label: 'Alasan (mis. sakit dengan surat dokter)');
       if (alasan == null || !mounted) return;
-      final r = await jalankan(context, () => Api.instance('waStafDispensasiBeri', [_t, {'idWb': teks(w['idWb']), 'idRombel': teks(widget.kelas['idRombel']), 'kodeMapel': teks(widget.kelas['kodeMapel']), 'jenis': '', 'alasan': alasan}]), teksProses: 'Menyimpan dispensasi...');
+      final r = await jalankan(
+          context,
+          () => Api.instance('waStafDispensasiBeri', [
+                _t,
+                {'idWb': teks(w['idWb']), 'idRombel': teks(widget.kelas['idRombel']), 'kodeMapel': teks(widget.kelas['kodeMapel']), 'jenis': '', 'alasan': alasan}
+              ]),
+          teksProses: 'Menyimpan dispensasi...');
       if (r.ok && mounted) setState(() => _v++);
     } else if (aksi == 'cabut') {
       final r = await jalankan(context, () => Api.instance('waStafDispensasiCabut', [_t, teks(dis['id'])]), teksProses: 'Mencabut...');
@@ -312,7 +338,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
         key: ValueKey('$_v|$_unit'),
         muat: () async {
           final q = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), if (_unit.isNotEmpty) 'unit': _unit, ...?widget.per};
-          final d = await keuBaca(_t, 'nl_staf_rekap', {'p_q': q}) ?? peta(await Api.instance('waStafNilaiRekap', [_t, q]));   // Tahap 3
+          final d = await keuBaca(_t, 'nl_staf_rekap', {'p_q': q}) ?? peta(await Api.instance('waStafNilaiRekap', [_t, q])); // Tahap 3
           _data = d;
           return d;
         },
@@ -331,12 +357,14 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
                   for (final u in daftar(d['unitPilihan']).map(peta))
                     ChoiceChip(label: Text(teks(u['nama'])), selected: _unit == teks(u['id']), onSelected: (_) => setState(() => _unit = teks(u['id']))),
                 ]),
-              if (teks(d['namaUnit']).isNotEmpty)
-                Text('Unit ${teks(d['namaUnit'])} · Tutor Online: ${teks(peta(d['kelas'])['namaTutor'], '-')}', style: const TextStyle(fontSize: 12.5)),
+              if (teks(d['namaUnit']).isNotEmpty) Text('Unit ${teks(d['namaUnit'])} · Tutor Online: ${teks(peta(d['kelas'])['namaTutor'], '-')}', style: const TextStyle(fontSize: 12.5)),
               if (d['terhubungElearning'] != true)
-                const Padding(padding: EdgeInsets.only(top: 6), child: Text('Mapel ini belum terhubung ke e-Learning, jadi nilai diskusi dan ujian online belum terbaca.', style: TextStyle(fontSize: 12.5))),
+                const Padding(
+                    padding: EdgeInsets.only(top: 6), child: Text('Mapel ini belum terhubung ke e-Learning, jadi nilai diskusi dan ujian online belum terbaca.', style: TextStyle(fontSize: 12.5))),
               if (kurang > 0)
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text('$kurang warga belajar belum memenuhi syarat kehadiran ${nilT(at['syaratHadir'])}%.', style: TextStyle(color: cs.error, fontSize: 12.5))),
+                Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('$kurang warga belajar belum memenuhi syarat kehadiran ${nilT(at['syaratHadir'])}%.', style: TextStyle(color: cs.error, fontSize: 12.5))),
               if (d['bolehInput'] == true && widget.per == null) ...[
                 const SizedBox(height: 8),
                 Row(children: [
@@ -375,7 +403,8 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
                       onTap: () => _detail(d, w),
                       title: Text(teks(w['nama']), maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        Lencana('${w['persen'] == null ? '–' : '${nilT(w['persen'])}%'} ${teks(w['syarat']) == 'Belum ada sesi' ? '' : teks(w['syarat'])}'.trim(), warna: warnaSyarat(context, teks(w['syarat']))),
+                        Lencana('${w['persen'] == null ? '–' : '${nilT(w['persen'])}%'} ${teks(w['syarat']) == 'Belum ada sesi' ? '' : teks(w['syarat'])}'.trim(),
+                            warna: warnaSyarat(context, teks(w['syarat']))),
                         Text('D ${nilT(w['diskusi'])} · UTS ${nilT(peta(w['uts'])['nilai'])} · UAS ${nilT(peta(w['uas'])['nilai'])}', style: const TextStyle(fontSize: 12)),
                       ]),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -438,7 +467,8 @@ class _InputNilaiScreenState extends State<InputNilaiScreen> {
     if (ubah.isEmpty) return kabar(context, 'Tidak ada perubahan.');
     final k = peta(widget.data['kelas']);
     final isi = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), 'jenis': widget.jenis, 'nilai': ubah};
-    final r = await jalankan(context, () async {   // Tahap 3: Supabase dulu (UTS/UAS), Apps Script bila ditolak
+    final r = await jalankan(context, () async {
+      // Tahap 3: Supabase dulu (UTS/UAS), Apps Script bila ditolak
       final sb = await keuTulisNilai(_t, isi);
       return sb ?? peta(await Api.instance('waStafNilaiInput', [_t, isi]));
     }, teksProses: 'Menyimpan nilai...');
@@ -466,7 +496,8 @@ class _InputNilaiScreenState extends State<InputNilaiScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Input nilai ${widget.jenis}'), actions: [TextButton(onPressed: _simpan, child: const Text('Simpan'))]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        Text('Isi untuk ujian kertas / tatap muka (0–100). Nilai yang diisi di sini menggantikan nilai ujian online. Kosongkan untuk memakai nilai online.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+        Text('Isi untuk ujian kertas / tatap muka (0–100). Nilai yang diisi di sini menggantikan nilai ujian online. Kosongkan untuk memakai nilai online.',
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
         const SizedBox(height: 8),
         for (final w in _wb)
           Builder(builder: (context) {
@@ -517,10 +548,19 @@ Future<void> _cetakRapor(BuildContext context, Map<String, dynamic> d, List<Map<
   if (o.tahun.isNotEmpty && (o.tahun != teks(per['tahun']) || o.semester != teks(per['semester']))) {
     final idRombel = _idRombelKini(d);
     final h = await jalankan<Map<String, dynamic>>(context, () async {
-      final x = peta(await Api.instance('waStafLeger', [_t, {'idRombel': idRombel, 'tahun': o.tahun, 'semester': o.semester}], const Duration(minutes: 3)));
+      final x = peta(await Api.instance(
+          'waStafLeger',
+          [
+            _t,
+            {'idRombel': idRombel, 'tahun': o.tahun, 'semester': o.semester}
+          ],
+          const Duration(minutes: 3)));
       if (o.semester == 'Genap' && x['kenaikan'] == null) {
         try {
-          x['kenaikan'] = peta(await Api.instance('waStafKenaikanDaftar', [_t, {'idRombel': idRombel, 'tahun': o.tahun}]));
+          x['kenaikan'] = peta(await Api.instance('waStafKenaikanDaftar', [
+            _t,
+            {'idRombel': idRombel, 'tahun': o.tahun}
+          ]));
         } catch (_) {}
       }
       return x;
@@ -590,7 +630,8 @@ Future<Map<String, dynamic>?> _tawarIsiOtomatis(BuildContext context, Map<String
 void _pratinjauRapor(BuildContext context, Map<String, dynamic> d, List<Map<String, dynamic>> wbs, String judul) {
   final l = peta(d['lembaga']);
   final html = raporHtml(d, wbs, opsi: OpsiRapor(kepala: teks(l['kepala'])));
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => PratinjauHtmlScreen(judul: judul, html: html, catatan: 'Pratinjau rapor ${_periodeTeks(peta(d['periode']))}: tidak dapat diunduh atau dicetak.')));
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => PratinjauHtmlScreen(judul: judul, html: html, catatan: 'Pratinjau rapor ${_periodeTeks(peta(d['periode']))}: tidak dapat diunduh atau dicetak.')));
 }
 
 /// Pilihan cetak untuk satu warga belajar: rapor nilai atau cover & biodata.
@@ -607,8 +648,7 @@ Future<void> _pilihCetakWb(BuildContext context, String idRombel, String namaRom
         ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('Cover & biodata'), onTap: () => Navigator.pop(c, 'cover')),
         if (_kelasAkhirKini(d) && teks(peta(d['periode'])['semester']) == 'Genap' && teks(peta(peta(d['kenaikan'])['keputusan'])[teks(w['idWb'])]) == 'Lulus')
           ListTile(leading: const Icon(Icons.verified_outlined), title: const Text('Surat Keterangan Lulus'), onTap: () => Navigator.pop(c, 'skl')),
-        if (_kelasAkhirKini(d))
-          ListTile(leading: const Icon(Icons.list_alt_rounded), title: const Text('Transkrip nilai akhir'), onTap: () => Navigator.pop(c, 'transkrip')),
+        if (_kelasAkhirKini(d)) ListTile(leading: const Icon(Icons.list_alt_rounded), title: const Text('Transkrip nilai akhir'), onTap: () => Navigator.pop(c, 'transkrip')),
         const SizedBox(height: 8),
       ]),
     ),
@@ -640,11 +680,20 @@ class RaporRombelScreen extends StatelessWidget {
       appBar: AppBar(title: Text('Rapor $nama')),
       body: Muatan<Map<String, dynamic>>(
         muat: () async {
-          final d = peta(await Api.instance('waStafLeger', [_t, {'idRombel': idRombel, ...?per}], const Duration(minutes: 3)));
+          final d = peta(await Api.instance(
+              'waStafLeger',
+              [
+                _t,
+                {'idRombel': idRombel, ...?per}
+              ],
+              const Duration(minutes: 3)));
           final pr = peta(d['periode']);
           if (teks(pr['semester']) == 'Genap' && d['kenaikan'] == null) {
             try {
-              d['kenaikan'] = peta(await Api.instance('waStafKenaikanDaftar', [_t, {'idRombel': idRombel, 'tahun': teks(pr['tahun'])}]));
+              d['kenaikan'] = peta(await Api.instance('waStafKenaikanDaftar', [
+                _t,
+                {'idRombel': idRombel, 'tahun': teks(pr['tahun'])}
+              ]));
             } catch (_) {}
           }
           return d;
@@ -696,15 +745,21 @@ class RaporRombelScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (bolehUnduh) ...[
-              FilledButton.icon(onPressed: () => _cetakRapor(context, d, wb, 'Rapor_${nama}_${tanggalBerkas()}.pdf'), icon: const Icon(Icons.print_rounded), label: const Text('Cetak rapor semua')),
-              FilledButton.tonalIcon(onPressed: () => htmlKePdf(context, nama: 'Rekap_Nilai_${nama}_${tanggalBerkas()}.pdf', args: [_t, legerHtml(d)]), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Rekap PDF')),
-              FilledButton.tonalIcon(onPressed: () => bagikanExcel(context, legerHtml(d, excel: true), 'Rekap_Nilai_${nama}_${tanggalBerkas()}.xls'), icon: const Icon(Icons.grid_on_rounded), label: const Text('Rekap Excel')),
-              FilledButton.tonalIcon(onPressed: () => cetakCoverBiodata(context, idRombel: idRombel, namaRombel: nama), icon: const Icon(Icons.badge_outlined), label: const Text('Cover & biodata')),
-              FilledButton.tonalIcon(onPressed: () => cetakBeritaAcara(context, d, _idRombelKini(d)), icon: const Icon(Icons.description_outlined), label: const Text('Berita acara')),
-              if (_kelasAkhirKini(d) && teks(peta(d['periode'])['semester']) == 'Genap')
-                FilledButton.tonalIcon(onPressed: () => cetakSkl(context, d, _idRombelKini(d)), icon: const Icon(Icons.verified_outlined), label: const Text('SKL')),
-              if (_kelasAkhirKini(d))
-                FilledButton.tonalIcon(onPressed: () => cetakTranskrip(context, _idRombelKini(d)), icon: const Icon(Icons.list_alt_rounded), label: const Text('Transkrip nilai')),
+                FilledButton.icon(onPressed: () => _cetakRapor(context, d, wb, 'Rapor_${nama}_${tanggalBerkas()}.pdf'), icon: const Icon(Icons.print_rounded), label: const Text('Cetak rapor semua')),
+                FilledButton.tonalIcon(
+                    onPressed: () => htmlKePdf(context, nama: 'Rekap_Nilai_${nama}_${tanggalBerkas()}.pdf', args: [_t, legerHtml(d)]),
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: const Text('Rekap PDF')),
+                FilledButton.tonalIcon(
+                    onPressed: () => bagikanExcel(context, legerHtml(d, excel: true), 'Rekap_Nilai_${nama}_${tanggalBerkas()}.xls'),
+                    icon: const Icon(Icons.grid_on_rounded),
+                    label: const Text('Rekap Excel')),
+                FilledButton.tonalIcon(onPressed: () => cetakCoverBiodata(context, idRombel: idRombel, namaRombel: nama), icon: const Icon(Icons.badge_outlined), label: const Text('Cover & biodata')),
+                FilledButton.tonalIcon(onPressed: () => cetakBeritaAcara(context, d, _idRombelKini(d)), icon: const Icon(Icons.description_outlined), label: const Text('Berita acara')),
+                if (_kelasAkhirKini(d) && teks(peta(d['periode'])['semester']) == 'Genap')
+                  FilledButton.tonalIcon(onPressed: () => cetakSkl(context, d, _idRombelKini(d)), icon: const Icon(Icons.verified_outlined), label: const Text('SKL')),
+                if (_kelasAkhirKini(d))
+                  FilledButton.tonalIcon(onPressed: () => cetakTranskrip(context, _idRombelKini(d)), icon: const Icon(Icons.list_alt_rounded), label: const Text('Transkrip nilai')),
               ],
               if (!bolehUnduh)
                 FilledButton.icon(onPressed: () => _pratinjauRapor(context, d, wb, 'Rapor $nama'), icon: const Icon(Icons.visibility_rounded), label: const Text('Pratinjau rapor semua')),
@@ -751,7 +806,9 @@ class RaporRombelScreen extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text(bolehUnduh ? 'Ketuk baris untuk mencetak rapor satu warga belajar.' : 'Ketuk baris untuk melihat rapor satu warga belajar.', style: const TextStyle(fontSize: 11.5))),
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(bolehUnduh ? 'Ketuk baris untuk mencetak rapor satu warga belajar.' : 'Ketuk baris untuk melihat rapor satu warga belajar.', style: const TextStyle(fontSize: 11.5))),
           ]);
         },
       ),
@@ -819,7 +876,8 @@ String legerMapelHtml(Map<String, dynamic> d, {bool excel = false, String ttd = 
   final wb = daftar(d['wb']).map(peta).toList();
   final b = StringBuffer();
   if (!excel) b.write('<h2>LEGER NILAI ${escHtml(teks(k['namaMapel']).toUpperCase())}</h2>');
-  b.write('<p>Rombel ${escHtml(teks(k['namaRombel']))}${teks(d['namaUnit']).isEmpty ? '' : ' · Unit ${escHtml(teks(d['namaUnit']))}'} · ${escHtml(namaProgram(teks(k['program'])))} · ${escHtml(_periodeTeks(per))}<br>'
+  b.write(
+      '<p>Rombel ${escHtml(teks(k['namaRombel']))}${teks(d['namaUnit']).isEmpty ? '' : ' · Unit ${escHtml(teks(d['namaUnit']))}'} · ${escHtml(namaProgram(teks(k['program'])))} · ${escHtml(_periodeTeks(per))}<br>'
       'Tutor: ${escHtml(teks(d['pengampuUtama'], teks(k['namaTutor'], '-')))} · Bobot Diskusi ${nilT(bb['diskusi'])}%, UTS ${nilT(bb['uts'])}%, UAS ${nilT(bb['uas'])}% · KKM ${nilT(at['kkm'])}</p>');
   b.write('<table><tr><th>No</th><th>NISN</th><th>Nama</th><th>Hadir</th><th>Diskusi</th><th>UTS</th><th>UAS</th><th>Nilai Akhir</th><th>Predikat</th><th>Keterangan</th></tr>');
   var i = 0;
@@ -832,7 +890,8 @@ String legerMapelHtml(Map<String, dynamic> d, {bool excel = false, String ttd = 
   }
   b.write('</table>');
   if (excel) return '<html><head><meta charset="utf-8"></head><body>$b</body></html>';
-  b.write('<table class="ttd"><tr><td></td><td>${tanggalIni()}<br>${pt.jabatan}<br><br><br><br><b><u>${escHtml(pt.nama.isEmpty ? '..............................' : pt.nama)}</u></b></td></tr></table>');
+  b.write(
+      '<table class="ttd"><tr><td></td><td>${tanggalIni()}<br>${pt.jabatan}<br><br><br><br><b><u>${escHtml(pt.nama.isEmpty ? '..............................' : pt.nama)}</u></b></td></tr></table>');
   return dokumenA4(b.toString(), _cssDok);
 }
 
@@ -861,10 +920,10 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
   final rb = peta(d['rombel']);
   final per = peta(d['periode']);
   final l = peta(d['lembaga']);
-  if (opsi != null && opsi.alamat.trim().isNotEmpty) l['alamat'] = opsi.alamat.trim();   // v1.124.5: alamat lama untuk rapor lampau
+  if (opsi != null && opsi.alamat.trim().isNotEmpty) l['alamat'] = opsi.alamat.trim(); // v1.124.5: alamat lama untuk rapor lampau
   final at = peta(d['aturan']);
   final kota = _kotaDari(teks(l['alamat']));
-  final kn =teks(per['semester']) == 'Genap' ? peta(d['kenaikan']) : <String, dynamic>{};
+  final kn = teks(per['semester']) == 'Genap' ? peta(d['kenaikan']) : <String, dynamic>{};
   final kepala = opsi != null && opsi.kepala.trim().isNotEmpty ? opsi.kepala.trim() : teks(l['kepala']);
   final nipKepala = opsi?.nip.trim() ?? '';
   final tglTtd = opsi != null && opsi.tanggal.isNotEmpty ? opsi.tanggal : tanggalIni();
@@ -884,7 +943,8 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
       i++;
       final n = peta(w['nilai'])[teks(m['kode'])];
       final p = teks(peta(w['predikat'])[teks(m['kode'])]);
-      b.write('<tr><td class="c">$i</td><td>${escHtml(teks(m['nama']))}</td><td class="c">${nilT(at['kkm'])}</td><td class="c"><b>${nilT(n)}</b></td><td class="c">${escHtml(p)}</td><td>${escHtml(_deskripsi(teks(m['nama']), p))}</td></tr>');
+      b.write(
+          '<tr><td class="c">$i</td><td>${escHtml(teks(m['nama']))}</td><td class="c">${nilT(at['kkm'])}</td><td class="c"><b>${nilT(n)}</b></td><td class="c">${escHtml(p)}</td><td>${escHtml(_deskripsi(teks(m['nama']), p))}</td></tr>');
     }
     // v1.43.0: peringkat dapat disembunyikan (opsi cetak rapor)
     final denganPeringkat = opsi?.peringkat ?? true;
@@ -958,8 +1018,7 @@ class KenaikanScreen extends StatefulWidget {
 class _KenaikanScreenState extends State<KenaikanScreen> {
   late final Map<String, dynamic> _kn = peta(widget.leger['kenaikan']);
   late final Map<String, dynamic> _info = peta(_kn['info']);
-  late final List<Map<String, dynamic>> _wb = daftar(widget.leger['wb']).map(peta).where((w) => teks(w['idWb']).isNotEmpty).toList()
-    ..sort((a, b) => teks(a['nama']).compareTo(teks(b['nama'])));
+  late final List<Map<String, dynamic>> _wb = daftar(widget.leger['wb']).map(peta).where((w) => teks(w['idWb']).isNotEmpty).toList()..sort((a, b) => teks(a['nama']).compareTo(teks(b['nama'])));
   late final Set<String> _naik;
   late final bool _baru;
 
@@ -972,7 +1031,10 @@ class _KenaikanScreenState extends State<KenaikanScreen> {
     final kep = peta(_kn['keputusan']);
     _baru = kep.isEmpty;
     // Belum pernah disimpan: semua dicentang dulu, wali kelas tinggal menghapus centang yang tidak naik.
-    _naik = {for (final w in _wb) if (_baru || teks(kep[teks(w['idWb'])]) == _ya) teks(w['idWb'])};
+    _naik = {
+      for (final w in _wb)
+        if (_baru || teks(kep[teks(w['idWb'])]) == _ya) teks(w['idWb'])
+    };
   }
 
   Future<void> _simpan() async {
@@ -986,11 +1048,16 @@ class _KenaikanScreenState extends State<KenaikanScreen> {
     if (!ok || !mounted) return;
     final r = await jalankan(
       context,
-      () => Api.instance('waStafKenaikanSimpan', [_t, {
-        'idRombel': widget.idRombel,
-        'tahun': teks(_kn['tahun']),
-        'daftar': [for (final w in _wb) {'idWb': teks(w['idWb']), 'nama': teks(w['nama']), 'naik': _naik.contains(teks(w['idWb']))}],
-      }]),
+      () => Api.instance('waStafKenaikanSimpan', [
+        _t,
+        {
+          'idRombel': widget.idRombel,
+          'tahun': teks(_kn['tahun']),
+          'daftar': [
+            for (final w in _wb) {'idWb': teks(w['idWb']), 'nama': teks(w['nama']), 'naik': _naik.contains(teks(w['idWb']))}
+          ],
+        }
+      ]),
       teksProses: 'Menyimpan...',
     );
     if (r.ok && mounted) {
@@ -1070,9 +1137,7 @@ class _KenaikanScreenState extends State<KenaikanScreen> {
           ]),
         ),
       ]),
-      floatingActionButton: _wb.isEmpty || Sesi.instance.isDinas
-          ? null
-          : FloatingActionButton.extended(onPressed: _simpan, icon: const Icon(Icons.save_rounded), label: const Text('Simpan')),
+      floatingActionButton: _wb.isEmpty || Sesi.instance.isDinas ? null : FloatingActionButton.extended(onPressed: _simpan, icon: const Icon(Icons.save_rounded), label: const Text('Simpan')),
     );
   }
 }
@@ -1104,7 +1169,8 @@ Future<void> cetakKartuPeserta(BuildContext context, String idRombel) async {
   final b = StringBuffer();
   final jt = StringBuffer('<table class="jd"><tr><th>Tanggal</th><th>Jam</th><th>Ujian</th><th>Tempat</th></tr>');
   for (final j in jadwal.take(12)) {
-    jt.write('<tr><td>${escHtml(tglIndo(teks(j['tanggal'])))}</td><td>${escHtml(teks(j['jam']))}</td><td>${escHtml(teks(j['jenis']))} ${escHtml(teks(j['mapel']))}</td><td>${escHtml(teks(j['ruang']))}</td></tr>');
+    jt.write(
+        '<tr><td>${escHtml(tglIndo(teks(j['tanggal'])))}</td><td>${escHtml(teks(j['jam']))}</td><td>${escHtml(teks(j['jenis']))} ${escHtml(teks(j['mapel']))}</td><td>${escHtml(teks(j['ruang']))}</td></tr>');
   }
   jt.write('</table>');
   for (final w in wb) {
@@ -1116,7 +1182,8 @@ Future<void> cetakKartuPeserta(BuildContext context, String idRombel) async {
         '${jadwal.isEmpty ? '<p class="kecil">Jadwal ujian diumumkan kemudian.</p>' : jt}'
         '<div class="ft">Tunjukkan kartu ini (QR) kepada pengawas saat ujian.</div></div>');
   }
-  const css = '.kartu{border:1.5px solid #333;border-radius:6px;padding:7px;margin:0 0 8px;page-break-inside:avoid;width:48%;display:inline-block;vertical-align:top;margin-right:1.5%;box-sizing:border-box}'
+  const css =
+      '.kartu{border:1.5px solid #333;border-radius:6px;padding:7px;margin:0 0 8px;page-break-inside:avoid;width:48%;display:inline-block;vertical-align:top;margin-right:1.5%;box-sizing:border-box}'
       '.kh{text-align:center;font-weight:bold;font-size:10.5pt;border-bottom:1px solid #999;padding-bottom:3px;margin-bottom:4px}.kh span{font-weight:normal;font-size:8pt}'
       '.ki td{border:none;vertical-align:top;font-size:9pt}.qr img{width:80px;height:80px}.nm{font-weight:bold;font-size:10.5pt}'
       '.jd{border-collapse:collapse;width:100%;margin-top:4px}.jd th,.jd td{border:1px solid #888;font-size:7.5pt;padding:1px 3px}.jd th{font-weight:bold}'
@@ -1163,7 +1230,8 @@ class _AsesmenScreenState extends State<AsesmenScreen> {
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
               Text('Asesmen tatap muka (kertas) · ${_periodeTeks(peta(d['periode']))}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Text('Ujian online tetap dijadwalkan tutor di menu mapel. Di sini untuk ujian di sekretariat: jadwal, ruang, pengawas dan presensi peserta (pindai kartu).', style: TextStyle(fontSize: 12.5)),
+              const Text('Ujian online tetap dijadwalkan tutor di menu mapel. Di sini untuk ujian di sekretariat: jadwal, ruang, pengawas dan presensi peserta (pindai kartu).',
+                  style: TextStyle(fontSize: 12.5)),
               if (d['kartu'] == true && daftar(d['rombel']).isNotEmpty)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -1173,7 +1241,8 @@ class _AsesmenScreenState extends State<AsesmenScreen> {
                       final id = await showModalBottomSheet<String>(
                         context: context,
                         showDragHandle: true,
-                        builder: (c) => SafeArea(child: ListView(shrinkWrap: true, children: [
+                        builder: (c) => SafeArea(
+                            child: ListView(shrinkWrap: true, children: [
                           const ListTile(title: Text('Cetak kartu peserta untuk rombel', style: TextStyle(fontWeight: FontWeight.w800))),
                           for (final r in rb) ListTile(title: Text(teks(r['nama'])), onTap: () => Navigator.pop(c, teks(r['id']))),
                         ])),
@@ -1189,13 +1258,16 @@ class _AsesmenScreenState extends State<AsesmenScreen> {
               for (final a in as)
                 Card(
                   child: ListTile(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PesertaAsesmenScreen(id: teks(a['id'])))).then((_) { if (mounted) setState(() => _v++); }),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PesertaAsesmenScreen(id: teks(a['id'])))).then((_) {
+                      if (mounted) setState(() => _v++);
+                    }),
                     leading: CircleAvatar(
                       backgroundColor: (teks(a['tanggal']) == hari ? Colors.green : Gaya.ungu).withValues(alpha: 0.12),
                       child: Text(teks(a['jenis']).length > 3 ? teks(a['jenis']).substring(0, 3) : teks(a['jenis']), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
                     title: Text('${teks(a['namaMapel'])} · ${teks(a['namaRombel'])}'),
-                    subtitle: Text('${tglIndo(teks(a['tanggal']))} ${teks(a['mulai'])}–${teks(a['selesai'])}${teks(a['ruang']).isEmpty ? '' : ' · ${teks(a['ruang'])}'}${teks(a['pengawas']).isEmpty ? '' : '\nPengawas: ${teks(a['pengawas'])}'} · hadir ${angka(a['jumlahHadir'])}'),
+                    subtitle: Text(
+                        '${tglIndo(teks(a['tanggal']))} ${teks(a['mulai'])}–${teks(a['selesai'])}${teks(a['ruang']).isEmpty ? '' : ' · ${teks(a['ruang'])}'}${teks(a['pengawas']).isEmpty ? '' : '\nPengawas: ${teks(a['pengawas'])}'} · hadir ${angka(a['jumlahHadir'])}'),
                     isThreeLine: teks(a['pengawas']).isNotEmpty,
                     trailing: kelola
                         ? PopupMenuButton<String>(
@@ -1208,7 +1280,10 @@ class _AsesmenScreenState extends State<AsesmenScreen> {
             ]),
           ),
           if (kelola)
-            Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'tambahAsesmen', onPressed: () => _ubah(d), icon: const Icon(Icons.add_rounded), label: const Text('Tambah asesmen'))),
+            Positioned(
+                right: 16,
+                bottom: 16,
+                child: FloatingActionButton.extended(heroTag: 'tambahAsesmen', onPressed: () => _ubah(d), icon: const Icon(Icons.add_rounded), label: const Text('Tambah asesmen'))),
         ]);
       },
     );
@@ -1312,10 +1387,24 @@ class _FormAsesmenState extends State<FormAsesmen> {
           onPressed: () async {
             if (_kelas == null) return kabar(context, 'Pilih rombel dan mapel.', galat: true);
             final p = _kelas!.split('|');
-            final r = await jalankan(context, () => Api.instance('waStafAsesmenSimpan', [
-                  _t,
-                  {if (widget.a != null) 'id': teks(widget.a!['id']), 'jenis': _jenis, 'tanggal': _tgl, 'mulai': _mulai.text.trim(), 'selesai': _selesai.text.trim(), 'idRombel': p[0], 'kodeMapel': p[1], 'ruang': _ruang.text, 'pengawas': _pengawas.text, 'catatan': _catatan.text}
-                ]), teksProses: 'Menyimpan...');
+            final r = await jalankan(
+                context,
+                () => Api.instance('waStafAsesmenSimpan', [
+                      _t,
+                      {
+                        if (widget.a != null) 'id': teks(widget.a!['id']),
+                        'jenis': _jenis,
+                        'tanggal': _tgl,
+                        'mulai': _mulai.text.trim(),
+                        'selesai': _selesai.text.trim(),
+                        'idRombel': p[0],
+                        'kodeMapel': p[1],
+                        'ruang': _ruang.text,
+                        'pengawas': _pengawas.text,
+                        'catatan': _catatan.text
+                      }
+                    ]),
+                teksProses: 'Menyimpan...');
             if (r.ok && context.mounted) Navigator.pop(context, true);
           },
           child: const Text('Simpan'),
@@ -1374,14 +1463,20 @@ class _PesertaAsesmenScreenState extends State<PesertaAsesmenScreen> {
               Text('${teks(a['jenis'])} ${teks(a['namaMapel'])} · ${teks(a['namaRombel'])}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               Text('${tglIndo(teks(a['tanggal']))} ${teks(a['mulai'])}–${teks(a['selesai'])} · ${teks(a['ruang'])} · hadir $hadir/${ps.length}'),
               const SizedBox(height: 10),
-              if (boleh) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _pindai, icon: const Icon(Icons.qr_code_scanner_rounded), label: const Text('Pindai kartu peserta')),
+              if (boleh)
+                FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    onPressed: _pindai,
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                    label: const Text('Pindai kartu peserta')),
               const SizedBox(height: 8),
               Card(
                 child: Column(children: [
                   for (final p in ps)
                     ListTile(
                       dense: true,
-                      leading: Icon(p['hadir'] == true ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: p['hadir'] == true ? Colors.green : Theme.of(context).colorScheme.outline),
+                      leading: Icon(p['hadir'] == true ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          color: p['hadir'] == true ? Colors.green : Theme.of(context).colorScheme.outline),
                       title: Text(teks(p['nama'])),
                       subtitle: Text('${p['persen'] == null ? 'Belum ada sesi' : 'Kehadiran ${nilT(p['persen'])}%'} · ${teks(p['syarat'])}${p['hadir'] == true ? ' · ${teks(p['jam'])}' : ''}',
                           style: TextStyle(color: p['boleh'] == true ? null : Theme.of(context).colorScheme.error)),
@@ -1459,7 +1554,9 @@ class AturNilaiScreen extends StatefulWidget {
 }
 
 class _AturNilaiScreenState extends State<AturNilaiScreen> {
-  final _c = {for (final k in ['diskusi', 'uts', 'uas', 'kkm', 'syaratHadir', 'predikatA', 'predikatB']) k: TextEditingController()};
+  final _c = {
+    for (final k in ['diskusi', 'uts', 'uas', 'kkm', 'syaratHadir', 'predikatA', 'predikatB']) k: TextEditingController()
+  };
   bool _blokir = true;
   bool _siap = false;
   String? _galat;
@@ -1526,10 +1623,20 @@ class _AturNilaiScreenState extends State<AturNilaiScreen> {
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: () async {
           double v(String k) => nilN(_c[k]!.text) ?? 0;
-          final r = await jalankan(context, () => Api.instance('waAdminNilaiAturanSimpan', [
-                _t,
-                {'bobot': {'diskusi': v('diskusi'), 'uts': v('uts'), 'uas': v('uas')}, 'kkm': v('kkm'), 'syaratHadir': v('syaratHadir'), 'predikatA': v('predikatA'), 'predikatB': v('predikatB'), 'blokir': _blokir}
-              ]), teksProses: 'Menyimpan...');
+          final r = await jalankan(
+              context,
+              () => Api.instance('waAdminNilaiAturanSimpan', [
+                    _t,
+                    {
+                      'bobot': {'diskusi': v('diskusi'), 'uts': v('uts'), 'uas': v('uas')},
+                      'kkm': v('kkm'),
+                      'syaratHadir': v('syaratHadir'),
+                      'predikatA': v('predikatA'),
+                      'predikatB': v('predikatB'),
+                      'blokir': _blokir
+                    }
+                  ]),
+              teksProses: 'Menyimpan...');
           if (r.ok && context.mounted) kabar(context, 'Aturan nilai tersimpan.');
         },
         child: const Text('Simpan'),

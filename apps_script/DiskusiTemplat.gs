@@ -209,8 +209,17 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
   var d = JSON.parse(mentah);
   if (d.oleh !== r.p.id || d.idMapel !== String(idMapel)) throw new Error('Pratinjau ini bukan milik Anda atau untuk mapel lain.');
   if (!d.ubah.length) return { tersimpan: 0 };
-  var it = dtItem_(idMapel), info = {};
-  it.item.forEach(function(x) { info[x.id] = x; });
+  var h = dtTulis_(r.p, [{ m: r.m, ubah: d.ubah }]);
+  c.remove('dt_' + String(kunci));
+  try { kmCatat_(r.p, idMapel, 'Unggah nilai diskusi (templat)', h.tersimpan + ' nilai', 'OK'); } catch (e4) {}
+  return { tersimpan: h.tersimpan };
+}
+
+// Tulis nilai diskusi ke tab jawaban (v1.150.0: dipakai templat per mapel dan per siswa).
+// grup: [{m: {idMapel, idRombel, namaMapel}, ubah: [{nama, idMateri, baru}]}]. Satu kali baca + satu kali tulis.
+function dtTulis_(p, grup) {
+  var info = {};
+  grup.forEach(function(g) { dtItem_(g.m.idMapel).item.forEach(function(x) { info[String(g.m.idMapel) + '|' + x.id] = x; }); });
   var lk = LockService.getScriptLock();
   lk.waitLock(30000);
   var tersimpan = 0, kabar = [], namaSiswa = {};
@@ -218,36 +227,41 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
     var sh = getSheet(CONFIG.SHEETS.JAWABAN);
     ndPastikanKolom_(sh);
     var v = sh.getDataRange().getValues(), hd = v[0].map(function(z) { return String(z).trim(); }), k = ndKolomJawaban_(v[0]);
-    var ada = {};
-    for (var i = 1; i < v.length; i++) if (sTeks_(v[i][k.mapel]).trim() === String(idMapel)) ada[sTeks_(v[i][k.materi]).trim() + '|' + normNama_(v[i][k.siswa])] = i + 1;
+    var ada = {}, mapel = {};
+    grup.forEach(function(g) { mapel[String(g.m.idMapel)] = true; });
+    for (var i = 1; i < v.length; i++) {
+      var im = sTeks_(v[i][k.mapel]).trim();
+      if (mapel[im]) ada[im + '|' + sTeks_(v[i][k.materi]).trim() + '|' + normNama_(v[i][k.siswa])] = i + 1;
+    }
     var sekarang = new Date(), baru = [], ed = [];
-    d.ubah.forEach(function(u) {
-      var x = info[u.idMateri];
-      if (!x) return;
-      var bar = ada[u.idMateri + '|' + normNama_(u.nama)];
-      if (bar) {
-        ed.push({ r: bar, c: k.nilai + 1, v: u.baru });   // v1.124.10: tulis sekaligus
-        if (k.penilai >= 0) ed.push({ r: bar, c: k.penilai + 1, v: r.p.nama });
-        if (k.waktuNilai >= 0) ed.push({ r: bar, c: k.waktuNilai + 1, v: sekarang });
-      } else {
-        var row = hd.map(function() { return ''; }), isi = { 'ID Rombel': r.m.idRombel, 'ID Mapel': String(idMapel), 'Nama Mapel': r.m.namaMapel, 'ID Materi': u.idMateri,
-          'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': u.nama, 'Jawaban': DTK.TANDA, 'Nilai': u.baru, 'Waktu Kirim': new Date(x.mulaiMs),
-          'Dinilai Oleh': r.p.nama, 'Waktu Dinilai': sekarang };
-        Object.keys(isi).forEach(function(h) { var j = hd.indexOf(h); if (j >= 0) row[j] = isi[h]; });
-        baru.push(row);
-      }
-      tersimpan++;
-      namaSiswa[u.nama] = true;
-      kabar.push({ rombel: r.m.idRombel, idMapel: String(idMapel), mapel: r.m.namaMapel, idMateri: u.idMateri, judul: x.judul, siswa: u.nama, nilai: u.baru, oleh: r.p.nama });
+    grup.forEach(function(g) {
+      var idMapel = String(g.m.idMapel);
+      g.ubah.forEach(function(u) {
+        var x = info[idMapel + '|' + u.idMateri];
+        if (!x) return;
+        var bar = ada[idMapel + '|' + u.idMateri + '|' + normNama_(u.nama)];
+        if (bar) {
+          ed.push({ r: bar, c: k.nilai + 1, v: u.baru });   // v1.124.10: tulis sekaligus
+          if (k.penilai >= 0) ed.push({ r: bar, c: k.penilai + 1, v: p.nama });
+          if (k.waktuNilai >= 0) ed.push({ r: bar, c: k.waktuNilai + 1, v: sekarang });
+        } else {
+          var row = hd.map(function() { return ''; }), isi = { 'ID Rombel': g.m.idRombel, 'ID Mapel': idMapel, 'Nama Mapel': g.m.namaMapel, 'ID Materi': u.idMateri,
+            'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': u.nama, 'Jawaban': DTK.TANDA, 'Nilai': u.baru, 'Waktu Kirim': new Date(x.mulaiMs),
+            'Dinilai Oleh': p.nama, 'Waktu Dinilai': sekarang };
+          Object.keys(isi).forEach(function(h) { var j = hd.indexOf(h); if (j >= 0) row[j] = isi[h]; });
+          baru.push(row);
+        }
+        tersimpan++;
+        namaSiswa[u.nama] = true;
+        kabar.push({ rombel: g.m.idRombel, idMapel: idMapel, mapel: g.m.namaMapel, idMateri: u.idMateri, judul: x.judul, siswa: u.nama, nilai: u.baru, oleh: p.nama });
+      });
     });
     tulisSelSekaligus_(sh, ed);
     if (baru.length) sh.getRange(sh.getLastRow() + 1, 1, baru.length, hd.length).setValues(baru);
     try { nvTulis_('NILAI', kabar); } catch (e1) {}   // v1.124.10: di dalam kunci
     try { SpreadsheetApp.flush(); } catch (eF) {}
   } finally { lk.releaseLock(); }
-  c.remove('dt_' + String(kunci));
   try { kcpTanda_('jwb'); } catch (e2) {}
   Object.keys(namaSiswa).forEach(function(n) { try { riwayatLupakan_(n); } catch (e3) {} });
-  try { kmCatat_(r.p, idMapel, 'Unggah nilai diskusi (templat)', tersimpan + ' nilai', 'OK'); } catch (e4) {}
   return { tersimpan: tersimpan };
 }
