@@ -461,3 +461,11 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - **Watermark logo lembaga** samar di tengah setiap halaman PDF penawaran & MoU (Google membuat PDF dengan Chromium: `position:fixed` diulang per halaman).
   Logo = `assets/logo_kop.png` (sama dengan watermark cetakan aplikasi), disalin ke `apps_script/LogoKop.gs` oleh `node tool/buat_logo_gs.js`;
   tes backend gagal bila keduanya berbeda. Tidak ada perubahan Supabase.
+
+## v1.149.0 — Logo kop otomatis & proporsional
+- Kop surat dokumen server (`rlKopHtml_`: penawaran mitra, MoU, surat diterima, penyesuaian kelas, rincian biaya): bila PENGATURAN > LOGO KOP kosong
+  atau gagal dibaca, memakai logo lembaga bawaan (`LOGO_KOP_B64` = `assets/logo_kop.png`).
+- Logo di kotak 22 mm dengan rasio asli (`max-width/max-height`, tidak ditarik/gepeng, logo lebar maupun tegak tetap proporsional);
+  kop berupa tabel 3 kolom simetris (24 mm | teks | 24 mm) sehingga teks kop tetap di tengah halaman.
+- Baris keterangan kop diperkecil seperlunya (8,5 -> min 6,5 pt) agar muat satu baris; lebih panjang lagi boleh terlipat.
+- `kluLogoBawaan_` (dokumen ujian/kelulusan) memakai logo bawaan yang sama tanpa mengunduh. Tidak ada perubahan Supabase.

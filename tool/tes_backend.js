@@ -3770,5 +3770,18 @@ tes('MoU: identitas PKBM dipisah (alamat, izin, akta, SK), titik dua sejajar, wa
   sama(g.LOGO_KOP_B64 === fs.readFileSync(path.join(akar, 'assets', 'logo_kop.png')).toString('base64'), true, 'LogoKop.gs tidak sama dengan assets/logo_kop.png: jalankan node tool/buat_logo_gs.js');
 });
 
+tes('kop surat: LOGO KOP kosong -> logo lembaga bawaan, proporsional (max 22 mm), teks kop tetap di tengah', () => {
+  const simpan = g.kwKop_;
+  try {
+    g.kwKop_ = () => ({ nama: 'PKBM Contoh', baris: ['Jl. Contoh', 'x'.repeat(130)] });
+    const a = g.rlKopHtml_();
+    sama([a.indexOf(g.LOGO_KOP_B64) > 0, /max-width:22mm;max-height:22mm;width:auto;height:auto/.test(a), (a.match(/width:24mm/g) || []).length,
+      /font-size:8\.5pt;white-space:nowrap">Jl\. Contoh/.test(a), /font-size:6\.5pt">x{130}/.test(a)], [true, true, 2, true, true]);
+    g.kwKop_ = () => ({ nama: 'PKBM Contoh', baris: [], logo: 'QUJD' });
+    const b = g.rlKopHtml_();
+    sama([/base64,QUJD"/.test(b), b.indexOf(g.LOGO_KOP_B64) < 0, g.kluLogoBawaan_() === g.LOGO_KOP_B64], [true, true, true]);
+  } finally { g.kwKop_ = simpan; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
