@@ -4,6 +4,7 @@ import '../absensi/umum.dart' show lihatFoto;
 import '../api.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'nilai_siswa.dart';
 import 'nilai_xlsx.dart';
 
 String? get _t => Sesi.instance.token;
@@ -61,9 +62,7 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Batal')),
-            FilledButton(
-                onPressed: !konfirmasi && c.text.trim().length < 5 ? null : () => Navigator.pop(d, true),
-                child: Text(konfirmasi ? 'Konfirmasi' : 'Kembalikan')),
+            FilledButton(onPressed: !konfirmasi && c.text.trim().length < 5 ? null : () => Navigator.pop(d, true), child: Text(konfirmasi ? 'Konfirmasi' : 'Kembalikan')),
           ],
         ),
       ),
@@ -71,7 +70,8 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
     final catatan = c.text;
     c.dispose();
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafNilaiUnitPutus', [_t, teks(b['batch']), konfirmasi ? 'konfirmasi' : 'kembalikan', catatan], const Duration(minutes: 3))),
+    final r = await jalankan(
+        context, () async => peta(await Api.instance('waStafNilaiUnitPutus', [_t, teks(b['batch']), konfirmasi ? 'konfirmasi' : 'kembalikan', catatan], const Duration(minutes: 3))),
         teksProses: konfirmasi ? 'Menyimpan nilai...' : 'Mengembalikan...');
     if (!r.ok || r.data == null || !mounted) return;
     final tolak = daftar(r.data!['ditolak']).map(teks).toList();
@@ -121,7 +121,7 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
     );
   }
 
-  Future<void> _unduhRombel(List<Map<String, dynamic>> kelas) async {
+  Future<void> _unduhRombel(List<Map<String, dynamic>> kelas, {bool perSiswa = false}) async {
     final rombel = <String, String>{};
     final jumlah = <String, int>{};
     for (final k in kelas) {
@@ -134,12 +134,15 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
       builder: (c) => SimpleDialog(
         title: const Text('Pilih rombel'),
         children: [
-          for (final e in urut)
-            SimpleDialogOption(onPressed: () => Navigator.pop(c, e.key), child: Text('${e.value} · ${jumlah[e.key]} mapel')),
+          for (final e in urut) SimpleDialogOption(onPressed: () => Navigator.pop(c, e.key), child: Text('${e.value} · ${jumlah[e.key]} mapel')),
         ],
       ),
     );
     if (id == null || !mounted) return;
+    if (perSiswa) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.ujian, idRombel: id, namaRombel: rombel[id]!, unit: true)));
+      return;
+    }
     await unduhFormatNilaiRombel(context, id, rombel[id]!, unit: true);
   }
 
@@ -154,10 +157,11 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
       ),
       const SizedBox(height: 6),
       // v1.145.0: satu .zip berisi format semua mapel satu rombel (satu .xlsx per mapel)
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(onPressed: () => _unduhRombel(kelas), icon: const Icon(Icons.folder_zip_outlined), label: const Text('Unduh format semua mapel per rombel')),
-      ),
+      // v1.150.0: format per siswa (1 siswa x banyak mapel)
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        OutlinedButton.icon(onPressed: () => _unduhRombel(kelas), icon: const Icon(Icons.folder_zip_outlined), label: const Text('Unduh format semua mapel per rombel')),
+        OutlinedButton.icon(onPressed: () => _unduhRombel(kelas, perSiswa: true), icon: const Icon(Icons.person_outline_rounded), label: const Text('Format per siswa')),
+      ]),
       const SizedBox(height: 4),
       for (final k in tampil.take(60))
         Card(
@@ -187,7 +191,13 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
       appBar: AppBar(title: const Text('Nilai Unit')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_status'),
-        muat: () async => peta(await Api.instance('waStafNilaiUnitDaftar', [_t, {'status': _status}], const Duration(minutes: 2))),
+        muat: () async => peta(await Api.instance(
+            'waStafNilaiUnitDaftar',
+            [
+              _t,
+              {'status': _status}
+            ],
+            const Duration(minutes: 2))),
         bangun: (c, d, segar) {
           final pr = peta(d['peran']);
           final koord = pr['koord'] == true;

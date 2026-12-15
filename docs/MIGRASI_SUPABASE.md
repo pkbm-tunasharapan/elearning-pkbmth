@@ -469,3 +469,18 @@ jalankan `itsUji`, perbarui deployment yang sama.
   kop berupa tabel 3 kolom simetris (24 mm | teks | 24 mm) sehingga teks kop tetap di tengah halaman.
 - Baris keterangan kop diperkecil seperlunya (8,5 -> min 6,5 pt) agar muat satu baris; lebih panjang lagi boleh terlipat.
 - `kluLogoBawaan_` (dokumen ujian/kelulusan) memakai logo bawaan yang sama tanpa mengunduh. Tidak ada perubahan Supabase.
+
+## v1.150.0 — Format nilai per siswa (1 siswa × banyak mapel)
+- Pelengkap format per mapel: satu file untuk **satu siswa**, berisi semua mapelnya. Dua file terpisah (`apps_script/NilaiSiswaXlsx.gs`):
+  - **Nilai ujian per siswa**: baris = mapel siswa itu yang boleh dinilai pengunduh; kolom NILAI UTS | KET. UTS | NILAI UAS | KET. UAS |
+    NILAI UJIAN LAINNYA | KET. LAINNYA (+ TUTOR). Kode format `NILAISv1|rombel|ID WB|tahun|semester|HMAC`. File per mapel yang diunggah di menu ini ditolak dengan pesan jelas.
+    Endpoint: `waStafNilaiSiswaDaftar`, `waStafNilaiSiswaFormat`, `waStafNilaiSiswaPratinjau`, `waStafNilaiSiswaTerapkan` (satu `nilInputInti_` per mapel × jenis,
+    aturan & penolakan sama dengan input tutor; kehadiran di bawah syarat tetap disimpan dan disembunyikan dari siswa).
+  - **Koordinator Unit**: `waStafNilaiUnitSiswa{Daftar,Format,Pratinjau,Kirim}` — hanya siswa unitnya; satu foto bukti + catatan, lalu dikirim sebagai
+    satu batch NILAI UNIT (Menunggu) per mapel × jenis (`nuKirimInti_`, inti yang sama dengan kirim per mapel) agar tutor pengampu tiap mapel mengonfirmasi miliknya.
+  - **Nilai diskusi per siswa**: baris = mapel e-learning, kolom = gabungan "Sesi N · Smt S" semua mapel; sel mapel yang tidak punya diskusi pada sesi itu
+    dikunci ("–"). Kolom ID MAPEL / ID DISKUSI + nama siswa ikut ditandatangani (`DSISv1`). Endpoint `waStafDiskusiSiswa{Daftar,Unduh,Pratinjau,Terapkan}`;
+    hak per mapel = `ndBolehNilai_` (sama dengan templat per mapel), penulisan lewat `dtTulis_` (satu kali baca + tulis tab jawaban untuk semua mapel).
+- Aplikasi: Nilai & Rapor > ikon format di judul rombel > **Format per siswa**; Nilai Unit > **Format per siswa**; Templat nilai diskusi > **Templat per siswa**.
+  Layar daftar siswa (cari nama/NISN) dengan tombol unduh & unggah per siswa; unggah = pratinjau (mapel · jenis/sesi, lama → baru) lalu simpan.
+- Izin: fitur nilaiRapor / nilaiUnit / nilai (sama dengan format per mapel). Tidak ada perubahan Supabase (nilai tetap ditulis ke spreadsheet).

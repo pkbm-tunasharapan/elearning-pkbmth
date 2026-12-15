@@ -137,8 +137,18 @@ function waStafNilaiUnitKirim(token, kunci, e) {
   if (catatan.length < 5) throw new Error('Tulis catatan singkat (mis. bentuk tugas nyata yang dinilai).');
   var kelas = absKelasCek_(nuKelasKu_(p), d.idRombel, d.kodeMapel);
   if (!kelas) throw new Error('Kelas ini tidak punya siswa di unit Anda.');
+  var bukti = nuSimpanBukti_(e.bukti, 'NU_' + kelas.namaMapel + '_' + kelas.namaRombel + '.jpg');
+  var h = nuKirimInti_(p, d, catatan, bukti);
+  c.remove('nxl_' + String(kunci));
+  return { sukses: true, terkirim: h.terkirim, batch: h.batch, pesan: h.terkirim + ' nilai terkirim. Nilai sah setelah dikonfirmasi tutor pengampu.' };
+}
+// Inti kirim satu (kelas x jenis) sebagai satu batch berstatus Menunggu (v1.150.0: dipakai juga format per siswa).
+// d: {idRombel, kodeMapel, jenis, ubah: [{idWb, lama, baru, ket}]}, bukti = ID file Drive.
+function nuKirimInti_(p, d, catatan, bukti) {
+  var per = nilPeriode_();
+  var kelas = absKelasCek_(nuKelasKu_(p), d.idRombel, d.kodeMapel);
+  if (!kelas) throw new Error('Kelas ini tidak punya siswa di unit Anda.');
   var u = nuUnitKu_(p), batch = 'NU-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmm') + '-' + absId_().slice(0, 4).toUpperCase();
-  var bukti = nuSimpanBukti_(e.bukti, batch + '_' + kelas.namaMapel + '_' + kelas.namaRombel + '.jpg');
   var lab = ubPetaSiswa_(), unitPeta = ubPetaUnit_(), utama = ubUtama_(), key = kelas.idRombel + '|' + kelas.kodeMapel, waktu = absWaktu_();
   var sah = {};
   nuWbUnit_(p, kelas.idRombel).forEach(function(w) { sah[w.id] = w; });
@@ -171,14 +181,13 @@ function waStafNilaiUnitKirim(token, kunci, e) {
     tulisSelSekaligus_(t.sh, ganti);
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
   } finally { lock.releaseLock(); }
-  c.remove('nxl_' + String(kunci));
   try { catat_(p.peran, kelas.idRombel, p.nama, 'Unggah nilai unit ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + n + ' nilai (' + batch + ', menunggu konfirmasi)', 'OK'); } catch (eC) {}
   try {
     var tt2 = Object.keys(tutorNotif);
     if (tt2.length) npKirim_('nilai_unit_tunggu', { judul: 'Konfirmasi nilai ' + d.jenis + ' ' + kelas.namaMapel, isi: p.nama + ' (Koordinator Unit ' + u.nama + ') mengunggah ' + n + ' nilai ' +
       kelas.namaMapel + ' · ' + kelas.namaRombel + '. Periksa bukti lalu konfirmasi.', aksi: 'nilai_unit', ref: 'nu|' + batch, tutor: tt2 });
   } catch (eN) {}
-  return { sukses: true, terkirim: n, batch: batch, pesan: n + ' nilai terkirim. Nilai sah setelah dikonfirmasi tutor pengampu.' };
+  return { terkirim: n, batch: batch };
 }
 
 // ---------- daftar unggahan ----------

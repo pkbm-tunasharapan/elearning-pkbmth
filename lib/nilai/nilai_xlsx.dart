@@ -50,7 +50,13 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
   if (jenis == null || !context.mounted) return;
   final r = await jalankan(
     context,
-    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitFormat' : 'waStafNilaiFormat', [_t, {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis}], const Duration(minutes: 2))),
+    () async => peta(await Api.instance(
+        unit ? 'waStafNilaiUnitFormat' : 'waStafNilaiFormat',
+        [
+          _t,
+          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis}
+        ],
+        const Duration(minutes: 2))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]}...',
   );
   if (!r.ok || r.data == null || !context.mounted) return;
@@ -60,12 +66,18 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
 /// v1.145.0: unduh format nilai SEMUA MAPEL satu rombel sekaligus (.zip berisi satu .xlsx per mapel).
 /// Isi tiap file sama persis dengan unduh per mapel, jadi unggah tetap per mapel.
 Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, String namaRombel, {bool unit = false}) async {
-  final jenis = await _pilihJenis(context, 'Unduh format semua mapel · $namaRombel',
-      'Satu file .zip berisi format nilai setiap mapel di rombel ini (satu file .xlsx per mapel). Setelah diisi, unggah tetap per mapel.');
+  final jenis = await _pilihJenis(
+      context, 'Unduh format semua mapel · $namaRombel', 'Satu file .zip berisi format nilai setiap mapel di rombel ini (satu file .xlsx per mapel). Setelah diisi, unggah tetap per mapel.');
   if (jenis == null || !context.mounted) return;
   final r = await jalankan(
     context,
-    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitFormatRombel' : 'waStafNilaiFormatRombel', [_t, {'idRombel': idRombel, 'jenis': jenis}], const Duration(minutes: 5))),
+    () async => peta(await Api.instance(
+        unit ? 'waStafNilaiUnitFormatRombel' : 'waStafNilaiFormatRombel',
+        [
+          _t,
+          {'idRombel': idRombel, 'jenis': jenis}
+        ],
+        const Duration(minutes: 5))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]} semua mapel $namaRombel...',
   );
   if (!r.ok || r.data == null || !context.mounted) return;
@@ -76,8 +88,8 @@ Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, Strin
 /// Unggah format nilai .xlsx yang sudah diisi: pilih jenis -> pilih file -> pratinjau -> konfirmasi -> simpan.
 /// Mengembalikan true bila ada nilai yang tersimpan.
 Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {bool unit = false}) async {
-  final jenis = await _pilihJenis(context, 'Unggah nilai (.xlsx)',
-      'Pilih jenis nilai yang akan diunggah. Harus sama dengan jenis yang tertulis di file; bila berbeda, unggahan ditolak dan tidak ada nilai yang berubah.');
+  final jenis = await _pilihJenis(
+      context, 'Unggah nilai (.xlsx)', 'Pilih jenis nilai yang akan diunggah. Harus sama dengan jenis yang tertulis di file; bila berbeda, unggahan ditolak dan tidak ada nilai yang berubah.');
   if (jenis == null || !context.mounted) return false;
   final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx'], withData: true);
   if (f == null || f.files.isEmpty || !context.mounted) return false;
@@ -94,10 +106,13 @@ Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {
   }
   final h = await jalankan(
     context,
-    () async => peta(await Api.instance(unit ? 'waStafNilaiUnitPratinjau' : 'waStafNilaiUnggahPratinjau', [
-      _t,
-      {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, 'b64': base64Encode(b)}
-    ], const Duration(minutes: 3))),
+    () async => peta(await Api.instance(
+        unit ? 'waStafNilaiUnitPratinjau' : 'waStafNilaiUnggahPratinjau',
+        [
+          _t,
+          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, 'b64': base64Encode(b)}
+        ],
+        const Duration(minutes: 3))),
     teksProses: 'Memeriksa file...',
   );
   if (!h.ok || h.data == null || !context.mounted) return false;
@@ -121,7 +136,7 @@ Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {
   final label = teks(p['label']);
   final ok = await showDialog<bool>(context: context, builder: (c) => _DialogPratinjau(p: p, ubah: ubah, ditolak: ditolak, warna: _warnaJenis[teks(p['jenis'])] ?? Colors.blue));
   if (ok != true || !context.mounted) return false;
-  if (p['ku'] == true) return _kirimUnit(context, p, label);
+  if (p['ku'] == true) return kirimNilaiUnit(context, teks(p['kunci']), label);
   final s = await jalankan(context, () async => peta(await Api.instance('waStafNilaiUnggahTerapkan', [_t, teks(p['kunci'])], const Duration(minutes: 3))), teksProses: 'Menyimpan nilai $label...');
   if (!s.ok || s.data == null || !context.mounted) return false;
   final tolak2 = daftar(s.data!['ditolak']).map(teks).toList();
@@ -198,7 +213,8 @@ class _DialogPratinjauState extends State<_DialogPratinjau> {
 }
 
 /// v1.140.0: Koordinator Unit: lampirkan foto bukti + catatan, lalu kirim ke tutor pengampu untuk dikonfirmasi.
-Future<bool> _kirimUnit(BuildContext context, Map<String, dynamic> p, String label) async {
+/// v1.150.0: dipakai juga format per siswa ([fungsi] = 'waStafNilaiUnitSiswaKirim').
+Future<bool> kirimNilaiUnit(BuildContext context, String kunci, String label, {String fungsi = 'waStafNilaiUnitKirim'}) async {
   final catatan = TextEditingController();
   String? foto;
   final ok = await showDialog<bool>(
@@ -208,8 +224,7 @@ Future<bool> _kirimUnit(BuildContext context, Map<String, dynamic> p, String lab
         title: const Text('Kirim ke tutor pengampu'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Nilai belum sah sampai dikonfirmasi tutor pengampu mapel ini. Lampirkan foto bukti (hasil tugas, lembar penilaian, atau kegiatan).',
-                style: TextStyle(fontSize: 13)),
+            const Text('Nilai belum sah sampai dikonfirmasi tutor pengampu mapel. Lampirkan foto bukti (hasil tugas, lembar penilaian, atau kegiatan).', style: TextStyle(fontSize: 13)),
             const SizedBox(height: 12),
             TextField(
               controller: catatan,
@@ -238,7 +253,16 @@ Future<bool> _kirimUnit(BuildContext context, Map<String, dynamic> p, String lab
   final isi = catatan.text;
   catatan.dispose();
   if (ok != true || foto == null || !context.mounted) return false;
-  final s = await jalankan(context, () async => peta(await Api.instance('waStafNilaiUnitKirim', [_t, teks(p['kunci']), {'bukti': foto, 'catatan': isi}], const Duration(minutes: 3))),
+  final s = await jalankan(
+      context,
+      () async => peta(await Api.instance(
+          fungsi,
+          [
+            _t,
+            kunci,
+            {'bukti': foto, 'catatan': isi}
+          ],
+          const Duration(minutes: 3))),
       teksProses: 'Mengirim nilai $label...');
   if (!s.ok || s.data == null || !context.mounted) return false;
   kabar(context, teks(s.data!['pesan'], 'Nilai terkirim ke tutor pengampu.'));

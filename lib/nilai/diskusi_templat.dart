@@ -9,6 +9,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'nilai_siswa.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -25,8 +26,7 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
   String _rombel = '';
 
   Future<void> _unduh(Map<String, dynamic> k) async {
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafDiskusiTemplatUnduh', [_t, teks(k['idMapel'])], const Duration(minutes: 2))),
-        teksProses: 'Menyiapkan templat...');
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafDiskusiTemplatUnduh', [_t, teks(k['idMapel'])], const Duration(minutes: 2))), teksProses: 'Menyiapkan templat...');
     if (!r.ok || r.data == null || !mounted) return;
     await bagikanXlsx(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_Diskusi.xlsx'));
   }
@@ -39,7 +39,9 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
     await bagikanZip(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_Diskusi_$namaRombel.zip'));
     if (!mounted) return;
     final lewat = daftar(r.data!['lewat']).map(teks).toList();
-    kabar(context, '${teks(r.data!['mapel'])} templat mapel diunduh dalam satu .zip. Ekstrak dulu, lalu unggah per mapel.'
+    kabar(
+        context,
+        '${teks(r.data!['mapel'])} templat mapel diunduh dalam satu .zip. Ekstrak dulu, lalu unggah per mapel.'
         '${lewat.isEmpty ? '' : ' Belum ada diskusi berjalan/lewat: ${lewat.join(', ')}.'}');
   }
 
@@ -148,6 +150,13 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
                 label: Text('Unduh templat semua mapel ${rombel[pilih]} (${mapel.length} mapel, .zip)'),
               ),
             ],
+            // v1.150.0: templat per siswa (1 siswa x banyak mapel)
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.diskusi, idRombel: pilih, namaRombel: rombel[pilih]!))),
+              icon: const Icon(Icons.person_outline_rounded),
+              label: Text('Templat per siswa ${rombel[pilih]} (unduh / unggah)'),
+            ),
             const SizedBox(height: 8),
             for (final k in mapel)
               Card(
