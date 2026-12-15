@@ -692,11 +692,20 @@ function rlKopHtml_() {
   var k = {};
   try { k = kwKop_(); } catch (e) {}
   var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var logo = k.logo ? '<img src="data:image/png;base64,' + k.logo + '" style="height:70px;float:left;margin-right:10px">' : '';
-  return '<div style="text-align:center;border-bottom:3px double #111;padding-bottom:6px;margin-bottom:12px">' + logo +
+  // v1.149.0: LOGO KOP kosong / gagal dibaca -> logo lembaga bawaan (assets/logo_kop.png). Logo di kotak 22 mm dengan rasio asli
+  // (max-width/max-height, tidak ditarik), kolom kanan selebar kolom logo agar teks kop tetap tepat di tengah halaman.
+  var b64 = k.logo || (typeof LOGO_KOP_B64 !== 'undefined' ? LOGO_KOP_B64 : '');
+  var logo = b64 ? '<img src="data:image/png;base64,' + b64 + '" style="max-width:22mm;max-height:22mm;width:auto;height:auto;display:block;margin:0 auto">' : '';
+  return '<table style="width:100%;border-collapse:collapse;border-bottom:3px double #111;margin-bottom:12px"><tr>' +
+    '<td style="width:24mm;vertical-align:middle;padding:0 0 6px 0">' + logo + '</td><td style="text-align:center;vertical-align:middle;padding:0 2mm 6px 2mm">' +
     (k.yayasan ? '<div style="font-size:11pt;font-weight:bold">' + esc(String(k.yayasan).toUpperCase()) + '</div>' : '') +
     '<div style="font-size:16pt;font-weight:bold">' + esc(String(k.nama || 'PKBM').toUpperCase()) + '</div>' +
-    (k.baris || []).map(function(b) { return '<div style="font-size:8.5pt">' + esc(b) + '</div>'; }).join('') + '<div style="clear:both"></div></div>';
+    (k.baris || []).map(function(b) {
+      // baris keterangan muat satu baris di kolom tengah (~140 mm): huruf diperkecil seperlunya (8,5 -> min 6,5 pt), lebih panjang lagi boleh terlipat
+      var pt = Math.min(8.5, 140 / (Math.max(1, String(b).length) * 0.19));
+      return '<div style="font-size:' + Math.max(6.5, pt).toFixed(1) + 'pt' + (pt >= 6.5 ? ';white-space:nowrap' : '') + '">' + esc(b) + '</div>';
+    }).join('') +
+    '</td><td style="width:24mm;padding:0"></td></tr></table>';
 }
 function rlCss_() { return '<style>body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#111}table{border-collapse:collapse;width:100%}td,th{padding:4px 6px;vertical-align:top}' +
   '.b td,.b th{border:1px solid #555}.r{text-align:right}h2{text-align:center;font-size:13pt;margin:8px 0}</style>'; }

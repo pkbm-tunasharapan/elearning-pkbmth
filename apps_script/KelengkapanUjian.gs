@@ -73,6 +73,7 @@ function kluKonteks_(m) {
 // Dokumen F4 berkop; logo dimuat sekali per dokumen (kelas CSS), halaman dipisah .hal
 // v1.103.1: logo bawaan aplikasi (web) bila LOGO KOP di pengaturan kosong; disimpan di cache 6 jam
 function kluLogoBawaan_() {
+  if (typeof LOGO_KOP_B64 !== 'undefined' && LOGO_KOP_B64) return LOGO_KOP_B64;   // v1.149.0: logo bawaan ikut kode (tanpa unduh)
   var ch = CacheService.getScriptCache(), ada = ch.get('klu_logo');
   if (ada) return ada;
   try {
