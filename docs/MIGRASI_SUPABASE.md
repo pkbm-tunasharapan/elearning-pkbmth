@@ -453,3 +453,11 @@ jalankan `itsUji`, perbarui deployment yang sama.
   MoU sah dilampirkan pada email akun mitra. Riwayat: tombol **MoU sah · <tanggal>** (unduh, `waStafMouUnduh(token, id, 'sah')`).
 - Mitra yang dibuat sebelum versi ini: tombol **Terbitkan MoU sah** (`waStafMouTerbitkanSah`, Admin / Kepala Sekolah) — tanggal = tanggal dijadikan mitra.
 - Tidak ada perubahan Supabase.
+
+## v1.148.0 — Rapikan identitas para pihak di MoU + watermark lembaga tiap halaman
+- Identitas PIHAK PERTAMA di Nota Kesepahaman (draft & sah) dipisah per baris: **Alamat**, **Izin operasional**, **Akta notaris**, **SK Kemenkumham**
+  (diurai otomatis dari baris kop PENGATURAN > KOP KWITANSI, `pmIdentitasPkbm_`; bila tidak terurai -> satu baris Alamat). PIHAK KEDUA: **Legalitas** baris sendiri.
+- Titik dua di kolom tersendiri sehingga isi yang turun baris sejajar dengan baris pertama (MoU, surat diterima, surat penyesuaian kelas, rincian biaya).
+- **Watermark logo lembaga** samar di tengah setiap halaman PDF penawaran & MoU (Google membuat PDF dengan Chromium: `position:fixed` diulang per halaman).
+  Logo = `assets/logo_kop.png` (sama dengan watermark cetakan aplikasi), disalin ke `apps_script/LogoKop.gs` oleh `node tool/buat_logo_gs.js`;
+  tes backend gagal bila keduanya berbeda. Tidak ada perubahan Supabase.

@@ -3746,5 +3746,29 @@ tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wa
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('MoU: identitas PKBM dipisah (alamat, izin, akta, SK), titik dua sejajar, watermark tiap halaman, logo = assets/logo_kop.png', () => {
+  const k = { nama: 'PKBM Tunas Harapan', kepala: 'Kepala Contoh', baris: ['Ijin Ops. 400.3.3.1/ 1990/Opr.PKBM/BPNF', 'Akta Notaris Saleh Bafadal, SH. No 37 Tanggal 30 Januari 2026, SK KEMENKUMHAM NOMOR AHU-0006604.AH.01.04.Tahun 2016',
+    'Sekretariat : Keandra Living Sampiran, Jl. Living Raya No 63, Sampiran, Talun, Kab. Cirebon 45171', 'eMail : akademik@contoh.id'] };
+  sama(g.pmIdentitasPkbm_(k), [
+    ['Alamat', 'Keandra Living Sampiran, Jl. Living Raya No 63, Sampiran, Talun, Kab. Cirebon 45171'],
+    ['Izin operasional', '400.3.3.1/ 1990/Opr.PKBM/BPNF'],
+    ['Akta notaris', 'Saleh Bafadal, SH. No 37 Tanggal 30 Januari 2026'],
+    ['SK Kemenkumham', 'Nomor AHU-0006604.AH.01.04.Tahun 2016']]);
+  sama(g.pmIdentitasPkbm_({ baris: ['Jl. Merdeka 1, Kota Contoh'] }), [['Alamat', 'Jl. Merdeka 1, Kota Contoh']]);
+  const sv = ['kwKop_', 'ttdKsNama_', 'rlKopHtml_'], simpan = {};
+  sv.forEach((x) => { simpan[x] = g[x]; });
+  try {
+    g.kwKop_ = () => k; g.ttdKsNama_ = (h) => h; g.rlKopHtml_ = () => '<div>KOP</div>';
+    const x = { nomor: '001/PKS-MITRA/XII/2026', tanggal: '2026-12-01', jenis: 'LPK / P3MI (PJTKI)', lembaga: 'LPK Contoh', legalitas: 'AHU 011332.01.30.tahun 2025',
+      alamat: 'Jl raya contoh', pimpinan: 'Budi', jabatan: 'Ketua', masa: 12, catatan: '' };
+    const s = { cashback: 50000, resmiDaftar: 200000, persen: 10, didik: { A: 1, B: 2, C: 3 }, minTarik: 150000, usia: 21, bulanBatas: 8 };
+    for (const h of [g.pmHtml_(x, s, { nama: '', hp: '' }), g.pmHtml_(x, s, { nama: '', hp: '' }, { tanggal: '2026-12-15', cara: 'Lisan', ket: '' })]) {
+      sama([/<td>: /.test(h), /<td class="lb">Izin operasional<\/td><td class="tt">:<\/td><td>400\.3\.3\.1/.test(h), /<td class="lb">Legalitas<\/td><td class="tt">:<\/td><td>AHU 011332/.test(h),
+        /<body><div class="wm"><img src="data:image\/png;base64,iVBOR/.test(h), /\.wm\{position:fixed/.test(h)], [false, true, true, true, true]);
+    }
+  } finally { sv.forEach((x) => { g[x] = simpan[x]; }); }
+  sama(g.LOGO_KOP_B64 === fs.readFileSync(path.join(akar, 'assets', 'logo_kop.png')).toString('base64'), true, 'LogoKop.gs tidak sama dengan assets/logo_kop.png: jalankan node tool/buat_logo_gs.js');
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
