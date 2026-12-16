@@ -202,9 +202,8 @@ class _PetaSebaranScreenState extends State<PetaSebaranScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-              subdomains: const ['a', 'b', 'c', 'd'],
-              retinaMode: RetinaMode.isHighDensity(context),
+              // v1.153.1: ubin resmi OpenStreetMap (tanpa API key; CARTO kini mewajibkan API key)
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.pkbmtunasharapan.elearning_staf',
               maxZoom: 19,
             ),
@@ -219,11 +218,15 @@ class _PetaSebaranScreenState extends State<PetaSebaranScreen> {
                 if (pilih != null && tampil.contains(pilih)) Marker(point: pilih.titik, width: 160, height: 76, alignment: Alignment.topCenter, child: _pin(pilih)),
               ],
             ),
-            const Align(
-              alignment: Alignment.bottomLeft,
+            Align(
+              alignment: Alignment.bottomRight,
               child: Padding(
-                padding: EdgeInsets.only(left: 6, bottom: 2),
-                child: Text('© OpenStreetMap contributors © CARTO', style: TextStyle(fontSize: 9.5, color: Colors.black54)),
+                padding: EdgeInsets.only(right: 6, bottom: MediaQuery.of(context).size.height * 0.28 + 4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  color: Colors.white70,
+                  child: const Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
+                ),
               ),
             ),
           ],
