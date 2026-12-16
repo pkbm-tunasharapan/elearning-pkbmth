@@ -86,15 +86,9 @@ function nxsMapelSiswa_(p, kr, idWb) {
   });
   return out;
 }
-// Nilai tersimpan satu siswa: { 'kodeMapel|jenis': {nilai, ket} }; Koordinator Unit: unggahannya yang masih menunggu menimpa.
+// v1.151.1: { 'kodeMapel|jenis': {nilai, ket} } unggahan Koordinator Unit yang masih menunggu (bukan nilai tercatat).
 function nxsNilaiSiswa_(p, ku, per, idRombel, idWb) {
-  var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), out = {};
-  for (var i = 1; i < t.v.length; i++) {
-    var x = t.v[i];
-    if (sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim() !== idWb || sTeks_(absNilai_(t, x, 'ROMBEL')).trim() !== idRombel) continue;
-    if (sTeks_(absNilai_(t, x, 'TAHUN PELAJARAN')).trim() !== per.tahun || sTeks_(absNilai_(t, x, 'SEMESTER')).trim() !== per.semester) continue;
-    out[sTeks_(absNilai_(t, x, 'MAPEL')).trim() + '|' + sTeks_(absNilai_(t, x, 'JENIS ASESMEN')).trim()] = { nilai: sTeks_(absNilai_(t, x, 'NILAI')).trim(), ket: sTeks_(absNilai_(t, x, 'KETERANGAN')) };
-  }
+  var out = {};
   if (ku) {
     try {
       var akhir = {};
@@ -106,6 +100,14 @@ function nxsNilaiSiswa_(p, ku, per, idRombel, idWb) {
       Object.keys(akhir).forEach(function(k) { if (akhir[k].STATUS === 'Menunggu') out[k] = { nilai: akhir[k].NILAI, ket: akhir[k].KETERANGAN }; });
     } catch (e) {}
   }
+  return out;
+}
+// { 'kodeMapel|jenis': {nilai, ket, sumber} } nilai tercatat satu siswa (lihat nxlTercatat_).
+function nxsTercatat_(per, idRombel, mp) {
+  var ctx = nxlCtx_(per, idRombel), out = {};
+  mp.forEach(function(m) {
+    NXL.JENIS.forEach(function(j) { var t = nxlTercatat_(ctx, m.kelas, j, [m.w])[m.w.id]; if (t) out[m.kelas.kodeMapel + '|' + j] = t; });
+  });
   return out;
 }
 function nxsKode_(idRombel, idWb, per) {
@@ -135,7 +137,7 @@ function waStafNilaiSiswaFormat(token, d) {
   var kr = nxsKelasRombel_(p, d.idRombel), idWb = String(d.idWb || '').trim(), per = nilPeriode_();
   var mp = nxsMapelSiswa_(p, kr, idWb);
   if (!mp.length) throw new Error(kr.ku ? 'Siswa ini bukan siswa aktif unit Anda di rombel ini.' : 'Siswa ini tidak punya mapel yang dapat Anda nilai di rombel ini.');
-  var w = mp[0].w, k0 = mp[0].kelas, ada = nxsNilaiSiswa_(p, kr.ku, per, k0.idRombel, idWb);
+  var w = mp[0].w, k0 = mp[0].kelas, ada = nxsNilaiSiswa_(p, kr.ku, per, k0.idRombel, idWb), tc = nxsTercatat_(per, k0.idRombel, mp);
   var sel = function(n) { n = String(n || '').trim(); return n !== '' && !isNaN(Number(n)) ? { v: Number(n), n: true, s: 7 } : { v: '', s: 7 }; };
   var lebar = 10, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var baris = [
@@ -143,7 +145,7 @@ function waStafNilaiSiswaFormat(token, d) {
     [{ v: 'Nama siswa', s: 2 }, { v: w.nama }, null, { v: 'Rombel', s: 2 }, { v: k0.namaRombel }],
     [{ v: 'Periode', s: 2 }, { v: 'Semester ' + per.semester + ' ' + per.tahun }, null, { v: 'NISN / ID WB', s: 2 }, { v: (w.nisn ? w.nisn + ' / ' : '') + w.id }],
     [{ v: 'Kode format', s: 2 }, { v: nxsKode_(k0.idRombel, idWb, per) }],
-    [{ v: 'Isi kolom NILAI (0–100, kuning) per mapel. Kosongkan bila tidak ingin mengubah. Jangan ubah KODE MAPEL, baris 1–8, atau nama lembar.', s: 6 }],
+    [{ v: 'Isi kolom NILAI (0–100, kuning) yang masih kosong atau di bawah KKM. Nilai yang sudah tercatat dan mencapai KKM (termasuk hasil ujian TH.E-Course / masa ujian) terkunci dan tetap dipakai. Jangan ubah KODE MAPEL, baris 1–8, atau nama lembar.', s: 6 }],
     [{ v: kr.ku ? 'Nilai dari Koordinator Unit BELUM sah sampai dikonfirmasi tutor pengampu. Saat mengunggah, lampirkan foto bukti.'
       : 'Perhatikan kolomnya: UTS, UAS, dan Ujian Lainnya punya kolom sendiri. Pratinjau menampilkan setiap perubahan sebelum disimpan.', s: 6 }],
     [],
@@ -152,7 +154,11 @@ function waStafNilaiSiswaFormat(token, d) {
   ];
   mp.forEach(function(m, i) {
     var row = [{ v: i + 1, n: true, s: 4 }, { v: m.kelas.kodeMapel, s: 4 }, { v: m.kelas.namaMapel, s: 4 }];
-    NXL.JENIS.forEach(function(j) { var a = ada[m.kelas.kodeMapel + '|' + j] || {}; row.push(sel(a.nilai), { v: a.ket || '', s: 5 }); });
+    NXL.JENIS.forEach(function(j) {
+      var t0 = tc[m.kelas.kodeMapel + '|' + j], t = t0 && t0.kunci ? t0 : null, a = ada[m.kelas.kodeMapel + '|' + j] || t0 || {};
+      if (t) { var ok = !isNaN(Number(t.nilai)); row.push({ v: ok ? Number(t.nilai) : t.nilai, n: ok, s: 4 }, { v: t.ket || (t.sumber === 'online' ? 'Ujian TH.E-Course' : ''), s: 4 }); return; }
+      row.push(sel(a.nilai), { v: a.ket || '', s: 5 });
+    });
     row.push({ v: m.kelas.namaTutor || '', s: 4 });
     baris.push(row);
   });
@@ -194,8 +200,8 @@ function waStafNilaiSiswaPratinjau(token, d) {
     }
   }
   if (hdr < 0 || kol.UTS < 0 || kol.UAS < 0 || kol.Lainnya < 0) throw new Error('Tabel nilai (kolom KODE MAPEL, NILAI UTS, NILAI UAS, NILAI UJIAN LAINNYA) tidak ditemukan di file.');
-  var ada = nxsNilaiSiswa_(p, kr.ku, per, kr.kelas[0].idRombel, idWb), at = nilAturan_(), dis = nilDisBaca_(per), hadir = {};
-  var grup = {}, urutGrup = [], ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {};
+  var ada = nxsNilaiSiswa_(p, kr.ku, per, kr.kelas[0].idRombel, idWb), tc = nxsTercatat_(per, kr.kelas[0].idRombel, mp), at = nilAturan_(), dis = nilDisBaca_(per), hadir = {};
+  var grup = {}, urutGrup = [], ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {}, tetap = 0;
   for (var x = hdr + 1; x < baris.length; x++) {
     var row = baris[x] || [], km = nxsTeks_(row[kol.mapel]);
     if (!km) continue;
@@ -204,9 +210,14 @@ function waStafNilaiSiswaPratinjau(token, d) {
     if (dilihat[km]) { ditolak.push('Baris ' + (x + 1) + ': ' + kelas.namaMapel + ' muncul dua kali'); continue; }
     dilihat[km] = true;
     NXL.JENIS.forEach(function(jenis) {
-      var sel = row[kol[jenis]], s = nxsTeks_(sel).replace(',', '.');
+      var sel = row[kol[jenis]], s = nxsTeks_(sel).replace(',', '.'), lb = jenis === 'Lainnya' ? 'Ujian Lainnya' : jenis, t = tc[km + '|' + jenis];
+      if (t && t.kunci) {   // v1.151.1: nilai tercatat >= KKM tidak diubah lewat format
+        if (s === '' || Number(s) === Number(t.nilai)) tetap++;
+        else ditolak.push(kelas.namaMapel + ' (' + lb + '): sudah tercatat ' + t.nilai + ' (' + nxlSumber_(t) + ', mencapai KKM), tidak diubah');
+        return;
+      }
       if (s === '') { kosong++; return; }
-      var n = Number(s), lb = jenis === 'Lainnya' ? 'Ujian Lainnya' : jenis;
+      var n = Number(s);
       if (isNaN(n) || n < 0 || n > 100) { ditolak.push(kelas.namaMapel + ' (' + lb + '): "' + sel + '" tidak sah (harus 0–100)'); return; }
       var sembunyi = '';
       if (jenis !== 'Lainnya' && at.blokir) {
@@ -215,7 +226,7 @@ function waStafNilaiSiswaPratinjau(token, d) {
         var gh = hadir[key].gabung(idWb);
         if (gh.total && gh.persen < at.syaratHadir && !nilDisCari_(dis, idWb, kelas.idRombel, kelas.kodeMapel, jenis)) sembunyi = ' (kehadiran ' + gh.persen + '%: disimpan, tidak ditampilkan ke siswa)';
       }
-      var a = ada[km + '|' + jenis] || {}, nb = String(nilBulat_(n)), lama = a.nilai || '', kk = kol['k' + jenis], ket = kk >= 0 ? nxsTeks_(row[kk]).slice(0, 200) : '';
+      var a = ada[km + '|' + jenis] || t || {}, nb = String(nilBulat_(n)), lama = a.nilai || '', kk = kol['k' + jenis], ket = kk >= 0 ? nxsTeks_(row[kk]).slice(0, 200) : '';
       if (lama !== '' && Number(lama) === Number(nb) && (a.ket || '') === ket) { sama++; return; }
       var gk = km + '|' + jenis;
       if (!grup[gk]) { grup[gk] = { idRombel: kelas.idRombel, kodeMapel: km, namaMapel: kelas.namaMapel, jenis: jenis, ubah: [] }; urutGrup.push(grup[gk]); }
@@ -226,7 +237,7 @@ function waStafNilaiSiswaPratinjau(token, d) {
   var kunci = Utilities.getUuid().replace(/-/g, '');
   nxsCachePut_('nxs_' + kunci, { oleh: p.id, ku: kr.ku, idRombel: kr.kelas[0].idRombel, idWb: idWb, nama: w.nama, tahun: per.tahun, semester: per.semester, grup: urutGrup }, NXL.CACHE_DETIK);
   return { ku: kr.ku, kunci: kunci, siswa: w.nama, rombel: kr.kelas[0].namaRombel, periode: 'Semester ' + per.semester + ' ' + per.tahun,
-    ubah: ubah, timpa: ubah.filter(function(u) { return u.lama !== ''; }).length, sama: sama, kosong: kosong, ditolak: ditolak, mapel: urutGrup.length };
+    ubah: ubah, timpa: ubah.filter(function(u) { return u.lama !== ''; }).length, sama: sama + tetap, tercatat: tetap, kosong: kosong, ditolak: ditolak, mapel: urutGrup.length };
 }
 function nxsAmbil_(p, kunci) {
   var mentah = nxsCacheGet_('nxs_' + String(kunci || ''));
@@ -243,10 +254,13 @@ function waStafNilaiSiswaTerapkan(token, kunci) { return nxsTerapkan_(stafDariTo
 function nxsTerapkan_(p, kunci) {
   var d = nxsAmbil_(p, kunci);
   if (d.ku) throw new Error('Nilai Koordinator Unit dikirim ke tutor pengampu untuk dikonfirmasi (menu Nilai Unit).');
-  var tersimpan = 0, ditolak = [];
+  var tersimpan = 0, ditolak = [], ctx = nxlCtx_(nilPeriode_(), d.idRombel);
   d.grup.forEach(function(g) {
     try {
-      var h = nilInputInti_(p, { idRombel: g.idRombel, kodeMapel: g.kodeMapel, jenis: g.jenis, nilai: g.ubah.map(function(u) { return { idWb: u.idWb, nilai: u.baru, ket: u.ket }; }) });
+      var sk = nxlSaringKosong_(ctx.per, g, ctx);   // v1.151.1: yang sudah tercatat tidak ditimpa
+      sk.lewat.forEach(function(t) { ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + t); });
+      if (!sk.ubah.length) return;
+      var h = nilInputInti_(p, { idRombel: g.idRombel, kodeMapel: g.kodeMapel, jenis: g.jenis, nilai: sk.ubah.map(function(u) { return { idWb: u.idWb, nilai: u.baru, ket: u.ket }; }) });
       tersimpan += h.tersimpan || 0;
       (h.ditolak || []).forEach(function(t) { ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + t); });
     } catch (e) { ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + (e && e.message ? e.message : e)); }
@@ -275,10 +289,13 @@ function nxsKirim_(p, kunci, e) {
   var catatan = String(e.catatan || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (catatan.length < 5) throw new Error('Tulis catatan singkat (mis. bentuk tugas nyata yang dinilai).');
   var bukti = nuSimpanBukti_(e.bukti, 'NU-siswa_' + d.nama + '_' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMddHHmm') + '.jpg');
-  var n = 0, batch = [], gagal = [];
+  var n = 0, batch = [], gagal = [], ctx = nxlCtx_(nilPeriode_(), d.idRombel);
   d.grup.forEach(function(g) {
     try {
-      var h = nuKirimInti_(p, { idRombel: g.idRombel, kodeMapel: g.kodeMapel, jenis: g.jenis, ubah: g.ubah }, catatan, bukti);
+      var sk = nxlSaringKosong_(ctx.per, g, ctx);   // v1.151.1: yang sudah tercatat tidak dikirim
+      sk.lewat.forEach(function(t) { gagal.push(g.namaMapel + ' ' + g.jenis + ': ' + t); });
+      if (!sk.ubah.length) return;
+      var h = nuKirimInti_(p, { idRombel: g.idRombel, kodeMapel: g.kodeMapel, jenis: g.jenis, ubah: sk.ubah }, catatan, bukti);
       n += h.terkirim;
       if (h.batch) batch.push(h.batch);
     } catch (e1) { gagal.push(g.namaMapel + ' ' + g.jenis + ': ' + (e1 && e1.message ? e1.message : e1)); }
@@ -336,7 +353,7 @@ function dtsTanda_(idRombel, k, tahun, kol, baris) {
 }
 // Unduh templat nilai diskusi satu siswa.
 function waStafDiskusiSiswaUnduh(token, idRombel, k) {
-  var p = stafDariToken_(token);
+  var p = stafDariToken_(token); var kkm = nxlKkm_();
   idRombel = String(idRombel || '').trim(); k = normNama_(k);
   var z = dtsSusun_(p, idRombel, k);
   if (!z.baris.length) throw new Error('Belum ada diskusi pada sesi yang sedang berjalan atau sudah lewat untuk mapel siswa ini.');
@@ -348,7 +365,7 @@ function waStafDiskusiSiswaUnduh(token, idRombel, k) {
     [{ v: 'Nama siswa', s: 2 }, { v: z.s.nama }, { v: 'Rombel', s: 2 }, { v: z.baris[0].m.namaRombel }],
     [{ v: 'Tahun ajaran', s: 2 }, { v: z.tahun }, { v: 'NISN', s: 2 }, { v: z.s.nisn || '' }],
     [{ v: 'Kode format', s: 2 }, { v: [NXS.VERSI_DIS, idRombel, z.tahun, tanda].join('|') }],
-    [{ v: 'Isi nilai 0–100 pada sel kuning. Sel "' + NXS.KOSONG + '" berarti mapel itu tidak punya diskusi pada sesi tersebut. Kosongkan bila tidak ingin mengubah.', s: 6 }],
+    [{ v: 'Isi nilai 0–100 pada sel kuning (kosong atau di bawah KKM); nilai yang mencapai KKM terkunci. Sel "' + NXS.KOSONG + '" berarti mapel itu tidak punya diskusi pada sesi tersebut.', s: 6 }],
     [{ v: 'Jangan ubah nama siswa, baris 1–8, urutan kolom, atau kolom ID MAPEL / ID DISKUSI. Siswa yang belum menjawab di aplikasi tetap bisa diberi nilai (diskusi tatap muka).', s: 6 }],
     [],
     [{ v: 'NO', s: 3 }, { v: 'MATA PELAJARAN', s: 3 }].concat(z.kol.map(function(l) { return { v: l, s: 3 }; })).concat([{ v: 'ID MAPEL', s: 3 }, { v: 'ID DISKUSI', s: 3 }])
@@ -358,8 +375,7 @@ function waStafDiskusiSiswaUnduh(token, idRombel, k) {
     var row = [{ v: i + 1, n: true, s: 4 }, { v: b.m.namaMapel, s: 4 }];
     b.ids.forEach(function(id) {
       if (!id) { row.push({ v: NXS.KOSONG, s: 4 }); return; }
-      var a = ada[id + '|' + k], n = a ? a.nilai : '';
-      row.push(n !== '' && !isNaN(Number(n.replace(',', '.'))) ? { v: Number(n.replace(',', '.')), n: true, s: 7 } : { v: '', s: 7 });
+      row.push(dtSel_(ada[id + '|' + k], kkm));
     });
     row.push({ v: String(b.m.idMapel), s: 6 }, { v: b.ids.join(','), s: 6 });
     tabel.push(row);
@@ -372,7 +388,7 @@ function waStafDiskusiSiswaUnduh(token, idRombel, k) {
 }
 // Unggah -> pratinjau.
 function waStafDiskusiSiswaPratinjau(token, idRombel, b64) {
-  var p = stafDariToken_(token);
+  var p = stafDariToken_(token); var kkm = nxlKkm_();
   idRombel = String(idRombel || '').trim();
   var baris = nxsBacaXlsx_(b64);
   var kode = nxsLabel_(baris, 'KODE FORMAT'), nama = nxsLabel_(baris, 'NAMA SISWA'), b = kode.split('|');
@@ -422,6 +438,7 @@ function waStafDiskusiSiswaPratinjau(token, idRombel, b64) {
       if (isNaN(n) || n < 0 || n > 100) { ditolak.push(x.m.namaMapel + ' (' + d.label + '): "' + sel + '" bukan nilai 0–100'); return; }
       n = Math.round(n * 10) / 10;
       var a = ada[id + '|' + k], lama = a ? a.nilai : '';
+      if (a && nxlTerkunci_(lama, kkm)) { if (Number(lama.replace(',', '.')) !== n) ditolak.push(x.m.namaMapel + ' (' + d.label + '): sudah dinilai ' + lama + ' (mencapai KKM), tidak diubah'); else sama++; return; }
       if (lama !== '' && Number(lama.replace(',', '.')) === n) { sama++; return; }
       ubah.push({ idMapel: r.idMapel, mapel: x.m.namaMapel, nama: s.nama, idMateri: id, label: x.m.namaMapel + ' · ' + d.label, lama: lama, baru: n, baru_baris: !a });
     });
@@ -450,7 +467,7 @@ function waStafDiskusiSiswaTerapkan(token, idRombel, kunci) {
   var h = dtTulis_(p, urut);
   nxsCacheHapus_('dts_' + String(kunci));
   try { kmCatat_(p, urut.length ? urut[0].m.idMapel : '', 'Unggah nilai diskusi per siswa (templat)', d.nama + ': ' + h.tersimpan + ' nilai, ' + urut.length + ' mapel', 'OK'); } catch (e4) {}
-  return { tersimpan: h.tersimpan, mapel: urut.length };
+  return { tersimpan: h.tersimpan, mapel: urut.length, ditolak: (h.lewat || []).map(function(x) { return x + ': sudah mencapai KKM, tidak diubah'; }) };
 }
 
 // =========================== 3. LEGER NILAI UJIAN PER ROMBEL (v1.151.0) ===========================
@@ -474,15 +491,9 @@ function nxlLegerSiswa_(p, kr) {
   urut.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   return { siswa: urut, peta: siswa, boleh: boleh };
 }
-// Nilai tersimpan satu rombel & jenis: {'kodeMapel|idWb': {nilai, ket}}; Koordinator Unit: unggahan Menunggu menimpa.
+// v1.151.1: {'kodeMapel|idWb': {nilai, ket}} unggahan Koordinator Unit yang masih menunggu (bukan nilai tercatat).
 function nxlLegerAda_(p, ku, per, idRombel, jenis) {
-  var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), out = {};
-  for (var i = 1; i < t.v.length; i++) {
-    var x = t.v[i];
-    if (sTeks_(absNilai_(t, x, 'ROMBEL')).trim() !== idRombel || sTeks_(absNilai_(t, x, 'JENIS ASESMEN')).trim() !== jenis) continue;
-    if (sTeks_(absNilai_(t, x, 'TAHUN PELAJARAN')).trim() !== per.tahun || sTeks_(absNilai_(t, x, 'SEMESTER')).trim() !== per.semester) continue;
-    out[sTeks_(absNilai_(t, x, 'MAPEL')).trim() + '|' + sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim()] = { nilai: sTeks_(absNilai_(t, x, 'NILAI')).trim(), ket: sTeks_(absNilai_(t, x, 'KETERANGAN')) };
-  }
+  var out = {};
   if (ku) {
     try {
       var akhir = {};
@@ -496,12 +507,21 @@ function nxlLegerAda_(p, ku, per, idRombel, jenis) {
   }
   return out;
 }
+// {'kodeMapel|idWb': {nilai, ket, sumber}} nilai tercatat seluruh rombel untuk satu jenis (lihat nxlTercatat_).
+function nxlLegerTercatat_(per, kr, sw, jenis) {
+  var ctx = nxlCtx_(per, kr.kelas[0].idRombel), out = {};
+  kr.kelas.forEach(function(k) {
+    var tc = nxlTercatat_(ctx, k, jenis, sw.siswa.filter(function(w) { return sw.boleh[k.kodeMapel][w.id]; }));
+    Object.keys(tc).forEach(function(id) { out[k.kodeMapel + '|' + id] = tc[id]; });
+  });
+  return out;
+}
 // Unduh leger. d: {idRombel, jenis}
 function waStafNilaiLegerFormat(token, d) {
   var p = stafDariToken_(token);
   d = d || {};
   var jenis = nxlJenis_(d.jenis), kr = nxsKelasRombel_(p, d.idRombel), per = nilPeriode_(), r0 = kr.kelas[0];
-  var sw = nxlLegerSiswa_(p, kr), ada = nxlLegerAda_(p, kr.ku, per, r0.idRombel, jenis);
+  var sw = nxlLegerSiswa_(p, kr), ada = nxlLegerAda_(p, kr.ku, per, r0.idRombel, jenis), tc = nxlLegerTercatat_(per, kr, sw, jenis);
   if (!sw.siswa.length) throw new Error('Tidak ada siswa di rombel ini yang dapat Anda nilai.');
   var km = kr.kelas.map(function(k) { return k.kodeMapel; });
   var label = NXL.LABEL[jenis], judulNilai = jenis === 'Lainnya' ? 'NILAI UJIAN LAINNYA' : 'NILAI ' + jenis;
@@ -511,9 +531,9 @@ function waStafNilaiLegerFormat(token, d) {
     [{ v: 'Rombel', s: 2 }, null, { v: r0.namaRombel }, { v: 'Jenis nilai', s: 2 }, { v: label }],
     [{ v: 'Periode', s: 2 }, null, { v: 'Semester ' + per.semester + ' ' + per.tahun }],
     [{ v: 'Kode format', s: 2 }, null, { v: [NXS.VERSI_LEGER, jenis, r0.idRombel, per.tahun, per.semester, nxlLegerTanda_(jenis, r0.idRombel, per, km)].join('|') }],
-    [{ v: 'Isi nilai 0–100 pada sel kuning (baris = siswa, kolom = mapel). Sel "' + NXS.KOSONG + '" = siswa itu tidak dapat Anda nilai di mapel tersebut. Kosongkan bila tidak ingin mengubah.', s: 6 }],
+    [{ v: 'Isi nilai 0–100 pada sel kuning yang kosong atau di bawah KKM (baris = siswa, kolom = mapel). Nilai yang sudah tercatat dan mencapai KKM (termasuk hasil ujian TH.E-Course / masa ujian) terkunci dan tetap dipakai. Sel "' + NXS.KOSONG + '" = siswa itu tidak dapat Anda nilai di mapel tersebut.', s: 6 }],
     [{ v: kr.ku ? 'Nilai dari Koordinator Unit BELUM sah sampai dikonfirmasi tutor pengampu tiap mapel. Saat mengunggah, lampirkan foto bukti.'
-      : 'Saat mengunggah, pilih jenis "' + label + '". Jangan ubah ID WB, baris 1–8, atau urutan kolom. Keterangan nilai yang sudah ada tidak berubah.', s: 6 }],
+      : 'Saat mengunggah, pilih jenis "' + label + '". Jangan ubah ID WB, baris 1–8, atau urutan kolom.', s: 6 }],
     [{ v: 'KODE MAPEL', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }].concat(km.map(function(k) { return { v: k, s: 6 }; })),
     [{ v: 'NO', s: 3 }, { v: 'ID WB', s: 3 }, { v: 'NISN', s: 3 }, { v: 'NAMA', s: 3 }].concat(kr.kelas.map(function(k) { return { v: k.namaMapel, s: 3 }; }))
   ];
@@ -521,8 +541,9 @@ function waStafNilaiLegerFormat(token, d) {
     var row = [{ v: i + 1, n: true, s: 4 }, { v: w.id, s: 4 }, { v: w.nisn, s: 4 }, { v: w.nama, s: 4 }];
     km.forEach(function(k) {
       if (!sw.boleh[k][w.id]) { row.push({ v: NXS.KOSONG, s: 4 }); return; }
-      var n = String((ada[k + '|' + w.id] || {}).nilai || '').trim();
-      row.push(n !== '' && !isNaN(Number(n)) ? { v: Number(n), n: true, s: 7 } : { v: '', s: 7 });
+      var t0 = tc[k + '|' + w.id], t = t0 && t0.kunci ? t0 : null, n = String((t || ada[k + '|' + w.id] || t0 || {}).nilai || '').trim(), ok = n !== '' && !isNaN(Number(n));
+      if (t) { row.push({ v: ok ? Number(n) : n, n: ok, s: 4 }); return; }   // tercatat >= KKM: terkunci
+      row.push(ok ? { v: Number(n), n: true, s: 7 } : { v: '', s: 7 });
     });
     baris.push(row);
   });
@@ -530,7 +551,7 @@ function waStafNilaiLegerFormat(token, d) {
   var lebar = [5, 14, 13, 30].concat(km.map(function() { return 14; }));
   var blob = nxlZip_('LEGER ' + (jenis === 'Lainnya' ? 'LAINNYA' : jenis), nxlSheetXml_(baris, lebar, ['A1:' + nxlKol_(lebarIsi - 1) + '1']), nxlStylesXml_(NXL.WARNA[jenis]), nama);
   try { catat_(p.peran, r0.idRombel, p.nama, 'Unduh leger nilai ' + jenis, r0.namaRombel + ' (' + sw.siswa.length + ' siswa, ' + km.length + ' mapel)', 'OK'); } catch (e) {}
-  return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), siswa: sw.siswa.length, mapel: km.length, ku: kr.ku };
+  return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), siswa: sw.siswa.length, mapel: km.length, ku: kr.ku, tercatat: Object.keys(tc).length };
 }
 // Unggah leger -> pratinjau. d: {idRombel, jenis (dipilih), b64}
 function waStafNilaiLegerPratinjau(token, d) {
@@ -555,8 +576,8 @@ function waStafNilaiLegerPratinjau(token, d) {
   if (nxlLegerTanda_(jenis, r0.idRombel, per, km) !== b[5]) throw new Error('Kode format atau urutan kolom mapel di file ini sudah diubah. Unduh ulang leger dari aplikasi.');
   var kelas = {};
   kr.kelas.forEach(function(k) { kelas[k.kodeMapel] = k; });
-  var sw = nxlLegerSiswa_(p, kr), ada = nxlLegerAda_(p, kr.ku, per, r0.idRombel, jenis), at = nilAturan_(), dis = nilDisBaca_(per), hadir = {};
-  var grup = {}, urutGrup = [], ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {}, tolakMapel = {};
+  var sw = nxlLegerSiswa_(p, kr), ada = nxlLegerAda_(p, kr.ku, per, r0.idRombel, jenis), tc = nxlLegerTercatat_(per, kr, sw, jenis), at = nilAturan_(), dis = nilDisBaca_(per), hadir = {};
+  var grup = {}, urutGrup = [], ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {}, tolakMapel = {}, tetap = 0;
   for (var x = hdr + 1; x < baris.length; x++) {
     var row = baris[x] || [], id = nxsTeks_(row[kId]);
     if (!id) continue;
@@ -570,6 +591,12 @@ function waStafNilaiLegerPratinjau(token, d) {
       var kl = kelas[k];
       if (!kl) { if (!tolakMapel[k]) { tolakMapel[k] = 1; ditolak.push('Mapel ' + k + ' sudah tidak dapat Anda nilai di rombel ini'); } return; }
       if (!sw.boleh[k][id]) { ditolak.push(w.nama + ' · ' + kl.namaMapel + ': siswa ini tidak dapat Anda nilai di mapel ini'); return; }
+      var t = tc[k + '|' + id];
+      if (t && t.kunci) {   // v1.151.1: nilai tercatat >= KKM tidak diubah lewat format
+        if (Number(s) === Number(t.nilai)) tetap++;
+        else ditolak.push(w.nama + ' · ' + kl.namaMapel + ': sudah tercatat ' + t.nilai + ' (' + nxlSumber_(t) + ', mencapai KKM), tidak diubah');
+        return;
+      }
       var n = Number(s);
       if (isNaN(n) || n < 0 || n > 100) { ditolak.push(w.nama + ' · ' + kl.namaMapel + ': "' + sel + '" tidak sah (harus 0–100)'); return; }
       var sembunyi = '';
@@ -579,7 +606,7 @@ function waStafNilaiLegerPratinjau(token, d) {
         var gh = hadir[key].gabung(id);
         if (gh.total && gh.persen < at.syaratHadir && !nilDisCari_(dis, id, kl.idRombel, k, jenis)) sembunyi = ' (kehadiran ' + gh.persen + '%: disimpan, tidak ditampilkan ke siswa)';
       }
-      var a = ada[k + '|' + id] || {}, nb = String(nilBulat_(n)), lama = a.nilai || '';
+      var a = ada[k + '|' + id] || t || {}, nb = String(nilBulat_(n)), lama = a.nilai || '';
       if (lama !== '' && Number(lama) === Number(nb)) { sama++; return; }
       if (!grup[k]) { grup[k] = { idRombel: kl.idRombel, kodeMapel: k, namaMapel: kl.namaMapel, jenis: jenis, ubah: [] }; urutGrup.push(grup[k]); }
       grup[k].ubah.push({ idWb: id, nama: w.nama, lama: lama, baru: nb, ket: a.ket || '' });   // keterangan lama dipertahankan
@@ -589,7 +616,7 @@ function waStafNilaiLegerPratinjau(token, d) {
   var kunci = Utilities.getUuid().replace(/-/g, '');
   nxsCachePut_('nxs_' + kunci, { oleh: p.id, ku: kr.ku, leger: true, idRombel: r0.idRombel, nama: r0.namaRombel, tahun: per.tahun, semester: per.semester, grup: urutGrup }, NXL.CACHE_DETIK);
   return { ku: kr.ku, kunci: kunci, jenis: jenis, label: NXL.LABEL[jenis], rombel: r0.namaRombel, periode: 'Semester ' + per.semester + ' ' + per.tahun,
-    ubah: ubah.slice(0, 400), jumlah: ubah.length, timpa: ubah.filter(function(u) { return u.lama !== ''; }).length, sama: sama, kosong: kosong, ditolak: ditolak.slice(0, 120), mapel: urutGrup.length };
+    ubah: ubah.slice(0, 400), jumlah: ubah.length, timpa: ubah.filter(function(u) { return u.lama !== ''; }).length, sama: sama + tetap, tercatat: tetap, kosong: kosong, ditolak: ditolak.slice(0, 120), mapel: urutGrup.length };
 }
 function waStafNilaiLegerTerapkan(token, kunci) { return nxsTerapkan_(stafDariToken_(token), kunci); }
 function waStafNilaiUnitLegerFormat(token, d) { nxsWajibKoord_(token); return waStafNilaiLegerFormat(token, d); }
@@ -604,7 +631,7 @@ function dtrTanda_(idRombel, tahun, kol, peta) {
   return nxlTandaTangan_([NXS.VERSI_DIS + 'R', idRombel, tahun, kol.join('~')].concat(Object.keys(peta).sort().map(function(m) { return m + '=' + peta[m]; })));
 }
 function waStafDiskusiRombelUnduh(token, idRombel) {
-  var p = stafDariToken_(token);
+  var p = stafDariToken_(token); var kkm = nxlKkm_();
   idRombel = String(idRombel || '').trim();
   var mr = dtsMapelRombel_(p, idRombel), label = {}, tahun = '', mp = [], lewat = [];
   mr.forEach(function(x) {
@@ -630,7 +657,7 @@ function waStafDiskusiRombelUnduh(token, idRombel) {
     [{ v: 'Rombel', s: 2 }, { v: mp[0].x.m.namaRombel }],
     [{ v: 'Tahun ajaran', s: 2 }, { v: tahun }],
     [{ v: 'Kode format', s: 2 }, { v: [NXS.VERSI_DIS + 'R', idRombel, tahun, dtrTanda_(idRombel, tahun, kol, petaIds)].join('|') }],
-    [{ v: 'Satu baris = satu siswa pada satu mapel. Isi nilai 0–100 pada sel kuning; sel "' + NXS.KOSONG + '" = mapel itu tidak punya diskusi pada sesi tersebut. Kosongkan bila tidak ingin mengubah.', s: 6 }],
+    [{ v: 'Satu baris = satu siswa pada satu mapel. Isi nilai 0–100 pada sel kuning (kosong atau di bawah KKM); nilai yang mencapai KKM terkunci. Sel "' + NXS.KOSONG + '" = mapel itu tidak punya diskusi pada sesi tersebut.', s: 6 }],
     [{ v: 'Boleh difilter/diurutkan, tetapi jangan ubah nama siswa, baris 1–8, urutan kolom, atau kolom ID MAPEL / ID DISKUSI.', s: 6 }],
     [],
     [{ v: 'NO', s: 3 }, { v: 'NAMA SISWA', s: 3 }, { v: 'MATA PELAJARAN', s: 3 }].concat(kol.map(function(l) { return { v: l, s: 3 }; })).concat([{ v: 'ID MAPEL', s: 3 }, { v: 'ID DISKUSI', s: 3 }])
@@ -642,8 +669,7 @@ function waStafDiskusiRombelUnduh(token, idRombel) {
       var ada = adaM[m.x.m.idMapel], row = [{ v: ++no, n: true, s: 4 }, { v: s.nama, s: 4 }, { v: m.x.m.namaMapel, s: 4 }];
       m.ids.forEach(function(id) {
         if (!id) { row.push({ v: NXS.KOSONG, s: 4 }); return; }
-        var a = ada[id + '|' + s.k], n = a ? a.nilai : '';
-        row.push(n !== '' && !isNaN(Number(n.replace(',', '.'))) ? { v: Number(n.replace(',', '.')), n: true, s: 7 } : { v: '', s: 7 });
+        row.push(dtSel_(ada[id + '|' + s.k], kkm));
       });
       row.push({ v: String(m.x.m.idMapel), s: 6 }, { v: m.ids.join(','), s: 6 });
       tabel.push(row);
@@ -656,7 +682,7 @@ function waStafDiskusiRombelUnduh(token, idRombel) {
   return { nama: nama, b64: Utilities.base64Encode(blob.getBytes()), siswa: urut.length, mapel: mp.length, baris: no, diskusi: kol.length, lewat: lewat };
 }
 function waStafDiskusiRombelPratinjau(token, idRombel, b64) {
-  var p = stafDariToken_(token);
+  var p = stafDariToken_(token); var kkm = nxlKkm_();
   idRombel = String(idRombel || '').trim();
   var baris = nxsBacaXlsx_(b64), kode = nxsLabel_(baris, 'KODE FORMAT'), b = kode.split('|');
   if (b[0] === DTK.VERSI || b[0] === NXS.VERSI_DIS) throw new Error('File ini templat diskusi ' + (b[0] === DTK.VERSI ? 'per mapel' : 'per siswa') + ', bukan per rombel. Unggah lewat menunya masing-masing.');
@@ -705,6 +731,7 @@ function waStafDiskusiRombelPratinjau(token, idRombel, b64) {
       if (isNaN(n) || n < 0 || n > 100) { ditolak.push(s.nama + ' · ' + xm.m.namaMapel + ' (' + d.label + '): "' + sel + '" bukan nilai 0–100'); return; }
       n = Math.round(n * 10) / 10;
       var a = adaM[r.idMapel][id + '|' + k], lama = a ? a.nilai : '';
+      if (a && nxlTerkunci_(lama, kkm)) { if (Number(lama.replace(',', '.')) !== n) ditolak.push(s.nama + ' · ' + xm.m.namaMapel + ' (' + d.label + '): sudah dinilai ' + lama + ' (mencapai KKM), tidak diubah'); else sama++; return; }
       if (lama !== '' && Number(lama.replace(',', '.')) === n) { sama++; return; }
       ubah.push({ idMapel: r.idMapel, mapel: xm.m.namaMapel, nama: s.nama, idMateri: id, label: s.nama + ' · ' + xm.m.namaMapel + ' · ' + d.label, lama: lama, baru: n, baru_baris: !a });
     });

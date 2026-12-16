@@ -127,7 +127,7 @@ Future<bool> unggahNilaiXlsx(BuildContext context, Map<String, dynamic> kelas, {
       builder: (c) => AlertDialog(
         title: const Text('Tidak ada nilai yang berubah'),
         content: Text([
-          '${angka(p['sama'])} nilai sama dengan yang tersimpan, ${angka(p['kosong'])} dikosongkan.',
+          '${angka(p['sama'])} nilai sama dengan yang tersimpan, ${angka(p['kosong'])} dikosongkan.${angka(p['tercatat']) > 0 ? ' ${angka(p['tercatat'])} nilai tercatat (≥ KKM) tetap dipakai.' : ''}',
           if (ditolak.isNotEmpty) 'Ditolak:\n• ${ditolak.join('\n• ')}',
         ].join('\n\n')),
         actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))],
@@ -179,7 +179,7 @@ class _DialogPratinjauState extends State<_DialogPratinjau> {
         width: double.maxFinite,
         child: ListView(shrinkWrap: true, children: [
           Text('${widget.ubah.length} nilai akan disimpan${timpa > 0 ? ', $timpa di antaranya MENGGANTI nilai lama' : ''}. '
-              '${angka(p['sama'])} sama, ${angka(p['kosong'])} dibiarkan kosong.'),
+              '${angka(p['sama'])} sama, ${angka(p['kosong'])} dibiarkan kosong.${angka(p['tercatat']) > 0 ? ' ${angka(p['tercatat'])} nilai tercatat (≥ KKM) tetap dipakai.' : ''}'),
           const SizedBox(height: 8),
           for (final u in widget.ubah)
             Padding(
