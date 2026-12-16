@@ -3963,7 +3963,8 @@ function keuTagObj_(t, r, i) {
   return {
     baris: i + 1, id: sTeks_(g('ID TAGIHAN')).trim(), nama: sTeks_(g('NAMA')).trim(), kategori: sTeks_(g('KATEGORI')).trim(), jumlah: keuAngka_(g('JUMLAH')),
     sasaran: sTeks_(g('SASARAN')).trim() || 'Semua', nilaiSasaran: sTeks_(g('NILAI SASARAN')).trim(), jatuhTempo: absTgl_(g('JATUH TEMPO')),
-    keterangan: sTeks_(g('KETERANGAN')), tahun: sTeks_(g('TAHUN PELAJARAN')), aktif: absBenar_(g('AKTIF')), dibuatOleh: sTeks_(g('DIBUAT OLEH'))
+    keterangan: sTeks_(g('KETERANGAN')), tahun: sTeks_(g('TAHUN PELAJARAN')), aktif: absBenar_(g('AKTIF')), dibuatOleh: sTeks_(g('DIBUAT OLEH')),
+    dibuatPada: absTgl_(g('DIBUAT PADA'))
   };
 }
 function keuTagSemua_() {

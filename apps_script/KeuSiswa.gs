@@ -249,6 +249,51 @@ function waStafTagihanSiswaCetak(token, idWb) {
   return kluPdf_(kluDok_(k, [h]), 'Rekap_Tagihan_' + kluNamaBerkas_(w.nama) + '.pdf');
 }
 
+// v1.154.1: mutasi tagihan satu siswa ala rekening koran. Debit = tagihan terbit, kredit = pembayaran sah & keringanan,
+// saldo = tunggakan berjalan. Hanya tagihan aktif yang mengenai siswa (sama dengan rekap & tunggakan).
+// q: {idWb, dari?: 'yyyy-MM-dd', sampai?: 'yyyy-MM-dd'}. Hasil: {wb, lembaga, tagihan (ringkasan), saldoAwal, mutasi, saldoAkhir, total}
+function waStafTagihanMutasi(token, q) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'lihat');
+  q = q || {};
+  var w = keuWbSemua_().filter(function(x) { return x.id === String(q.idWb || ''); })[0];
+  if (!w) throw new Error('Warga belajar tidak ditemukan.');
+  var dari = q.dari ? absTgl_(q.dari) : '', sampai = q.sampai ? absTgl_(q.sampai) : '';
+  if (dari && sampai && dari > sampai) throw new Error('Tanggal awal setelah tanggal akhir.');
+  var kat = keuKatPeta_(), pb = keuBayarPeta_(), tags = keuTagSemua_().data.filter(function(t) { return t.aktif && keuKena_(t, w); }), ada = {}, ev = [];
+  var ringkas = tags.map(function(t) {
+    ada[t.id] = t;
+    var r = keuRinci_(t, [w], pb)[0];
+    ev.push({ tanggal: t.dibuatPada || t.jatuhTempo || '', urut: 0, jenis: 'Tagihan', ref: t.id, uraian: 'Tagihan terbit: ' + t.nama + (t.jatuhTempo ? ' (jatuh tempo ' + t.jatuhTempo + ')' : ''), debit: t.jumlah, kredit: 0 });
+    return { id: t.id, nama: t.nama, kategori: kat[t.kategori] ? kat[t.kategori].nama : t.kategori, jatuhTempo: t.jatuhTempo, terbit: t.dibuatPada || '',
+      jumlah: t.jumlah, dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status };
+  }).sort(function(a, b) { return String(a.terbit || a.jatuhTempo).localeCompare(String(b.terbit || b.jatuhTempo)); });
+  keuSemua_().forEach(function(x) {
+    if (x.idWb !== w.id || x.jenis !== 'Pemasukan' || !keuSah_(x) || !ada[x.idTagihan]) return;
+    var online = /DOKU|Midtrans/.test(x.uraian) || x.dicatatOleh === 'Gateway otomatis';
+    ev.push({ tanggal: x.tanggal, urut: 1, jenis: 'Bayar', ref: x.id, uraian: 'Pembayaran ' + (online ? 'online' : 'petugas / transfer') + ': ' + ada[x.idTagihan].nama, debit: 0, kredit: x.jumlah });
+  });
+  var tk = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
+  for (var i = 1; i < tk.v.length; i++) {
+    var g = function(n) { return absNilai_(tk, tk.v[i], n); }, idT = sTeks_(g('TAGIHAN')).trim();
+    if (sTeks_(g('WARGA BELAJAR')).trim() !== w.id || !ada[idT]) continue;
+    var al = sTeks_(g('ALASAN')).trim();
+    ev.push({ tanggal: absTgl_(g('DICATAT PADA')), urut: 2, jenis: 'Keringanan', ref: sTeks_(g('ID')).trim(), uraian: 'Keringanan: ' + ada[idT].nama + (al ? ' (' + al + ')' : ''), debit: 0, kredit: keuAngka_(g('JUMLAH')) });
+  }
+  ev.sort(function(a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || a.urut - b.urut; });
+  var saldo = 0, saldoAwal = 0, mutasi = [], tot = { debit: 0, kredit: 0 };
+  ev.forEach(function(e) {
+    saldo += e.debit - e.kredit;
+    if (dari && e.tanggal && e.tanggal < dari) { saldoAwal = saldo; return; }
+    if (sampai && e.tanggal > sampai) return;
+    tot.debit += e.debit; tot.kredit += e.kredit;
+    mutasi.push({ tanggal: e.tanggal, jenis: e.jenis, ref: e.ref, uraian: e.uraian, debit: e.debit, kredit: e.kredit, saldo: saldo });
+  });
+  return { wb: { id: w.id, nama: w.nama, nisn: w.nisn, rombel: w.namaRombel }, lembaga: nilLembaga_(), tagihan: ringkas, dari: dari, sampai: sampai, tanggal: absHariIni_(),
+    saldoAwal: saldoAwal, mutasi: mutasi, total: tot, saldoAkhir: saldoAwal + tot.debit - tot.kredit,
+    sisaTagihan: ringkas.reduce(function(s, t) { return s + t.sisa; }, 0) };
+}
+
 // v1.125.1: perhitungan biaya selama masa pendidikan (biaya standar): tahun yang sudah lewat, berjalan, dan akan datang + ringkasan.
 function ksMasaPendidikan_(idWb, tot, rp) {
   var r;
