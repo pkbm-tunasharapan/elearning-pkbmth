@@ -3914,5 +3914,112 @@ tes('format nilai PER SISWA (1 siswa x banyak mapel): ujian UTS/UAS/Lainnya + di
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('format nilai PER ROMBEL (banyak siswa x banyak mapel): leger ujian per jenis + diskusi daftar siswa x mapel, keterangan lama tetap, cache besar', () => {
+  const sv = ['stafDariToken_', 'nuKoord_', 'nilPeran_', 'nilKelasBoleh_', 'nuKelasKu_', 'nuUnitKu_', 'nuSemua_', 'nilPeriode_', 'absBaca_', 'nxlWb_', 'nxlZip_', 'catat_',
+    'nxsBacaXlsx_', 'nilAturan_', 'nilDisBaca_', 'nilInputInti_', 'nuSimpanBukti_', 'nuKirimInti_', 'dtKelasBoleh_', 'dtItem_', 'dtSiswa_', 'dtNilaiAda_', 'getSheet',
+    'kmCatat_', 'dtTulis_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+  try {
+    g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
+    let koord = false;
+    g.nuKoord_ = () => koord;
+    g.nilPeran_ = () => ({ input: true });
+    const per = { tahun: '2026/2027', semester: 'Ganjil' };
+    g.nilPeriode_ = () => per;
+    const kelas = [
+      { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'MTK', namaMapel: 'Matematika' },
+      { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'BIN', namaMapel: 'Bahasa Indonesia' },
+      { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'IPA', namaMapel: 'IPA' },
+    ];
+    g.nilKelasBoleh_ = () => kelas; g.nuKelasKu_ = () => kelas;
+    g.nuUnitKu_ = () => ({ nama: 'Losari' }); g.nuSemua_ = () => ({ data: [] });
+    const siti = { id: 'WB-1', nisn: '11', nama: 'Siti' }, budi = { id: 'WB-2', nisn: '22', nama: 'Budi' };
+    g.nxlWb_ = (p, k) => (k.kodeMapel === 'IPA' ? [budi] : [budi, siti]);
+    const H = g.NIL.HDR_NILAI, baris = (o) => H.map((h) => (o[h] === undefined ? '' : o[h]));
+    const dasar = { 'ROMBEL': 'R1', 'TAHUN PELAJARAN': '2026/2027', 'SEMESTER': 'Ganjil', 'JENIS ASESMEN': 'UTS' };
+    g.absBaca_ = () => ({ h: Object.fromEntries(H.map((h, i) => [h, i])), v: [H,
+      baris(Object.assign({}, dasar, { 'MAPEL': 'MTK', 'WARGA BELAJAR': 'WB-1', 'NILAI': '70' })),
+      baris(Object.assign({}, dasar, { 'MAPEL': 'MTK', 'WARGA BELAJAR': 'WB-2', 'NILAI': '60', 'KETERANGAN': 'susulan' })),
+      baris(Object.assign({}, dasar, { 'MAPEL': 'MTK', 'WARGA BELAJAR': 'WB-2', 'NILAI': '99', 'JENIS ASESMEN': 'UAS' }))] });
+    let xml = '';
+    g.nxlZip_ = (lembar, sheet, gaya, nama) => { xml = sheet; return { getBytes: () => [1] }; };
+    g.catat_ = () => {};
+    const f = g.waStafNilaiLegerFormat('T', { idRombel: 'R1', jenis: 'UTS' });
+    sama([f.nama, f.siswa, f.mapel], ['Leger_UTS_C12_A_Ganjil_2026-2027.xlsx', 2, 3]);
+    const isi = g.dpkBacaSheet_(xml, []);
+    sama([isi[6].slice(4), isi[7].slice(3)], [['BIN', 'IPA', 'MTK'], ['NAMA', 'Bahasa Indonesia', 'IPA', 'Matematika']]);
+    sama([isi[8].slice(3), isi[9].slice(3)], [['Budi', '', '', '60'], ['Siti', '', '–', '70']]);
+    const ub = isi.map((r) => r.slice());
+    ub[8][5] = '90'; ub[8][6] = '88'; ub[9][4] = 'abc'; ub[9][5] = '80';
+    g.nxsBacaXlsx_ = () => ub;
+    g.nilAturan_ = () => ({ blokir: false }); g.nilDisBaca_ = () => [];
+    const pv = g.waStafNilaiLegerPratinjau('T', { idRombel: 'R1', jenis: 'UTS', b64: 'x' });
+    sama([pv.ubah.map((u) => u.nama + '=' + u.baru), pv.jumlah, pv.sama, pv.mapel], [['Budi · IPA=90', 'Budi · Matematika=88'], 2, 1, 2]);
+    sama([pv.ditolak.length, /Siti · Bahasa Indonesia: "abc"/.test(pv.ditolak[0]), /Siti · IPA: siswa ini tidak dapat Anda nilai/.test(pv.ditolak[1])], [2, true, true]);
+    sama(/SALAH JENIS/.test(galat(() => g.waStafNilaiLegerPratinjau('T', { idRombel: 'R1', jenis: 'UAS', b64: 'x' }))), true);
+    const tukar = ub.map((r) => r.slice()); tukar[6][4] = 'MTK'; tukar[6][6] = 'BIN';
+    g.nxsBacaXlsx_ = () => tukar;
+    sama(/urutan kolom mapel/.test(galat(() => g.waStafNilaiLegerPratinjau('T', { idRombel: 'R1', jenis: 'UTS', b64: 'x' }))), true);
+    const input = [];
+    g.nilInputInti_ = (p, d) => { input.push(d.kodeMapel + '/' + d.jenis + '/' + d.nilai.map((n) => n.idWb + '=' + n.nilai + ':' + n.ket).join(',')); return { tersimpan: d.nilai.length, ditolak: [] }; };
+    sama([g.waStafNilaiLegerTerapkan('T', pv.kunci).tersimpan, input], [2, ['IPA/UTS/WB-2=90:', 'MTK/UTS/WB-2=88:susulan']]);
+    // koordinator unit: kirim per mapel
+    koord = true; g.stafDariToken_ = () => ({ id: 'K1', nama: 'Koord', peran: 'Koordinator Unit' });
+    g.nxsBacaXlsx_ = () => ub;
+    const pk = g.waStafNilaiUnitLegerPratinjau('T', { idRombel: 'R1', jenis: 'UTS', b64: 'x' });
+    sama(/tutor pengampu/.test(galat(() => g.waStafNilaiLegerTerapkan('T', pk.kunci))), true);
+    const kirim = []; g.nuSimpanBukti_ = () => 'F1';
+    g.nuKirimInti_ = (p, d) => { kirim.push(d.kodeMapel); return { terkirim: d.ubah.length, batch: 'B' + kirim.length }; };
+    sama([g.waStafNilaiUnitLegerKirim('T', pk.kunci, { catatan: 'Remedial nyata', bukti: 'data:image/jpeg;base64,AA' }).terkirim, kirim], [2, ['IPA', 'MTK']]);
+    koord = false; g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
+
+    // ---- diskusi per rombel ----
+    g.dtKelasBoleh_ = () => [
+      { idMapel: 'M1', namaMapel: 'Matematika', idRombel: 'E1', namaRombel: 'C12 A' },
+      { idMapel: 'M2', namaMapel: 'Sejarah', idRombel: 'E1', namaRombel: 'C12 A' },
+      { idMapel: 'M3', namaMapel: 'Fisika', idRombel: 'E1', namaRombel: 'C12 A' },
+    ];
+    const item = {
+      M1: [{ id: 'D11', smt: 1, n: 1, label: 'Sesi 1 · Smt 1', judul: 'a' }, { id: 'D12', smt: 1, n: 2, label: 'Sesi 2 · Smt 1', judul: 'b' }],
+      M2: [{ id: 'D22', smt: 1, n: 2, label: 'Sesi 2 · Smt 1', judul: 'c' }, { id: 'D23', smt: 1, n: 3, label: 'Sesi 3 · Smt 1', judul: 'd' }],
+      M3: [],
+    };
+    g.dtItem_ = (id) => ({ tahun: '2026/2027', item: item[id] });
+    g.dtSiswa_ = (r) => (r.m.idMapel === 'M2' ? [{ nama: 'Siti', k: 'siti', nisn: '11' }] : [{ nama: 'Siti', k: 'siti', nisn: '11' }, { nama: 'Budi', k: 'budi', nisn: '' }]);
+    g.dtNilaiAda_ = (id) => (id === 'M1' ? { 'D11|siti': { baris: 5, nilai: '80' } } : {});
+    g.getSheet = () => ({ getDataRange: () => ({ getValues: () => [['h']] }) });
+    g.kmCatat_ = () => {};
+    const du = g.waStafDiskusiRombelUnduh('T', 'E1');
+    sama([du.nama, du.siswa, du.mapel, du.baris, du.lewat], ['Nilai_Diskusi_Rombel_C12_A_2026_2027.xlsx', 2, 2, 3, ['Fisika']]);
+    const di = g.dpkBacaSheet_(xml, []);
+    sama(di[7], ['NO', 'NAMA SISWA', 'MATA PELAJARAN', 'Sesi 1 · Smt 1', 'Sesi 2 · Smt 1', 'Sesi 3 · Smt 1', 'ID MAPEL', 'ID DISKUSI']);
+    sama([di[8].slice(1, 6), di[9].slice(1, 6), di[10].slice(1, 6)], [['Budi', 'Matematika', '', '', '–'], ['Siti', 'Matematika', '80', '', '–'], ['Siti', 'Sejarah', '–', '', '']]);
+    const d2 = di.map((r) => r.slice()); d2[8][3] = '65'; d2[10][5] = '70'; d2[9][3] = '80';
+    const urut = [d2[0], d2[1], d2[2], d2[3], d2[4], d2[5], d2[6], d2[7], d2[10], d2[8], d2[9]];   // diurutkan ulang di Excel: tetap sah
+    g.nxsBacaXlsx_ = () => urut;
+    const dp = g.waStafDiskusiRombelPratinjau('T', 'E1', 'x');
+    sama([dp.ubah.map((u) => u.label + '=' + u.baru), dp.sama, dp.jumlah], [['Siti · Sejarah · Sesi 3 · Smt 1=70', 'Budi · Matematika · Sesi 1 · Smt 1=65'], 1, 2]);
+    const ditulis = [];
+    g.dtTulis_ = (p, grup) => { ditulis.push(grup.map((x) => x.m.idMapel + ':' + x.ubah.map((u) => u.nama + '/' + u.idMateri + '=' + u.baru).join(','))); return { tersimpan: 2 }; };
+    sama([g.waStafDiskusiRombelTerapkan('T', 'E1', dp.kunci).tersimpan, ditulis], [2, [['M2:Siti/D23=70', 'M1:Budi/D11=65']]]);
+    const d3 = di.map((r) => r.slice()); d3[10][7] = ',D23,D22';
+    g.nxsBacaXlsx_ = () => d3;
+    sama(/sudah diubah/.test(galat(() => g.waStafDiskusiRombelPratinjau('T', 'E1', 'x'))), true);
+    g.nxsBacaXlsx_ = () => di;
+    sama(/per siswa|per mapel|bukan templat/.test(galat(() => g.waStafDiskusiRombelPratinjau('T', 'E2', 'x'))), false);
+    sama(/rombel lain/.test(galat(() => g.waStafDiskusiRombelPratinjau('T', 'E2', 'x'))), true);
+
+    // cache besar dipotong per 90.000 karakter
+    const besar = { a: 'x'.repeat(250000) };
+    g.nxsCachePut_('uji_besar', besar, 60);
+    sama([g.CacheService.getScriptCache().get('uji_besar'), JSON.parse(g.nxsCacheGet_('uji_besar')).a.length], ['3', 250000]);
+    // izin
+    sama(['waStafNilaiLegerFormat', 'waStafNilaiLegerPratinjau', 'waStafNilaiLegerTerapkan', 'waStafNilaiUnitLegerFormat', 'waStafNilaiUnitLegerKirim',
+      'waStafDiskusiRombelUnduh', 'waStafDiskusiRombelPratinjau', 'waStafDiskusiRombelTerapkan'].map((fn) => g.izFitur_(fn) + ':' + g.izAksi_(fn)),
+    ['nilaiRapor:lihat', 'nilaiRapor:lihat', 'nilaiRapor:ubah', 'nilaiUnit:lihat', 'nilaiUnit:ubah', 'nilai:' + g.izAksi_('waStafDiskusiTemplatUnduh'), 'nilai:lihat', 'nilai:ubah']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

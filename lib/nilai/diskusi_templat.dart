@@ -155,7 +155,7 @@ class _DiskusiTemplatScreenState extends State<DiskusiTemplatScreen> {
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.diskusi, idRombel: pilih, namaRombel: rombel[pilih]!))),
               icon: const Icon(Icons.person_outline_rounded),
-              label: Text('Templat per siswa ${rombel[pilih]} (unduh / unggah)'),
+              label: Text('Templat per siswa / semua siswa ${rombel[pilih]}'),
             ),
             const SizedBox(height: 8),
             for (final k in mapel)

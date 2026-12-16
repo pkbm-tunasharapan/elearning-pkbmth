@@ -9,7 +9,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
-import 'nilai_xlsx.dart' show kirimNilaiUnit;
+import 'nilai_xlsx.dart' show kirimNilaiUnit, pilihJenisNilai;
 
 String? get _t => Sesi.instance.token;
 
@@ -54,29 +54,52 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
     super.dispose();
   }
 
-  Future<void> _unduh(Map<String, dynamic> s) async {
-    final r = await jalankan(
-      context,
-      () async => peta(await Api.instance(
-        _ujian ? '${_awal}Format' : 'waStafDiskusiSiswaUnduh',
-        _ujian
-            ? [
-                _t,
-                {'idRombel': widget.idRombel, 'idWb': teks(s['id'])}
-              ]
-            : [_t, widget.idRombel, teks(s['k'])],
-        const Duration(minutes: 3),
-      )),
-      teksProses: 'Menyiapkan format ${teks(s['nama'])}...',
-    );
+  /// Fungsi + argumen server. [s] = siswa, atau null untuk seluruh rombel (v1.151.0). [jenis] hanya untuk leger ujian.
+  String get _leger => widget.unit ? 'waStafNilaiUnitLeger' : 'waStafNilaiLeger';
+
+  Future<String?> _jenisLeger(String judul) =>
+      pilihJenisNilai(context, judul, 'Leger berisi semua siswa (baris) × semua mapel (kolom) untuk SATU jenis nilai. Saat mengunggah, pilih jenis yang sama dengan file.');
+
+  Future<void> _unduh(Map<String, dynamic>? s) async {
+    String? jenis;
+    if (s == null && _ujian) {
+      jenis = await _jenisLeger('Unduh leger ${widget.namaRombel}');
+      if (jenis == null || !mounted) return;
+    }
+    final String fungsi;
+    final List<dynamic> args;
+    if (s == null) {
+      fungsi = _ujian ? '${_leger}Format' : 'waStafDiskusiRombelUnduh';
+      args = _ujian
+          ? [
+              _t,
+              {'idRombel': widget.idRombel, 'jenis': jenis}
+            ]
+          : [_t, widget.idRombel];
+    } else {
+      fungsi = _ujian ? '${_awal}Format' : 'waStafDiskusiSiswaUnduh';
+      args = _ujian
+          ? [
+              _t,
+              {'idRombel': widget.idRombel, 'idWb': teks(s['id'])}
+            ]
+          : [_t, widget.idRombel, teks(s['k'])];
+    }
+    final r = await jalankan(context, () async => peta(await Api.instance(fungsi, args, const Duration(minutes: 5))),
+        teksProses: s == null ? 'Menyiapkan format semua siswa ${widget.namaRombel}...' : 'Menyiapkan format ${teks(s['nama'])}...');
     if (!r.ok || r.data == null || !mounted) return;
-    await bagikanXlsx(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai_Siswa.xlsx'));
+    await bagikanXlsx(context, base64Decode(teks(r.data!['b64'])), teks(r.data!['nama'], 'Nilai.xlsx'));
     if (!mounted) return;
     final lewat = daftar(r.data!['lewat']).map(teks).toList();
     if (lewat.isNotEmpty) kabar(context, 'Belum ada diskusi berjalan/lewat: ${lewat.join(', ')}.');
   }
 
-  Future<void> _unggah(Map<String, dynamic> s) async {
+  Future<void> _unggah(Map<String, dynamic>? s) async {
+    String? jenis;
+    if (s == null && _ujian) {
+      jenis = await _jenisLeger('Unggah leger ${widget.namaRombel}');
+      if (jenis == null || !mounted) return;
+    }
     final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx'], withData: true);
     if (f == null || f.files.isEmpty || !mounted) return;
     final x = f.files.first;
@@ -90,25 +113,31 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
       kabar(context, 'File tidak bisa dibaca.', galat: true);
       return;
     }
-    final h = await jalankan(
-      context,
-      () async => peta(await Api.instance(
-        '${_awal}Pratinjau',
-        _ujian
-            ? [
-                _t,
-                {'idRombel': widget.idRombel, 'idWb': teks(s['id']), 'b64': base64Encode(b)}
-              ]
-            : [_t, widget.idRombel, base64Encode(b)],
-        const Duration(minutes: 3),
-      )),
-      teksProses: 'Memeriksa file...',
-    );
+    final String fungsi;
+    final List<dynamic> args;
+    if (s == null) {
+      fungsi = _ujian ? '${_leger}Pratinjau' : 'waStafDiskusiRombelPratinjau';
+      args = _ujian
+          ? [
+              _t,
+              {'idRombel': widget.idRombel, 'jenis': jenis, 'b64': base64Encode(b)}
+            ]
+          : [_t, widget.idRombel, base64Encode(b)];
+    } else {
+      fungsi = '${_awal}Pratinjau';
+      args = _ujian
+          ? [
+              _t,
+              {'idRombel': widget.idRombel, 'idWb': teks(s['id']), 'b64': base64Encode(b)}
+            ]
+          : [_t, widget.idRombel, base64Encode(b)];
+    }
+    final h = await jalankan(context, () async => peta(await Api.instance(fungsi, args, const Duration(minutes: 5))), teksProses: 'Memeriksa file...');
     if (!h.ok || h.data == null || !mounted) return;
     final p = h.data!;
     final ubah = daftar(p['ubah']).map(peta).toList();
     final ditolak = daftar(p['ditolak']).map(teks).toList();
-    final nama = teks(p['siswa'], teks(s['nama']));
+    final nama = s == null ? 'semua siswa ${widget.namaRombel}' : teks(p['siswa'], teks(s['nama']));
     if (ubah.isEmpty) {
       await showDialog<void>(
         context: context,
@@ -125,12 +154,13 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
       );
       return;
     }
+    final judulUjian = s == null ? 'LEGER ${teks(p['label']).toUpperCase()} · ${widget.namaRombel}' : 'NILAI UJIAN · $nama';
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => _DialogPratinjauSiswa(
           kolom: _ujian ? 'nama' : 'label',
-          judul: _ujian ? 'NILAI UJIAN · $nama' : 'NILAI DISKUSI · $nama',
-          sub: '${widget.namaRombel}${teks(p['periode']).isEmpty ? '' : ' · ${teks(p['periode'])}'}',
+          judul: _ujian ? judulUjian : 'NILAI DISKUSI · ${s == null ? widget.namaRombel : nama}',
+          sub: '${s == null ? 'Semua siswa × semua mapel' : widget.namaRombel}${teks(p['periode']).isEmpty ? '' : ' · ${teks(p['periode'])}'}',
           p: p,
           ubah: ubah,
           ditolak: ditolak,
@@ -138,16 +168,13 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
     );
     if (ok != true || !mounted) return;
     if (_ujian && p['ku'] == true) {
-      await kirimNilaiUnit(context, teks(p['kunci']), 'per siswa $nama', fungsi: 'waStafNilaiUnitSiswaKirim');
+      await kirimNilaiUnit(context, teks(p['kunci']), s == null ? 'leger ${widget.namaRombel}' : 'per siswa $nama', fungsi: s == null ? 'waStafNilaiUnitLegerKirim' : 'waStafNilaiUnitSiswaKirim');
       return;
     }
+    final String fTerapkan = _ujian ? (s == null ? 'waStafNilaiLegerTerapkan' : 'waStafNilaiSiswaTerapkan') : (s == null ? 'waStafDiskusiRombelTerapkan' : 'waStafDiskusiSiswaTerapkan');
     final r = await jalankan(
       context,
-      () async => peta(await Api.instance(
-        _ujian ? 'waStafNilaiSiswaTerapkan' : 'waStafDiskusiSiswaTerapkan',
-        _ujian ? [_t, teks(p['kunci'])] : [_t, widget.idRombel, teks(p['kunci'])],
-        const Duration(minutes: 5),
-      )),
+      () async => peta(await Api.instance(fTerapkan, _ujian ? [_t, teks(p['kunci'])] : [_t, widget.idRombel, teks(p['kunci'])], const Duration(minutes: 6))),
       teksProses: 'Menyimpan nilai $nama...',
     );
     if (!r.ok || r.data == null || !mounted) return;
@@ -157,7 +184,7 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final judul = _ujian ? 'Format nilai ujian per siswa' : 'Templat nilai diskusi per siswa';
+    final judul = _ujian ? 'Format nilai ujian · ${widget.namaRombel}' : 'Templat nilai diskusi · ${widget.namaRombel}';
     return Scaffold(
       appBar: AppBar(title: Text(judul)),
       body: FutureBuilder<Map<String, dynamic>>(
@@ -190,7 +217,28 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text('${widget.namaRombel} · ${siswa.length} siswa · ${angka(snap.data!['mapel'])} mapel', style: const TextStyle(fontWeight: FontWeight.w700)),
+              // v1.151.0: seluruh rombel dalam satu file (banyak siswa × banyak mapel)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Semua siswa ${widget.namaRombel} (satu file)', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(
+                        _ujian
+                            ? 'Leger per jenis nilai: baris = siswa, kolom = mapel. Tanpa kolom keterangan (keterangan yang sudah ada tetap tersimpan).'
+                            : 'Satu baris per siswa × mapel (urut per siswa), kolom = setiap sesi diskusi. Boleh difilter atau diurutkan di Excel.',
+                        style: const TextStyle(fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (bolehUnduh) OutlinedButton.icon(onPressed: () => _unduh(null), icon: const Icon(Icons.download_rounded), label: Text(_ujian ? 'Unduh leger' : 'Unduh templat rombel')),
+                      FilledButton.icon(onPressed: () => _unggah(null), icon: const Icon(Icons.upload_file_rounded), label: Text(_ujian ? 'Unggah leger' : 'Unggah templat rombel')),
+                    ]),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('Per siswa · ${siswa.length} siswa · ${angka(snap.data!['mapel'])} mapel', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               TextField(
                 controller: _cari,
@@ -235,6 +283,7 @@ class _DialogPratinjauSiswa extends StatefulWidget {
 
 class _DialogPratinjauSiswaState extends State<_DialogPratinjauSiswa> {
   bool _yakin = false;
+  int get _jumlah => widget.p['jumlah'] == null ? widget.ubah.length : angka(widget.p['jumlah']);
 
   @override
   Widget build(BuildContext context) {
@@ -254,9 +303,14 @@ class _DialogPratinjauSiswaState extends State<_DialogPratinjauSiswa> {
       content: SizedBox(
         width: double.maxFinite,
         child: ListView(shrinkWrap: true, children: [
-          Text('${widget.ubah.length} nilai akan disimpan${timpa > 0 ? ', $timpa di antaranya MENGGANTI nilai lama' : ''}'
+          Text('$_jumlah nilai akan disimpan${timpa > 0 ? ', $timpa di antaranya MENGGANTI nilai lama' : ''}'
               '${barisBaru > 0 ? ', $barisBaru dari diskusi tatap muka' : ''}. ${angka(p['sama'])} sama, ${angka(p['kosong'])} dibiarkan kosong.'),
           const SizedBox(height: 8),
+          if (_jumlah > widget.ubah.length)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Ditampilkan ${widget.ubah.length} pertama; ${_jumlah - widget.ubah.length} lainnya tetap ikut disimpan.', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+            ),
           for (final u in widget.ubah)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -284,7 +338,7 @@ class _DialogPratinjauSiswaState extends State<_DialogPratinjauSiswa> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-        FilledButton(onPressed: _yakin ? () => Navigator.pop(context, true) : null, child: Text('Simpan ${widget.ubah.length} nilai')),
+        FilledButton(onPressed: _yakin ? () => Navigator.pop(context, true) : null, child: Text('Simpan $_jumlah nilai')),
       ],
     );
   }

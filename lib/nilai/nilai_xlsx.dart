@@ -22,6 +22,8 @@ const jenisNilaiXlsx = <String, String>{
 
 const _warnaJenis = <String, Color>{'UTS': Color(0xFF2563EB), 'UAS': Color(0xFFEA580C), 'Lainnya': Color(0xFF16A34A)};
 
+Future<String?> pilihJenisNilai(BuildContext context, String judul, String keterangan) => _pilihJenis(context, judul, keterangan);
+
 Future<String?> _pilihJenis(BuildContext context, String judul, String keterangan) {
   return showDialog<String>(
     context: context,
