@@ -520,3 +520,10 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Bisa untuk **siswa tertentu** (saklar per siswa, atau pilih beberapa → ON/OFF terpilih) atau **semua siswa dispensasi** semester berjalan (opsional per ujian UTS/UAS/UPK).
 - Data tetap satu kolom `NILAI DIBUKA` di tab permohonan kelayakan (spreadsheet); kosong = OFF. Cache Supabase siswa terkait ditandai basi agar nilai dihitung ulang.
 - Saklar "Buka nilai semua siswa" per masa ujian (v1.139.0) tetap ada dan tetap membuka semua siswa peserta masa itu.
+
+## v1.152.0 (Apps Script) — Rekap nilai masa ujian membaca nilai upload
+
+- Rekap nilai masa (UTS / UAS) sebelumnya hanya membaca tab Hasil Ujian (ujian online), sehingga nilai hasil upload format / input Nilai & Rapor tidak muncul.
+- Kini juga membaca tab NILAI (semester masa itu), dengan urutan sama seperti rapor: nilai di NILAI dipakai lebih dulu, bila tidak ada → hasil ujian online.
+- Nilai dari upload / input diberi tanda **U** (layar & PDF; aplikasi yang ada sudah menampilkannya, tidak perlu APK baru). Statistik tertinggi/terendah/rata-rata ikut menghitungnya.
+- Nilai kiriman Koordinator Unit yang masih Menunggu belum dihitung sampai disetujui.
