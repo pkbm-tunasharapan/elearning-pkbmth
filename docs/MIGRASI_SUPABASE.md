@@ -527,3 +527,14 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Kini juga membaca tab NILAI (semester masa itu), dengan urutan sama seperti rapor: nilai di NILAI dipakai lebih dulu, bila tidak ada → hasil ujian online.
 - Nilai dari upload / input diberi tanda **U** (layar & PDF; aplikasi yang ada sudah menampilkannya, tidak perlu APK baru). Statistik tertinggi/terendah/rata-rata ikut menghitungnya.
 - Nilai kiriman Koordinator Unit yang masih Menunggu belum dihitung sampai disetujui.
+
+## v1.153.0 — Izin lokasi wajib & peta sebaran peserta didik (realtime)
+
+- **Izin lokasi wajib** (APK & web) untuk semua akun yang masuk (staf & siswa): `GerbangLokasi` menahan beranda sampai izin lokasi diberikan dan GPS aktif. Mode "Lihat Sebagai" tidak tertahan.
+- **Siswa**: selama aplikasi terbuka, lokasi terakhir dikirim ke Supabase `lokasi_kirim` (saat berpindah ≥ 25 m, paling cepat 20 dtk sekali, minimal tiap 2 menit). Berhenti saat aplikasi ditutup / di latar belakang. Layar izin menjelaskan bahwa lokasi dibagikan ke sekolah.
+- **Supabase** (migrasi `lokasi_siswa_peta_sebaran`):
+  - tabel `lokasi_siswa` (PK id_rombel + kunci_nama): hanya posisi TERAKHIR, tanpa riwayat; RLS aktif tanpa kebijakan (tidak terbaca langsung); baris > 7 hari dibersihkan.
+  - `lokasi_kirim(p_tanda, p_nama, p_lat, p_lng, p_akurasi, p_platform)`: tanda siswa v2 + nama harus cocok; ≤ 1 tulis / 15 dtk per siswa.
+  - `lokasi_peta(p_tanda)`: hanya staf berperan Admin, Kepala Sekolah, Bendahara, Koordinator Kurikulum; nama rombel dari `m_rombel`.
+- Data lokasi bersifat operasional sesaat (bukan data akademik), sehingga tidak diarsipkan ke spreadsheet.
+- **Menu "Peta Sebaran Peserta Didik"** (grup Warga Belajar; Admin, KS, Bendahara, Koordinator Kurikulum): peta (flutter_map + ubin CARTO Voyager/OSM) bergaya aplikasi ojek online: pin bulat berinisial (hijau = online ≤ 5 mnt, oranye ≤ 1 jam, abu lebih lama), kolom cari melayang, chip saring status & rombel, lembar bawah yang bisa ditarik berisi daftar siswa, kartu detail (waktu, akurasi ± m, platform) dengan lingkaran akurasi, tombol tampilkan semua & segarkan, pembaruan otomatis tiap 15 detik.
