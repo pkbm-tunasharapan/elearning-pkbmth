@@ -575,6 +575,50 @@ class _AntreanPermohonanState extends State<_AntreanPermohonan> {
   // v1.152.0: saklar buka nilai dispensasi ON/OFF, untuk siswa tertentu atau semua siswa (Admin / Kepala Sekolah).
   // ON: semua nilai tampil walau kelayakan dari semua aspek belum terpenuhi. OFF: kelayakan kembali menentukan.
   // Status kelayakan / dispensasi tidak dihapus.
+  // v1.153.3: hitung ulang kelayakan akademik siswa dispensasi dari data terkini & segarkan simpanan nilai siswa
+  Future<void> _hitungUlang() async {
+    final uj = _ujianSemua == 'UPK' ? '' : _ujianSemua;
+    final h = await jalankan(
+        context,
+        () => Api.instance(
+            'waStafKelayakanHitungUlang',
+            [
+              _t,
+              {'ujian': uj}
+            ],
+            const Duration(minutes: 5)),
+        teksProses: 'Menghitung ulang kelayakan...');
+    if (!h.ok || !mounted) return;
+    final d = peta(h.data);
+    final ok = daftar(d['terpenuhi']).map(peta).toList(), kurang = daftar(d['kurang']).map(peta).toList();
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hasil hitung ulang'),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('${angka(d['total'])} dispensasi diperiksa${angka(d['dibuka']) > 0 ? ' · ${angka(d['dibuka'])} dengan saklar buka nilai ON' : ''}.'),
+              const SizedBox(height: 10),
+              Text('Akademik kini terpenuhi, nilai tampil (${ok.length})', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.green.shade800)),
+              if (ok.isEmpty) const Text('-', style: TextStyle(fontSize: 12.5)),
+              for (final x in ok) Text('• ${teks(x['nama'])} · ${teks(x['rombel'])} · ${teks(x['ujian'])}', style: const TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 10),
+              Text('Masih belum terpenuhi (${kurang.length})', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.orange.shade900)),
+              if (kurang.isEmpty) const Text('-', style: TextStyle(fontSize: 12.5)),
+              for (final x in kurang) Text('• ${teks(x['nama'])} · ${teks(x['ujian'])}: ${teks(x['kurang'])}', style: const TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 10),
+              const Text('Nilai biaya ujian yang belum lunas tetap mengikuti pelunasan. Tampilan siswa diperbarui dalam beberapa menit.', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+            ]),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))],
+      ),
+    );
+    if (mounted) setState(() => _v++);
+  }
+
   Future<void> _saklarNilai({List<Map<String, dynamic>> xs = const [], bool semua = false, required bool buka}) async {
     if (!semua && xs.isEmpty) return;
     final siapa = semua
@@ -731,6 +775,17 @@ class _AntreanPermohonanState extends State<_AntreanPermohonan> {
                       label: const Text('OFF semua'),
                     ),
                   ]),
+                  const Divider(height: 18),
+                  const Text(
+                      'Ada materi tutor yang terlambat diunggah atau nilai diskusi diunggah belakangan? Hitung ulang agar nilai siswa '
+                      'yang kini memenuhi kriteria akademik langsung tampil.',
+                      style: TextStyle(fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  FilledButton.tonalIcon(
+                    onPressed: _hitungUlang,
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text('Hitung ulang nilai tertahan'),
+                  ),
                 ]),
               ),
             ),

@@ -1379,6 +1379,28 @@ tes('kelayakan: item terlambat diunggah tutor tidak dihitung bila belum dikerjak
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
 });
 
+tes('hitung ulang nilai tertahan: akademik terpenuhi/kurang dilaporkan, saklar ON dilewati, simpanan disegarkan', () => {
+  const sv = ['stafDariToken_', 'klData_', 'keuWbSemua_', 'klAjuPeriode_', 'klAkaLive_', 'klBukaNilaiSegarkan_', 'bljKotor_', 'catat_', 'perfGantiVersi_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    let segar = 0, kotor = 0;
+    g.stafDariToken_ = (t) => ({ KS: { nama: 'Bu KS', peran: 'Kepala Sekolah' }, T: { nama: 'T', peran: 'Tutor' } }[t]);
+    g.klData_ = () => ({}); g.keuWbSemua_ = () => [{ id: 'W1' }, { id: 'W2' }, { id: 'W3' }, { id: 'W4' }];
+    const base = { STATUS: 'Disetujui', UJIAN: 'UAS', 'NILAI DIBUKA': '' };
+    g.klAjuPeriode_ = () => [Object.assign({}, base, { 'ID WB': 'W1', NAMA: 'Ani', JENIS: 'Akademik' }), Object.assign({}, base, { 'ID WB': 'W2', NAMA: 'Budi', JENIS: 'Keduanya' }),
+      Object.assign({}, base, { 'ID WB': 'W3', NAMA: 'Cici', JENIS: 'Akademik', 'NILAI DIBUKA': 'x' }), Object.assign({}, base, { 'ID WB': 'W4', NAMA: 'Dedi', JENIS: 'Keuangan' }),
+      Object.assign({}, base, { 'ID WB': 'W1', NAMA: 'Ani', JENIS: 'Akademik', STATUS: 'Ditolak', UJIAN: 'UTS' })];
+    g.klAkaLive_ = (w) => (w.id === 'W1' ? { ok: true, kurang: '' } : { ok: false, kurang: 'Seni Budaya (tuntas 40%)' });
+    g.klBukaNilaiSegarkan_ = (x) => { segar = x.length; }; g.bljKotor_ = () => { kotor++; }; g.catat_ = () => {}; g.perfGantiVersi_ = () => {};
+    const h = g.waStafKelayakanHitungUlang('KS', {});
+    sama([h.total, h.dibuka, h.terpenuhi.map((x) => x.nama), h.kurang.map((x) => x.nama + ':' + x.kurang), segar, kotor],
+      [4, 1, ['Ani'], ['Budi:Seni Budaya (tuntas 40%)'], 4, 1], 'laporan & penyegaran');
+    let galat = '';
+    try { g.waStafKelayakanHitungUlang('T', {}); } catch (e) { galat = e.message; }
+    sama(/Admin atau Kepala Sekolah/.test(galat), true, 'tutor tidak boleh');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
