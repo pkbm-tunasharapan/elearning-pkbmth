@@ -1324,6 +1324,30 @@ tes('saklar buka nilai: ON/OFF per siswa & semua, OFF mengembalikan penahanan', 
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
 });
 
+// v1.152.0: rekap nilai masa UTS/UAS juga membaca tab NILAI (upload), tanda U
+tes('rekap nilai masa: nilai upload (tab NILAI) mengisi sel, tanda U; hasil online tetap', () => {
+  const sv = ['muJadwalMasa_', 'ujtPetaMapel_', 'nilSiswaBm_', 'muPilihNama_', 'ujBaca_', 'munSemua_', 'munUnitSiswa_', 'nilPeriode_', 'nilPetaBm_', 'absBaca_', 'keuWbSemua_', 'kuKop_', 'absWaktu_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.muJadwalMasa_ = () => [{ idUjian: 'U1', idMapel: 'M1', jenis: 'UAS', tanggal: '2026-12-01', mode: 'Online', kkm: 70 }];
+    g.ujtPetaMapel_ = () => ({ M1: { idRombel: 'BM1', namaRombel: 'Kelas 7', namaMapel: 'IPA' } });
+    g.nilSiswaBm_ = () => ({ BM1: [{ nama: 'Ani', nisn: '1' }, { nama: 'Budi', nisn: '2' }, { nama: 'Cici', nisn: '3' }] });
+    g.muPilihNama_ = () => null; g.munSemua_ = () => []; g.munUnitSiswa_ = () => '';
+    g.ujBaca_ = () => [{ 'ID Ujian': 'U1', 'ID Rombel': 'BM1', 'Nama Siswa': 'Ani', Total: '10', Persen: '88', Jenis: 'Utama', Ronde: '0' }];
+    g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.nilPetaBm_ = () => ({ kelas: { 'R7|IPA': [{ idMapel: 'M1', idRombel: 'BM1' }] } });
+    const H = ['ROMBEL', 'MAPEL', 'JENIS ASESMEN', 'WARGA BELAJAR', 'NILAI', 'TAHUN PELAJARAN', 'SEMESTER'];
+    const h = {}; H.forEach((x, i) => { h[x] = i; });
+    g.absBaca_ = () => ({ h, v: [H, ['R7', 'IPA', 'UAS', 'W2', '75', '2026/2027', 'Ganjil'], ['R7', 'IPA', 'UTS', 'W3', '90', '2026/2027', 'Ganjil'], ['R7', 'IPA', 'UAS', 'W3', '80', '2025/2026', 'Ganjil']] });
+    g.keuWbSemua_ = () => [{ id: 'W1', nama: 'Ani', nisn: '1', idRombel: 'R7' }, { id: 'W2', nama: 'Budi', nisn: '2', idRombel: 'R7' }, { id: 'W3', nama: 'Cici', nisn: '3', idRombel: 'R7' }];
+    g.kuKop_ = () => ({}); g.absWaktu_ = () => '';
+    const r = g.rnmInti_({ id: 'MS1', nama: 'UAS', jenis: 'UAS', smt: 1, kkm: 70 }, 'X');
+    const sis = r.rombel[0].siswa, nil = (n) => sis.find((x) => x.nama === n).nilai.U1;
+    sama([nil('Ani'), nil('Budi'), nil('Cici')], [{ n: 88, t: '' }, { n: 75, t: 'U' }, null], 'online, upload U, jenis/tahun lain tidak');
+    sama(r.rombel[0].mapel[0].ikut, 2, 'statistik ikut menghitung upload');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
