@@ -573,3 +573,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
   - Catat `{ujian, idWbs: [...], catatan}` (maks 40 siswa per panggilan; aplikasi mengirim bertahap) → satu kunci, satu batch per tab (Absensi, BACA, JAWABAN, PENYELESAIAN ADMIN), lalu penyegaran cache/Supabase sekali.
 - Logika per siswa sama persis dengan versi per siswa (v1.153.4); keduanya kini memakai `klTtRencana_` + `klTtTulis_`.
 - Aplikasi: Analisa Kelayakan → (UTS/UAS semester berjalan, akun Admin) tombol **Tugas tambahan selesai (massal)** → daftar centang (bawaan semua tercentang; pilih Semua rombel / rombel ini) → keterangan → dicatat.
+
+## v1.154.0 — Cetak tagihan (per siswa / per tagihan)
+
+- Endpoint baru `waStafTagihanCetak(token, q)` (peran keuangan: lihat). Membaca spreadsheet (sumber utama) dan mengembalikan baris tagihan × siswa (`namaTagihan, jatuhTempo, nama, nisn, namaRombel, tagihan, dibayar, keringanan, sisa, status`) + daftar tagihan & rombel. Filter q: `status` (belum/lunas/semua), `idRombel`, `idTagihan[]`, `nonaktif`.
+- Aplikasi: Tagihan Warga Belajar → ikon cetak → pilih **Per nama siswa** (opsi satu halaman per siswa berkop + TTD bendahara) atau **Per nama tagihan** (rincian nama siswa), status, rombel, dan tagihan → PDF (F4) dengan subtotal dan jumlah seluruhnya.

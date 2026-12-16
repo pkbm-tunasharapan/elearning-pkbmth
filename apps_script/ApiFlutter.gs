@@ -4126,6 +4126,35 @@ function waStafTagihanRinci(token, id) {
   var tag = keuTagCari_(id), rows = keuRinci_(tag, keuWbSemua_(), keuBayarPeta_()), b = keuRinciBersama_();
   return { tagihan: tag, wb: rows, catat: r.catat, akun: b.akun, onlineAktif: b.onlineAktif, metode: b.metode };
 }
+// v1.154.0: cetak tagihan gabungan (dikelompokkan di aplikasi: per siswa / per tagihan).
+// q: {status: 'belum'|'lunas'|'semua', idRombel?, idTagihan?: [..], nonaktif?: true}. Tanpa q.idTagihan = semua tagihan aktif.
+function waStafTagihanCetak(token, q) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'lihat');
+  q = q || {};
+  var st = ['belum', 'lunas', 'semua'].indexOf(q.status) >= 0 ? q.status : 'belum', idR = String(q.idRombel || '');
+  var pilih = {};
+  (Array.isArray(q.idTagihan) ? q.idTagihan : []).forEach(function(x) { if (x) pilih[String(x)] = true; });
+  var adaPilih = Object.keys(pilih).length > 0;
+  var semuaTag = keuTagSemua_().data, wbs = keuWbSemua_(), pb = keuBayarPeta_(), kat = keuKatPeta_(), baris = [];
+  semuaTag.forEach(function(tag) {
+    if (adaPilih ? !pilih[tag.id] : (!tag.aktif && !q.nonaktif)) return;
+    keuRinci_(tag, wbs, pb).forEach(function(w) {
+      if (idR && w.idRombel !== idR) return;
+      if (st === 'belum' && w.status === 'Lunas') return;
+      if (st === 'lunas' && w.status !== 'Lunas') return;
+      baris.push({ idTagihan: tag.id, namaTagihan: tag.nama, kategori: kat[tag.kategori] ? kat[tag.kategori].nama : tag.kategori, jatuhTempo: tag.jatuhTempo,
+        idWb: w.idWb, nisn: w.nisn, nama: w.nama, idRombel: w.idRombel, namaRombel: w.namaRombel,
+        tagihan: w.tagihan, dibayar: w.dibayar, keringanan: w.keringanan, sisa: w.sisa, status: w.status });
+    });
+  });
+  var rombel = {};
+  wbs.forEach(function(w) { if (w.aktif && w.idRombel) rombel[w.idRombel] = w.namaRombel; });
+  return { lembaga: nilLembaga_(), baris: baris, tanggal: absHariIni_(),
+    tagihan: semuaTag.map(function(t) { return { id: t.id, nama: t.nama, aktif: t.aktif, jumlah: t.jumlah, jatuhTempo: t.jatuhTempo }; })
+      .sort(function(a, b) { return (b.aktif - a.aktif) || String(b.jatuhTempo).localeCompare(String(a.jatuhTempo)); }),
+    rombel: Object.keys(rombel).map(function(id) { return { id: id, nama: rombel[id] }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); }) };
+}
 // v1.105.0 (K2): bagian rincian tagihan yang sama untuk semua tagihan.
 function keuRinciBersama_() {
   var g = gwAktif_();
