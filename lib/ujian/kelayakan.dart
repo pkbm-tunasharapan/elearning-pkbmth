@@ -402,6 +402,23 @@ class _KelayakanScreenState extends State<KelayakanScreen> {
                   label: Text('Dispensasi langsung (${siswa.where(belum).length} belum layak)'),
                 ),
               ),
+            if (Sesi.instance.isAdmin && d['periodeAktif'] != false && (kodeUjian.startsWith('UTS') || kodeUjian.startsWith('UAS')))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                        builder: (_) => _TugasTambahanMassalScreen(
+                            ujian: kodeUjian.substring(0, 3),
+                            label: teks(d['ujianLabel']),
+                            idRombel: idR,
+                            namaRombel: teks(rombel.firstWhere((r) => teks(r['id']) == idR, orElse: () => const {})['nama']))));
+                    if (ok == true && mounted) setState(() => _v++);
+                  },
+                  icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+                  label: const Text('Tugas tambahan selesai (massal)'),
+                ),
+              ),
             if (tampil.isEmpty) const Kosong(pesan: 'Tidak ada siswa di sini.', ikon: Icons.fact_check_outlined),
             for (final s in tampil)
               Card(
@@ -425,6 +442,183 @@ class _KelayakanScreenState extends State<KelayakanScreen> {
           ],
         ]);
       },
+    );
+  }
+}
+
+/// v1.153.5: "Tugas tambahan selesai" massal (Admin) - semua siswa yang kriteria akademiknya belum terpenuhi.
+/// Kekurangan per siswa diambil dari kriteria Analisa Kelayakan (sama seperti versi per siswa); Admin bisa membatalkan centang.
+class _TugasTambahanMassalScreen extends StatefulWidget {
+  const _TugasTambahanMassalScreen({required this.ujian, required this.label, required this.idRombel, required this.namaRombel});
+  final String ujian, label, idRombel, namaRombel;
+
+  @override
+  State<_TugasTambahanMassalScreen> createState() => _TugasTambahanMassalScreenState();
+}
+
+class _TugasTambahanMassalScreenState extends State<_TugasTambahanMassalScreen> {
+  bool _semuaRombel = true;
+  bool _muat = true;
+  String? _galat;
+  Map<String, dynamic> _d = const {};
+  final Set<String> _pilih = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _ambil();
+  }
+
+  Future<void> _ambil() async {
+    setState(() {
+      _muat = true;
+      _galat = null;
+    });
+    try {
+      final d = peta(await Api.instance(
+          'waStafKelayakanTugasTambahanMassal',
+          [
+            _t,
+            {'ujian': widget.ujian, 'pratinjau': true, if (!_semuaRombel) 'idRombel': widget.idRombel}
+          ],
+          const Duration(minutes: 5)));
+      if (!mounted) return;
+      setState(() {
+        _d = d;
+        _pilih
+          ..clear()
+          ..addAll(daftar(d['siswa']).map((x) => teks(peta(x)['id'])));
+        _muat = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _galat = e is ApiException ? e.pesan : '$e';
+        _muat = false;
+      });
+    }
+  }
+
+  Future<void> _catat() async {
+    final siswa = daftar(_d['siswa']).map(peta).where((x) => _pilih.contains(teks(x['id']))).toList();
+    if (siswa.isEmpty) return;
+    final c = await _isiTeks(context, 'Tugas tambahan selesai · ${widget.ujian}',
+        label: 'Keterangan tugas tambahan',
+        keterangan: '${siswa.length} siswa akan dicatat. Pada setiap mapel yang belum memenuhi syarat: absensi terlewat dicatat Hadir, '
+            'materi dibaca, diskusi tuntas tanpa nilai. Kuis sesi tidak diisi. Semua ditandai "Diselesaikan Admin: Tugas tambahan" dan tercatat di riwayat.');
+    if (c == null || !mounted) return;
+    final maks = angka(_d['maks']) > 0 ? angka(_d['maks']).toInt() : 40;
+    final ids = siswa.map((x) => teks(x['id'])).toList();
+    final h = await jalankan(context, () async {
+      var n = 0, abs = 0, mat = 0, dis = 0;
+      for (var i = 0; i < ids.length; i += maks) {
+        final r = peta(await Api.instance(
+            'waStafKelayakanTugasTambahanMassal',
+            [
+              _t,
+              {'ujian': widget.ujian, 'idWbs': ids.sublist(i, i + maks > ids.length ? ids.length : i + maks), 'catatan': c}
+            ],
+            const Duration(minutes: 6)));
+        final t = peta(r['total']);
+        n += daftar(r['siswa']).length;
+        abs += angka(t['absensi']).toInt();
+        mat += angka(t['materi']).toInt();
+        dis += angka(t['diskusi']).toInt();
+      }
+      return (n, abs, mat, dis);
+    }, teksProses: 'Mencatat ${ids.length} siswa...');
+    if (!h.ok || !mounted) return;
+    final (n, abs, mat, dis) = h.data as (int, int, int, int);
+    kabar(context, 'Tercatat untuk $n siswa: absensi $abs, materi $mat, diskusi $dis.');
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final siswa = daftar(_d['siswa']).map(peta).toList();
+    final kuis = daftar(_d['hanyaKuis']).map(peta).toList();
+    final semua = siswa.isNotEmpty && _pilih.length == siswa.length;
+    String rinci(Map<String, dynamic> x) => [
+          if (angka(x['absensi']) > 0) 'absensi ${x['absensi']}',
+          if (angka(x['materi']) > 0) 'materi ${x['materi']}',
+          if (angka(x['diskusi']) > 0) 'diskusi ${x['diskusi']}',
+          if (angka(x['kuis']) > 0) 'kuis ${x['kuis']} (dikerjakan siswa)',
+        ].join(', ');
+    return Scaffold(
+      appBar: AppBar(title: Text('Tugas tambahan · ${widget.ujian}')),
+      bottomNavigationBar: siswa.isEmpty
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  onPressed: _pilih.isEmpty ? null : _catat,
+                  icon: const Icon(Icons.assignment_turned_in_outlined),
+                  label: Text('Catat ${_pilih.length} siswa'),
+                ),
+              ),
+            ),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+        Card(
+          color: cs.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text('${widget.label}: siswa yang kriteria akademiknya belum terpenuhi. Kekurangan diambil dari Analisa Kelayakan, '
+                'hanya mapel yang kurang dan sesi sampai batas ${widget.ujian}. Hilangkan centang siswa yang belum menyelesaikan tugas tambahan.'),
+          ),
+        ),
+        if (widget.idRombel.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [
+                const ButtonSegment(value: true, label: Text('Semua rombel')),
+                ButtonSegment(value: false, label: Text(widget.namaRombel.isEmpty ? 'Rombel ini' : widget.namaRombel, overflow: TextOverflow.ellipsis)),
+              ],
+              selected: {_semuaRombel},
+              onSelectionChanged: _muat
+                  ? null
+                  : (v) {
+                      _semuaRombel = v.first;
+                      _ambil();
+                    },
+            ),
+          ),
+        if (_muat)
+          const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+        else if (_galat != null)
+          Kosong(pesan: _galat!, ikon: Icons.error_outline)
+        else ...[
+          if (siswa.isEmpty) const Kosong(pesan: 'Tidak ada siswa yang perlu dilengkapi.', ikon: Icons.fact_check_outlined),
+          if (siswa.isNotEmpty)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: semua,
+              onChanged: (v) => setState(() {
+                _pilih.clear();
+                if (v == true) _pilih.addAll(siswa.map((x) => teks(x['id'])));
+              }),
+              title: Text('Pilih semua (${_pilih.length} dari ${siswa.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          for (final x in siswa)
+            Card(
+              child: CheckboxListTile(
+                value: _pilih.contains(teks(x['id'])),
+                onChanged: (v) => setState(() => v == true ? _pilih.add(teks(x['id'])) : _pilih.remove(teks(x['id']))),
+                title: Text(teks(x['nama']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${teks(x['rombel'])} · ${teks(x['mapel'])}\n${rinci(x)}', style: const TextStyle(fontSize: 12.5)),
+                isThreeLine: true,
+              ),
+            ),
+          if (kuis.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Hanya tersisa kuis sesi (${kuis.length} siswa, tidak bisa dilengkapi otomatis):', style: const TextStyle(fontWeight: FontWeight.w700)),
+            for (final x in kuis) Text('• ${teks(x['nama'])} · ${teks(x['rombel'])}: ${x['kuis']} kuis', style: const TextStyle(fontSize: 12.5)),
+          ],
+        ],
+      ]),
     );
   }
 }
