@@ -1501,6 +1501,13 @@ tes('mutasi tagihan siswa: debit tagihan, kredit bayar & keringanan, saldo berja
     sama([m.saldoAkhir, m.sisaTagihan, m.tagihan.length], [80, 80, 2], 'saldo akhir = sisa tagihan; tagihan nonaktif & transaksi ditolak tidak dihitung');
     const r = g.waStafTagihanMutasi('t', { idWb: 'W1', dari: '2026-07-10', sampai: '2026-08-31' });
     sama([r.saldoAwal, r.mutasi.map((x) => x.jenis), r.saldoAkhir], [40, ['Keringanan'], 30], 'rentang tanggal: saldo awal dibawa');
+    g.keuWbSemua_ = () => [{ id: 'W2', nama: 'Budi', idRombel: 'R8', namaRombel: 'Kelas 8', aktif: true }, { id: 'W1', nama: 'Ani', idRombel: 'R7', namaRombel: 'Kelas 7', aktif: true },
+      { id: 'W3', nama: 'Cici', idRombel: 'R7', namaRombel: 'Kelas 7', aktif: false }];
+    g.keuBayarPeta_ = () => ({ bayar: { 'T1|W1': 60, 'T1|W2': 100, 'T2|W2': 50 }, ker: { 'T1|W1': 10 } });
+    const ms = g.waStafTagihanMutasiMassal('t', {});
+    sama([ms.siswa.map((x) => x.wb.nama + ':' + x.sisaTagihan), ms.rombel.map((x) => x.nama), ms.siswa[0].saldoAkhir], [['Ani:80', 'Budi:0'], ['Kelas 7', 'Kelas 8'], 80], 'massal: urut rombel, nonaktif dilewati');
+    sama(g.waStafTagihanMutasiMassal('t', { hanyaTunggakan: true }).siswa.map((x) => x.wb.nama), ['Ani'], 'massal: hanya yang masih menunggak');
+    sama(g.waStafTagihanMutasiMassal('t', { idRombel: 'R8' }).siswa.map((x) => x.wb.nama), ['Budi'], 'massal: per rombel');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
