@@ -303,7 +303,7 @@ function sbUjianSiswa_(s, per, peta) {
       var ps = best[String(j.idUjian)], kd = kode[String(j.idMapel)] || '';
       var o = { idUjian: String(j.idUjian), idMapel: String(j.idMapel), mapel: mapel[String(j.idMapel)].namaMapel, kode: kd, jenis: j.jenis,
         judul: j.judulKhusus || ujJudul_(j.jenis, j.smt), tanggal: j.tanggal, kkm: j.kkm, persen: th ? null : (ps === undefined ? null : Math.round(ps * 10) / 10),
-        status: th ? 'Tertahan' : (ps === undefined ? 'Belum' : (ps >= j.kkm ? 'Lulus' : 'Remedial')), tertahan: th, bolehRemedial: false, pengajuan: null };
+        status: th ? (th.bayar ? 'Tertahan' : 'Ditahan') : (ps === undefined ? 'Belum' : (ps >= j.kkm ? 'Lulus' : 'Remedial')), tertahan: th, bolehRemedial: false, pengajuan: null };   // v1.153.2: 'Ditahan' = bukan karena biaya (tanpa tombol bayar)
       if (th) { kunci.push(j.idUjian); if (kd && (j.jenis === 'UTS' || j.jenis === 'UAS')) out.tahan[kd + '|' + j.jenis] = th; }
       if (o.status === 'Remedial' && j.jenis !== 'TRYOUT') {
         var st = ujStatus_(j, s.idRombel, s.nama);
