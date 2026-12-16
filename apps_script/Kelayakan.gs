@@ -455,10 +455,10 @@ function waStafKelayakanPermohonan(token, q) {
     keuWbSemua_().forEach(function(w) { wbPeta[w.id] = w; });
     saring = function(x) { var w = wbPeta[x['ID WB']]; return !!w && klPakaiAka_(x) && cak.wb(w); };
   }
-  // v1.133.0: q.status 'dispensasi' = permohonan disetujui yang memuat bagian akademik (nilainya ditahan / sudah dibuka)
+  // v1.133.0: q.status 'dispensasi' = permohonan disetujui (nilainya ditahan / sudah dibuka)
   var cocokStatus = function(x) {
     if (q.status === 'semua') return true;
-    if (q.status === 'dispensasi') return x['STATUS'] === 'Disetujui' && klPakaiAka_(x);
+    if (q.status === 'dispensasi') return x['STATUS'] === 'Disetujui';   // v1.152.0: semua jenis dispensasi (saklar buka nilai)
     return KL.AKTIF.indexOf(x['STATUS']) >= 0;
   };
   var data = klAjuPeriode_(d).filter(function(x) { return cocokStatus(x) && saring(x); }).reverse().slice(0, 300).map(function(x) {
@@ -468,7 +468,9 @@ function waStafKelayakanPermohonan(token, q) {
     o.bolehRekAka = aktif && r.aka && klPakaiAka_(x);
     o.bolehRekKeu = aktif && r.keuAksi && klPakaiKeu_(x);
     o.bolehPutus = r.putus && x['STATUS'] === 'Menunggu KS';
-    o.bolehBukaNilai = r.putus && x['STATUS'] === 'Disetujui' && klPakaiAka_(x) && !x['NILAI DIBUKA'];
+    o.saklarNilai = r.putus && x['STATUS'] === 'Disetujui';   // v1.152.0: ON/OFF
+    o.bolehBukaNilai = o.saklarNilai && !x['NILAI DIBUKA'];
+    o.bolehTutupNilai = o.saklarNilai && !!x['NILAI DIBUKA'];
     return o;
   });
   return { data: data, peran: { aka: r.aka, keuAksi: r.keuAksi, putus: r.putus, panggil: r.panggil, bukaNilai: r.putus }, pernyataan: KL.PERNYATAAN };
@@ -695,50 +697,65 @@ function waStafKelayakanDispensasi(token, q) {
   return hasil;
 }
 
-// v1.133.0: Admin / Kepala Sekolah membuka nilai ujian siswa yang ikut ujian dengan dispensasi AKADEMIK (atau Keduanya).
-// Kolom NILAI DIBUKA diisi (waktu · oleh · alasan); sbTertahan_ tidak lagi menahan bagian akademik. Bagian keuangan tetap:
-// bila biaya ujian belum lunas, nilai tetap ** sampai lunas. q: {id: [ID permohonan] | 'id', catatan}
+// v1.133.0: Admin / Kepala Sekolah membuka nilai ujian siswa yang ikut ujian dengan dispensasi.
+// v1.152.0: saklar ON/OFF, untuk siswa tertentu atau semua siswa dispensasi.
+//   ON  (NILAI DIBUKA = waktu · oleh · alasan): semua nilai ujian itu tampil walaupun kelayakan dari semua aspek
+//       (akademik maupun keuangan) belum terpenuhi. Status kelayakan / dispensasi tidak dihapus.
+//   OFF (NILAI DIBUKA kosong): kelayakan kembali menjadi penentu nilai tampil atau tidak.
+// q: {id: [ID permohonan] | 'id', semua: true (semua dispensasi disetujui semester ini), ujian: 'UTS'|'UAS' (opsional, untuk semua),
+//     buka: true|false (bawaan true), catatan}
 function waStafKelayakanBukaNilai(token, q) {
   var p = stafDariToken_(token), r = klPeran_(p);
-  if (!r.putus) throw new Error('Membuka nilai hanya oleh Admin atau Kepala Sekolah.');
+  if (!r.putus) throw new Error('Membuka / menutup nilai hanya oleh Admin atau Kepala Sekolah.');
   q = q || {};
+  var buka = q.buka !== false;
   var catatan = String(q.catatan || '').replace(/\s+/g, ' ').trim();
-  if (catatan.length < 5) throw new Error('Tulis alasan membuka nilai (minimal 5 huruf).');
-  var ids = (Array.isArray(q.id) ? q.id : [q.id]).map(function(x) { return String(x || '').trim(); }).filter(String);
-  if (!ids.length) throw new Error('Pilih permohonan.');
-  if (ids.length > 300) throw new Error('Paling banyak 300 permohonan sekali kirim.');
-  var hasil = { dibuka: [], lewati: [] }, waktu = absWaktu_(), dibuka = [];
+  if (buka && catatan.length < 5) throw new Error('Tulis alasan membuka nilai (minimal 5 huruf).');
+  var semua = q.semua === true, ujianQ = KL.UJIAN.indexOf(String(q.ujian || '')) >= 0 ? String(q.ujian) : '';
+  var ids = semua ? [] : (Array.isArray(q.id) ? q.id : [q.id]).map(function(x) { return String(x || '').trim(); }).filter(String);
+  if (!semua && !ids.length) throw new Error('Pilih siswa.');
+  if (ids.length > 300) throw new Error('Paling banyak 300 siswa sekali kirim.');
+  var hasil = { dibuka: [], ditutup: [], lewati: [], buka: buka }, waktu = absWaktu_(), ubah = [];
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   try {
     var b = klAjuBaca_(), t = b.t, peta = {};
     b.data.forEach(function(x) { peta[x['ID']] = x; });
+    if (semua) {
+      var per = nilPeriode_();
+      b.data.forEach(function(x) {
+        if (x['TAHUN'] === per.tahun && x['SEMESTER'] === per.semester && x['STATUS'] === 'Disetujui' && (!ujianQ || x['UJIAN'] === ujianQ) &&
+          !!x['NILAI DIBUKA'] !== buka) ids.push(x['ID']);
+      });
+    }
     if (absCol_(t, 'NILAI DIBUKA') < 0) {
       var n = t.v[0].length;
       t.sh.getRange(1, n + 1).setValue('NILAI DIBUKA').setFontWeight('bold');
       t.h['NILAI DIBUKA'] = n; t.v[0].push('NILAI DIBUKA');
     }
-    var isi = waktu + ' · ' + p.nama + ' · ' + catatan.slice(0, 300);
+    var isi = buka ? waktu + ' · ' + p.nama + ' · ' + catatan.slice(0, 300) : '';
     ids.forEach(function(id) {
       var x = peta[id];
       if (!x) { hasil.lewati.push({ id: id, nama: id, alasan: 'permohonan tidak ditemukan' }); return; }
       if (x['STATUS'] !== 'Disetujui') { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'status ' + (x['STATUS'] || '-') }); return; }
-      if (!klPakaiAka_(x)) { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'dispensasi keuangan saja (nilai terbuka otomatis setelah lunas)' }); return; }
-      if (x['NILAI DIBUKA']) { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: 'nilai sudah dibuka' }); return; }
+      if (!!x['NILAI DIBUKA'] === buka) { hasil.lewati.push({ id: id, nama: x['NAMA'], alasan: buka ? 'nilai sudah dibuka' : 'nilai sudah tertutup' }); return; }
       klAjuUbah_(t, x.baris, { 'NILAI DIBUKA': isi });
-      dibuka.push(x);
-      hasil.dibuka.push({ id: id, nama: x['NAMA'], ujian: x['UJIAN'], keuangan: klPakaiKeu_(x) });
+      ubah.push(x);
+      (buka ? hasil.dibuka : hasil.ditutup).push({ id: id, nama: x['NAMA'], ujian: x['UJIAN'], jenis: x['JENIS'] });
     });
     KL_DIS_MEMO_ = null;
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
-  if (dibuka.length) {
-    try { klBukaNilaiSegarkan_(dibuka); } catch (eS) { console.warn('klBukaNilaiSegarkan_: ' + eS); }
+  if (ubah.length) {
+    try { klBukaNilaiSegarkan_(ubah); } catch (eS) { console.warn('klBukaNilaiSegarkan_: ' + eS); }
     try { if (typeof perfGantiVersi_ === 'function') perfGantiVersi_(); } catch (eP) {}
-    try {
-      npKirim_('kl_putus', { judul: 'Nilai ujian dapat dilihat', isi: 'Nilai ujian yang Anda ikuti dengan dispensasi sudah dibuka. Bila biaya ujian belum lunas, nilai tampil setelah lunas.',
-        aksi: 'rekap_nilai', siswa: dibuka.map(function(x) { return x['ID WB']; }), ref: 'nilai|' + Date.now() });
-    } catch (eN) {}
-    catat_(p.peran, '-', p.nama, 'Buka nilai dispensasi', hasil.dibuka.map(function(x) { return x.nama + ' ' + x.ujian; }).join(', ').slice(0, 400) + ' · ' + catatan.slice(0, 120), 'OK');
+    if (buka) {
+      try {
+        npKirim_('kl_putus', { judul: 'Nilai ujian dapat dilihat', isi: 'Nilai ujian yang Anda ikuti dengan dispensasi sudah dibuka. Status kelayakan Anda tetap tercatat.',
+          aksi: 'rekap_nilai', siswa: ubah.map(function(x) { return x['ID WB']; }), ref: 'nilai|' + Date.now() });
+      } catch (eN) {}
+    }
+    catat_(p.peran, '-', p.nama, buka ? 'Buka nilai dispensasi' : 'Tutup nilai dispensasi',
+      (semua ? '[semua' + (ujianQ ? ' ' + ujianQ : '') + '] ' : '') + ubah.map(function(x) { return x['NAMA'] + ' ' + x['UJIAN']; }).join(', ').slice(0, 400) + (catatan ? ' · ' + catatan.slice(0, 120) : ''), 'OK');
   }
   return hasil;
 }
