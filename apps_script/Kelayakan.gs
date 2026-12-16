@@ -763,6 +763,36 @@ function waStafKelayakanBukaNilai(token, q) {
   }
   return hasil;
 }
+// v1.153.3: tombol "Hitung ulang nilai tertahan" (Admin / Kepala Sekolah). Untuk kasus seperti materi tutor yang
+// terlambat diunggah atau nilai diskusi yang diunggah belakangan: kelayakan akademik setiap siswa dispensasi semester ini
+// dihitung ulang dari data terkini, lalu simpanan status ujian & beranda siswa di Supabase ditandai basi agar nilai
+// yang kini memenuhi syarat langsung tampil. Tidak mengubah data permohonan / dispensasi / saklar buka nilai.
+// q: {ujian: 'UTS'|'UAS' (opsional)}
+function waStafKelayakanHitungUlang(token, q) {
+  var p = stafDariToken_(token), r = klPeran_(p);
+  if (!r.putus) throw new Error('Hitung ulang hanya oleh Admin atau Kepala Sekolah.');
+  q = q || {};
+  var ujianQ = String(q.ujian || '');
+  var d = klData_(), wbPeta = {}, hasil = { terpenuhi: [], kurang: [], dibuka: 0, total: 0 }, segar = [];
+  keuWbSemua_().forEach(function(w) { wbPeta[w.id] = w; });
+  KL_AKA_LIVE_ = {};
+  klAjuPeriode_(d).forEach(function(x) {
+    if (x['STATUS'] !== 'Disetujui' || (x['UJIAN'] !== 'UTS' && x['UJIAN'] !== 'UAS') || (ujianQ && x['UJIAN'] !== ujianQ)) return;
+    hasil.total++;
+    segar.push(x);
+    if (x['NILAI DIBUKA']) { hasil.dibuka++; return; }   // saklar ON: sudah tampil apa pun kelayakannya
+    if (!klPakaiAka_(x)) return;   // dispensasi keuangan saja: mengikuti pelunasan
+    var lv = klAkaLive_(wbPeta[x['ID WB']], x['UJIAN']), o = { nama: x['NAMA'], rombel: x['ROMBEL'], ujian: x['UJIAN'] };
+    if (lv && lv.ok) hasil.terpenuhi.push(o);
+    else { o.kurang = lv ? lv.kurang : (x['MAPEL KURANG'] || 'tidak dapat dihitung'); hasil.kurang.push(o); }
+  });
+  if (segar.length) { try { klBukaNilaiSegarkan_(segar); } catch (eS) { console.warn('klBukaNilaiSegarkan_: ' + eS); } }
+  try { CacheService.getScriptCache().remove('blj_status'); bljKotor_(); } catch (eC) {}
+  try { if (typeof perfGantiVersi_ === 'function') perfGantiVersi_(); } catch (eP) {}
+  catat_(p.peran, '-', p.nama, 'Hitung ulang nilai tertahan', hasil.total + ' dispensasi; akademik kini terpenuhi ' + hasil.terpenuhi.length +
+    (hasil.terpenuhi.length ? ': ' + hasil.terpenuhi.map(function(x) { return x.nama + ' ' + x.ujian; }).join(', ').slice(0, 300) : ''), 'OK');
+  return hasil;
+}
 // Status ujian & beranda siswa di Supabase yang memuat nilai ** dihitung ulang (aplikasi jatuh ke Apps Script yang segar).
 function klBukaNilaiSegarkan_(daftar) {
   var bm = nilSiswaBm_(), rombelMapel = {}, ingin = {}, kunci = [], rombel = {};

@@ -549,8 +549,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Kini lencana & tombol mengikuti alasan penahanan (`tertahan.bayar` dari `sbTertahan_`): ada sisa biaya ujian → "Belum lunas" + Bayar; selain itu → "Ditahan", tanpa tombol Bayar. Pesan alasan tetap sesuai status kelayakan.
 - Apps Script: status ujian `Ditahan` (bukan `Tertahan`) bila alasannya bukan biaya, sehingga aplikasi lama pun tidak lagi menulis "Belum lunas".
 
-## v1.153.2 (Apps Script) — Ketuntasan: materi terlambat diunggah & dispensasi mengikuti kelayakan terkini
+## v1.153.3 — Ketuntasan: materi terlambat diunggah, dispensasi mengikuti kelayakan terkini, tombol hitung ulang
 
 - **Item terlambat diunggah tutor** (kolom `Dibuat Pada` MATERI lebih akhir dari berakhirnya sesi itu) tidak lagi merugikan siswa: hanya dihitung bila sudah dibuka / dikerjakan, sama seperti item sesi yang masih berjalan. Nilai diskusi yang diunggah lewat templat (baris JAWABAN) tetap dihitung tuntas.
 - **Nilai dispensasi akademik mengikuti kelayakan terkini** (`klAkaLive_`, semester berjalan): bila kini akademik terpenuhi, nilai tidak ditahan; bila belum, alasan memakai kekurangan terkini (bukan `MAPEL KURANG` saat dispensasi). Bagian biaya tetap seperti sebelumnya. Saklar Buka nilai ON tetap membuka semuanya.
 - Upload nilai diskusi (`dtTulis_`) menandai sinkron Supabase penuh berikutnya agar penahanan nilai dihitung ulang.
+- **Tombol "Hitung ulang nilai tertahan"** (Kelayakan Ujian → Permohonan → Dispensasi · buka nilai, Admin / Kepala Sekolah; `waStafKelayakanHitungUlang`): kelayakan akademik setiap dispensasi semester ini dihitung ulang dari data terkini, simpanan status ujian & beranda siswa di Supabase ditandai basi, lalu ditampilkan daftar siswa yang kini terpenuhi (nilai tampil) dan yang masih kurang beserta kekurangannya. Tidak mengubah permohonan, dispensasi, maupun saklar buka nilai.
