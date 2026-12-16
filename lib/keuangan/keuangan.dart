@@ -14,6 +14,7 @@ import '../widgets.dart';
 import 'arus.dart';
 import 'bayar_online.dart';
 import 'cetak_tagihan.dart';
+import 'mutasi_tagihan.dart';
 import 'kwitansi.dart';
 import 'tagihan_templat.dart';
 import 'va_custom.dart';
@@ -809,7 +810,18 @@ Future<void> tampilTunggakan(BuildContext context, String kode) async {
           Text(teks(w['nama']), style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           Text('${teks(w['namaRombel'])} · NISN ${teks(w['nisn'], '-')}'),
           const SizedBox(height: 8),
-          Text('Total tunggakan: ${rp(d['totalSisa'])}', style: TextStyle(fontWeight: FontWeight.w800, color: angka(d['totalSisa']) > 0 ? Theme.of(c).colorScheme.error : Colors.green)),
+          Row(children: [
+            Expanded(
+                child: Text('Total tunggakan: ${rp(d['totalSisa'])}', style: TextStyle(fontWeight: FontWeight.w800, color: angka(d['totalSisa']) > 0 ? Theme.of(c).colorScheme.error : Colors.green))),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(c);
+                bukaMutasiTagihan(context, teks(w['id'], teks(w['idWb'])), nama: teks(w['nama']));
+              },
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('Mutasi'),
+            ),
+          ]),
           const SizedBox(height: 6),
           if (tg.isEmpty) const Text('Tidak ada tagihan aktif.'),
           for (final x in tg)
@@ -1040,25 +1052,30 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
   String _cari = '';
 
   Future<void> _aksi(Map<String, dynamic> tag, Map<String, dynamic> w, bool catat, List<Map<String, dynamic>> akun, {bool online = false, List<Map<String, dynamic>> metode = const []}) async {
-    if (!catat) return;
     final a = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(teks(w['nama']), style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('Sisa ${rp(w['sisa'])} dari ${rp(w['tagihan'])}')),
-          if (angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.payments_rounded), title: const Text('Catat pembayaran'), onTap: () => Navigator.pop(c, 'bayar')),
-          if (angka(w['sisa']) > 0 && online)
+          if (catat && angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.payments_rounded), title: const Text('Catat pembayaran'), onTap: () => Navigator.pop(c, 'bayar')),
+          if (catat && angka(w['sisa']) > 0 && online)
             ListTile(
                 leading: const Icon(Icons.credit_card_rounded),
                 title: const Text('Bayar online'),
                 subtitle: const Text('Sisa + biaya admin metode · buka sekarang atau kirim ke WB'),
                 onTap: () => Navigator.pop(c, 'online')),
-          if (angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.volunteer_activism_outlined), title: const Text('Beri keringanan'), onTap: () => Navigator.pop(c, 'ringan')),
+          if (catat && angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.volunteer_activism_outlined), title: const Text('Beri keringanan'), onTap: () => Navigator.pop(c, 'ringan')),
+          ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Mutasi tagihan siswa'),
+              subtitle: const Text('Semua tagihan & pembayaran, saldo berjalan, cetak PDF'),
+              onTap: () => Navigator.pop(c, 'mutasi')),
         ]),
       ),
     );
     if (a == null || !mounted) return;
+    if (a == 'mutasi') return bukaMutasiTagihan(context, teks(w['idWb']), nama: teks(w['nama']));
     if (a == 'online') {
       final kode = await pilihMetodeBayar(context, pokok: angka(w['sisa']), metode: metode, judul: 'Metode bayar ${teks(w['nama'])}');
       if (kode == null || !mounted) return;

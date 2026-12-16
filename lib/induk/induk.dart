@@ -5,6 +5,7 @@ import '../api.dart';
 import '../penanda.dart' show keuBaca;
 import '../berkas.dart';
 import '../keuangan/biaya_standar.dart' show cetakRincianBiaya, cetakRekapTagihanSiswa;
+import '../keuangan/mutasi_tagihan.dart' show bukaMutasiTagihan;
 import 'formulir_lengkap.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -18,7 +19,7 @@ const _tabel = [
   ('rombel', 'Rombel', Icons.groups_2_rounded),
   ('mapel', 'Mata Pelajaran', Icons.menu_book_rounded),
   ('enroll', 'Enroll Mapel (rombel · mapel · tutor)', Icons.link_rounded),
-  ('ruang', 'Ruang Belajar (tatap muka)', Icons.meeting_room_rounded),   // v1.79.0
+  ('ruang', 'Ruang Belajar (tatap muka)', Icons.meeting_room_rounded), // v1.79.0
   ('pengaturan', 'Pengaturan Lembaga', Icons.apartment_rounded),
 ];
 
@@ -98,7 +99,9 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
       judul: 'Data ${widget.judul}',
       sub: 'Dicetak ${tanggalIni()}',
       kepala: [for (final k in kolom) teks(k['label'], teks(k['nama']))],
-      baris: [for (final r in baris) [for (final k in kolom) _tampil(d, k, r[teks(k['nama'])])]],
+      baris: [
+        for (final r in baris) [for (final k in kolom) _tampil(d, k, r[teks(k['nama'])])]
+      ],
     );
   }
 
@@ -106,8 +109,8 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
   Future<void> _cetakDaftar(List<Map<String, dynamic>> baris) async {
     final ids = [for (final b in baris) teks(b['ID WB'], teks(b['_id']))];
     final judul = _filter.isEmpty && _cari.isEmpty ? 'Semua peserta didik${_nonaktif ? ' (termasuk nonaktif)' : ' aktif'}' : 'Hasil saringan';
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafIndukCetakDaftar', [_t, ids, judul], const Duration(minutes: 5))),
-        teksProses: 'Menyusun daftar ${ids.length} siswa...');
+    final r =
+        await jalankan(context, () async => peta(await Api.instance('waStafIndukCetakDaftar', [_t, ids, judul], const Duration(minutes: 5))), teksProses: 'Menyusun daftar ${ids.length} siswa...');
     if (!r.ok || !mounted) return;
     await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'Daftar_Data_Induk.pdf'));
   }
@@ -134,16 +137,26 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
     final bisa = kolom.where((k) => k['ro'] != true && teks(k['nama']) != teks(d['kunci'])).toList();
     final hasil = await showDialog<(String, dynamic)>(context: context, builder: (_) => _DialogUbahMassal(data: d, kolom: bisa, jumlah: dipilih.length));
     if (hasil == null || !mounted) return;
-    final kirim = [for (final b in dipilih) {..._barisLengkap(kolom, b), hasil.$1: hasil.$2}];
-    final r = await jalankan(context, () => Api.instance('waStafIndukSimpanBanyak', [_t, widget.tabel, kirim], const Duration(minutes: 5)),
-        teksProses: 'Menyimpan ${kirim.length} baris...');
+    final kirim = [
+      for (final b in dipilih) {..._barisLengkap(kolom, b), hasil.$1: hasil.$2}
+    ];
+    final r = await jalankan(context, () => Api.instance('waStafIndukSimpanBanyak', [_t, widget.tabel, kirim], const Duration(minutes: 5)), teksProses: 'Menyimpan ${kirim.length} baris...');
     await _hasilMassal(r, 'Ubah massal');
   }
 
   Future<void> _nonaktifMassal(List<Map<String, dynamic>> dipilih) async {
     if (!await konfirmasi(context, 'Nonaktifkan ${dipilih.length} data?', 'Data tidak dihapus, hanya dinonaktifkan dan bisa diaktifkan lagi.', ya: 'Nonaktifkan')) return;
     if (!mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafIndukNonaktifBanyak', [_t, widget.tabel, [for (final b in dipilih) teks(b['_id'])]], const Duration(minutes: 5)),
+    final r = await jalankan(
+        context,
+        () => Api.instance(
+            'waStafIndukNonaktifBanyak',
+            [
+              _t,
+              widget.tabel,
+              [for (final b in dipilih) teks(b['_id'])]
+            ],
+            const Duration(minutes: 5)),
         teksProses: 'Menonaktifkan ${dipilih.length} data...');
     await _hasilMassal(r, 'Nonaktifkan');
   }
@@ -156,206 +169,210 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
         IconButton(tooltip: 'Muat ulang', onPressed: () => setState(() => _v++), icon: const Icon(Icons.refresh_rounded)),
       ]),
       body: Muatan<Map<String, dynamic>>(
-      key: ValueKey(_v),
-      muat: () async => await keuBaca(_t, 'ind_staf_daftar', {'p_tabel': widget.tabel}) ??   // Tahap 5
-          peta(await Api.instance('waStafIndukDaftar', [_t, widget.tabel], const Duration(minutes: 2))),
-      bangun: (context, d, segarkan) {
-        final kolom = daftar(d['kolom']).map(peta).toList();
-        final kk = {for (final k in kolom) teks(k['nama']): k};
-        final semua = daftar(d['baris']).map(peta).toList();
-        if (d['tunggal'] == true) {
-          return FormInduk(data: d, baris: semua.isEmpty ? null : semua.first, tertanam: true);
-        }
-        final label = teks(d['label']);
-        final sub = daftar(d['sub']).map((e) => teks(e)).where(kk.containsKey).toList();
-        final tampilKolom = [if (kk.containsKey(label)) label, ...sub.where((x) => x != label)];
-        final saring = kolom.where((k) => {'pilihan', 'ref', 'bool'}.contains(teks(k['jenis'])) && k['ro'] != true).take(4).toList();
-        final urut = _urut ?? label;
-        final baris = semua.where((b) {
-          if (!_nonaktif && !_aktif(b)) return false;
-          for (final f in _filter.entries) {
-            final k = kk[f.key];
-            if (k != null && _kunciFilter(k, b[f.key]) != f.value) return false;
+        key: ValueKey(_v),
+        muat: () async =>
+            await keuBaca(_t, 'ind_staf_daftar', {'p_tabel': widget.tabel}) ?? // Tahap 5
+            peta(await Api.instance('waStafIndukDaftar', [_t, widget.tabel], const Duration(minutes: 2))),
+        bangun: (context, d, segarkan) {
+          final kolom = daftar(d['kolom']).map(peta).toList();
+          final kk = {for (final k in kolom) teks(k['nama']): k};
+          final semua = daftar(d['baris']).map(peta).toList();
+          if (d['tunggal'] == true) {
+            return FormInduk(data: d, baris: semua.isEmpty ? null : semua.first, tertanam: true);
           }
-          if (_cari.isEmpty) return true;
-          return b.values.any((v) => '$v'.toLowerCase().contains(_cari)) || tampilKolom.any((s) => _tampil(d, kk[s]!, b[s]).toLowerCase().contains(_cari));
-        }).toList()
-          ..sort((a, b) {
-            final k = kk[urut] ?? {};
-            final c = _tampil(d, k, a[urut]).toLowerCase().compareTo(_tampil(d, k, b[urut]).toLowerCase());
-            return _naik ? c : -c;
-          });
-        final idTampil = {for (final b in baris) teks(b['_id'])};
-        _pilih.removeWhere((id) => !idTampil.contains(id));
-        final dipilih = baris.where((b) => _pilih.contains(teks(b['_id']))).toList();
-        final tulis = d['tulis'] == true && !Sesi.instance.isDinas;
-        final lebar = MediaQuery.of(context).size.width >= 800;
-        final semuaDipilih = baris.isNotEmpty && dipilih.length == baris.length;
-
-        void pilihSemua(bool? v) => setState(() {
-              if (v == true) {
-                _pilih.addAll(idTampil);
-              } else {
-                _pilih.clear();
-              }
+          final label = teks(d['label']);
+          final sub = daftar(d['sub']).map((e) => teks(e)).where(kk.containsKey).toList();
+          final tampilKolom = [if (kk.containsKey(label)) label, ...sub.where((x) => x != label)];
+          final saring = kolom.where((k) => {'pilihan', 'ref', 'bool'}.contains(teks(k['jenis'])) && k['ro'] != true).take(4).toList();
+          final urut = _urut ?? label;
+          final baris = semua.where((b) {
+            if (!_nonaktif && !_aktif(b)) return false;
+            for (final f in _filter.entries) {
+              final k = kk[f.key];
+              if (k != null && _kunciFilter(k, b[f.key]) != f.value) return false;
+            }
+            if (_cari.isEmpty) return true;
+            return b.values.any((v) => '$v'.toLowerCase().contains(_cari)) || tampilKolom.any((s) => _tampil(d, kk[s]!, b[s]).toLowerCase().contains(_cari));
+          }).toList()
+            ..sort((a, b) {
+              final k = kk[urut] ?? {};
+              final c = _tampil(d, k, a[urut]).toLowerCase().compareTo(_tampil(d, k, b[urut]).toLowerCase());
+              return _naik ? c : -c;
             });
-        void toggle(Map<String, dynamic> b) => setState(() {
-              final id = teks(b['_id']);
-              if (!_pilih.remove(id)) _pilih.add(id);
-            });
+          final idTampil = {for (final b in baris) teks(b['_id'])};
+          _pilih.removeWhere((id) => !idTampil.contains(id));
+          final dipilih = baris.where((b) => _pilih.contains(teks(b['_id']))).toList();
+          final tulis = d['tulis'] == true && !Sesi.instance.isDinas;
+          final lebar = MediaQuery.of(context).size.width >= 800;
+          final semuaDipilih = baris.isNotEmpty && dipilih.length == baris.length;
 
-        final alat = Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              SizedBox(
-                width: lebar ? 320 : double.infinity,
-                child: TextField(
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari di semua kolom', isDense: true),
-                  onChanged: (v) => setState(() => _cari = v.trim().toLowerCase()),
-                ),
-              ),
-              for (final k in saring)
-                _FilterKolom(
-                  label: teks(k['label'], teks(k['nama'])),
-                  nilai: _filter[teks(k['nama'])],
-                  pilihan: switch (teks(k['jenis'])) {
-                    'bool' => const [('Ya', 'Ya'), ('Tidak', 'Tidak')],
-                    'ref' => [for (final x in daftar(peta(d['ref'])[teks(k['ref'])]).map(peta)) (teks(x['id']), teks(x['nama']))],
-                    _ => [for (final x in daftar(k['pilihan']).map((e) => teks(e)).where((e) => e.isNotEmpty)) (x, x)],
-                  },
-                  onPilih: (v) => setState(() => v == null ? _filter.remove(teks(k['nama'])) : _filter[teks(k['nama'])] = v),
-                ),
-              FilterChip(label: const Text('Termasuk nonaktif'), selected: _nonaktif, onSelected: (v) => setState(() => _nonaktif = v)),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              Expanded(child: Text('${baris.length} data${_filter.isNotEmpty || _cari.isNotEmpty ? ' (tersaring)' : ''}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
-              if (bolehUnduh) TextButton.icon(onPressed: baris.isEmpty ? null : () => _ekspor(d, kolom, baris), icon: const Icon(Icons.grid_on_rounded, size: 18), label: const Text('Ekspor')),
-              if (bolehUnduh && widget.tabel == 'wb')
-                TextButton.icon(onPressed: baris.isEmpty ? null : () => _cetakDaftar(baris), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('Cetak PDF')),
-            ]),
-          ]),
-        );
+          void pilihSemua(bool? v) => setState(() {
+                if (v == true) {
+                  _pilih.addAll(idTampil);
+                } else {
+                  _pilih.clear();
+                }
+              });
+          void toggle(Map<String, dynamic> b) => setState(() {
+                final id = teks(b['_id']);
+                if (!_pilih.remove(id)) _pilih.add(id);
+              });
 
-        final aksiPilih = dipilih.isEmpty
-            ? null
-            : Material(
-                color: cs.primaryContainer,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                    child: Row(children: [
-                      IconButton(tooltip: 'Batal pilih', onPressed: () => setState(_pilih.clear), icon: const Icon(Icons.close_rounded)),
-                      Expanded(child: Text('${dipilih.length} dipilih', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      if (bolehUnduh) TextButton.icon(onPressed: () => _ekspor(d, kolom, dipilih), icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Ekspor')),
-                      if (bolehUnduh && widget.tabel == 'wb') TextButton.icon(onPressed: () => _cetakDaftar(dipilih), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('PDF')),
-                      if (tulis) TextButton.icon(onPressed: () => _ubahMassal(d, kolom, dipilih), icon: const Icon(Icons.edit_note_rounded, size: 18), label: const Text('Ubah')),
-                      if (tulis && d['bisaHapus'] == true)
-                        TextButton.icon(
-                          onPressed: () => _nonaktifMassal(dipilih),
-                          icon: Icon(Icons.block_rounded, size: 18, color: cs.error),
-                          label: Text('Nonaktifkan', style: TextStyle(color: cs.error)),
-                        ),
-                    ]),
+          final alat = Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                SizedBox(
+                  width: lebar ? 320 : double.infinity,
+                  child: TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari di semua kolom', isDense: true),
+                    onChanged: (v) => setState(() => _cari = v.trim().toLowerCase()),
                   ),
                 ),
-              );
-
-        Widget isi;
-        if (baris.isEmpty) {
-          isi = const Kosong(pesan: 'Tidak ada data.');
-        } else if (lebar) {
-          isi = Card(
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                showCheckboxColumn: true,
-                sortColumnIndex: tampilKolom.contains(urut) ? tampilKolom.indexOf(urut) : null,
-                sortAscending: _naik,
-                headingRowHeight: 44,
-                dataRowMinHeight: 40,
-                dataRowMaxHeight: 52,
-                onSelectAll: pilihSemua,
-                columns: [
-                  for (final n in tampilKolom)
-                    DataColumn(
-                      label: Text(teks(kk[n]!['label'], n), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      onSort: (_, naik) => setState(() {
-                        _urut = n;
-                        _naik = naik;
-                      }),
-                    ),
-                  const DataColumn(label: Text('')),
-                ],
-                rows: [
-                  for (final b in baris)
-                    DataRow(
-                      selected: _pilih.contains(teks(b['_id'])),
-                      onSelectChanged: (_) => toggle(b),
-                      cells: [
-                        for (final n in tampilKolom)
-                          DataCell(ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 260),
-                            child: Text(_tampil(d, kk[n]!, b[n]),
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontWeight: n == label ? FontWeight.w700 : null, color: _aktif(b) ? null : cs.outline)),
-                          )),
-                        DataCell(
-                          IconButton(tooltip: 'Buka / ubah', icon: const Icon(Icons.open_in_new_rounded, size: 18), onPressed: () => _form(d, b)),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
+                for (final k in saring)
+                  _FilterKolom(
+                    label: teks(k['label'], teks(k['nama'])),
+                    nilai: _filter[teks(k['nama'])],
+                    pilihan: switch (teks(k['jenis'])) {
+                      'bool' => const [('Ya', 'Ya'), ('Tidak', 'Tidak')],
+                      'ref' => [for (final x in daftar(peta(d['ref'])[teks(k['ref'])]).map(peta)) (teks(x['id']), teks(x['nama']))],
+                      _ => [for (final x in daftar(k['pilihan']).map((e) => teks(e)).where((e) => e.isNotEmpty)) (x, x)],
+                    },
+                    onPilih: (v) => setState(() => v == null ? _filter.remove(teks(k['nama'])) : _filter[teks(k['nama'])] = v),
+                  ),
+                FilterChip(label: const Text('Termasuk nonaktif'), selected: _nonaktif, onSelected: (v) => setState(() => _nonaktif = v)),
+              ]),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: Text('${baris.length} data${_filter.isNotEmpty || _cari.isNotEmpty ? ' (tersaring)' : ''}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
+                if (bolehUnduh) TextButton.icon(onPressed: baris.isEmpty ? null : () => _ekspor(d, kolom, baris), icon: const Icon(Icons.grid_on_rounded, size: 18), label: const Text('Ekspor')),
+                if (bolehUnduh && widget.tabel == 'wb')
+                  TextButton.icon(onPressed: baris.isEmpty ? null : () => _cetakDaftar(baris), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('Cetak PDF')),
+              ]),
+            ]),
           );
-        } else {
-          isi = Card(
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-            child: Column(children: [
-              CheckboxListTile(
-                dense: true,
-                value: semuaDipilih ? true : (dipilih.isEmpty ? false : null),
-                tristate: true,
-                onChanged: (_) => pilihSemua(!semuaDipilih),
-                title: const Text('Pilih semua', style: TextStyle(fontWeight: FontWeight.w700)),
-                controlAffinity: ListTileControlAffinity.leading,
+
+          final aksiPilih = dipilih.isEmpty
+              ? null
+              : Material(
+                  color: cs.primaryContainer,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                      child: Row(children: [
+                        IconButton(tooltip: 'Batal pilih', onPressed: () => setState(_pilih.clear), icon: const Icon(Icons.close_rounded)),
+                        Expanded(child: Text('${dipilih.length} dipilih', style: const TextStyle(fontWeight: FontWeight.w800))),
+                        if (bolehUnduh) TextButton.icon(onPressed: () => _ekspor(d, kolom, dipilih), icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Ekspor')),
+                        if (bolehUnduh && widget.tabel == 'wb')
+                          TextButton.icon(onPressed: () => _cetakDaftar(dipilih), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: const Text('PDF')),
+                        if (tulis) TextButton.icon(onPressed: () => _ubahMassal(d, kolom, dipilih), icon: const Icon(Icons.edit_note_rounded, size: 18), label: const Text('Ubah')),
+                        if (tulis && d['bisaHapus'] == true)
+                          TextButton.icon(
+                            onPressed: () => _nonaktifMassal(dipilih),
+                            icon: Icon(Icons.block_rounded, size: 18, color: cs.error),
+                            label: Text('Nonaktifkan', style: TextStyle(color: cs.error)),
+                          ),
+                      ]),
+                    ),
+                  ),
+                );
+
+          Widget isi;
+          if (baris.isEmpty) {
+            isi = const Kosong(pesan: 'Tidak ada data.');
+          } else if (lebar) {
+            isi = Card(
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  showCheckboxColumn: true,
+                  sortColumnIndex: tampilKolom.contains(urut) ? tampilKolom.indexOf(urut) : null,
+                  sortAscending: _naik,
+                  headingRowHeight: 44,
+                  dataRowMinHeight: 40,
+                  dataRowMaxHeight: 52,
+                  onSelectAll: pilihSemua,
+                  columns: [
+                    for (final n in tampilKolom)
+                      DataColumn(
+                        label: Text(teks(kk[n]!['label'], n), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        onSort: (_, naik) => setState(() {
+                          _urut = n;
+                          _naik = naik;
+                        }),
+                      ),
+                    const DataColumn(label: Text('')),
+                  ],
+                  rows: [
+                    for (final b in baris)
+                      DataRow(
+                        selected: _pilih.contains(teks(b['_id'])),
+                        onSelectChanged: (_) => toggle(b),
+                        cells: [
+                          for (final n in tampilKolom)
+                            DataCell(ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 260),
+                              child: Text(_tampil(d, kk[n]!, b[n]),
+                                  overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: n == label ? FontWeight.w700 : null, color: _aktif(b) ? null : cs.outline)),
+                            )),
+                          DataCell(
+                            IconButton(tooltip: 'Buka / ubah', icon: const Icon(Icons.open_in_new_rounded, size: 18), onPressed: () => _form(d, b)),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-              const Divider(height: 1),
-              for (final b in baris)
-                ListTile(
+            );
+          } else {
+            isi = Card(
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+              child: Column(children: [
+                CheckboxListTile(
                   dense: true,
-                  selected: _pilih.contains(teks(b['_id'])),
-                  leading: Checkbox(value: _pilih.contains(teks(b['_id'])), onChanged: (_) => toggle(b)),
-                  title: Text(_tampil(d, kk[label] ?? {}, b[label]), style: TextStyle(fontWeight: FontWeight.w600, color: _aktif(b) ? null : cs.outline)),
-                  subtitle: Text([for (final s in sub) if (_tampil(d, kk[s]!, b[s]).isNotEmpty) _tampil(d, kk[s]!, b[s])].join(' · ')),
-                  trailing: _aktif(b) ? const Icon(Icons.chevron_right_rounded) : const Text('nonaktif', style: TextStyle(fontSize: 11)),
-                  onTap: () => dipilih.isEmpty ? _form(d, b) : toggle(b),
-                  onLongPress: () => toggle(b),
+                  value: semuaDipilih ? true : (dipilih.isEmpty ? false : null),
+                  tristate: true,
+                  onChanged: (_) => pilihSemua(!semuaDipilih),
+                  title: const Text('Pilih semua', style: TextStyle(fontWeight: FontWeight.w700)),
+                  controlAffinity: ListTileControlAffinity.leading,
                 ),
-            ]),
-          );
-        }
+                const Divider(height: 1),
+                for (final b in baris)
+                  ListTile(
+                    dense: true,
+                    selected: _pilih.contains(teks(b['_id'])),
+                    leading: Checkbox(value: _pilih.contains(teks(b['_id'])), onChanged: (_) => toggle(b)),
+                    title: Text(_tampil(d, kk[label] ?? {}, b[label]), style: TextStyle(fontWeight: FontWeight.w600, color: _aktif(b) ? null : cs.outline)),
+                    subtitle: Text([
+                      for (final s in sub)
+                        if (_tampil(d, kk[s]!, b[s]).isNotEmpty) _tampil(d, kk[s]!, b[s])
+                    ].join(' · ')),
+                    trailing: _aktif(b) ? const Icon(Icons.chevron_right_rounded) : const Text('nonaktif', style: TextStyle(fontSize: 11)),
+                    onTap: () => dipilih.isEmpty ? _form(d, b) : toggle(b),
+                    onLongPress: () => toggle(b),
+                  ),
+              ]),
+            );
+          }
 
-        return Column(children: [
-          Expanded(
-            child: Stack(children: [
-              RefreshIndicator(onRefresh: segarkan, child: ListView(padding: EdgeInsets.zero, children: [alat, isi])),
-              if (tulis && dipilih.isEmpty)
-                Positioned(
-                  right: 16,
-                  bottom: 16,
-                  child: FloatingActionButton.extended(heroTag: 'induk${widget.tabel}', onPressed: () => _form(d), icon: const Icon(Icons.add_rounded), label: const Text('Tambah')),
-                ),
-            ]),
-          ),
-          if (aksiPilih != null) aksiPilih,
-        ]);
-      },
-    ),
+          return Column(children: [
+            Expanded(
+              child: Stack(children: [
+                RefreshIndicator(onRefresh: segarkan, child: ListView(padding: EdgeInsets.zero, children: [alat, isi])),
+                if (tulis && dipilih.isEmpty)
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: FloatingActionButton.extended(heroTag: 'induk${widget.tabel}', onPressed: () => _form(d), icon: const Icon(Icons.add_rounded), label: const Text('Tambah')),
+                  ),
+              ]),
+            ),
+            if (aksiPilih != null) aksiPilih,
+          ]);
+        },
+      ),
     );
   }
 }
@@ -590,7 +607,8 @@ class _FormIndukState extends State<FormInduk> {
               ? null
               : () async {
                   final now = DateTime.now();
-                  final p = await showDatePicker(context: context, firstDate: DateTime(1950), lastDate: DateTime(now.year + 1), initialDate: DateTime.tryParse(teks(_nilai[n])) ?? DateTime(now.year - 15));
+                  final p =
+                      await showDatePicker(context: context, firstDate: DateTime(1950), lastDate: DateTime(now.year + 1), initialDate: DateTime.tryParse(teks(_nilai[n])) ?? DateTime(now.year - 15));
                   if (p != null) setState(() => _nilai[n] = tglIso(p));
                 },
           icon: const Icon(Icons.event_rounded),
@@ -609,8 +627,7 @@ class _FormIndukState extends State<FormInduk> {
       for (final k in _kolom)
         if (!(k['ro'] == true && _baru)) Padding(padding: const EdgeInsets.only(bottom: 12), child: _field(k)),
       if (tulis) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _simpan, child: const Text('Simpan')),
-      if (tulis && !_baru && widget.data['bisaHapus'] == true && !widget.tertanam)
-        TextButton.icon(onPressed: _nonaktifkan, icon: const Icon(Icons.block_rounded), label: const Text('Nonaktifkan')),
+      if (tulis && !_baru && widget.data['bisaHapus'] == true && !widget.tertanam) TextButton.icon(onPressed: _nonaktifkan, icon: const Icon(Icons.block_rounded), label: const Text('Nonaktifkan')),
     ]);
     if (widget.tertanam) return isi;
     final idWb = _baru ? '' : teks(widget.baris!['ID WB'], teks(widget.baris!['_id']));
@@ -621,13 +638,20 @@ class _FormIndukState extends State<FormInduk> {
             PopupMenuButton<String>(
               tooltip: 'Cetak',
               icon: const Icon(Icons.print_rounded),
-              onSelected: (v) => v == 'tagihan' ? cetakRekapTagihanSiswa(context, idWb) : v == 'biaya' ? cetakRincianBiaya(context, idWb) : (v == 'lengkap' ? cetakFormulirLengkap(context, idWb) : _cetakSiswa(idWb, v)),
+              onSelected: (v) => v == 'mutasi'
+                  ? bukaMutasiTagihan(context, idWb, nama: teks(widget.baris!['NAMA WB']))
+                  : v == 'tagihan'
+                      ? cetakRekapTagihanSiswa(context, idWb)
+                      : v == 'biaya'
+                          ? cetakRincianBiaya(context, idWb)
+                          : (v == 'lengkap' ? cetakFormulirLengkap(context, idWb) : _cetakSiswa(idWb, v)),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'formulir', child: Text('Formulir pendaftaran saja (PDF)')),
                 PopupMenuItem(value: 'lengkap', child: Text('Formulir pendaftaran + semua lampiran (PDF)')),
                 PopupMenuItem(value: 'induk', child: Text('Lembar data induk (PDF)')),
                 PopupMenuItem(value: 'biaya', child: Text('Rincian biaya standar (PDF)')),
                 PopupMenuItem(value: 'tagihan', child: Text('Rekap tagihan & pembayaran (PDF)')),
+                PopupMenuItem(value: 'mutasi', child: Text('Mutasi tagihan (rekening koran)')),
               ],
             ),
         ]),

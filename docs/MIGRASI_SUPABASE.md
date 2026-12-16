@@ -578,3 +578,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 
 - Endpoint baru `waStafTagihanCetak(token, q)` (peran keuangan: lihat). Membaca spreadsheet (sumber utama) dan mengembalikan baris tagihan × siswa (`namaTagihan, jatuhTempo, nama, nisn, namaRombel, tagihan, dibayar, keringanan, sisa, status`) + daftar tagihan & rombel. Filter q: `status` (belum/lunas/semua), `idRombel`, `idTagihan[]`, `nonaktif`.
 - Aplikasi: Tagihan Warga Belajar → ikon cetak → pilih **Per nama siswa** (opsi satu halaman per siswa berkop + TTD bendahara) atau **Per nama tagihan** (rincian nama siswa), status, rombel, dan tagihan → PDF (F4) dengan subtotal dan jumlah seluruhnya.
+
+## v1.154.1 — Mutasi tagihan siswa (rekening koran)
+
+- Endpoint baru `waStafTagihanMutasi(token, {idWb, dari?, sampai?})` (peran keuangan: lihat), membaca spreadsheet: ringkasan tagihan aktif siswa, lalu mutasi berurutan tanggal — debit = tagihan terbit (kolom DIBUAT PADA; cadangan jatuh tempo), kredit = pembayaran sah (TRANSAKSI) & keringanan (KERINGANAN TAGIHAN) — dengan saldo tunggakan berjalan, saldo awal (bila ada rentang) dan saldo akhir (= sisa tagihan).
+- `keuTagObj_` kini juga membawa `dibuatPada`.
+- Aplikasi: layar Mutasi tagihan + Cetak PDF (A. Data tagihan, B. Mutasi, TTD Bendahara). Dibuka dari Data Induk (menu cetak), rincian tagihan (ketuk siswa), dan cek tunggakan (pindai kartu).
