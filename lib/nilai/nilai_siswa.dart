@@ -145,7 +145,7 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
           title: const Text('Tidak ada nilai yang berubah'),
           content: SingleChildScrollView(
             child: Text([
-              '${angka(p['sama'])} nilai sama dengan yang tersimpan, ${angka(p['kosong'])} dibiarkan kosong.',
+              '${angka(p['sama'])} nilai sama dengan yang tersimpan, ${angka(p['kosong'])} dibiarkan kosong.${angka(p['tercatat']) > 0 ? ' ${angka(p['tercatat'])} nilai tercatat (≥ KKM) tetap dipakai.' : ''}',
               if (ditolak.isNotEmpty) 'Ditolak:\n• ${ditolak.join('\n• ')}',
             ].join('\n\n')),
           ),
@@ -304,7 +304,7 @@ class _DialogPratinjauSiswaState extends State<_DialogPratinjauSiswa> {
         width: double.maxFinite,
         child: ListView(shrinkWrap: true, children: [
           Text('$_jumlah nilai akan disimpan${timpa > 0 ? ', $timpa di antaranya MENGGANTI nilai lama' : ''}'
-              '${barisBaru > 0 ? ', $barisBaru dari diskusi tatap muka' : ''}. ${angka(p['sama'])} sama, ${angka(p['kosong'])} dibiarkan kosong.'),
+              '${barisBaru > 0 ? ', $barisBaru dari diskusi tatap muka' : ''}. ${angka(p['sama'])} sama, ${angka(p['kosong'])} dibiarkan kosong.${angka(p['tercatat']) > 0 ? ' ${angka(p['tercatat'])} nilai tercatat (≥ KKM) tetap dipakai.' : ''}'),
           const SizedBox(height: 8),
           if (_jumlah > widget.ubah.length)
             Padding(

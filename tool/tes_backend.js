@@ -3786,10 +3786,11 @@ tes('kop surat: LOGO KOP kosong -> logo lembaga bawaan, proporsional (max 22 mm)
 tes('format nilai PER SISWA (1 siswa x banyak mapel): ujian UTS/UAS/Lainnya + diskusi, pratinjau -> terapkan per mapel, koordinator unit, izin', () => {
   const sv = ['stafDariToken_', 'nuKoord_', 'nilPeran_', 'nilKelasBoleh_', 'nuKelasKu_', 'nuUnitKu_', 'nuSemua_', 'nilPeriode_', 'absBaca_', 'nxlWb_', 'nxlZip_', 'catat_',
     'nxsBacaXlsx_', 'nilAturan_', 'nilDisBaca_', 'nilInputInti_', 'nuSimpanBukti_', 'nuKirimInti_', 'dtKelasBoleh_', 'dtItem_', 'dtSiswa_', 'dtNilaiAda_', 'getSheet',
-    'kmCatat_', 'dtTulis_'], simpan = {};
+    'kmCatat_', 'dtTulis_', 'nxlOnlineKtx_', 'nxlOnline_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
   try {
+    g.nilAturan_ = () => ({ blokir: false, kkm: 75 }); g.nxlOnlineKtx_ = () => ({});
     g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
     let koord = false;
     g.nuKoord_ = () => koord;
@@ -3831,7 +3832,7 @@ tes('format nilai PER SISWA (1 siswa x banyak mapel): ujian UTS/UAS/Lainnya + di
     ubahIsi[9][5] = '85,5'; ubahIsi[9][6] = 'remedial'; ubahIsi[8][3] = '120'; ubahIsi[8][7] = '77';
     ubahIsi.push(['3', 'IPA', 'IPA', '80']);
     g.nxsBacaXlsx_ = () => ubahIsi;
-    g.nilAturan_ = () => ({ blokir: false }); g.nilDisBaca_ = () => [];
+    g.nilDisBaca_ = () => [];
     const pv = g.waStafNilaiSiswaPratinjau('T', { idRombel: 'R1', idWb: 'WB-1', b64: 'x' });
     sama([pv.ubah.map((u) => u.nama + '=' + u.baru), pv.sama, pv.mapel, pv.ditolak.length], [['Bahasa Indonesia · Ujian Lainnya=77', 'Matematika · UAS=85.5'], 1, 2, 2]);
     sama([/Bahasa Indonesia \(UTS\)/.test(pv.ditolak[0]), /IPA bukan mapel siswa/.test(pv.ditolak[1])], [true, true]);
@@ -3917,10 +3918,11 @@ tes('format nilai PER SISWA (1 siswa x banyak mapel): ujian UTS/UAS/Lainnya + di
 tes('format nilai PER ROMBEL (banyak siswa x banyak mapel): leger ujian per jenis + diskusi daftar siswa x mapel, keterangan lama tetap, cache besar', () => {
   const sv = ['stafDariToken_', 'nuKoord_', 'nilPeran_', 'nilKelasBoleh_', 'nuKelasKu_', 'nuUnitKu_', 'nuSemua_', 'nilPeriode_', 'absBaca_', 'nxlWb_', 'nxlZip_', 'catat_',
     'nxsBacaXlsx_', 'nilAturan_', 'nilDisBaca_', 'nilInputInti_', 'nuSimpanBukti_', 'nuKirimInti_', 'dtKelasBoleh_', 'dtItem_', 'dtSiswa_', 'dtNilaiAda_', 'getSheet',
-    'kmCatat_', 'dtTulis_'], simpan = {};
+    'kmCatat_', 'dtTulis_', 'nxlOnlineKtx_', 'nxlOnline_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
   try {
+    g.nilAturan_ = () => ({ blokir: false, kkm: 75 }); g.nxlOnlineKtx_ = () => ({});
     g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
     let koord = false;
     g.nuKoord_ = () => koord;
@@ -3953,7 +3955,7 @@ tes('format nilai PER ROMBEL (banyak siswa x banyak mapel): leger ujian per jeni
     const ub = isi.map((r) => r.slice());
     ub[8][5] = '90'; ub[8][6] = '88'; ub[9][4] = 'abc'; ub[9][5] = '80';
     g.nxsBacaXlsx_ = () => ub;
-    g.nilAturan_ = () => ({ blokir: false }); g.nilDisBaca_ = () => [];
+    g.nilDisBaca_ = () => [];
     const pv = g.waStafNilaiLegerPratinjau('T', { idRombel: 'R1', jenis: 'UTS', b64: 'x' });
     sama([pv.ubah.map((u) => u.nama + '=' + u.baru), pv.jumlah, pv.sama, pv.mapel], [['Budi · IPA=90', 'Budi · Matematika=88'], 2, 1, 2]);
     sama([pv.ditolak.length, /Siti · Bahasa Indonesia: "abc"/.test(pv.ditolak[0]), /Siti · IPA: siswa ini tidak dapat Anda nilai/.test(pv.ditolak[1])], [2, true, true]);
@@ -4018,6 +4020,76 @@ tes('format nilai PER ROMBEL (banyak siswa x banyak mapel): leger ujian per jeni
     sama(['waStafNilaiLegerFormat', 'waStafNilaiLegerPratinjau', 'waStafNilaiLegerTerapkan', 'waStafNilaiUnitLegerFormat', 'waStafNilaiUnitLegerKirim',
       'waStafDiskusiRombelUnduh', 'waStafDiskusiRombelPratinjau', 'waStafDiskusiRombelTerapkan'].map((fn) => g.izFitur_(fn) + ':' + g.izAksi_(fn)),
     ['nilaiRapor:lihat', 'nilaiRapor:lihat', 'nilaiRapor:ubah', 'nilaiUnit:lihat', 'nilaiUnit:ubah', 'nilai:' + g.izAksi_('waStafDiskusiTemplatUnduh'), 'nilai:lihat', 'nilai:ubah']);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('v1.151.1 format nilai: nilai tercatat (manual / ujian TH.E-Course) >= KKM terkunci & tetap dipakai, kosong / di bawah KKM boleh diisi; ujian & diskusi', () => {
+  const sv = ['stafDariToken_', 'nuKoord_', 'nilPeran_', 'nilKelasBoleh_', 'nilPeriode_', 'absBaca_', 'absWbRombel_', 'nxlWb_', 'nxlZip_', 'catat_', 'nuCatatanXlsx_', 'nxsBacaXlsx_',
+    'nilAturan_', 'nilDisBaca_', 'nilInputInti_', 'waStafNilaiInput', 'nxlOnlineKtx_', 'nxlOnline_', 'dpkSharedStrings_', 'dtKelasBoleh_', 'dtItem_', 'dtSiswa_', 'dtNilaiAda_',
+    'getSheet', 'kmCatat_', 'dtTulis_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const galat = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+  try {
+    g.stafDariToken_ = () => ({ id: 'S1', nama: 'Tutor A', peran: 'Tutor' });
+    g.nuKoord_ = () => false; g.nilPeran_ = () => ({ input: true });
+    const per = { tahun: '2026/2027', semester: 'Ganjil', smt: 1 };
+    g.nilPeriode_ = () => per;
+    g.nilAturan_ = () => ({ blokir: false, kkm: 75 }); g.nilDisBaca_ = () => [];
+    const kelas = { idRombel: 'R1', namaRombel: 'C12 A', kodeMapel: 'MTK', namaMapel: 'Matematika' };
+    g.nilKelasBoleh_ = () => [kelas];
+    const wb = [{ id: 'WB-1', nisn: '1', nama: 'Ani' }, { id: 'WB-2', nisn: '2', nama: 'Budi' }, { id: 'WB-3', nisn: '3', nama: 'Cici' }, { id: 'WB-4', nisn: '4', nama: 'Dodi' }];
+    g.nxlWb_ = () => wb; g.absWbRombel_ = () => wb;
+    const H = g.NIL.HDR_NILAI, baris = (o) => H.map((h) => (o[h] === undefined ? '' : o[h]));
+    const dasar = { 'ROMBEL': 'R1', 'MAPEL': 'MTK', 'JENIS ASESMEN': 'UAS', 'TAHUN PELAJARAN': '2026/2027', 'SEMESTER': 'Ganjil' };
+    g.absBaca_ = () => ({ h: Object.fromEntries(H.map((h, i) => [h, i])), v: [H,
+      baris(Object.assign({}, dasar, { 'WARGA BELAJAR': 'WB-1', 'NILAI': '90', 'KETERANGAN': 'manual' })),     // manual >= KKM
+      baris(Object.assign({}, dasar, { 'WARGA BELAJAR': 'WB-2', 'NILAI': '60' }))] });                          // manual < KKM
+    // hasil ujian online (masa serentak): Cici 85 (>= KKM), Dodi 50 (< KKM), Ani 40 (kalah oleh manual)
+    g.nxlOnlineKtx_ = () => ({ ada: true });
+    g.nxlOnline_ = (ktx, k, jenis, wbs) => (jenis === 'UAS' ? Object.fromEntries([['WB-1', 40], ['WB-3', 85], ['WB-4', 50]].filter(([id]) => wbs.some((w) => w.id === id))) : {});
+    let xml = '';
+    g.nxlZip_ = (lembar, sheet) => { xml = sheet; return { getBytes: () => [1] }; };
+    g.catat_ = () => {}; g.nuCatatanXlsx_ = () => ({});
+    const f = g.nxlFormatBuat_(g.stafDariToken_(), kelas, 'UAS', per);
+    const isi = g.dpkBacaSheet_(xml, []);
+    sama(isi.slice(8, 12).map((r) => r[3] + '=' + r[4]), ['Ani=90', 'Budi=60', 'Cici=85', 'Dodi=50']);
+    // gaya sel: >= KKM terkunci (s=4), < KKM kuning (s=7)
+    const gaya = ['E9', 'E10', 'E11', 'E12'].map((ref) => (new RegExp('<c r="' + ref + '" s="(\\d)"').exec(xml) || [])[1]);
+    sama([gaya, f.tercatat], [['4', '7', '4', '7'], 4]);
+    sama([/Tercatat: nilai tercatat/.test(isi[8][6]), /Di bawah KKM/.test(isi[9][6]), /Tercatat: hasil ujian TH\.E-Course/.test(isi[10][6])], [true, true, true]);
+    // unggah: semua diisi angka baru -> hanya Budi & Dodi (di bawah KKM) yang berubah; Ani & Cici tetap nilai resmi
+    const ub = isi.map((r) => r.slice());
+    ub[8][4] = '70'; ub[9][4] = '80'; ub[10][4] = '85'; ub[11][4] = '78';
+    g.nxsBacaXlsx_ = () => ub;
+    const uAsli = { base64Decode: Utilities.base64Decode, unzip: Utilities.unzip, newBlob: Utilities.newBlob };
+    Object.assign(Utilities, { base64Decode: () => [1], newBlob: () => ({}), unzip: () => [{ getName: () => 'xl/worksheets/sheet1.xml', getDataAsString: () => '' }] });
+    const asliBaca = g.dpkBacaSheet_;
+    g.dpkBacaSheet_ = () => ub;
+    let pv;
+    try { pv = g.waStafNilaiUnggahPratinjau('T', { idRombel: 'R1', kodeMapel: 'MTK', jenis: 'UAS', b64: 'x' }); } finally { g.dpkBacaSheet_ = asliBaca; Object.assign(Utilities, uAsli); }
+    sama([pv.ubah.map((u) => u.nama + ':' + u.lama + '>' + u.baru), pv.tercatat, pv.ditolak.length, /Ani: sudah tercatat 90/.test(pv.ditolak[0])], [['Budi:60>80', 'Dodi:50>78'], 1, 1, true]);
+    // terapkan: yang ternyata sudah >= KKM sejak pratinjau dilewati
+    const input = [];
+    g.waStafNilaiInput = (t, d) => { input.push(d.nilai.map((n) => n.idWb + '=' + n.nilai).join(',')); return { tersimpan: d.nilai.length, ditolak: [] }; };
+    g.nxlOnline_ = (ktx, k, jenis, wbs) => (jenis === 'UAS' ? Object.fromEntries([['WB-3', 85], ['WB-4', 88]].filter(([id]) => wbs.some((w) => w.id === id))) : {});
+    const tr = g.waStafNilaiUnggahTerapkan('T', pv.kunci);
+    sama([input, tr.ditolak.length, /Dodi \(sudah tercatat 88/.test(tr.ditolak[0])], [['WB-2=80'], 1, true]);
+
+    // diskusi: nilai >= KKM terkunci di templat & tidak diubah; di bawah KKM boleh
+    sama([g.dtSel_({ nilai: '80' }, 75).s, g.dtSel_({ nilai: '60' }, 75).s, g.dtSel_(null, 75).s, g.nxlTerkunci_('75', 75), g.nxlTerkunci_('74,9', 75)], [4, 7, 7, true, false]);
+    g.dtKelasBoleh_ = () => [{ idMapel: 'M1', namaMapel: 'Matematika', idRombel: 'E1', namaRombel: 'C12 A' }];
+    g.dtItem_ = () => ({ tahun: '2026/2027', item: [{ id: 'D1', smt: 1, n: 1, label: 'Sesi 1 · Smt 1', judul: 'a' }, { id: 'D2', smt: 1, n: 2, label: 'Sesi 2 · Smt 1', judul: 'b' }] });
+    g.dtSiswa_ = () => [{ nama: 'Siti', k: 'siti', nisn: '11' }];
+    g.dtNilaiAda_ = () => ({ 'D1|siti': { baris: 5, nilai: '80' }, 'D2|siti': { baris: 6, nilai: '60' } });
+    g.getSheet = () => ({ getDataRange: () => ({ getValues: () => [['h']] }) });
+    g.kmCatat_ = () => {};
+    g.waStafDiskusiRombelUnduh('T', 'E1');
+    const di = g.dpkBacaSheet_(xml, []);
+    sama(di[8].slice(1, 5), ['Siti', 'Matematika', '80', '60']);
+    const d2 = di.map((r) => r.slice()); d2[8][3] = '95'; d2[8][4] = '85';
+    g.nxsBacaXlsx_ = () => d2;
+    const dp = g.waStafDiskusiRombelPratinjau('T', 'E1', 'x');
+    sama([dp.ubah.map((u) => u.label + ':' + u.lama + '>' + u.baru), dp.ditolak.length, /sudah dinilai 80 \(mencapai KKM\)/.test(dp.ditolak[0])], [['Siti · Matematika · Sesi 2 · Smt 1:60>85'], 1, true]);
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 

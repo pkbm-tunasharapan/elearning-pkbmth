@@ -82,7 +82,7 @@ function waStafDiskusiTemplatUnduh(token, idMapel) {
 function dtTemplatBuat_(r, idMapel, vJawaban) {
   var it = dtItem_(idMapel), item = it.item;
   if (!item.length) return null;
-  var siswa = dtSiswa_(r), ada = dtNilaiAda_(idMapel, vJawaban), ids = item.map(function(x) { return x.id; });
+  var siswa = dtSiswa_(r), ada = dtNilaiAda_(idMapel, vJawaban), ids = item.map(function(x) { return x.id; }), kkm = nxlKkm_();
   var kode = [DTK.VERSI, String(idMapel), it.tahun, dtTanda_(String(idMapel), it.tahun, ids)].join('|');
   var lebarIsi = 3 + item.length, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var judul = [{ v: 'FORMAT NILAI DISKUSI', s: 1 }].concat(kosong(lebarIsi - 1));
@@ -91,7 +91,7 @@ function dtTemplatBuat_(r, idMapel, vJawaban) {
     [{ v: 'Mata pelajaran', s: 2 }, { v: r.m.namaMapel }, { v: 'Rombel', s: 2 }, { v: r.m.namaRombel }],
     [{ v: 'Tahun ajaran', s: 2 }, { v: it.tahun }],
     [{ v: 'Kode format', s: 2 }, { v: kode }],
-    [{ v: 'Isi nilai 0–100 pada sel kuning. Kosongkan bila tidak ingin mengubah. Jangan ubah nama siswa, baris 1–8, atau urutan kolom.', s: 6 }],
+    [{ v: 'Isi nilai 0–100 pada sel kuning (kosong atau di bawah KKM). Nilai yang sudah mencapai KKM terkunci dan tetap dipakai. Jangan ubah nama siswa, baris 1–8, atau urutan kolom.', s: 6 }],
     [{ v: 'Hanya diskusi pada sesi yang sedang berjalan atau sudah lewat. Siswa yang belum menjawab di aplikasi tetap bisa diberi nilai (dari diskusi tatap muka).', s: 6 }],
     [{ v: 'ID DISKUSI', s: 6 }, { v: '', s: 6 }, { v: '', s: 6 }].concat(ids.map(function(id) { return { v: id, s: 6 }; })),
     [{ v: 'NO', s: 3 }, { v: 'NAMA SISWA', s: 3 }, { v: 'NISN', s: 3 }].concat(item.map(function(x) { return { v: x.label, s: 3 }; }))
@@ -99,8 +99,7 @@ function dtTemplatBuat_(r, idMapel, vJawaban) {
   siswa.forEach(function(s, i) {
     var row = [{ v: i + 1, n: true, s: 4 }, { v: s.nama, s: 4 }, { v: s.nisn, s: 4 }];
     item.forEach(function(x) {
-      var a = ada[x.id + '|' + s.k], n = a ? a.nilai : '';
-      row.push(n !== '' && !isNaN(Number(n.replace(',', '.'))) ? { v: Number(n.replace(',', '.')), n: true, s: 7 } : { v: '', s: 7 });
+      row.push(dtSel_(ada[x.id + '|' + s.k], kkm));
     });
     baris.push(row);
   });
@@ -174,7 +173,7 @@ function waStafDiskusiTemplatPratinjau(token, idMapel, b64) {
   it.item.forEach(function(x) { info[x.id] = x; });
   var siswa = {}, daftarSiswa = dtSiswa_(r);
   daftarSiswa.forEach(function(s) { siswa[s.k] = s; });
-  var ada = dtNilaiAda_(idMapel), ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {};
+  var ada = dtNilaiAda_(idMapel), ubah = [], sama = 0, kosong = 0, ditolak = [], dilihat = {}, kkm = nxlKkm_();
   for (var x = hdr + 1; x < baris.length; x++) {
     var row = baris[x] || [], nm = String(row[1] || '').trim();
     if (!nm) continue;
@@ -191,6 +190,7 @@ function waStafDiskusiTemplatPratinjau(token, idMapel, b64) {
       if (isNaN(n) || n < 0 || n > 100) { ditolak.push(s.nama + ' (' + d.label + '): "' + sel + '" bukan nilai 0–100'); return; }
       n = Math.round(n * 10) / 10;
       var a = ada[id + '|' + s.k], lama = a ? a.nilai : '';
+      if (a && nxlTerkunci_(lama, kkm)) { if (Number(lama.replace(',', '.')) !== n) ditolak.push(s.nama + ' (' + d.label + '): sudah dinilai ' + lama + ' (mencapai KKM), tidak diubah'); else sama++; return; }
       if (lama !== '' && Number(lama.replace(',', '.')) === n) { sama++; return; }
       ubah.push({ nama: s.nama, idMateri: id, label: d.label, lama: lama, baru: n, baru_baris: !a });
     });
@@ -212,9 +212,15 @@ function waStafDiskusiTemplatTerapkan(token, idMapel, kunci) {
   var h = dtTulis_(r.p, [{ m: r.m, ubah: d.ubah }]);
   c.remove('dt_' + String(kunci));
   try { kmCatat_(r.p, idMapel, 'Unggah nilai diskusi (templat)', h.tersimpan + ' nilai', 'OK'); } catch (e4) {}
-  return { tersimpan: h.tersimpan };
+  return { tersimpan: h.tersimpan, ditolak: (h.lewat || []).map(function(x) { return x + ': sudah mencapai KKM, tidak diubah'; }) };
 }
 
+// v1.151.1: sel nilai diskusi di templat: nilai >= KKM terkunci (tetap dipakai), kosong / di bawah KKM boleh diisi.
+function dtSel_(a, kkm) {
+  var n = a ? String(a.nilai).trim().replace(',', '.') : '';
+  if (n === '' || isNaN(Number(n))) return { v: '', s: 7 };
+  return { v: Number(n), n: true, s: nxlTerkunci_(n, kkm) ? 4 : 7 };
+}
 // Tulis nilai diskusi ke tab jawaban (v1.150.0: dipakai templat per mapel dan per siswa).
 // grup: [{m: {idMapel, idRombel, namaMapel}, ubah: [{nama, idMateri, baru}]}]. Satu kali baca + satu kali tulis.
 function dtTulis_(p, grup) {
@@ -222,7 +228,7 @@ function dtTulis_(p, grup) {
   grup.forEach(function(g) { dtItem_(g.m.idMapel).item.forEach(function(x) { info[String(g.m.idMapel) + '|' + x.id] = x; }); });
   var lk = LockService.getScriptLock();
   lk.waitLock(30000);
-  var tersimpan = 0, kabar = [], namaSiswa = {};
+  var tersimpan = 0, kabar = [], namaSiswa = {}, lewat = [], kkm = nxlKkm_();
   try {
     var sh = getSheet(CONFIG.SHEETS.JAWABAN);
     ndPastikanKolom_(sh);
@@ -240,6 +246,7 @@ function dtTulis_(p, grup) {
         var x = info[idMapel + '|' + u.idMateri];
         if (!x) return;
         var bar = ada[idMapel + '|' + u.idMateri + '|' + normNama_(u.nama)];
+        if (bar && nxlTerkunci_(v[bar - 1][k.nilai], kkm)) { lewat.push(u.nama + ' · ' + x.judul); return; }   // v1.151.1: sudah >= KKM sejak pratinjau
         if (bar) {
           ed.push({ r: bar, c: k.nilai + 1, v: u.baru });   // v1.124.10: tulis sekaligus
           if (k.penilai >= 0) ed.push({ r: bar, c: k.penilai + 1, v: p.nama });
@@ -263,5 +270,5 @@ function dtTulis_(p, grup) {
   } finally { lk.releaseLock(); }
   try { kcpTanda_('jwb'); } catch (e2) {}
   Object.keys(namaSiswa).forEach(function(n) { try { riwayatLupakan_(n); } catch (e3) {} });
-  return { tersimpan: tersimpan };
+  return { tersimpan: tersimpan, lewat: lewat };
 }

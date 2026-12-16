@@ -497,3 +497,15 @@ jalankan `itsUji`, perbarui deployment yang sama.
   pratinjau ke aplikasi dibatasi 400 baris (`jumlah` = total yang disimpan).
 - Aplikasi: layar format per siswa kini punya kartu **Semua siswa <rombel> (satu file)** dengan Unduh / Unggah leger (ujian) atau templat rombel (diskusi).
   Tidak ada perubahan Supabase.
+
+## v1.151.1 — Format nilai: tampilkan nilai tercatat (termasuk hasil ujian online), kunci yang ≥ KKM
+- Masalah: format/template UAS kosong padahal siswa sudah ikut UAS masa serentak. Hasil ujian online ada di tab Hasil Ujian TH.E-Course
+  (dipakai leger), sedangkan format hanya membaca tab NILAI (nilai manual).
+- Kini semua format ujian (per mapel, per rombel .zip, per siswa, leger rombel) menampilkan **nilai tercatat**: nilai manual tab NILAI, lalu nilai
+  ujian online TH.E-Course (sama dengan leger: nilai terbaik ujian jadwal semester berjalan) bila belum ada nilai manual (`nxlCtx_`, `nxlTercatat_`).
+- Aturan (KKM dari menu **Aturan Nilai**, `nilAturan_().kkm`, sama dengan leger/rapor):
+  - nilai tercatat **≥ KKM** → sel terkunci, nilai resmi tetap dipakai; unggahan yang berisi angka lain ditolak per sel (dijelaskan di pratinjau);
+  - **kosong atau di bawah KKM** → boleh diisi / diperbarui (remedial).
+  - Diperiksa ulang saat menyimpan (`nxlSaringKosong_`, juga kirim Koordinator Unit) agar nilai yang mencapai KKM sejak pratinjau tidak tertimpa.
+- Berlaku juga untuk nilai **diskusi per sesi** (templat per mapel, per siswa, per rombel): nilai ≥ KKM terkunci (`dtSel_`), dan `dtTulis_` melewati
+  baris yang sudah ≥ KKM. Koreksi nilai yang sudah mencapai KKM tetap bisa lewat input di aplikasi (leger / penilaian diskusi). Tidak ada perubahan Supabase.

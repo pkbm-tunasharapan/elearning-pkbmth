@@ -137,6 +137,9 @@ function waStafNilaiUnitKirim(token, kunci, e) {
   if (catatan.length < 5) throw new Error('Tulis catatan singkat (mis. bentuk tugas nyata yang dinilai).');
   var kelas = absKelasCek_(nuKelasKu_(p), d.idRombel, d.kodeMapel);
   if (!kelas) throw new Error('Kelas ini tidak punya siswa di unit Anda.');
+  var sk = nxlSaringKosong_(per, d);   // v1.151.1: nilai yang sudah tercatat tidak dikirim
+  if (!sk.ubah.length) throw new Error('Semua nilai di unggahan ini sudah tercatat, tidak ada yang dikirim.');
+  d.ubah = sk.ubah;
   var bukti = nuSimpanBukti_(e.bukti, 'NU_' + kelas.namaMapel + '_' + kelas.namaRombel + '.jpg');
   var h = nuKirimInti_(p, d, catatan, bukti);
   c.remove('nxl_' + String(kunci));
