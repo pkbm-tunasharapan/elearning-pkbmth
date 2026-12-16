@@ -1433,6 +1433,27 @@ tes('tugas tambahan selesai: kekurangan diambil dari kriteria kelayakan (mapel k
     const h = g.waStafKelayakanTugasTambahan('A', { idWb: 'W1', ujian: 'UTS', catatan: 'tugas portofolio' });
     sama([h.sukses, tulis.abs.length, tulis.abs[0][6], /Diselesaikan Admin: Tugas tambahan UTS: tugas portofolio/.test(tulis.abs[0][8]), tulis.baca.length, tulis.jwb.length, tulis.jwb[0][8], tulis.audit.length],
       [true, 1, 'Hadir', true, 1, 1, '', 3], 'ditulis: absensi Hadir, baca, diskusi tanpa nilai, audit');
+    // v1.153.5 massal: semua siswa belum memenuhi; yang sudah memenuhi & yang hanya tersisa kuis tidak masuk daftar isi
+    g.keuWbSemua_ = () => [{ id: 'W1', nama: 'Ani', idRombel: 'R7', aktif: true }, { id: 'W2', nama: 'Budi', idRombel: 'R7', aktif: true },
+      { id: 'W3', nama: 'Cici', idRombel: 'R7', aktif: true }, { id: 'W4', nama: 'Dedi', idRombel: 'R7', aktif: false }];
+    g.klCocok_ = (d, idR, keys, w) => ({ idRombel: 'BM1', nama: w.nama });
+    const ujMapel = { akaOk: false, mapel: [{ kode: 'SBD', nama: 'Seni Budaya', ok: false, okTuntas: false, okAbsen: false }] };
+    g.klWb_ = (d, w) => ({ ujian: { UAS: w.id === 'W2' ? { akaOk: true, mapel: [] } : ujMapel } });
+    g.klData_ = () => ({ periodeAktif: true, per: { smt: 1 }, cfg: {}, rb: { R7: { nama: 'Kelas 7' } }, peta: { kelas: { 'R7|SBD': [{ idMapel: 'M1', idRombel: 'BM1' }] } },
+      item: { M1: [{ id: 'A', jenis: 'Materi', judul: 'a', n: 2, lewat: true }, { id: 'K', jenis: 'Ujian', judul: 'k', n: 3, lewat: true }] },
+      baca: { 'BM1|A|cici': true }, jawab: {} });
+    g.hdrOnline_ = () => ({ aktif: false, wajibLewat: {}, hadir: {} });
+    const pm = g.waStafKelayakanTugasTambahanMassal('A', { ujian: 'UAS1', pratinjau: true });
+    sama([pm.siswa.map((x) => x.nama), pm.hanyaKuis.map((x) => x.nama), pm.total.materi], [['Ani'], ['Cici'], 1], 'pratinjau massal: memenuhi/nonaktif dilewati, hanya-kuis dipisah');
+    let gm = '';
+    try { g.waStafKelayakanTugasTambahanMassal('KS', { ujian: 'UAS', idWbs: ['W1'], catatan: 'tugas lengkap' }); } catch (e) { gm = e.message; }
+    sama(/hanya dapat dicatat oleh Admin/.test(gm), true, 'massal: KS tidak boleh');
+    gm = '';
+    try { g.waStafKelayakanTugasTambahanMassal('A', { ujian: 'UAS', idWbs: [], catatan: 'tugas lengkap' }); } catch (e) { gm = e.message; }
+    sama(/minimal satu siswa/.test(gm), true, 'massal: wajib pilih siswa');
+    Object.keys(tulis).forEach((k) => { delete tulis[k]; });
+    const hm = g.waStafKelayakanTugasTambahanMassal('A', { ujian: 'UAS', idWbs: ['W1', 'W2', 'W3'], catatan: 'remedial kelas' });
+    sama([hm.sukses, hm.siswa.length, hm.lewati, tulis.baca.length, /Tugas tambahan UAS: remedial kelas/.test(tulis.baca[0][7]), tulis.audit.length], [true, 1, 2, 1, true, 1], 'massal: hanya siswa terpilih yang bisa dilengkapi ditulis');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 

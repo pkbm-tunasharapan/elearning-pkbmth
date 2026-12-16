@@ -799,23 +799,23 @@ function waStafKelayakanHitungUlang(token, q) {
 //   - absensi kurang    -> sesi wajib absensi yang terlewat dicatat Hadir,
 // dengan tanda penyelesaian admin + "Tugas tambahan" + alasan (sama seperti menu Penyelesaian oleh Admin; tercatat di tab audit).
 // Kuis/ujian sesi tidak diisi otomatis (dilaporkan sebagai sisa). q: {idWb, ujian: 'UTS'|'UAS', catatan, pratinjau: true|false}
-function waStafKelayakanTugasTambahan(token, q) {
+function klTtAdmin_(token) {
   var p = stafDariToken_(token);
   if (['Admin', 'Superadmin'].indexOf(p.peran) < 0) throw new Error('Tugas tambahan selesai hanya dapat dicatat oleh Admin.');
-  q = q || {};
-  var ujian = String(q.ujian || '');
+  return p;
+}
+function klTtUjian_(q) {
+  var ujian = String((q && q.ujian) || '').toUpperCase().replace(/[12]$/, '');
   if (ujian !== 'UTS' && ujian !== 'UAS') throw new Error('Pilih UTS atau UAS.');
-  var catatan = String(q.catatan || '').replace(/\s+/g, ' ').trim();
-  if (!q.pratinjau && catatan.length < 5) throw new Error('Tulis keterangan tugas tambahan (minimal 5 huruf).');
-  var d = klData_();
-  if (!d.periodeAktif) throw new Error('Hanya untuk semester berjalan.');
-  var w = keuWbSemua_().filter(function(x) { return x.id === String(q.idWb || ''); })[0];
-  if (!w) throw new Error('Siswa tidak ditemukan.');
+  return ujian;
+}
+// Rencana pengisian satu siswa dari kriteria analisa kelayakan: hanya mapel yang belum memenuhi syarat, sesi <= batas ujian.
+function klTtRencana_(d, w, ujian) {
   var keys = klKeysRombel_(d, w.idRombel), c = keys.length ? klCocok_(d, w.idRombel, keys, w) : null;
-  if (!c) throw new Error('Siswa belum terhubung dengan rombel e-learning.');
+  if (!c) return null;
   var u = klWb_(d, w, c, keys, { keu: false, ujian: [ujian] }).ujian[ujian];
-  var batas = klBatas_(d, ujian), nn = normNama_(c.nama), on = hdrOnline_(d.per), cfg = d.cfg, info = {};
-  var sesi = function(n) { return info[n] || (info[n] = taInfo_(cfg, d.per.smt, n, Date.now())); };
+  if (!u) return null;
+  var batas = klBatas_(d, ujian), nn = normNama_(c.nama), on = hdrOnline_(d.per);
   var rencana = [], tot = { absensi: 0, materi: 0, diskusi: 0, kuis: 0 };
   u.mapel.forEach(function(m) {
     if (m.ok) return;
@@ -847,27 +847,33 @@ function waStafKelayakanTugasTambahan(token, q) {
     return { mapel: r.nama, absensi: r.absensi.length, materi: r.materi.length, diskusi: r.diskusi.length, kuis: r.kuis,
       sesiAbsensi: r.absensi.map(function(x) { return x.n; }).join(', ') };
   });
-  if (q.pratinjau) return { pratinjau: true, akaOk: u.akaOk, mapel: ringkas, total: tot };
-  if (!tot.absensi && !tot.materi && !tot.diskusi) throw new Error(u.akaOk ? 'Kriteria akademik ' + ujian + ' siswa ini sudah terpenuhi.' : 'Tidak ada absensi / materi / diskusi yang dapat dilengkapi' + (tot.kuis ? ' (sisa ' + tot.kuis + ' kuis sesi harus dikerjakan siswa).' : '.'));
-  var alasan = ('Tugas tambahan ' + ujian + ': ' + catatan).slice(0, 150), cat = paCatatan_(alasan), waktu = absWaktu_();
-  var bAbs = [], bBaca = [], bJwb = [], audit = [], nmR = d.rb[w.idRombel] ? d.rb[w.idRombel].nama : (w.namaRombel || '');
+  return { w: w, c: c, u: u, rencana: rencana, ringkas: ringkas, tot: tot, isi: tot.absensi + tot.materi + tot.diskusi };
+}
+// Tulis rencana banyak siswa sekaligus (satu kunci, satu batch per tab) + segarkan cache/Supabase siswa terkait.
+function klTtTulis_(d, p, ujian, catatan, rs) {
+  var alasan = ('Tugas tambahan ' + ujian + ': ' + catatan).slice(0, 150), cat = paCatatan_(alasan), waktu = absWaktu_(), cfg = d.cfg, info = {};
+  var sesi = function(n) { return info[n] || (info[n] = taInfo_(cfg, d.per.smt, n, Date.now())); };
+  var bAbs = [], bBaca = [], bJwb = [], audit = [];
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   try {
     var shJ = getSheet(CONFIG.SHEETS.JAWABAN), hdJ = shJ.getRange(1, 1, 1, shJ.getLastColumn()).getValues()[0].map(function(z) { return String(z).trim(); });
-    rencana.forEach(function(r) {
-      r.absensi.forEach(function(x) { bAbs.push([c.idRombel, r.idMapel, r.nama, d.per.smt, x.n, c.nama, AB.HADIR, taWaktuTeks_(sesi(x.n).mulaiMs), cat]); });
-      r.materi.forEach(function(x) { var st = taWaktuTeks_(sesi(x.n).mulaiMs); bBaca.push([c.idRombel, x.idMapel, x.id, c.nama, st, st, 1, cat]); });
-      r.diskusi.forEach(function(x) {
-        var row = hdJ.map(function() { return ''; }), isi = { 'ID Rombel': c.idRombel, 'ID Mapel': x.idMapel, 'Nama Mapel': r.nama, 'ID Materi': x.id,
-          'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': c.nama, 'Jawaban': PA.TANDA + ' ' + alasan, 'Nilai': '', 'Waktu Kirim': new Date(sesi(x.n).mulaiMs) };
-        Object.keys(isi).forEach(function(k) { var i = hdJ.indexOf(k); if (i >= 0) row[i] = isi[k]; });
-        bJwb.push(row);
-      });
-      [['absensi', 'Absensi'], ['materi', 'Baca materi'], ['diskusi', 'Diskusi']].forEach(function(j) {
-        if (!r[j[0]].length) return;
-        audit.push(['PA-' + absId_().toUpperCase(), waktu, p.nama, c.idRombel, nmR, c.nama, r.idMapel, r.nama, j[1], r[j[0]].length,
-          'Sesi ' + r[j[0]].map(function(x) { return x.n; }).join(', '), alasan]);
+    rs.forEach(function(x0) {
+      var c = x0.c, w = x0.w, nmR = d.rb[w.idRombel] ? d.rb[w.idRombel].nama : (w.namaRombel || '');
+      x0.rencana.forEach(function(r) {
+        r.absensi.forEach(function(x) { bAbs.push([c.idRombel, r.idMapel, r.nama, d.per.smt, x.n, c.nama, AB.HADIR, taWaktuTeks_(sesi(x.n).mulaiMs), cat]); });
+        r.materi.forEach(function(x) { var st = taWaktuTeks_(sesi(x.n).mulaiMs); bBaca.push([c.idRombel, x.idMapel, x.id, c.nama, st, st, 1, cat]); });
+        r.diskusi.forEach(function(x) {
+          var row = hdJ.map(function() { return ''; }), isi = { 'ID Rombel': c.idRombel, 'ID Mapel': x.idMapel, 'Nama Mapel': r.nama, 'ID Materi': x.id,
+            'Judul Materi': x.judul, 'Jenis': 'Diskusi', 'Nama Siswa': c.nama, 'Jawaban': PA.TANDA + ' ' + alasan, 'Nilai': '', 'Waktu Kirim': new Date(sesi(x.n).mulaiMs) };
+          Object.keys(isi).forEach(function(k) { var i = hdJ.indexOf(k); if (i >= 0) row[i] = isi[k]; });
+          bJwb.push(row);
+        });
+        [['absensi', 'Absensi'], ['materi', 'Baca materi'], ['diskusi', 'Diskusi']].forEach(function(j) {
+          if (!r[j[0]].length) return;
+          audit.push(['PA-' + absId_().toUpperCase(), waktu, p.nama, c.idRombel, nmR, c.nama, r.idMapel, r.nama, j[1], r[j[0]].length,
+            'Sesi ' + r[j[0]].map(function(x) { return x.n; }).join(', '), alasan]);
+        });
       });
     });
     if (bAbs.length) { var sa = abSheet_(), r0 = sa.getLastRow() + 1; sa.getRange(r0, 8, bAbs.length, 1).setNumberFormat('@'); sa.getRange(r0, 1, bAbs.length, AB.HEADERS.length).setValues(bAbs); }
@@ -882,17 +888,86 @@ function waStafKelayakanTugasTambahan(token, q) {
     if (audit.length) { var sx = absTab_(PA.TAB, PA.HDR); sx.getRange(sx.getLastRow() + 1, 1, audit.length, PA.HDR.length).setValues(audit); }
     try { SpreadsheetApp.flush(); } catch (eF) {}
   } finally { kunci.releaseLock(); }
-  try { riwayatLupakan_(c.nama); } catch (e1) {}
-  try { brdLupakanSiswa_(c.idRombel, c.nama); } catch (e2) {}
+  var idW = {};
+  rs.forEach(function(x0) {
+    idW[x0.w.id] = true;
+    try { riwayatLupakan_(x0.c.nama); } catch (e1) {}
+    try { brdLupakanSiswa_(x0.c.idRombel, x0.c.nama); } catch (e2) {}
+  });
   if (bBaca.length || bJwb.length) { try { kcpTanda_('jwb'); } catch (e3) {} }
   try {
-    var dis = klAjuPeriode_(d).filter(function(x) { return x['ID WB'] === w.id && x['STATUS'] === 'Disetujui'; });
+    var dis = klAjuPeriode_(d).filter(function(x) { return idW[x['ID WB']] && x['STATUS'] === 'Disetujui'; });
     if (dis.length) klBukaNilaiSegarkan_(dis);
   } catch (eS) {}
   try { CacheService.getScriptCache().remove('blj_status'); bljKotor_(); } catch (eC) {}
   try { if (typeof perfGantiVersi_ === 'function') perfGantiVersi_(); } catch (eP) {}
-  catat_(p.peran, w.idRombel, p.nama, 'Tugas tambahan selesai (kelayakan)', w.nama + ' ' + ujian + ': absensi ' + tot.absensi + ', materi ' + tot.materi + ', diskusi ' + tot.diskusi + ' · ' + catatan.slice(0, 120), 'OK');
-  return { sukses: true, mapel: ringkas, total: tot };
+}
+function klTtJumlah_(rs) {
+  var t = { absensi: 0, materi: 0, diskusi: 0, kuis: 0 };
+  rs.forEach(function(x) { Object.keys(t).forEach(function(k) { t[k] += x.tot[k]; }); });
+  return t;
+}
+// v1.153.4: Admin mencatat "tugas tambahan selesai" satu siswa. q: {idWb, ujian: 'UTS'|'UAS', catatan, pratinjau: true|false}
+// Kuis/ujian sesi tidak diisi otomatis (dilaporkan sebagai sisa).
+function waStafKelayakanTugasTambahan(token, q) {
+  var p = klTtAdmin_(token);
+  q = q || {};
+  var ujian = klTtUjian_(q);
+  var catatan = String(q.catatan || '').replace(/\s+/g, ' ').trim();
+  if (!q.pratinjau && catatan.length < 5) throw new Error('Tulis keterangan tugas tambahan (minimal 5 huruf).');
+  var d = klData_();
+  if (!d.periodeAktif) throw new Error('Hanya untuk semester berjalan.');
+  var w = keuWbSemua_().filter(function(x) { return x.id === String(q.idWb || ''); })[0];
+  if (!w) throw new Error('Siswa tidak ditemukan.');
+  var rc = klTtRencana_(d, w, ujian);
+  if (!rc) throw new Error('Siswa belum terhubung dengan rombel e-learning.');
+  if (q.pratinjau) return { pratinjau: true, akaOk: rc.u.akaOk, mapel: rc.ringkas, total: rc.tot };
+  if (!rc.isi) throw new Error(rc.u.akaOk ? 'Kriteria akademik ' + ujian + ' siswa ini sudah terpenuhi.' : 'Tidak ada absensi / materi / diskusi yang dapat dilengkapi' + (rc.tot.kuis ? ' (sisa ' + rc.tot.kuis + ' kuis sesi harus dikerjakan siswa).' : '.'));
+  klTtTulis_(d, p, ujian, catatan, [rc]);
+  catat_(p.peran, w.idRombel, p.nama, 'Tugas tambahan selesai (kelayakan)', w.nama + ' ' + ujian + ': absensi ' + rc.tot.absensi + ', materi ' + rc.tot.materi + ', diskusi ' + rc.tot.diskusi + ' · ' + catatan.slice(0, 120), 'OK');
+  return { sukses: true, mapel: rc.ringkas, total: rc.tot };
+}
+// v1.153.5: versi massal - semua siswa yang kriteria akademiknya belum terpenuhi (seluruh rombel, atau satu rombel).
+// Pratinjau q: {ujian, idRombel?, pratinjau: true} -> {siswa: [{id, nama, rombel, absensi, materi, diskusi, kuis, mapel}], hanyaKuis: [...], total}
+// Catat q: {ujian, idWbs: [...] (maks KL_TT_MAKS per panggilan), catatan} -> {sukses, siswa, total, lewati}
+var KL_TT_MAKS = 40;
+function waStafKelayakanTugasTambahanMassal(token, q) {
+  var p = klTtAdmin_(token);
+  q = q || {};
+  var ujian = klTtUjian_(q);
+  var catatan = String(q.catatan || '').replace(/\s+/g, ' ').trim();
+  if (!q.pratinjau && catatan.length < 5) throw new Error('Tulis keterangan tugas tambahan (minimal 5 huruf).');
+  var d = klData_();
+  if (!d.periodeAktif) throw new Error('Hanya untuk semester berjalan.');
+  var pilih = null;
+  if (!q.pratinjau) {
+    pilih = {};
+    (Array.isArray(q.idWbs) ? q.idWbs : []).forEach(function(id) { if (id) pilih[String(id)] = true; });
+    var n = Object.keys(pilih).length;
+    if (!n) throw new Error('Pilih minimal satu siswa.');
+    if (n > KL_TT_MAKS) throw new Error('Maksimal ' + KL_TT_MAKS + ' siswa per pencatatan.');
+  }
+  var idR = String(q.idRombel || '');
+  var rs = [], hanyaKuis = [];
+  keuWbSemua_().forEach(function(w) {
+    if (!w.aktif) return;
+    if (pilih ? !pilih[w.id] : (idR && w.idRombel !== idR)) return;
+    var rc = klTtRencana_(d, w, ujian);
+    if (!rc || rc.u.akaOk) return;
+    if (rc.isi) rs.push(rc);
+    else if (rc.tot.kuis) hanyaKuis.push({ id: w.id, nama: w.nama, rombel: d.rb[w.idRombel] ? d.rb[w.idRombel].nama : (w.namaRombel || ''), kuis: rc.tot.kuis });
+  });
+  var ringkas = rs.map(function(rc) {
+    return { id: rc.w.id, nama: rc.w.nama, rombel: d.rb[rc.w.idRombel] ? d.rb[rc.w.idRombel].nama : (rc.w.namaRombel || ''),
+      absensi: rc.tot.absensi, materi: rc.tot.materi, diskusi: rc.tot.diskusi, kuis: rc.tot.kuis,
+      mapel: rc.ringkas.map(function(m) { return m.mapel; }).join(', ') };
+  }).sort(function(a, b) { return a.rombel.localeCompare(b.rombel, 'id', { numeric: true }) || a.nama.localeCompare(b.nama); });
+  if (q.pratinjau) return { pratinjau: true, ujian: ujian, siswa: ringkas, hanyaKuis: hanyaKuis, total: klTtJumlah_(rs), maks: KL_TT_MAKS };
+  if (!rs.length) throw new Error('Tidak ada siswa terpilih yang masih bisa dilengkapi (kriteria sudah terpenuhi atau hanya tersisa kuis sesi).');
+  klTtTulis_(d, p, ujian, catatan, rs);
+  var tot = klTtJumlah_(rs);
+  catat_(p.peran, '', p.nama, 'Tugas tambahan selesai massal (kelayakan)', ujian + ' · ' + rs.length + ' siswa: absensi ' + tot.absensi + ', materi ' + tot.materi + ', diskusi ' + tot.diskusi + ' · ' + catatan.slice(0, 120), 'OK');
+  return { sukses: true, siswa: ringkas, total: tot, lewati: Object.keys(pilih).length - rs.length };
 }
 // Status ujian & beranda siswa di Supabase yang memuat nilai ** dihitung ulang (aplikasi jatuh ke Apps Script yang segar).
 function klBukaNilaiSegarkan_(daftar) {

@@ -565,3 +565,11 @@ jalankan `itsUji`, perbarui deployment yang sama.
   - Kuis/ujian sesi tidak diisi otomatis (ditampilkan sebagai sisa). Item yang terlambat diunggah tutor tidak diisi (sudah tidak dihitung).
 - Pratinjau per mapel sebelum dicatat; keterangan wajib. Catatan bertanda "Diselesaikan Admin: Tugas tambahan <ujian>: <keterangan>" dan tercatat di tab PENYELESAIAN ADMIN + Log Aktivitas (sama seperti menu Penyelesaian oleh Admin).
 - Sesudahnya simpanan nilai siswa di Supabase disegarkan, sehingga nilai dispensasi yang kini memenuhi kriteria langsung tampil.
+
+## v1.153.5 — Tugas tambahan selesai (massal)
+
+- Endpoint baru `waStafKelayakanTugasTambahanMassal(token, q)` (Admin/Superadmin, semester berjalan):
+  - Pratinjau `{ujian, idRombel?, pratinjau: true}` → semua siswa aktif yang kriteria akademik UTS/UAS-nya belum terpenuhi (seluruh rombel, atau satu rombel), dengan jumlah absensi/materi/diskusi yang bisa dilengkapi; siswa yang hanya tersisa kuis sesi dipisah (`hanyaKuis`).
+  - Catat `{ujian, idWbs: [...], catatan}` (maks 40 siswa per panggilan; aplikasi mengirim bertahap) → satu kunci, satu batch per tab (Absensi, BACA, JAWABAN, PENYELESAIAN ADMIN), lalu penyegaran cache/Supabase sekali.
+- Logika per siswa sama persis dengan versi per siswa (v1.153.4); keduanya kini memakai `klTtRencana_` + `klTtTulis_`.
+- Aplikasi: Analisa Kelayakan → (UTS/UAS semester berjalan, akun Admin) tombol **Tugas tambahan selesai (massal)** → daftar centang (bawaan semua tercentang; pilih Semua rombel / rombel ini) → keterangan → dicatat.
