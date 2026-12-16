@@ -458,6 +458,59 @@ class _KelayakanSiswaStafScreenState extends State<KelayakanSiswaStafScreen> {
     if (h.ok && mounted) kabar(context, 'Panggilan terkirim ke ${widget.nama}.');
   }
 
+  // v1.153.4: tugas tambahan selesai (Admin) - kekurangan akademik diambil dari kriteria analisa kelayakan
+  Future<void> _tugasTambahan(String ujian) async {
+    final p = await jalankan(
+        context,
+        () => Api.instance(
+            'waStafKelayakanTugasTambahan',
+            [
+              _t,
+              {'idWb': widget.idWb, 'ujian': ujian, 'pratinjau': true}
+            ],
+            const Duration(minutes: 2)),
+        teksProses: 'Membaca kekurangan...');
+    if (!p.ok || !mounted) return;
+    final d = peta(p.data), tot = peta(d['total']);
+    final mapel = daftar(d['mapel']).map(peta).toList();
+    if (angka(tot['absensi']) + angka(tot['materi']) + angka(tot['diskusi']) == 0) {
+      kabar(
+          context,
+          d['akaOk'] == true
+              ? 'Kriteria akademik $ujian sudah terpenuhi.'
+              : 'Tidak ada absensi / materi / diskusi yang dapat dilengkapi.${angka(tot['kuis']) > 0 ? ' Sisa ${tot['kuis']} kuis sesi harus dikerjakan siswa.' : ''}');
+      return;
+    }
+    final rinci = mapel
+        .map((m) => '• ${teks(m['mapel'])}: '
+            '${[
+              if (angka(m['absensi']) > 0) 'absensi ${m['absensi']} sesi (${teks(m['sesiAbsensi'])})',
+              if (angka(m['materi']) > 0) 'materi ${m['materi']}',
+              if (angka(m['diskusi']) > 0) 'diskusi ${m['diskusi']}',
+              if (angka(m['kuis']) > 0) 'kuis ${m['kuis']} (tidak diisi otomatis)',
+            ].join(', ')}')
+        .join('\n');
+    final c = await _isiTeks(context, 'Tugas tambahan selesai · $ujian',
+        label: 'Keterangan tugas tambahan',
+        keterangan: 'Diambil dari kriteria Analisa Kelayakan ($ujian), hanya mapel yang belum memenuhi syarat:\n$rinci\n\n'
+            'Absensi dicatat Hadir, materi dibaca, diskusi tuntas tanpa nilai. Semua ditandai "Diselesaikan Admin: Tugas tambahan" dan tercatat di riwayat.');
+    if (c == null || !mounted) return;
+    final h = await jalankan(
+        context,
+        () => Api.instance(
+            'waStafKelayakanTugasTambahan',
+            [
+              _t,
+              {'idWb': widget.idWb, 'ujian': ujian, 'catatan': c}
+            ],
+            const Duration(minutes: 3)),
+        teksProses: 'Mencatat...');
+    if (!h.ok || !mounted) return;
+    final t = peta(peta(h.data)['total']);
+    kabar(context, 'Tercatat: absensi ${t['absensi']}, materi ${t['materi']}, diskusi ${t['diskusi']}.${angka(t['kuis']) > 0 ? ' Sisa ${t['kuis']} kuis sesi.' : ''}');
+    setState(() => _v++);
+  }
+
   Future<void> _bukaUlang(String ujian) async {
     final ok = await konfirmasi(context, 'Izinkan ajukan ulang $ujian?', '${widget.nama} akan bisa menekan tombol permohonan $ujian sekali lagi. Siswa diberi tahu lewat notifikasi.');
     if (!ok || !mounted) return;
@@ -542,6 +595,8 @@ class _KelayakanSiswaStafScreenState extends State<KelayakanSiswaStafScreen> {
                       icon: const Icon(Icons.verified_user_outlined, size: 18),
                       label: const Text('Beri dispensasi langsung'),
                     ),
+                  if (aktif && Sesi.instance.isAdmin && (e.key == 'UTS' || e.key == 'UAS') && u['akaOk'] != true)
+                    FilledButton.tonalIcon(onPressed: () => _tugasTambahan(e.key), icon: const Icon(Icons.assignment_turned_in_outlined, size: 18), label: const Text('Tugas tambahan selesai')),
                   if (aktif && Sesi.instance.isAdmin && u['sudahAju'] == true && peta(u['aktif']).isEmpty)
                     OutlinedButton.icon(onPressed: () => _bukaUlang(e.key), icon: const Icon(Icons.lock_open_rounded, size: 18), label: const Text('Izinkan ajukan ulang')),
                 ]);
