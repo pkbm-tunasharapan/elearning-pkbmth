@@ -270,5 +270,8 @@ function dtTulis_(p, grup) {
   } finally { lk.releaseLock(); }
   try { kcpTanda_('jwb'); } catch (e2) {}
   Object.keys(namaSiswa).forEach(function(n) { try { riwayatLupakan_(n); } catch (e3) {} });
+  // v1.153.3: nilai diskusi mengubah ketuntasan (kelayakan) -> penahanan nilai dispensasi akademik dihitung ulang
+  // pada sinkron Supabase berikutnya (sama seperti saklar buka nilai masa ujian).
+  if (tersimpan) { try { CacheService.getScriptCache().remove('blj_status'); bljKotor_(); } catch (e4) {} }
   return { tersimpan: tersimpan, lewat: lewat };
 }
