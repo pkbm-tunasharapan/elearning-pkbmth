@@ -49,13 +49,13 @@ function klData_(smtPilih) {
   var per = smt === per0.smt ? per0 : nilPeriode_({ tahun: per0.tahun, semester: smt === 1 ? 'Ganjil' : 'Genap' });
   var at = nilAturan_(), cfg = taBaca_(), now = Date.now();
   var d = { per: per, periodeAktif: smt === per0.smt, at: at, cfg: cfg, syarat: Number(at.syaratHadir) || 80, hari: absHariIni_(), peta: hdrPetaBm_(), siswaBm: hdrSiswaBm_(),
-    item: {}, baca: {}, jawab: {}, hk: {}, nmMapel: honNamaMapel_(), rb: honProgramRombel_(), sesiSt: {} };
+    item: {}, baca: {}, jawab: {}, hk: {}, sesiAkhir: {}, nmMapel: honNamaMapel_(), rb: honProgramRombel_(), sesiSt: {} };
   var aktifTa = String(cfg.label || '').trim() === String(per.tahun).trim() && per.smt >= 1 && per.smt <= cfg.jumlahSemester;
   if (aktifTa) {
     for (var n = 1; n <= cfg.sesiPerSemester; n++) {
       if (taJenis_(cfg, n) !== 'Biasa') continue;
       var info = taInfo_(cfg, per.smt, n, now);
-      if (info.status !== 'mendatang') d.sesiSt[n] = info.status;
+      if (info.status !== 'mendatang') { d.sesiSt[n] = info.status; d.sesiAkhir[n] = info.selesaiMs; }
     }
     // UTS: batas tanggal tatap muka = sehari sebelum sesi UTS dimulai
     try { d.utsMulai = taInfo_(cfg, per.smt, cfg.uts, now).mulaiIso; } catch (e) {}
@@ -72,7 +72,11 @@ function klData_(smtPilih) {
         var p = taParse_(cfg, c.sesi ? r[c.sesi - 1] : '');
         if (!p || p.smt !== per.smt || !d.sesiSt[p.n]) continue;
         var idM = sTeks_(r[c.idMapel - 1]).trim();
-        (d.item[idM] = d.item[idM] || []).push({ id: id, jenis: jenis, judul: sTeks_(r[c.judul - 1]).slice(0, 80), n: p.n, lewat: d.sesiSt[p.n] === 'lewat' });
+        // v1.153.3: item yang diunggah tutor SETELAH sesinya berakhir (terlambat) tidak merugikan siswa:
+        // hanya dihitung bila sudah dikerjakan / dibuka (sama seperti item sesi yang masih berjalan).
+        var dibuat = c.dibuatPada ? r[c.dibuatPada - 1] : '', msBuat = dibuat instanceof Date ? dibuat.getTime() : (dibuat ? new Date(dibuat).getTime() : NaN);
+        var telat = !isNaN(msBuat) && d.sesiAkhir[p.n] > 0 && msBuat > d.sesiAkhir[p.n];
+        (d.item[idM] = d.item[idM] || []).push({ id: id, jenis: jenis, judul: sTeks_(r[c.judul - 1]).slice(0, 80), n: p.n, lewat: d.sesiSt[p.n] === 'lewat', telat: telat });
       }
     } catch (e2) {}
     try {
@@ -116,7 +120,7 @@ function klTuntas_(d, bmKu, c, batas, rinci) {
     (d.item[b.idMapel] || []).forEach(function(it) {
       if (it.n > batas) return;
       var k = c.idRombel + '|' + it.id + '|' + nn, sudah = it.jenis === 'Materi' ? !!(d.baca[k] || d.jawab[k]) : !!d.jawab[k];
-      if (!sudah && !it.lewat) return;   // sesi berjalan: hanya dihitung bila sudah dikerjakan
+      if (!sudah && (!it.lewat || it.telat)) return;   // sesi berjalan / diunggah terlambat: hanya dihitung bila sudah dikerjakan
       total++;
       if (sudah) done++;
       else if (rinci && kurang.length < 40) kurang.push({ sesi: it.n, jenis: it.jenis, judul: it.judul });
@@ -870,4 +874,24 @@ function klGerbang_(j, idRombelBm, namaBm) {
   if (!akaOk && mp) bagian.push((mp.okTuntas ? '' : 'ketuntasan sesi ' + mp.tuntas.persen + '%') + (!mp.okTuntas && !mp.okAbsen ? ', ' : '') + (mp.okAbsen ? '' : 'absensi ' + mp.absen.persen + '%') + ' (minimal ' + d.syarat + '%)');
   if (!keuOk) bagian.push('tagihan belum lunas (sisa ' + honRp_(h.keu ? h.keu.sisa : 0) + ')');
   return 'Anda belum layak mengikuti ' + ujian + ' ini: ' + bagian.join('; ') + '. Buka menu Kelayakan Ujian untuk melihat rinciannya dan mengajukan permohonan.';
+}
+
+// v1.153.3: kelayakan AKADEMIK terkini satu siswa untuk satu ujian (semester berjalan) -> {ok, kurang}; null = tidak dapat dihitung.
+// Dipakai sbTertahan_: nilai dispensasi akademik mengikuti status kelayakan terkini, bukan catatan saat dispensasi diberikan.
+var KL_AKA_LIVE_ = {};
+function klAkaLive_(w, ujian) {
+  if (!w || (ujian !== 'UTS' && ujian !== 'UAS')) return null;
+  var k = w.id + '|' + ujian;
+  if (KL_AKA_LIVE_[k] !== undefined) return KL_AKA_LIVE_[k];
+  var out = null;
+  try {
+    var d = klData_();
+    var keys = klKeysRombel_(d, w.idRombel), c = keys.length ? klCocok_(d, w.idRombel, keys, w) : null;
+    if (c) {
+      var u = klWb_(d, w, c, keys, { keu: false, ujian: [ujian] }).ujian[ujian];
+      if (u) out = { ok: !!u.akaOk, kurang: u.mapel.filter(function(m) { return !m.ok; }).map(function(m) {
+        return m.nama + (m.okTuntas ? '' : ' (tuntas ' + m.tuntas.persen + '%)') + (m.okAbsen ? '' : ' (absen ' + m.absen.persen + '%)'); }).join('; ') };
+    }
+  } catch (e) { out = null; }
+  return (KL_AKA_LIVE_[k] = out);
 }

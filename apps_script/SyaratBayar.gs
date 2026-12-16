@@ -161,10 +161,17 @@ function sbTertahan_(j, idRombel, nama) {
       // v1.124.9: pesan & tombol bayar sesuai jenis dispensasi (Akademik / Keuangan / Keduanya)
       // v1.152.0: saklar NILAI DIBUKA (Admin / KS) ON -> semua nilai tampil walau kelayakan akademik maupun keuangan belum terpenuhi
       if (dk['NILAI DIBUKA']) return null;
-      var jn = String(dk['JENIS'] || ''), aka = jn !== 'Keuangan', keu = jn !== 'Akademik', sisaK = 0;
+      var jn = String(dk['JENIS'] || ''), aka = jn !== 'Keuangan', keu = jn !== 'Akademik', sisaK = 0, kurangAka = dk['MAPEL KURANG'] || '';
+      // v1.153.3: bagian akademik mengikuti kelayakan TERKINI (semester berjalan): bila kini terpenuhi (mis. nilai diskusi
+      // sudah diunggah / materi dilengkapi) nilai tidak ditahan; bila belum, alasan memakai kekurangan terkini.
+      if (aka) {
+        var lv = null;
+        try { var smtJ = Number(j.smt) || 0, perL = nilPeriode_(); if (!smtJ || smtJ === perL.smt) lv = klAkaLive_(wD, String(dk['UJIAN'] || '')); } catch (eL) {}
+        if (lv) { if (lv.ok) aka = false; else kurangAka = lv.kurang || kurangAka; }
+      }
       if (keu) { try { var mK = sbMasaDariJadwal_(j); if (mK && sbMasaBayar_(mK).aktif) { var sK = sbStatusWb_(mK, wD); if (sK.wajib && !sK.lunas) sisaK = sK.sisa; } } catch (eK) {} }
       var why = [];
-      if (aka) why.push('kriteria akademik belum terpenuhi' + (dk['MAPEL KURANG'] ? ' (' + dk['MAPEL KURANG'] + ')' : ''));
+      if (aka) why.push('kriteria akademik belum terpenuhi' + (kurangAka ? ' (' + kurangAka + ')' : ''));
       // status terbaru: bila biaya sudah dilunasi setelah dispensasi, alasan keuangan gugur
       if (keu && sisaK > 0) why.push('biaya ujian belum lunas (sisa ' + honRp_(sisaK) + ')');
       if (!why.length) return null;   // dispensasi keuangan saja & kini sudah lunas -> nilai dibuka

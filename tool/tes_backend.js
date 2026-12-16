@@ -1348,6 +1348,37 @@ tes('rekap nilai masa: nilai upload (tab NILAI) mengisi sel, tanda U; hasil onli
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.153.3: item diunggah terlambat tidak merugikan; nilai dispensasi akademik mengikuti kelayakan terkini
+tes('kelayakan: item terlambat diunggah tutor tidak dihitung bila belum dikerjakan; dispensasi akademik mengikuti status terkini', () => {
+  const d = { item: { M1: [
+    { id: 'A', jenis: 'Materi', judul: 'a', n: 1, lewat: true, telat: true },
+    { id: 'B', jenis: 'Diskusi', judul: 'b', n: 1, lewat: true, telat: true },
+    { id: 'C', jenis: 'Materi', judul: 'c', n: 2, lewat: true, telat: false }] }, baca: { 'R1|C|ani': true }, jawab: { 'R1|B|ani': true } };
+  const t = g.klTuntas_(d, [{ idMapel: 'M1' }], { idRombel: 'R1', nama: 'Ani' }, 18, false);
+  sama([t.done, t.total, t.persen], [2, 2, 100], 'materi terlambat & belum dibuka tidak dihitung; diskusi terlambat yang sudah dinilai dihitung');
+  const sv = ['klAjuBaca_', 'nilPeriode_', 'sbWbSiswa_', 'sbMasaDariJadwal_', 'sbMasaBayar_', 'sbStatusWb_', 'klAkaLive_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.KL_DIS_MEMO_ = null;
+    const per = { TAHUN: '2026/2027', SEMESTER: 'Ganjil', UJIAN: 'UAS', STATUS: 'Disetujui', 'NILAI DIBUKA': '', 'MAPEL KURANG': 'Seni Budaya (tuntas 0%)' };
+    g.klAjuBaca_ = () => ({ data: [Object.assign({ 'ID WB': 'W1', JENIS: 'Akademik' }, per), Object.assign({ 'ID WB': 'W2', JENIS: 'Keduanya' }, per)] });
+    g.nilPeriode_ = (q) => (q ? { tahun: q.tahun, semester: q.semester, smt: q.semester === 'Ganjil' ? 1 : 2 } : { tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.sbWbSiswa_ = (r, n) => ({ id: { Ani: 'W1', Budi: 'W2' }[n] });
+    g.sbMasaDariJadwal_ = () => ({ nama: 'UAS' }); g.sbMasaBayar_ = () => ({ aktif: true });
+    g.sbStatusWb_ = () => ({ wajib: true, lunas: false, sisa: 50000 });
+    const j = { jenis: 'UAS', smt: 1 };
+    g.klAkaLive_ = () => ({ ok: true, kurang: '' });
+    sama(g.sbTertahan_(j, 'BM1', 'Ani'), null, 'akademik kini terpenuhi -> nilai tampil');
+    const b = g.sbTertahan_(j, 'BM1', 'Budi');
+    sama([b.bayar, /akademik/.test(b.pesan), /belum lunas/.test(b.pesan)], [true, false, true], 'Keduanya: tinggal alasan biaya');
+    g.klAkaLive_ = () => ({ ok: false, kurang: 'Matematika (absen 60%)' });
+    const a = g.sbTertahan_(j, 'BM1', 'Ani');
+    sama([a.bayar, /Matematika \(absen 60%\)/.test(a.pesan), /Seni Budaya/.test(a.pesan)], [false, true, false], 'alasan memakai kekurangan terkini, tanpa bayar');
+    g.klAkaLive_ = () => null;
+    sama(/Seni Budaya/.test(g.sbTertahan_(j, 'BM1', 'Ani').pesan), true, 'tidak dapat dihitung -> catatan saat dispensasi');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
