@@ -538,3 +538,7 @@ jalankan `itsUji`, perbarui deployment yang sama.
   - `lokasi_peta(p_tanda)`: hanya staf berperan Admin, Kepala Sekolah, Bendahara, Koordinator Kurikulum; nama rombel dari `m_rombel`.
 - Data lokasi bersifat operasional sesaat (bukan data akademik), sehingga tidak diarsipkan ke spreadsheet.
 - **Menu "Peta Sebaran Peserta Didik"** (grup Warga Belajar; Admin, KS, Bendahara, Koordinator Kurikulum): peta (flutter_map + ubin CARTO Voyager/OSM) bergaya aplikasi ojek online: pin bulat berinisial (hijau = online ≤ 5 mnt, oranye ≤ 1 jam, abu lebih lama), kolom cari melayang, chip saring status & rombel, lembar bawah yang bisa ditarik berisi daftar siswa, kartu detail (waktu, akurasi ± m, platform) dengan lingkaran akurasi, tombol tampilkan semua & segarkan, pembaruan otomatis tiap 15 detik.
+
+## v1.153.1 — Ubin peta sebaran: OpenStreetMap
+
+- Ubin CARTO kini mewajibkan API key (peta tampil "API KEY REQUIRED"). Peta sebaran memakai ubin resmi OpenStreetMap (`tile.openstreetmap.org`, tanpa key, User-Agent paket aplikasi, atribusi tampil di atas lembar bawah).
