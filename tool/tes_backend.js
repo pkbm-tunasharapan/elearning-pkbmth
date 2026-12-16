@@ -1255,7 +1255,7 @@ tes('dispensasi kelayakan: nilai/hasil ujian ditahan hanya untuk ujian & siswa y
 });
 
 // v1.133.0: Admin / KS membuka nilai dispensasi akademik; bagian keuangan tetap menahan sampai lunas
-tes('buka nilai dispensasi: akademik dibuka tidak menahan, Keduanya tetap ditahan bila belum lunas', () => {
+tes('buka nilai dispensasi: saklar ON membuka semua aspek, OFF kembali ke kelayakan', () => {
   const sv = ['klAjuBaca_', 'nilPeriode_', 'sbWbSiswa_', 'sbMasaDariJadwal_', 'sbMasaBayar_', 'sbStatusWb_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
@@ -1273,8 +1273,8 @@ tes('buka nilai dispensasi: akademik dibuka tidak menahan, Keduanya tetap ditaha
     g.sbStatusWb_ = () => ({ wajib: true, lunas: sisa === 0, sisa });
     const j = { jenis: 'UAS', smt: 1 };
     sama(g.sbTertahan_(j, 'BM1', 'Ani'), null, 'akademik dibuka -> nilai tampil');
-    const b = g.sbTertahan_(j, 'BM1', 'Budi');
-    sama([!!b, /belum lunas/.test(b && b.pesan), /akademik/.test(b && b.pesan)], [true, true, false], 'Keduanya: tinggal keuangan');
+    // v1.152.0: saklar ON membuka semua aspek (akademik + keuangan) walau belum lunas
+    sama(g.sbTertahan_(j, 'BM1', 'Budi'), null, 'Keduanya dibuka -> tampil walau belum lunas');
     sama(!!g.sbTertahan_(j, 'BM1', 'Cici'), true, 'belum dibuka tetap ditahan');
     sisa = 0;
     sama(g.sbTertahan_(j, 'BM1', 'Budi'), null, 'Keduanya dibuka + lunas -> tampil');
@@ -1283,7 +1283,44 @@ tes('buka nilai dispensasi: akademik dibuka tidak menahan, Keduanya tetap ditaha
     g.sbMasaDariJadwal_ = () => ({ nama: 'UAS', nilaiTerbuka: '2026-12-13 14:00 · Kepala Sekolah' });
     sama([g.sbTertahan_(j, 'BM1', 'Budi'), g.sbTertahan_(j, 'BM1', 'Cici')], [null, null], 'saklar terbuka: dispensasi & belum lunas tampil');
     g.sbMasaDariJadwal_ = () => ({ nama: 'UAS', nilaiTerbuka: '' });
-    sama([!!g.sbTertahan_(j, 'BM1', 'Budi'), !!g.sbTertahan_(j, 'BM1', 'Cici')], [true, true], 'saklar ditutup: kembali ditahan');
+    sama([!!g.sbTertahan_(j, 'BM1', 'Budi'), !!g.sbTertahan_(j, 'BM1', 'Cici')], [false, true], 'saklar masa ditutup: saklar siswa ON tetap terbuka, OFF kembali ditahan');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
+});
+
+// v1.152.0: saklar buka nilai dispensasi ON/OFF, siswa tertentu atau semua
+tes('saklar buka nilai: ON/OFF per siswa & semua, OFF mengembalikan penahanan', () => {
+  const sv = ['klAjuBaca_', 'nilPeriode_', 'stafDariToken_', 'klBukaNilaiSegarkan_', 'npKirim_', 'catat_', 'absWaktu_', 'perfGantiVersi_', 'SpreadsheetApp'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const per = { TAHUN: '2026/2027', SEMESTER: 'Ganjil', STATUS: 'Disetujui' };
+    const baris = [
+      Object.assign({ ID: 'K1', 'ID WB': 'W1', NAMA: 'Ani', UJIAN: 'UAS', JENIS: 'Akademik', 'NILAI DIBUKA': '', baris: 2 }, per),
+      Object.assign({ ID: 'K2', 'ID WB': 'W2', NAMA: 'Budi', UJIAN: 'UAS', JENIS: 'Keuangan', 'NILAI DIBUKA': '', baris: 3 }, per),
+      Object.assign({ ID: 'K3', 'ID WB': 'W3', NAMA: 'Cici', UJIAN: 'UTS', JENIS: 'Keduanya', 'NILAI DIBUKA': '', baris: 4 }, per),
+      Object.assign({ ID: 'K4', 'ID WB': 'W4', NAMA: 'Dedi', UJIAN: 'UAS', JENIS: 'Akademik', 'NILAI DIBUKA': '' }, per, { STATUS: 'Ditolak', baris: 5 })];
+    const h = { 'NILAI DIBUKA': 0 }, tulis = [], notif = [];
+    g.klAjuBaca_ = () => ({ t: { h, v: [['NILAI DIBUKA']], sh: { getRange: (r, c) => ({ setValue: (v) => { tulis.push([r, v]); baris.find((x) => x.baris === r)['NILAI DIBUKA'] = v; } }) } },
+      data: baris.map((x) => Object.assign({}, x)) });
+    g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Ganjil', smt: 1 });
+    g.stafDariToken_ = (t) => ({ KS: { nama: 'Bu KS', peran: 'Kepala Sekolah' }, T: { nama: 'Pak T', peran: 'Tutor' } }[t]);
+    g.klBukaNilaiSegarkan_ = () => {}; g.catat_ = () => {}; g.absWaktu_ = () => '2026-12-16 10:00'; g.perfGantiVersi_ = () => {};
+    g.npKirim_ = (k, o) => notif.push(o.siswa);
+    g.SpreadsheetApp = { flush() {} };
+    let galat = '';
+    try { g.waStafKelayakanBukaNilai('KS', { id: ['K1'], catatan: 'ok' }); } catch (e) { galat = e.message; }
+    sama(/alasan/.test(galat), true, 'ON wajib alasan');
+    const a = g.waStafKelayakanBukaNilai('KS', { id: ['K1', 'K4'], catatan: 'tugas lengkap' });
+    sama([a.dibuka.map((x) => x.id), a.lewati.map((x) => x.id), /Bu KS/.test(baris[0]['NILAI DIBUKA'])], [['K1'], ['K4'], true], 'ON siswa tertentu');
+    const b = g.waStafKelayakanBukaNilai('KS', { semua: true, ujian: 'UAS', catatan: 'kebijakan sekolah' });
+    sama(b.dibuka.map((x) => x.id), ['K2'], 'ON semua UAS: hanya yang belum dibuka, termasuk dispensasi keuangan');
+    const c = g.waStafKelayakanBukaNilai('KS', { id: 'K1', buka: false });
+    sama([c.ditutup.map((x) => x.id), baris[0]['NILAI DIBUKA']], [['K1'], ''], 'OFF siswa tertentu tanpa alasan');
+    const d = g.waStafKelayakanBukaNilai('KS', { semua: true, buka: false });
+    sama(d.ditutup.map((x) => x.id), ['K2'], 'OFF semua');
+    sama(notif.length, 2, 'notifikasi hanya saat ON');
+    galat = '';
+    try { g.waStafKelayakanBukaNilai('T', { semua: true, buka: false }); } catch (e) { galat = e.message; }
+    sama(/Admin atau Kepala Sekolah/.test(galat), true, 'tutor tidak boleh');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.KL_DIS_MEMO_ = null; }
 });
 

@@ -509,3 +509,14 @@ jalankan `itsUji`, perbarui deployment yang sama.
   - Diperiksa ulang saat menyimpan (`nxlSaringKosong_`, juga kirim Koordinator Unit) agar nilai yang mencapai KKM sejak pratinjau tidak tertimpa.
 - Berlaku juga untuk nilai **diskusi per sesi** (templat per mapel, per siswa, per rombel): nilai ≥ KKM terkunci (`dtSel_`), dan `dtTulis_` melewati
   baris yang sudah ≥ KKM. Koreksi nilai yang sudah mencapai KKM tetap bisa lewat input di aplikasi (leger / penilaian diskusi). Tidak ada perubahan Supabase.
+
+## v1.152.0 — Saklar buka nilai dispensasi (ON/OFF, siswa tertentu atau semua)
+
+- Menu Kelayakan Ujian → Permohonan → **Dispensasi · buka nilai** (Admin / Kepala Sekolah).
+- Tiap siswa dispensasi (semua jenis: Akademik, Keuangan, Keduanya) punya saklar **Buka nilai ON/OFF**.
+  - **ON**: semua nilai ujian itu tampil ke siswa walaupun kelayakan dari semua aspek (akademik maupun biaya ujian) belum terpenuhi. Wajib alasan.
+  - **OFF**: kelayakan kembali menjadi penentu (nilai `**` bila kriteria akademik / biaya belum terpenuhi).
+  - Status kelayakan / dispensasi **tidak dihapus** dalam kedua posisi.
+- Bisa untuk **siswa tertentu** (saklar per siswa, atau pilih beberapa → ON/OFF terpilih) atau **semua siswa dispensasi** semester berjalan (opsional per ujian UTS/UAS/UPK).
+- Data tetap satu kolom `NILAI DIBUKA` di tab permohonan kelayakan (spreadsheet); kosong = OFF. Cache Supabase siswa terkait ditandai basi agar nilai dihitung ulang.
+- Saklar "Buka nilai semua siswa" per masa ujian (v1.139.0) tetap ada dan tetap membuka semua siswa peserta masa itu.
