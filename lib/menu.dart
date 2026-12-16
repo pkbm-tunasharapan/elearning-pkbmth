@@ -28,6 +28,7 @@ import 'nilai/nilai.dart';
 import 'nilai/nilai_unit.dart';
 import 'nilai/rencana_remedial.dart';
 import 'kalender.dart';
+import 'lokasi/peta_sebaran.dart';
 import 'ruang.dart';
 import 'screens/admin_lain.dart';
 import 'screens/belum_dinilai.dart';
@@ -96,40 +97,112 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'mapelSaya', judul: 'Mata Pelajaran', ikon: Icons.menu_book_outlined, peran: {..._semua, 'Superadmin', 'Dinas Pendidikan'}, native: () => const MapelScreen(), utama: true),
   MenuApp(id: 'absensi', judul: 'Absensi Warga Belajar', ikon: Icons.how_to_reg_outlined, peran: _absWb, native: () => const AbsensiMenuScreen(), utama: true),
   // v1.97.0: bukti kehadiran (selfie, GPS, perangkat) absensi sesi online & pakta integritas ujian
-  MenuApp(id: 'buktiHadir', judul: 'Bukti Kehadiran', ikon: Icons.fact_check_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Tutor'}, native: () => const BuktiHarianScreen()),
+  MenuApp(
+      id: 'buktiHadir',
+      judul: 'Bukti Kehadiran',
+      ikon: Icons.fact_check_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Tutor'},
+      native: () => const BuktiHarianScreen()),
   MenuApp(id: 'absenTutor', judul: 'Absen Tutor', ikon: Icons.badge_outlined, peran: {'Admin', 'Kepala Sekolah', 'Front Office'}, native: () => const AbsenTutorScreen(), utama: true),
   MenuApp(id: 'absenSaya', judul: 'Absen Saya', ikon: Icons.camera_front_outlined, peran: {'Kepala Sekolah'}, native: () => const AbsenSayaScreen(), utama: true),
   MenuApp(id: 'persetujuanKs', judul: 'Persetujuan Kehadiran KS', ikon: Icons.fact_check_outlined, peran: {'Superadmin'}, native: () => const PersetujuanKsScreen(), utama: true),
   MenuApp(id: 'laporanHadir', judul: 'Laporan Kehadiran', ikon: Icons.summarize_outlined, peran: {..._lapHadir, 'Dinas Pendidikan'}, native: () => const LaporanHadirScreen(), utama: true),
-  MenuApp(id: 'jadwal', judul: 'Jadwal', ikon: Icons.event_note_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'}, native: () => const JadwalScreen(), utama: true),
+  MenuApp(
+      id: 'jadwal',
+      judul: 'Jadwal',
+      ikon: Icons.event_note_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'},
+      native: () => const JadwalScreen(),
+      utama: true),
   MenuApp(id: 'usulanJadwal', judul: 'Usulan Jadwal', ikon: Icons.edit_calendar_outlined, peran: {'Admin', 'Kepala Sekolah', 'Tutor'}, native: () => const UsulanJadwalScreen()),
   MenuApp(id: 'aturJadwal', judul: 'Pengaturan Jadwal', ikon: Icons.schedule_rounded, peran: {'Admin'}, native: () => const AturJadwalScreen()),
-  MenuApp(id: 'kelulusan', judul: 'Laporan Kelulusan', ikon: Icons.workspace_premium_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const LaporanKelulusanScreen()),
+  MenuApp(
+      id: 'kelulusan',
+      judul: 'Laporan Kelulusan',
+      ikon: Icons.workspace_premium_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'},
+      native: () => const LaporanKelulusanScreen()),
   MenuApp(id: 'nilaiRapor', judul: 'Nilai & Rapor', ikon: Icons.grading_rounded, peran: {'Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'}, native: () => const NilaiRaporScreen()),
   // v1.140.0: nilai manual Koordinator Unit (siswa unitnya) + konfirmasi Tutor Pengampu
-  MenuApp(id: 'nilaiUnit', judul: 'Nilai Unit', ikon: Icons.assignment_turned_in_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Koordinator Unit'}, native: () => const NilaiUnitScreen()),
-  MenuApp(id: 'rencanaRemedial', judul: 'Rencana Remedial', ikon: Icons.assignment_late_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'}, native: () => const RencanaRemedialScreen()),
+  MenuApp(
+      id: 'nilaiUnit',
+      judul: 'Nilai Unit',
+      ikon: Icons.assignment_turned_in_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Koordinator Unit'},
+      native: () => const NilaiUnitScreen()),
+  MenuApp(
+      id: 'rencanaRemedial',
+      judul: 'Rencana Remedial',
+      ikon: Icons.assignment_late_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'},
+      native: () => const RencanaRemedialScreen()),
   MenuApp(id: 'waliKelas', judul: 'Wali Kelas', ikon: Icons.supervisor_account_outlined, peran: {'Admin', 'Kepala Sekolah'}, native: () => const WaliKelasScreen()),
   // v1.63.0: menu Asesmen Tatap Muka & Ujian Kertas Tatap Muka disembunyikan; semua ujian lewat Masa Ujian Serentak
   // (data lamanya tetap dibaca rapor, kalender, dan nilai).
-  MenuApp(id: 'masaUjian', judul: 'Masa Ujian Serentak', ikon: Icons.date_range_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const MasaUjianScreen()),
-  MenuApp(id: 'pengawasUjian', judul: 'Pengawas Ujian', ikon: Icons.badge_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => const PengawasScreen()),
-  MenuApp(id: 'referral', judul: 'Referral Pendaftaran', ikon: Icons.campaign_outlined, peran: {'Admin', 'Superadmin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => ReferralScreen(token: Sesi.instance.token ?? '')),
-  MenuApp(id: 'penawaranMitra', judul: 'Penawaran Kerja Sama Mitra', ikon: Icons.handshake_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Bendahara'}, native: () => const PenawaranMitraScreen()),
-  MenuApp(id: 'referralAdmin', judul: 'Kelola Referral & Pendaftaran', ikon: Icons.how_to_reg_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office', 'Bendahara'}, native: () => const ReferralAdminScreen()),
+  MenuApp(
+      id: 'masaUjian', judul: 'Masa Ujian Serentak', ikon: Icons.date_range_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const MasaUjianScreen()),
+  MenuApp(
+      id: 'pengawasUjian',
+      judul: 'Pengawas Ujian',
+      ikon: Icons.badge_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'},
+      native: () => const PengawasScreen()),
+  MenuApp(
+      id: 'referral',
+      judul: 'Referral Pendaftaran',
+      ikon: Icons.campaign_outlined,
+      peran: {'Admin', 'Superadmin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Front Office', 'Bendahara', 'Koordinator Unit'},
+      native: () => ReferralScreen(token: Sesi.instance.token ?? '')),
+  MenuApp(
+      id: 'penawaranMitra',
+      judul: 'Penawaran Kerja Sama Mitra',
+      ikon: Icons.handshake_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Bendahara'},
+      native: () => const PenawaranMitraScreen()),
+  MenuApp(
+      id: 'referralAdmin',
+      judul: 'Kelola Referral & Pendaftaran',
+      ikon: Icons.how_to_reg_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office', 'Bendahara'},
+      native: () => const ReferralAdminScreen()),
   MenuApp(id: 'broadcast', judul: 'Broadcast Pemberitahuan', ikon: Icons.notifications_active_outlined, peran: _admin, native: () => const BroadcastScreen()),
   MenuApp(id: 'promosi', judul: 'Popup Promosi', ikon: Icons.campaign_rounded, peran: {'Admin'}, native: () => const PromosiAdminScreen()),
-  MenuApp(id: 'kelayakanUjian', judul: 'Analisa Kelayakan Ujian', ikon: Icons.fact_check_outlined, peran: {'Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Bendahara', 'Tutor', 'Koordinator Unit'}, native: () => const KelayakanScreen()),
-  MenuApp(id: 'dispensasi', judul: 'Dispensasi Ujian', ikon: Icons.verified_user_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const DispensasiScreen()),
+  MenuApp(
+      id: 'kelayakanUjian',
+      judul: 'Analisa Kelayakan Ujian',
+      ikon: Icons.fact_check_outlined,
+      peran: {'Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Bendahara', 'Tutor', 'Koordinator Unit'},
+      native: () => const KelayakanScreen()),
+  MenuApp(
+      id: 'dispensasi',
+      judul: 'Dispensasi Ujian',
+      ikon: Icons.verified_user_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'},
+      native: () => const DispensasiScreen()),
   MenuApp(id: 'otoNilai', judul: 'Penilaian Otomatis', ikon: Icons.auto_fix_high_rounded, peran: {'Admin', 'Superadmin'}, native: () => const OtoNilaiScreen()),
-  MenuApp(id: 'templatDiskusi', judul: 'Templat Nilai Diskusi', ikon: Icons.table_view_rounded, peran: {'Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const DiskusiTemplatScreen()),
-  MenuApp(id: 'kinerja', judul: 'Kinerja Tutor', ikon: Icons.leaderboard_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'}, native: () => const KinerjaTutorScreen()),
+  MenuApp(
+      id: 'templatDiskusi',
+      judul: 'Templat Nilai Diskusi',
+      ikon: Icons.table_view_rounded,
+      peran: {'Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'},
+      native: () => const DiskusiTemplatScreen()),
+  MenuApp(
+      id: 'kinerja',
+      judul: 'Kinerja Tutor',
+      ikon: Icons.leaderboard_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'},
+      native: () => const KinerjaTutorScreen()),
   MenuApp(id: 'aturNilai', judul: 'Aturan Nilai', ikon: Icons.rule_rounded, peran: {'Admin'}, native: () => const AturNilaiScreen()),
   MenuApp(id: 'honorSaya', judul: 'Saldo Honor', ikon: Icons.account_balance_wallet_outlined, peran: {'Tutor'}, native: () => const HonorSayaScreen(), utama: true),
   MenuApp(id: 'dataInduk', judul: 'Data Induk', ikon: Icons.storage_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const DataIndukScreen()),
   MenuApp(id: 'keuangan', judul: 'Keuangan', ikon: Icons.account_balance_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const KeuanganScreen(), utama: true),
   MenuApp(id: 'biayaStandar', judul: 'Biaya Standar', ikon: Icons.price_change_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const BiayaStandarScreen()),
-  MenuApp(id: 'kwitansiSaya', judul: 'Kwitansi Saya', ikon: Icons.receipt_long_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'}, native: () => const KwitansiSayaScreen()),
+  MenuApp(
+      id: 'kwitansiSaya',
+      judul: 'Kwitansi Saya',
+      ikon: Icons.receipt_long_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit'},
+      native: () => const KwitansiSayaScreen()),
   MenuApp(id: 'kwitansi', judul: 'Kwitansi', ikon: Icons.receipt_outlined, peran: {'Admin', 'Bendahara', 'Kepala Sekolah', 'Front Office'}, native: () => const KwitansiScreen()),
   MenuApp(id: 'vaCustom', judul: 'Custom Transaction', ikon: Icons.request_quote_outlined, peran: {'Admin', 'Kepala Sekolah', 'Front Office', 'Bendahara'}, native: () => const VaCustomScreen()),
   MenuApp(id: 'rekapHonor', judul: 'Rekap Honor', ikon: Icons.payments_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Bendahara'}, native: () => const RekapHonorScreen(), utama: true),
@@ -141,26 +214,49 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'progres', judul: 'Progres Kelas', ikon: Icons.insights_outlined, peran: {..._pimpinan, 'Dinas Pendidikan'}, native: () => const ProgresScreen(), utama: true),
   MenuApp(id: 'nilai', judul: 'Belum Dinilai', ikon: Icons.rate_review_outlined, peran: {..._semua, 'Dinas Pendidikan'}, native: () => const BelumDinilaiScreen(), utama: true),
   MenuApp(id: 'kotakUjian', judul: 'Kotak Ujian', ikon: Icons.assignment_turned_in_outlined, peran: _semua, native: () => const KotakUjianScreen()),
-  MenuApp(id: 'pantauanUnit', judul: 'Pantauan Unit', ikon: Icons.share_location_outlined, peran: {'Koordinator Unit', 'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'}, native: () => const PantauanUnitScreen(), utama: true),
+  // v1.153.0: peta sebaran peserta didik realtime
+  MenuApp(id: 'petaSebaran', judul: 'Peta Sebaran Peserta Didik', ikon: Icons.map_rounded, peran: kPeranPetaSebaran, native: () => const PetaSebaranScreen(), utama: true),
+  MenuApp(
+      id: 'pantauanUnit',
+      judul: 'Pantauan Unit',
+      ikon: Icons.share_location_outlined,
+      peran: {'Koordinator Unit', 'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'},
+      native: () => const PantauanUnitScreen(),
+      utama: true),
   MenuApp(id: 'unitBelajar', judul: 'Unit Belajar', ikon: Icons.place_outlined, peran: {'Admin', 'Superadmin'}, native: () => const UnitBelajarScreen()),
   MenuApp(id: 'siswaRombel', judul: 'Siswa per Rombel', ikon: Icons.school_outlined, peran: {..._semua, 'Dinas Pendidikan'}, native: () => const SiswaRombelScreen()),
   MenuApp(id: 'kelolaMapel', judul: 'Kelola Mata Pelajaran', ikon: Icons.library_books_outlined, peran: _admin, native: () => const KelolaMapelScreen()),
   MenuApp(id: 'imporDapodik', judul: 'Impor Dapodik', ikon: Icons.cloud_upload_outlined, peran: _admin, native: () => const ImporDapodikScreen()),
   MenuApp(id: 'laporanDapodik', judul: 'Laporan Data Induk vs Dapodik', ikon: Icons.compare_arrows_rounded, peran: _admin, native: () => const LaporanDapodikScreen()),
   MenuApp(id: 'lengkapiPemutakhiran', judul: 'Lengkapi dari Pemutakhiran', ikon: Icons.playlist_add_check_rounded, peran: _admin, native: () => const LengkapiPemutakhiranScreen()),
-  MenuApp(id: 'suratDiterima', judul: 'Surat Keterangan Diterima', ikon: Icons.mark_email_read_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'}, native: () => const SuratDiterimaScreen()),
+  MenuApp(
+      id: 'suratDiterima',
+      judul: 'Surat Keterangan Diterima',
+      ikon: Icons.mark_email_read_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'},
+      native: () => const SuratDiterimaScreen()),
   MenuApp(id: 'aturSurat', judul: 'Cap & Tanda Tangan Surat', ikon: Icons.approval_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const AturSuratScreen()),
   MenuApp(id: 'kartuQr', judul: 'Kartu QR Siswa (ID Card)', ikon: Icons.qr_code_2_rounded, peran: {'Admin', 'Front Office'}, native: () => const KartuQrMassalScreen()),
   MenuApp(id: 'aktivasiQr', judul: 'Aktivasi QR Siswa', ikon: Icons.qr_code_scanner_rounded, peran: {'Admin', 'Kepala Sekolah', 'Front Office'}, native: () => const AktivasiQrScreen()),
   MenuApp(id: 'daftar', judul: 'Pendaftaran Siswa', ikon: Icons.how_to_reg_outlined, peran: _admin, native: () => const PendaftaranScreen()),
-  MenuApp(id: 'daftarSetuju', judul: 'Persetujuan Pendaftaran Mandiri', ikon: Icons.fact_check_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const PersetujuanDaftarScreen()),   // v1.123.0
+  MenuApp(
+      id: 'daftarSetuju',
+      judul: 'Persetujuan Pendaftaran Mandiri',
+      ikon: Icons.fact_check_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah'},
+      native: () => const PersetujuanDaftarScreen()), // v1.123.0
   MenuApp(id: 'ganda', judul: 'Sinkron & Data Ganda', ikon: Icons.sync_alt, peran: _admin, native: () => const GandaScreen()),
   MenuApp(id: 'susulan', judul: 'Buka Susulan Massal', ikon: Icons.lock_open_rounded, peran: _admin, native: () => const SusulanMassalScreen()),
   MenuApp(id: 'penyelesaianAdmin', judul: 'Penyelesaian oleh Admin', ikon: Icons.task_alt_rounded, peran: {'Admin', 'Superadmin'}, native: () => const PenyelesaianAdminScreen()),
   MenuApp(id: 'ta', judul: 'Tahun Ajaran', ikon: Icons.event_note_outlined, peran: _admin, native: () => const TahunAjaranScreen()),
   MenuApp(id: 'log', judul: 'Log Aktivitas', ikon: Icons.receipt_long_outlined, peran: _admin, native: () => const LogScreen()),
   MenuApp(id: 'reset', judul: 'Reset Data', ikon: Icons.cleaning_services_outlined, peran: _admin, native: () => const ResetScreen()),
-  MenuApp(id: 'agendaLembaga', judul: 'Agenda Lembaga', ikon: Icons.campaign_outlined, peran: {'Admin', 'Kepala Sekolah', 'Superadmin', 'Koordinator Kurikulum'}, native: () => const AgendaLembagaScreen()),
+  MenuApp(
+      id: 'agendaLembaga',
+      judul: 'Agenda Lembaga',
+      ikon: Icons.campaign_outlined,
+      peran: {'Admin', 'Kepala Sekolah', 'Superadmin', 'Koordinator Kurikulum'},
+      native: () => const AgendaLembagaScreen()),
   MenuApp(id: 'kalender', judul: 'Kalender Akademik', ikon: Icons.calendar_month_outlined, peran: {..._pimpinan, 'Koordinator Unit', 'Dinas Pendidikan'}, native: () => const KalenderStafScreen()),
   MenuApp(id: 'ruangStaf', judul: 'Ruang Staf', ikon: Icons.forum_outlined, peran: _semua, native: () => const RuangStafScreen()),
   MenuApp(id: 'pengajuanTutor', judul: 'Pengajuan Tutor', ikon: Icons.assignment_ind_outlined, peran: _admin, native: () => const PengajuanTutorScreen()),
@@ -179,7 +275,7 @@ const _aliasFitur = {'rppSemua': 'rpp'};
 const _izinMenu = {'biayaStandar': 'keuangan'};
 String _fiturIzin(String id) => _izinMenu[id] ?? _aliasFitur[id] ?? id;
 bool izinkanMenu(Sesi s, String id) {
-  if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false;   // hanya Admin utama
+  if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false; // hanya Admin utama
   return teks(s.izin[_fiturIzin(id)]) != 'tidak';
 }
 
@@ -190,7 +286,10 @@ List<MenuApp> menuUntuk(Sesi s) {
   final hasil = semuaMenu.where((m) => m.peran.contains(s.peran) ? izinkanMenu(s, m.id) : (m.id != 'peranIzin' && fiturTambahan(s, m.id))).toList();
   // v1.92.11: satu fitur cukup satu menu (mis. Tutor punya 'rppSemua' bawaan + izin tambahan 'rpp' -> "Dokumen RPP" ganda).
   // Menu bawaan peran diutamakan; menu dari izin tambahan dengan fitur sama dibuang.
-  final bawaan = {for (final m in hasil) if (m.peran.contains(s.peran)) _aliasFitur[m.id] ?? m.id};
+  final bawaan = {
+    for (final m in hasil)
+      if (m.peran.contains(s.peran)) _aliasFitur[m.id] ?? m.id
+  };
   final dipakai = <String>{};
   return hasil.where((m) {
     final f = _aliasFitur[m.id] ?? m.id;
@@ -206,20 +305,85 @@ const urutanGrup = ['Pembelajaran', 'Ujian', 'Nilai & Rapor', 'Kehadiran', 'Jadw
 
 // v1.91.0: menu dikelompokkan sesuai fungsinya (urusan uang di Keuangan, urusan akun di Pengguna).
 const _grupMenu = <String, String>{
-  'mapelSaya': 'Pembelajaran', 'nilai': 'Pembelajaran', 'progres': 'Pembelajaran', 'rpp': 'Pembelajaran', 'rppSemua': 'Pembelajaran',
-  'cp': 'Pembelajaran', 'kelolaMapel': 'Pembelajaran', 'susulan': 'Pembelajaran', 'penyelesaianAdmin': 'Pembelajaran',
-  'masaUjian': 'Ujian', 'kotakUjian': 'Ujian', 'pengawasUjian': 'Ujian', 'kelayakanUjian': 'Ujian', 'dispensasi': 'Ujian', 'asesmen': 'Ujian', 'ujianTerpusat': 'Ujian',
-  'nilaiRapor': 'Nilai & Rapor', 'nilaiUnit': 'Nilai & Rapor', 'rencanaRemedial': 'Nilai & Rapor', 'kelulusan': 'Nilai & Rapor', 'waliKelas': 'Nilai & Rapor', 'aturNilai': 'Nilai & Rapor', 'otoNilai': 'Nilai & Rapor', 'templatDiskusi': 'Nilai & Rapor',
-  'absensi': 'Kehadiran', 'buktiHadir': 'Kehadiran', 'absenTutor': 'Kehadiran', 'absenSaya': 'Kehadiran', 'persetujuanKs': 'Kehadiran', 'laporanHadir': 'Kehadiran',
-  'aturAbsensi': 'Kehadiran', 'kodeDarurat': 'Kehadiran',
-  'jadwal': 'Jadwal & Kalender', 'usulanJadwal': 'Jadwal & Kalender', 'aturJadwal': 'Jadwal & Kalender', 'kalender': 'Jadwal & Kalender', 'agendaLembaga': 'Jadwal & Kalender',
-  'dataInduk': 'Warga Belajar', 'siswaRombel': 'Warga Belajar', 'daftar': 'Warga Belajar', 'daftarSetuju': 'Warga Belajar', 'imporDapodik': 'Warga Belajar', 'laporanDapodik': 'Warga Belajar', 'lengkapiPemutakhiran': 'Warga Belajar', 'suratDiterima': 'Warga Belajar', 'kartuQr': 'Warga Belajar',
-  'ganda': 'Warga Belajar', 'unitBelajar': 'Warga Belajar', 'pantauanUnit': 'Warga Belajar',
-  'keuangan': 'Keuangan', 'biayaStandar': 'Keuangan', 'kwitansiSaya': 'Keuangan', 'vaCustom': 'Keuangan', 'kwitansi': 'Keuangan', 'aktivasiQr': 'Keuangan', 'referral': 'Keuangan', 'referralAdmin': 'Keuangan', 'penawaranMitra': 'Keuangan',
-  'rekapHonor': 'Keuangan', 'aturHonor': 'Keuangan', 'honorSaya': 'Keuangan',
-  'pengguna': 'Pengguna', 'peranIzin': 'Pengguna', 'lihatSebagai': 'Pengguna', 'pengajuanTutor': 'Pengguna', 'kinerja': 'Pengguna',
-  'broadcast': 'Komunikasi', 'promosi': 'Komunikasi', 'ruangStaf': 'Komunikasi', 'aturNotif': 'Komunikasi',
-  'aturSurat': 'Sistem', 'ta': 'Sistem', 'ai': 'Sistem', 'arsip': 'Sistem', 'log': 'Sistem', 'pemeliharaan': 'Sistem', 'maintenance': 'Sistem', 'reset': 'Sistem',
+  'mapelSaya': 'Pembelajaran',
+  'nilai': 'Pembelajaran',
+  'progres': 'Pembelajaran',
+  'rpp': 'Pembelajaran',
+  'rppSemua': 'Pembelajaran',
+  'cp': 'Pembelajaran',
+  'kelolaMapel': 'Pembelajaran',
+  'susulan': 'Pembelajaran',
+  'penyelesaianAdmin': 'Pembelajaran',
+  'masaUjian': 'Ujian',
+  'kotakUjian': 'Ujian',
+  'pengawasUjian': 'Ujian',
+  'kelayakanUjian': 'Ujian',
+  'dispensasi': 'Ujian',
+  'asesmen': 'Ujian',
+  'ujianTerpusat': 'Ujian',
+  'nilaiRapor': 'Nilai & Rapor',
+  'nilaiUnit': 'Nilai & Rapor',
+  'rencanaRemedial': 'Nilai & Rapor',
+  'kelulusan': 'Nilai & Rapor',
+  'waliKelas': 'Nilai & Rapor',
+  'aturNilai': 'Nilai & Rapor',
+  'otoNilai': 'Nilai & Rapor',
+  'templatDiskusi': 'Nilai & Rapor',
+  'absensi': 'Kehadiran',
+  'buktiHadir': 'Kehadiran',
+  'absenTutor': 'Kehadiran',
+  'absenSaya': 'Kehadiran',
+  'persetujuanKs': 'Kehadiran',
+  'laporanHadir': 'Kehadiran',
+  'aturAbsensi': 'Kehadiran',
+  'kodeDarurat': 'Kehadiran',
+  'jadwal': 'Jadwal & Kalender',
+  'usulanJadwal': 'Jadwal & Kalender',
+  'aturJadwal': 'Jadwal & Kalender',
+  'kalender': 'Jadwal & Kalender',
+  'agendaLembaga': 'Jadwal & Kalender',
+  'dataInduk': 'Warga Belajar',
+  'siswaRombel': 'Warga Belajar',
+  'daftar': 'Warga Belajar',
+  'daftarSetuju': 'Warga Belajar',
+  'imporDapodik': 'Warga Belajar',
+  'laporanDapodik': 'Warga Belajar',
+  'lengkapiPemutakhiran': 'Warga Belajar',
+  'suratDiterima': 'Warga Belajar',
+  'kartuQr': 'Warga Belajar',
+  'ganda': 'Warga Belajar',
+  'unitBelajar': 'Warga Belajar',
+  'pantauanUnit': 'Warga Belajar',
+  'petaSebaran': 'Warga Belajar',
+  'keuangan': 'Keuangan',
+  'biayaStandar': 'Keuangan',
+  'kwitansiSaya': 'Keuangan',
+  'vaCustom': 'Keuangan',
+  'kwitansi': 'Keuangan',
+  'aktivasiQr': 'Keuangan',
+  'referral': 'Keuangan',
+  'referralAdmin': 'Keuangan',
+  'penawaranMitra': 'Keuangan',
+  'rekapHonor': 'Keuangan',
+  'aturHonor': 'Keuangan',
+  'honorSaya': 'Keuangan',
+  'pengguna': 'Pengguna',
+  'peranIzin': 'Pengguna',
+  'lihatSebagai': 'Pengguna',
+  'pengajuanTutor': 'Pengguna',
+  'kinerja': 'Pengguna',
+  'broadcast': 'Komunikasi',
+  'promosi': 'Komunikasi',
+  'ruangStaf': 'Komunikasi',
+  'aturNotif': 'Komunikasi',
+  'aturSurat': 'Sistem',
+  'ta': 'Sistem',
+  'ai': 'Sistem',
+  'arsip': 'Sistem',
+  'log': 'Sistem',
+  'pemeliharaan': 'Sistem',
+  'maintenance': 'Sistem',
+  'reset': 'Sistem',
 };
 
 /// Kata kunci tambahan agar pencarian menemukan menu dengan istilah sehari-hari.
@@ -261,6 +425,7 @@ const _kataKunci = <String, String>{
   'penawaranMitra': 'mou kerja sama mitra lembaga pondok pesantren lpk p3mi pjtki penawaran surat skema pendapatan promotor',
   'pengawasUjian': 'pengawas ujian token pantau berita acara daftar hadir ruang awas',
   'pantauanUnit': 'pantau unit koordinator kehadiran tunggakan siswa flexi reguler',
+  'petaSebaran': 'peta maps lokasi gps sebaran siswa peserta didik realtime posisi',
   'agendaLembaga': 'agenda kegiatan tka libur khusus acara lembaga sasaran pengesahan',
   'unitBelajar': 'unit titik lokasi tempat belajar koordinator flexi reguler setara layanan klasifikasi siswa',
   'kelayakanUjian': 'kelayakan layak ujian uts uas upk syarat ketuntasan absensi tagihan permohonan dispensasi',
@@ -282,7 +447,10 @@ List<MapEntry<String, List<MenuApp>>> kelompokkanMenu(List<MenuApp> menu) {
     (peta[grupMenu(m)] ??= []).add(m);
   }
   final urut = [...urutanGrup, ...peta.keys.where((g) => !urutanGrup.contains(g))];
-  return [for (final g in urut) if (peta[g] != null) MapEntry(g, peta[g]!)];
+  return [
+    for (final g in urut)
+      if (peta[g] != null) MapEntry(g, peta[g]!)
+  ];
 }
 
 /// Pencarian sederhana tanpa membedakan huruf besar/kecil; semua kata harus cocok.

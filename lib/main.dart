@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'absensi/antrean_pindai.dart';
 import 'api.dart';
 import 'config.dart';
+import 'lokasi/izin_lokasi.dart';
 import 'notif.dart';
 import 'pengguna/lihat_sebagai.dart';
 import 'pemberitahuan.dart';
@@ -31,10 +32,10 @@ import 'theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   pasangPelaporGalat();
-  Api.instance.muatCache();   // v1.65.0: cache jawaban baca dari HP
+  Api.instance.muatCache(); // v1.65.0: cache jawaban baca dari HP
   Sesi.instance.muat();
   SesiSiswa.instance.muat();
-  SesiMitra.instance.muat();   // v1.104.0
+  SesiMitra.instance.muat(); // v1.104.0
   runApp(const AplikasiStaf());
 }
 
@@ -146,7 +147,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
       debugShowCheckedModeBanner: false,
       theme: Gaya.tema(Brightness.light),
       darkTheme: Gaya.tema(Brightness.dark),
-      builder: (context, child) => PitaModeLihat(child: child ?? const SizedBox.shrink()),   // v1.81.0
+      builder: (context, child) => PitaModeLihat(child: child ?? const SizedBox.shrink()), // v1.81.0
       home: ListenableBuilder(
         listenable: Listenable.merge([Sesi.instance, SesiSiswa.instance, SesiMitra.instance, ModeLihat.instance]),
         builder: (context, _) {
@@ -155,7 +156,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
             final kd = kodeDaftarDariUrl(), ks = kodeStatusDariUrl();
             if (kd.isNotEmpty) return LinkPendaftaranScreen(kode: kd);
             if (ks.isNotEmpty) return StatusPendaftaranScreen(kodeStatus: ks);
-            if (mitraDaftarDariUrl()) return const DaftarMitraScreen();   // v1.104.0: ?mitra=daftar
+            if (mitraDaftarDariUrl()) return const DaftarMitraScreen(); // v1.104.0: ?mitra=daftar
           }
           final s = Sesi.instance;
           final ss = SesiSiswa.instance;
@@ -168,10 +169,11 @@ class _AplikasiStafState extends State<AplikasiStaf> {
             if (ss.wajibPin && !ModeLihat.instance.aktif) return const BuatPinScreen(wajib: true);
             // v1.114.0: masa tenggang email habis -> wajib menambahkan email (verifikasi OTP)
             if (ss.wajibEmail && !ModeLihat.instance.aktif) return const EmailAkunScreen(wajib: true);
-            return BerandaSiswa(key: ValueKey('s${ss.token}'));
+            // v1.153.0: izin lokasi wajib (APK & web); siswa mengirim lokasi terakhir selama aplikasi dibuka
+            return GerbangLokasi(key: ValueKey('gs${ss.token}'), siswa: true, child: BerandaSiswa(key: ValueKey('s${ss.token}')));
           }
-          if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}'));   // v1.104.0
-          return s.masuk ? HomeScreen(key: ValueKey('h${s.token}')) : const LoginScreen();   // v1.83.1: ganti akun (mode lihat) -> beranda baru
+          if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}')); // v1.104.0
+          return s.masuk ? GerbangLokasi(key: ValueKey('gh${s.token}'), child: HomeScreen(key: ValueKey('h${s.token}'))) : const LoginScreen(); // v1.83.1: ganti akun (mode lihat) -> beranda baru
         },
       ),
     );
