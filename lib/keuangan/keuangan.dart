@@ -654,6 +654,11 @@ class _TagihanScreenState extends State<TagihanScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Tagihan Warga Belajar'), actions: [
         IconButton(
+          tooltip: 'Mutasi tagihan semua siswa',
+          icon: const Icon(Icons.receipt_long_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MutasiMassalScreen())),
+        ),
+        IconButton(
           tooltip: 'Cetak tagihan (per siswa / per tagihan)',
           icon: const Icon(Icons.print_outlined),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CetakTagihanScreen())),

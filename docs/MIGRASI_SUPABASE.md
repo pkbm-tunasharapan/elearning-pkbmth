@@ -584,3 +584,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Endpoint baru `waStafTagihanMutasi(token, {idWb, dari?, sampai?})` (peran keuangan: lihat), membaca spreadsheet: ringkasan tagihan aktif siswa, lalu mutasi berurutan tanggal — debit = tagihan terbit (kolom DIBUAT PADA; cadangan jatuh tempo), kredit = pembayaran sah (TRANSAKSI) & keringanan (KERINGANAN TAGIHAN) — dengan saldo tunggakan berjalan, saldo awal (bila ada rentang) dan saldo akhir (= sisa tagihan).
 - `keuTagObj_` kini juga membawa `dibuatPada`.
 - Aplikasi: layar Mutasi tagihan + Cetak PDF (A. Data tagihan, B. Mutasi, TTD Bendahara). Dibuka dari Data Induk (menu cetak), rincian tagihan (ketuk siswa), dan cek tunggakan (pindai kartu).
+
+## v1.154.2 — Mutasi tagihan semua siswa (global)
+
+- Perhitungan mutasi dipisah: `keuMutasiKonteks_()` (sekali baca TAGIHAN, TRANSAKSI, KERINGANAN TAGIHAN) + `keuMutasiWb_(w, c, dari, sampai)`; `waStafTagihanMutasi` memakainya.
+- Endpoint baru `waStafTagihanMutasiMassal(token, {idRombel?, dari?, sampai?, hanyaTunggakan?})`: mutasi semua siswa aktif yang bertagihan (urut rombel, nama).
+- Aplikasi: Tagihan Warga Belajar → ikon mutasi → pilih rombel (atau global PKBM), hanya yang menunggak, periode, isi PDF (ringkasan saja / ringkasan + mutasi tiap siswa di halaman tersendiri). Ringkasan: per rombel (siswa, menunggak, total tagihan, dibayar, keringanan, sisa) + daftar siswa + TTD Kepala & Bendahara.

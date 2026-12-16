@@ -252,34 +252,39 @@ function waStafTagihanSiswaCetak(token, idWb) {
 // v1.154.1: mutasi tagihan satu siswa ala rekening koran. Debit = tagihan terbit, kredit = pembayaran sah & keringanan,
 // saldo = tunggakan berjalan. Hanya tagihan aktif yang mengenai siswa (sama dengan rekap & tunggakan).
 // q: {idWb, dari?: 'yyyy-MM-dd', sampai?: 'yyyy-MM-dd'}. Hasil: {wb, lembaga, tagihan (ringkasan), saldoAwal, mutasi, saldoAkhir, total}
-function waStafTagihanMutasi(token, q) {
-  var p = stafDariToken_(token);
-  keuWajib_(p, 'lihat');
-  q = q || {};
-  var w = keuWbSemua_().filter(function(x) { return x.id === String(q.idWb || ''); })[0];
-  if (!w) throw new Error('Warga belajar tidak ditemukan.');
-  var dari = q.dari ? absTgl_(q.dari) : '', sampai = q.sampai ? absTgl_(q.sampai) : '';
-  if (dari && sampai && dari > sampai) throw new Error('Tanggal awal setelah tanggal akhir.');
-  var kat = keuKatPeta_(), pb = keuBayarPeta_(), tags = keuTagSemua_().data.filter(function(t) { return t.aktif && keuKena_(t, w); }), ada = {}, ev = [];
-  var ringkas = tags.map(function(t) {
-    ada[t.id] = t;
-    var r = keuRinci_(t, [w], pb)[0];
-    ev.push({ tanggal: t.dibuatPada || t.jatuhTempo || '', urut: 0, jenis: 'Tagihan', ref: t.id, uraian: 'Tagihan terbit: ' + t.nama + (t.jatuhTempo ? ' (jatuh tempo ' + t.jatuhTempo + ')' : ''), debit: t.jumlah, kredit: 0 });
-    return { id: t.id, nama: t.nama, kategori: kat[t.kategori] ? kat[t.kategori].nama : t.kategori, jatuhTempo: t.jatuhTempo, terbit: t.dibuatPada || '',
-      jumlah: t.jumlah, dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status };
-  }).sort(function(a, b) { return String(a.terbit || a.jatuhTempo).localeCompare(String(b.terbit || b.jatuhTempo)); });
+function keuMutasiKonteks_() {
+  var c = { kat: keuKatPeta_(), pb: keuBayarPeta_(), tags: keuTagSemua_().data.filter(function(t) { return t.aktif; }), trx: {}, ker: {} };
   keuSemua_().forEach(function(x) {
-    if (x.idWb !== w.id || x.jenis !== 'Pemasukan' || !keuSah_(x) || !ada[x.idTagihan]) return;
-    var online = /DOKU|Midtrans/.test(x.uraian) || x.dicatatOleh === 'Gateway otomatis';
-    ev.push({ tanggal: x.tanggal, urut: 1, jenis: 'Bayar', ref: x.id, uraian: 'Pembayaran ' + (online ? 'online' : 'petugas / transfer') + ': ' + ada[x.idTagihan].nama, debit: 0, kredit: x.jumlah });
+    if (x.jenis !== 'Pemasukan' || !keuSah_(x) || !x.idTagihan || !x.idWb) return;
+    (c.trx[x.idWb] = c.trx[x.idWb] || []).push(x);
   });
   var tk = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
   for (var i = 1; i < tk.v.length; i++) {
-    var g = function(n) { return absNilai_(tk, tk.v[i], n); }, idT = sTeks_(g('TAGIHAN')).trim();
-    if (sTeks_(g('WARGA BELAJAR')).trim() !== w.id || !ada[idT]) continue;
-    var al = sTeks_(g('ALASAN')).trim();
-    ev.push({ tanggal: absTgl_(g('DICATAT PADA')), urut: 2, jenis: 'Keringanan', ref: sTeks_(g('ID')).trim(), uraian: 'Keringanan: ' + ada[idT].nama + (al ? ' (' + al + ')' : ''), debit: 0, kredit: keuAngka_(g('JUMLAH')) });
+    var r = tk.v[i], idW = sTeks_(absNilai_(tk, r, 'WARGA BELAJAR')).trim();
+    if (!idW) continue;
+    (c.ker[idW] = c.ker[idW] || []).push({ id: sTeks_(absNilai_(tk, r, 'ID')).trim(), idTagihan: sTeks_(absNilai_(tk, r, 'TAGIHAN')).trim(),
+      jumlah: keuAngka_(absNilai_(tk, r, 'JUMLAH')), alasan: sTeks_(absNilai_(tk, r, 'ALASAN')).trim(), tanggal: absTgl_(absNilai_(tk, r, 'DICATAT PADA')) });
   }
+  return c;
+}
+function keuMutasiWb_(w, c, dari, sampai) {
+  var ada = {}, ev = [];
+  var ringkas = c.tags.filter(function(t) { return keuKena_(t, w); }).map(function(t) {
+    ada[t.id] = t;
+    var r = keuRinci_(t, [w], c.pb)[0];
+    ev.push({ tanggal: t.dibuatPada || t.jatuhTempo || '', urut: 0, jenis: 'Tagihan', ref: t.id, uraian: 'Tagihan terbit: ' + t.nama + (t.jatuhTempo ? ' (jatuh tempo ' + t.jatuhTempo + ')' : ''), debit: t.jumlah, kredit: 0 });
+    return { id: t.id, nama: t.nama, kategori: c.kat[t.kategori] ? c.kat[t.kategori].nama : t.kategori, jatuhTempo: t.jatuhTempo, terbit: t.dibuatPada || '',
+      jumlah: t.jumlah, dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status };
+  }).sort(function(a, b) { return String(a.terbit || a.jatuhTempo).localeCompare(String(b.terbit || b.jatuhTempo)); });
+  (c.trx[w.id] || []).forEach(function(x) {
+    if (!ada[x.idTagihan]) return;
+    var online = /DOKU|Midtrans/.test(x.uraian) || x.dicatatOleh === 'Gateway otomatis';
+    ev.push({ tanggal: x.tanggal, urut: 1, jenis: 'Bayar', ref: x.id, uraian: 'Pembayaran ' + (online ? 'online' : 'petugas / transfer') + ': ' + ada[x.idTagihan].nama, debit: 0, kredit: x.jumlah });
+  });
+  (c.ker[w.id] || []).forEach(function(k) {
+    if (!ada[k.idTagihan]) return;
+    ev.push({ tanggal: k.tanggal, urut: 2, jenis: 'Keringanan', ref: k.id, uraian: 'Keringanan: ' + ada[k.idTagihan].nama + (k.alasan ? ' (' + k.alasan + ')' : ''), debit: 0, kredit: k.jumlah });
+  });
   ev.sort(function(a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || a.urut - b.urut; });
   var saldo = 0, saldoAwal = 0, mutasi = [], tot = { debit: 0, kredit: 0 };
   ev.forEach(function(e) {
@@ -289,9 +294,43 @@ function waStafTagihanMutasi(token, q) {
     tot.debit += e.debit; tot.kredit += e.kredit;
     mutasi.push({ tanggal: e.tanggal, jenis: e.jenis, ref: e.ref, uraian: e.uraian, debit: e.debit, kredit: e.kredit, saldo: saldo });
   });
-  return { wb: { id: w.id, nama: w.nama, nisn: w.nisn, rombel: w.namaRombel }, lembaga: nilLembaga_(), tagihan: ringkas, dari: dari, sampai: sampai, tanggal: absHariIni_(),
-    saldoAwal: saldoAwal, mutasi: mutasi, total: tot, saldoAkhir: saldoAwal + tot.debit - tot.kredit,
-    sisaTagihan: ringkas.reduce(function(s, t) { return s + t.sisa; }, 0) };
+  return { wb: { id: w.id, nama: w.nama, nisn: w.nisn, rombel: w.namaRombel, idRombel: w.idRombel }, tagihan: ringkas, saldoAwal: saldoAwal, mutasi: mutasi, total: tot,
+    saldoAkhir: saldoAwal + tot.debit - tot.kredit, sisaTagihan: ringkas.reduce(function(s, t) { return s + t.sisa; }, 0) };
+}
+function keuMutasiRentang_(q) {
+  var dari = q.dari ? absTgl_(q.dari) : '', sampai = q.sampai ? absTgl_(q.sampai) : '';
+  if (dari && sampai && dari > sampai) throw new Error('Tanggal awal setelah tanggal akhir.');
+  return { dari: dari, sampai: sampai };
+}
+function waStafTagihanMutasi(token, q) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'lihat');
+  q = q || {};
+  var w = keuWbSemua_().filter(function(x) { return x.id === String(q.idWb || ''); })[0];
+  if (!w) throw new Error('Warga belajar tidak ditemukan.');
+  var rg = keuMutasiRentang_(q), o = keuMutasiWb_(w, keuMutasiKonteks_(), rg.dari, rg.sampai);
+  o.lembaga = nilLembaga_(); o.dari = rg.dari; o.sampai = rg.sampai; o.tanggal = absHariIni_();
+  return o;
+}
+// v1.154.2: mutasi tagihan banyak siswa sekaligus (global PKBM / satu rombel). Hanya siswa aktif yang punya tagihan.
+// q: {idRombel?, dari?, sampai?, hanyaTunggakan?: true}. Hasil: {lembaga, siswa: [mutasi per siswa], rombel: [{id, nama}], ...}
+function waStafTagihanMutasiMassal(token, q) {
+  var p = stafDariToken_(token);
+  keuWajib_(p, 'lihat');
+  q = q || {};
+  var rg = keuMutasiRentang_(q), idR = String(q.idRombel || ''), c = keuMutasiKonteks_(), rombel = {}, siswa = [];
+  keuWbSemua_().forEach(function(w) {
+    if (!w.aktif) return;
+    if (w.idRombel) rombel[w.idRombel] = w.namaRombel;
+    if (idR && w.idRombel !== idR) return;
+    var o = keuMutasiWb_(w, c, rg.dari, rg.sampai);
+    if (!o.tagihan.length) return;
+    if (q.hanyaTunggakan && o.sisaTagihan <= 0) return;
+    siswa.push(o);
+  });
+  siswa.sort(function(a, b) { return String(a.wb.rombel).localeCompare(String(b.wb.rombel), 'id', { numeric: true }) || a.wb.nama.localeCompare(b.wb.nama); });
+  return { lembaga: nilLembaga_(), siswa: siswa, dari: rg.dari, sampai: rg.sampai, tanggal: absHariIni_(),
+    rombel: Object.keys(rombel).map(function(id) { return { id: id, nama: rombel[id] }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); }) };
 }
 
 // v1.125.1: perhitungan biaya selama masa pendidikan (biaya standar): tahun yang sudah lewat, berjalan, dan akan datang + ringkasan.
