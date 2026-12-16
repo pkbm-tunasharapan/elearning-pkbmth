@@ -48,14 +48,14 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
     c.dispose();
     if (ok != true || !mounted) return;
     final r = await jalankan(context, () async {
-          final ss = SesiSiswa.instance;   // v1.120.0: Supabase dulu
-          final sb = await rpcBelajar('uj_ajukan', {'p_tanda': teks(ss.data['tandaBelajar']), 'p_nama': ss.nama, 'p_id_ujian': teks(u['idUjian']), 'p_id_mapel': '', 'p_alasan': a});
-          if (sb != null) {
-            if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
-            return sb;
-          }
-          return Api.instance('waUjianAjukan', [ss.idRombel, ss.nama, u['idUjian'], a]);
-        }, teksProses: 'Mengirim pengajuan...');
+      final ss = SesiSiswa.instance; // v1.120.0: Supabase dulu
+      final sb = await rpcBelajar('uj_ajukan', {'p_tanda': teks(ss.data['tandaBelajar']), 'p_nama': ss.nama, 'p_id_ujian': teks(u['idUjian']), 'p_id_mapel': '', 'p_alasan': a});
+      if (sb != null) {
+        if (teks(sb['galat']).isNotEmpty) throw ApiException(teks(sb['galat']));
+        return sb;
+      }
+      return Api.instance('waUjianAjukan', [ss.idRombel, ss.nama, u['idUjian'], a]);
+    }, teksProses: 'Mengirim pengajuan...');
     if (r.ok && mounted) {
       kabar(context, 'Pengajuan remedial terkirim ke tutor.');
       setState(() => _v++);
@@ -87,7 +87,13 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('${_per?['tahun']}|${_per?['semester']}|$_v'),
         muat: () async {
-          Future<dynamic> lama() => Api.instance('waSiswaPencapaian', [SesiSiswa.instance.token, {...?_per}], const Duration(minutes: 3));
+          Future<dynamic> lama() => Api.instance(
+              'waSiswaPencapaian',
+              [
+                SesiSiswa.instance.token,
+                {...?_per}
+              ],
+              const Duration(minutes: 3));
           // periode bawaan: simpanan Supabase dulu; periode lain atau sesudah disegarkan: langsung server
           return peta(_per == null && _v == 0 ? await muatMenuSiswa('pencapaian', teks(SesiSiswa.instance.data['tandaBelajar']), lama) : await lama());
         },
@@ -112,8 +118,7 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Semester', prefixIcon: Icon(Icons.date_range_rounded)),
                   items: [
-                    for (var i = 0; i < _pilihan.length; i++)
-                      DropdownMenuItem(value: i, child: Text('Semester ${_pilihan[i]['semester']} ${_pilihan[i]['tahun']}${i == 0 ? ' (berjalan)' : ''}')),
+                    for (var i = 0; i < _pilihan.length; i++) DropdownMenuItem(value: i, child: Text('Semester ${_pilihan[i]['semester']} ${_pilihan[i]['tahun']}${i == 0 ? ' (berjalan)' : ''}')),
                   ],
                   onChanged: (i) => setState(() => _per = i == null || i == 0 ? null : _pilihan[i]),
                 ),
@@ -132,19 +137,24 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Expanded(child: Text(teks(m['nama']), style: const TextStyle(fontWeight: FontWeight.w700))),
-                        Text(_n(m['akhir']), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: m['akhir'] == null ? cs.onSurfaceVariant : (m['tuntas'] == true ? Colors.green.shade700 : cs.error))),
+                        Text(_n(m['akhir']),
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: m['akhir'] == null ? cs.onSurfaceVariant : (m['tuntas'] == true ? Colors.green.shade700 : cs.error))),
                         if (teks(m['predikat']).isNotEmpty) ...[const SizedBox(width: 6), Lencana(teks(m['predikat']))],
                       ]),
                       const SizedBox(height: 6),
-                      Text('Diskusi ${_n(m['diskusi'])} · UTS ${_n(m['uts'])} · UAS ${_n(m['uas'])}'
+                      Text(
+                          'Diskusi ${_n(m['diskusi'])} · UTS ${_n(m['uts'])} · UAS ${_n(m['uas'])}'
                           '${m['persenHadir'] == null ? '' : ' · Hadir ${_n(m['persenHadir'])}%'}',
                           style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                       if (m['tertahan'] != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Row(children: [
-                            Expanded(child: Text(teks(peta(m['tertahan'])['pesan'], 'Nilai terbuka setelah biaya ujian dilunasi.'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.orange.shade900))),
-                            TextButton.icon(onPressed: _bayar, icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Bayar')),
+                            Expanded(
+                                child:
+                                    Text(teks(peta(m['tertahan'])['pesan'], 'Nilai belum ditampilkan.'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.orange.shade900))),
+                            // v1.153.2: tombol Bayar hanya bila memang ada biaya ujian yang belum lunas
+                            if (peta(m['tertahan'])['bayar'] == true) TextButton.icon(onPressed: _bayar, icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Bayar')),
                           ]),
                         ),
                       if (m['akhir'] != null && m['tertahan'] == null)
@@ -165,18 +175,22 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
                           Expanded(child: Text('${teks(u['mapel'])} · ${teks(u['judul'])}', style: const TextStyle(fontWeight: FontWeight.w700))),
                           Text(u['tertahan'] != null ? '**' : _n(u['persen']), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
                           const SizedBox(width: 6),
-                          Lencana(teks(u['status']) == 'Tertahan' ? 'Belum lunas' : teks(u['status']), warna: _warnaUjian(teks(u['status']))),
+                          // v1.153.2: "Belum lunas" hanya bila alasannya biaya ujian; selain itu "Ditahan"
+                          Lencana(u['tertahan'] != null ? (peta(u['tertahan'])['bayar'] == true ? 'Belum lunas' : 'Ditahan') : teks(u['status']),
+                              warna: _warnaUjian(u['tertahan'] != null ? 'Tertahan' : teks(u['status']))),
                         ]),
                         Text('KKM ${_n(u['kkm'])}${teks(u['tanggal']).isEmpty ? '' : ' · ${teks(u['tanggal'])}'}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                         if (u['tertahan'] != null)
                           Row(children: [
                             Expanded(child: Text(teks(peta(u['tertahan'])['pesan']), style: TextStyle(fontSize: 12.5, color: Colors.orange.shade900))),
-                            TextButton.icon(onPressed: _bayar, icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Bayar')),
+                            if (peta(u['tertahan'])['bayar'] == true) TextButton.icon(onPressed: _bayar, icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Bayar')),
                           ]),
                         if (u['pengajuan'] != null)
-                          Text('Pengajuan ${teks(peta(u['pengajuan'])['jenis']).toLowerCase()}: ${teks(peta(u['pengajuan'])['teks'], teks(peta(u['pengajuan'])['status']))}', style: const TextStyle(fontSize: 12.5)),
+                          Text('Pengajuan ${teks(peta(u['pengajuan'])['jenis']).toLowerCase()}: ${teks(peta(u['pengajuan'])['teks'], teks(peta(u['pengajuan'])['status']))}',
+                              style: const TextStyle(fontSize: 12.5)),
                         if (u['akses'] != null)
-                          Text('Akses ${teks(peta(u['akses'])['jenis']).toLowerCase()}: ${teks(peta(u['akses'])['mulai'])} s.d. ${teks(peta(u['akses'])['selesai'])}. Kerjakan dari halaman ujian mapel.',
+                          Text(
+                              'Akses ${teks(peta(u['akses'])['jenis']).toLowerCase()}: ${teks(peta(u['akses'])['mulai'])} s.d. ${teks(peta(u['akses'])['selesai'])}. Kerjakan dari halaman ujian mapel.',
                               style: TextStyle(fontSize: 12.5, color: Colors.green.shade800, fontWeight: FontWeight.w600)),
                         if (u['bolehRemedial'] == true)
                           Align(
@@ -195,8 +209,7 @@ class _PencapaianSiswaScreenState extends State<PencapaianSiswaScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text('Nilai akhir dihitung dengan rumus yang sama dengan rapor. Nilai yang belum diisi tutor ditampilkan "–".',
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              Text('Nilai akhir dihitung dengan rumus yang sama dengan rapor. Nilai yang belum diisi tutor ditampilkan "–".', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
             ]),
           );
         },

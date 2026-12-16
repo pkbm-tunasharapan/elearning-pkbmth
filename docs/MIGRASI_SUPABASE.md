@@ -542,3 +542,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 ## v1.153.1 — Ubin peta sebaran: OpenStreetMap
 
 - Ubin CARTO kini mewajibkan API key (peta tampil "API KEY REQUIRED"). Peta sebaran memakai ubin resmi OpenStreetMap (`tile.openstreetmap.org`, tanpa key, User-Agent paket aplikasi, atribusi tampil di atas lembar bawah).
+
+## v1.153.2 — Kartu Pencapaian Studi: "Belum lunas" & tombol Bayar hanya bila memang ada tunggakan
+
+- Nilai yang ditahan karena dispensasi **akademik** (tanpa tunggakan biaya ujian) sebelumnya tetap berlencana "Belum lunas" dan bertombol "Bayar".
+- Kini lencana & tombol mengikuti alasan penahanan (`tertahan.bayar` dari `sbTertahan_`): ada sisa biaya ujian → "Belum lunas" + Bayar; selain itu → "Ditahan", tanpa tombol Bayar. Pesan alasan tetap sesuai status kelayakan.
+- Apps Script: status ujian `Ditahan` (bukan `Tertahan`) bila alasannya bukan biaya, sehingga aplikasi lama pun tidak lagi menulis "Belum lunas".
