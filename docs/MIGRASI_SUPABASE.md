@@ -484,3 +484,16 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Aplikasi: Nilai & Rapor > ikon format di judul rombel > **Format per siswa**; Nilai Unit > **Format per siswa**; Templat nilai diskusi > **Templat per siswa**.
   Layar daftar siswa (cari nama/NISN) dengan tombol unduh & unggah per siswa; unggah = pratinjau (mapel · jenis/sesi, lama → baru) lalu simpan.
 - Izin: fitur nilaiRapor / nilaiUnit / nilai (sama dengan format per mapel). Tidak ada perubahan Supabase (nilai tetap ditulis ke spreadsheet).
+
+## v1.151.0 — Format nilai per rombel (banyak siswa × banyak mapel)
+- **Leger nilai ujian per jenis** (`waStafNilaiLeger{Format,Pratinjau,Terapkan}`, Koordinator Unit `waStafNilaiUnitLeger{Format,Pratinjau,Kirim}`):
+  satu file per jenis (UTS / UAS / Ujian Lainnya, pilih saat unduh & unggah; beda jenis ditolak), baris = siswa, kolom = mapel.
+  Sel siswa yang tidak dapat dinilai pengunduh pada mapel itu dikunci "–". Tanpa kolom keterangan: keterangan nilai yang sudah ada dipertahankan.
+  Kode `NILAILv1|jenis|rombel|tahun|semester|HMAC` ikut menandatangani urutan baris KODE MAPEL (kolom tidak bisa ditukar).
+  Simpan = satu `nilInputInti_` per mapel; Koordinator Unit = satu batch NILAI UNIT per mapel dengan satu foto bukti.
+- **Nilai diskusi per rombel** (`waStafDiskusiRombel{Unduh,Pratinjau,Terapkan}`): satu baris per siswa × mapel (urut per siswa), kolom = gabungan sesi;
+  pasangan ID MAPEL → ID DISKUSI ditandatangani (`DSISv1R`), baris boleh difilter/diurutkan di Excel. Simpan lewat `dtTulis_` (sekali tulis).
+- Cache pratinjau dipotong per 90.000 karakter (`nxsCachePut_` / `nxsCacheGet_`) karena pratinjau satu rombel bisa ribuan nilai (batas CacheService 100 KB);
+  pratinjau ke aplikasi dibatasi 400 baris (`jumlah` = total yang disimpan).
+- Aplikasi: layar format per siswa kini punya kartu **Semua siswa <rombel> (satu file)** dengan Unduh / Unggah leger (ujian) atau templat rombel (diskusi).
+  Tidak ada perubahan Supabase.

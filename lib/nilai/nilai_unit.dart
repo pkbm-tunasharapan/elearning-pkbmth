@@ -160,7 +160,7 @@ class _NilaiUnitScreenState extends State<NilaiUnitScreen> {
       // v1.150.0: format per siswa (1 siswa x banyak mapel)
       Wrap(spacing: 8, runSpacing: 6, children: [
         OutlinedButton.icon(onPressed: () => _unduhRombel(kelas), icon: const Icon(Icons.folder_zip_outlined), label: const Text('Unduh format semua mapel per rombel')),
-        OutlinedButton.icon(onPressed: () => _unduhRombel(kelas, perSiswa: true), icon: const Icon(Icons.person_outline_rounded), label: const Text('Format per siswa')),
+        OutlinedButton.icon(onPressed: () => _unduhRombel(kelas, perSiswa: true), icon: const Icon(Icons.person_outline_rounded), label: const Text('Format per siswa / leger rombel')),
       ]),
       const SizedBox(height: 4),
       for (final k in tampil.take(60))

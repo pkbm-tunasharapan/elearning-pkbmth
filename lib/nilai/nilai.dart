@@ -169,7 +169,7 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
                         itemBuilder: (_) => [
                           if (bolehUnduh && rombel[id]!.length > 1)
                             const PopupMenuItem(value: 'zip', child: ListTile(dense: true, leading: Icon(Icons.folder_zip_outlined), title: Text('Unduh format semua mapel (.zip)'))),
-                          const PopupMenuItem(value: 'siswa', child: ListTile(dense: true, leading: Icon(Icons.person_outline_rounded), title: Text('Format per siswa (unduh / unggah)'))),
+                          const PopupMenuItem(value: 'siswa', child: ListTile(dense: true, leading: Icon(Icons.person_outline_rounded), title: Text('Format per siswa / semua siswa (leger)'))),
                         ],
                       )
                     : null,

@@ -48,7 +48,7 @@ var IZN = {
     ['agendaLembaga', 'Agenda Lembaga (di luar kalender akademik)', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Superadmin', 'Koordinator Kurikulum'], /^waStafAgenda\w*$/],
     ['kalender', 'Kalender Akademik', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Dinas Pendidikan'], null],
     ['nilaiRapor', 'Nilai & Rapor', 'Nilai & Ujian', ['Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'],
-      /^wa(Staf(NilaiKelas|NilaiRekap|NilaiInput|NilaiFormat|NilaiFormatRombel|NilaiUnggah\w*|NilaiSiswa(Daftar|Format|Pratinjau|Terapkan)|Leger|Rapor|Transkrip|Kenaikan(Daftar|Simpan)|BiodataRombel|KartuPeserta)|AdminNilaiOtomatis)$/],
+      /^wa(Staf(NilaiKelas|NilaiRekap|NilaiInput|NilaiFormat|NilaiFormatRombel|NilaiUnggah\w*|NilaiSiswa(Daftar|Format|Pratinjau|Terapkan)|NilaiLeger(Format|Pratinjau|Terapkan)|Leger|Rapor|Transkrip|Kenaikan(Daftar|Simpan)|BiodataRombel|KartuPeserta)|AdminNilaiOtomatis)$/],
     ['waliKelas', 'Wali Kelas', 'Nilai & Ujian', ['Admin', 'Kepala Sekolah'], /^waStafWali(Daftar|Simpan)$/],
     ['asesmen', 'Asesmen Tatap Muka', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office'], /^waStafAsesmen\w*$/],
     ['ujianTerpusat', 'Ujian Kertas Tatap Muka', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'], /^waStafUjt\w*$/],
@@ -62,7 +62,7 @@ var IZN = {
     // v1.74.2: penilaian diskusi (lihat tanggapan, nilai AI, simpan nilai, catatan) mengikuti izin penilaian ini, bukan izin
     // "Mata Pelajaran" (menyusun konten), supaya membatasi konten tidak ikut memblokir Tutor Online menilai.
     ['nilai', 'Belum Dinilai & Penilaian Diskusi', 'Nilai & Ujian', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Dinas Pendidikan'],
-      /^wa(Staf(BelumDinilai|SesiDiskusi|DiskusiJawaban|DiskusiNilaiAi|DiskusiSimpanNilai|DiskusiTemplat(Kelas|Unduh|UnduhRombel|Pratinjau|Terapkan)|DiskusiSiswa(Daftar|Unduh|Pratinjau|Terapkan)|CatatanNilai)|AdminTugasNilaiOtomatis)$/],
+      /^wa(Staf(BelumDinilai|SesiDiskusi|DiskusiJawaban|DiskusiNilaiAi|DiskusiSimpanNilai|DiskusiTemplat(Kelas|Unduh|UnduhRombel|Pratinjau|Terapkan)|DiskusiSiswa(Daftar|Unduh|Pratinjau|Terapkan)|DiskusiRombel(Unduh|Pratinjau|Terapkan)|CatatanNilai)|AdminTugasNilaiOtomatis)$/],
     // v1.140.0: nilai manual Koordinator Unit (format .xlsx siswa unitnya) + konfirmasi Tutor Pengampu
     ['nilaiUnit', 'Nilai Unit (Koordinator Unit & konfirmasi pengampu)', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Koordinator Unit'], /^waStafNilaiUnit\w*$/],
     ['rencanaRemedial', 'Rencana Remedial (tugas / ujian tertulis per kelas)', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'], /^waStafRemedial\w*$/],
