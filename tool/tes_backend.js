@@ -1457,6 +1457,29 @@ tes('tugas tambahan selesai: kekurangan diambil dari kriteria kelayakan (mapel k
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('cetak tagihan gabungan: filter status/rombel/tagihan, tagihan nonaktif dilewati, sasaran per rombel', () => {
+  const sv = ['stafDariToken_', 'keuWajib_', 'keuTagSemua_', 'keuWbSemua_', 'keuBayarPeta_', 'keuKatPeta_', 'nilLembaga_', 'absHariIni_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.stafDariToken_ = () => ({ nama: 'B', peran: 'Bendahara' }); g.keuWajib_ = () => ({ lihat: true });
+    g.keuTagSemua_ = () => ({ data: [{ id: 'T1', nama: 'SPP Juli', kategori: 'K', jumlah: 100, sasaran: 'Semua', aktif: true, jatuhTempo: '2026-07-10' },
+      { id: 'T2', nama: 'UTS', kategori: 'K', jumlah: 50, sasaran: 'Rombel', nilaiSasaran: 'R8', aktif: true, jatuhTempo: '2026-09-01' },
+      { id: 'T3', nama: 'Lama', kategori: 'K', jumlah: 10, sasaran: 'Semua', aktif: false }] });
+    g.keuWbSemua_ = () => [{ id: 'W1', nama: 'Ani', idRombel: 'R7', namaRombel: 'Kelas 7', aktif: true }, { id: 'W2', nama: 'Budi', idRombel: 'R8', namaRombel: 'Kelas 8', aktif: true },
+      { id: 'W3', nama: 'Cici', idRombel: 'R8', namaRombel: 'Kelas 8', aktif: false }];
+    g.keuBayarPeta_ = () => ({ bayar: { 'T1|W1': 100, 'T1|W2': 40 }, ker: {} });
+    g.keuKatPeta_ = () => ({ K: { nama: 'Iuran' } }); g.nilLembaga_ = () => ({ nama: 'PKBM' }); g.absHariIni_ = () => '2026-12-16';
+    const k = (r) => r.baris.map((x) => x.idTagihan + ':' + x.nama + ':' + x.sisa);
+    sama(k(g.waStafTagihanCetak('t', {})), ['T1:Budi:60', 'T2:Budi:50'], 'bawaan: belum lunas, tagihan aktif');
+    sama(k(g.waStafTagihanCetak('t', { status: 'semua' })), ['T1:Ani:0', 'T1:Budi:60', 'T2:Budi:50'], 'semua status');
+    sama(k(g.waStafTagihanCetak('t', { status: 'lunas' })), ['T1:Ani:0'], 'lunas');
+    sama(k(g.waStafTagihanCetak('t', { status: 'semua', idRombel: 'R7' })), ['T1:Ani:0'], 'per rombel');
+    sama(k(g.waStafTagihanCetak('t', { status: 'semua', idTagihan: ['T3'] })), ['T3:Ani:10', 'T3:Budi:10'], 'tagihan terpilih (termasuk nonaktif)');
+    const r = g.waStafTagihanCetak('t', {});
+    sama([r.tagihan.length, r.rombel.map((x) => x.nama), r.baris[0].kategori, r.baris[0].status], [3, ['Kelas 7', 'Kelas 8'], 'Iuran', 'Sebagian'], 'daftar pilihan & kategori');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};

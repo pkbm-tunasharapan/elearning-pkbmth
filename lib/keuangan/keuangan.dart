@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'arus.dart';
 import 'bayar_online.dart';
+import 'cetak_tagihan.dart';
 import 'kwitansi.dart';
 import 'tagihan_templat.dart';
 import 'va_custom.dart';
@@ -44,7 +45,7 @@ class KeuanganScreen extends StatefulWidget {
 
 class _KeuanganScreenState extends State<KeuanganScreen> {
   int _v = 0;
-  String _kSb = '';   // v1.107.0 (K4): tiap tampilan baru sekali dari Supabase; segarkan (kunci sama) -> Apps Script
+  String _kSb = ''; // v1.107.0 (K4): tiap tampilan baru sekali dari Supabase; segarkan (kunci sama) -> Apps Script
 
   Future<void> _buka(Widget w) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
@@ -118,11 +119,18 @@ class _KeuanganScreenState extends State<KeuanganScreen> {
             const SizedBox(height: 4),
             _Ubin(ikon: Icons.receipt_long_rounded, judul: 'Transaksi', sub: 'Pemasukan & pengeluaran', onTap: () => _buka(TransaksiScreen(konteks: d))),
             _Ubin(ikon: Icons.request_quote_rounded, judul: 'Tagihan Warga Belajar', sub: 'Iuran, biaya ujian, tunggakan', onTap: () => _buka(TagihanScreen(konteks: d))),
-            _Ubin(ikon: Icons.qr_code_2_rounded, judul: 'Custom Transaction', sub: 'Transaksi sekali bayar via VA atau QRIS, nominal bebas',
+            _Ubin(
+                ikon: Icons.qr_code_2_rounded,
+                judul: 'Custom Transaction',
+                sub: 'Transaksi sekali bayar via VA atau QRIS, nominal bebas',
                 onTap: () => _buka(Scaffold(appBar: AppBar(title: const Text('Custom Transaction')), body: const VaCustomScreen()))),
             _Ubin(ikon: Icons.account_balance_wallet_rounded, judul: 'Akun Kas & Mutasi', sub: 'Tunai, bank, payment gateway; pemindahan antar akun', onTap: () => _buka(AkunKasScreen(konteks: d))),
             _Ubin(ikon: Icons.receipt_rounded, judul: 'Pajak', sub: 'PPN, potongan PPh, setoran & buku pembantu pajak', onTap: () => _buka(PajakScreen(konteks: d))),
-            _Ubin(ikon: Icons.assessment_rounded, judul: 'Laporan Arus Keuangan', sub: 'Cetak lengkap F4: per periode, sumber dana, kategori, akun, pajak, lampiran', onTap: () => _buka(LaporanArusScreen(konteks: d))),
+            _Ubin(
+                ikon: Icons.assessment_rounded,
+                judul: 'Laporan Arus Keuangan',
+                sub: 'Cetak lengkap F4: per periode, sumber dana, kategori, akun, pajak, lampiran',
+                onTap: () => _buka(LaporanArusScreen(konteks: d))),
             _Ubin(ikon: Icons.menu_book_rounded, judul: 'Laporan Kas', sub: 'Buku kas per periode, sumber dana & akun', onTap: () => _buka(LaporanKasScreen(konteks: d))),
             if (peran['catat'] == true) _Ubin(ikon: Icons.category_rounded, judul: 'Kategori Keuangan', sub: 'Kode & nama kategori', onTap: () => _buka(KategoriKeuScreen(konteks: d))),
           ]),
@@ -167,7 +175,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   String _jenis = '';
   late bool _menunggu = widget.hanyaMenunggu;
   int _v = 0;
-  String _kSb = '';   // v1.107.0 (K4)
+  String _kSb = ''; // v1.107.0 (K4)
 
   Map<String, dynamic> get _peran => peta(widget.konteks['peran']);
 
@@ -192,7 +200,9 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text(rp(x['jumlah']), style: Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: teks(x['jenis']) == 'Pengeluaran' ? Theme.of(c).colorScheme.error : Colors.green))),
+              Expanded(
+                  child: Text(rp(x['jumlah']),
+                      style: Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: teks(x['jenis']) == 'Pengeluaran' ? Theme.of(c).colorScheme.error : Colors.green))),
               Lencana(st, warna: warnaTrx(c, st)),
             ]),
             Text(teks(x['uraian']), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -205,8 +215,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
             if (teks(x['kategori']) == 'PJK' && teks(x['jenis']) == 'Pemasukan') Text(teks(x['disetor']).isEmpty ? 'Titipan pajak, belum disetor' : 'Sudah disetor (${teks(x['disetor'])})'),
             Text('${tglIndo(teks(x['tanggal']))}${teks(x['pihak']).isEmpty ? '' : ' · ${teks(x['pihak'])}'}'),
             Text('No. ${teks(x['id'])} · dicatat ${teks(x['dicatatOleh'])}', style: const TextStyle(fontSize: 12)),
-            if (teks(x['diputusOleh']).isNotEmpty || teks(x['catatanPutus']).isNotEmpty)
-              Text('Keputusan: ${teks(x['diputusOleh'])} ${teks(x['catatanPutus'])}', style: const TextStyle(fontSize: 12)),
+            if (teks(x['diputusOleh']).isNotEmpty || teks(x['catatanPutus']).isNotEmpty) Text('Keputusan: ${teks(x['diputusOleh'])} ${teks(x['catatanPutus'])}', style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (st == 'Disetujui' && !mutasi) FilledButton.tonalIcon(onPressed: () => Navigator.pop(c, 'kwitansi'), icon: const Icon(Icons.receipt_outlined), label: const Text('Kwitansi')),
@@ -242,7 +251,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     } else if (aksi == 'batal') {
       final a = await mintaTeks(context, 'Batalkan transaksi?', label: 'Alasan pembatalan');
       if (a == null || !mounted) return;
-      final r = await jalankan(context, () async {   // Tahap 2: Supabase dulu, Apps Script bila ditolak
+      final r = await jalankan(context, () async {
+        // Tahap 2: Supabase dulu, Apps Script bila ditolak
         final k = await keuTulis(_t, 'batal', {'id': teks(x['id']), 'alasan': a}, fn: 'keu_trx_tulis');
         return k ?? peta(await Api.instance('waStafKeuBatal', [_t, teks(x['id']), a]));
       }, teksProses: 'Membatalkan...');
@@ -261,9 +271,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(_menunggu ? 'Menunggu persetujuan' : 'Transaksi')),
-      floatingActionButton: _peran['catat'] == true && !_menunggu
-          ? FloatingActionButton.extended(heroTag: 'trxBaru', onPressed: () => _form(), icon: const Icon(Icons.add_rounded), label: const Text('Catat'))
-          : null,
+      floatingActionButton:
+          _peran['catat'] == true && !_menunggu ? FloatingActionButton.extended(heroTag: 'trxBaru', onPressed: () => _form(), icon: const Icon(Icons.add_rounded), label: const Text('Catat')) : null,
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_bulan|$_jenis|$_menunggu'),
         muat: () async {
@@ -288,8 +297,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                   IconButton(onPressed: () => setState(() => _bulan = DateTime(_bulan.year, _bulan.month + 1)), icon: const Icon(Icons.chevron_right_rounded)),
                 ]),
                 Wrap(spacing: 6, children: [
-                  for (final j in ['', 'Pemasukan', 'Pengeluaran', 'Mutasi'])
-                    ChoiceChip(label: Text(j.isEmpty ? 'Semua' : j), selected: _jenis == j, onSelected: (_) => setState(() => _jenis = j)),
+                  for (final j in ['', 'Pemasukan', 'Pengeluaran', 'Mutasi']) ChoiceChip(label: Text(j.isEmpty ? 'Semua' : j), selected: _jenis == j, onSelected: (_) => setState(() => _jenis = j)),
                   ActionChip(avatar: const Icon(Icons.hourglass_top_rounded, size: 16), label: const Text('Menunggu'), onPressed: () => setState(() => _menunggu = true)),
                 ]),
                 Padding(
@@ -297,7 +305,9 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                   child: Text('Masuk ${rp(d['masuk'])} · Keluar ${rp(d['keluar'])} (yang disetujui)', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ] else
-                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() => _menunggu = false), icon: const Icon(Icons.arrow_back_rounded), label: const Text('Semua transaksi'))),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(onPressed: () => setState(() => _menunggu = false), icon: const Icon(Icons.arrow_back_rounded), label: const Text('Semua transaksi'))),
               if (trx.isEmpty) Kosong(pesan: _menunggu ? 'Tidak ada pengeluaran yang menunggu persetujuan.' : 'Belum ada transaksi pada bulan ini.', ikon: Icons.receipt_long_outlined),
               if (trx.isNotEmpty)
                 Card(
@@ -309,7 +319,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                             ? Icon(Icons.swap_horiz_rounded, color: cs.primary)
                             : Icon(teks(x['jenis']) == 'Pengeluaran' ? Icons.call_made_rounded : Icons.call_received_rounded, color: teks(x['jenis']) == 'Pengeluaran' ? cs.error : Colors.green),
                         title: Text(teks(x['uraian']), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${tglIndo(teks(x['tanggal']))} · ${teks(x['namaKategori'])} · ${teks(x['jenis']) == 'Mutasi' ? '${teks(x['namaAkun'])} → ${teks(x['namaAkunTujuan'])}' : teks(x['namaAkun'])}'),
+                        subtitle: Text(
+                            '${tglIndo(teks(x['tanggal']))} · ${teks(x['namaKategori'])} · ${teks(x['jenis']) == 'Mutasi' ? '${teks(x['namaAkun'])} → ${teks(x['namaAkunTujuan'])}' : teks(x['namaAkun'])}'),
                         trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                           Text(rp(x['jumlah']), style: TextStyle(fontWeight: FontWeight.w800, decoration: ['Ditolak', 'Dibatalkan'].contains(teks(x['status'])) ? TextDecoration.lineThrough : null)),
                           if (teks(x['status']) != 'Disetujui') Text(teks(x['status']), style: TextStyle(fontSize: 11, color: warnaTrx(context, teks(x['status'])))),
@@ -422,7 +433,12 @@ class _FormTransaksiState extends State<FormTransaksi> {
             title: const Text('Harga sudah termasuk PPN'),
             subtitle: Text(_jenis == 'Pemasukan' ? 'Jasa pendidikan dibebaskan PPN; centang hanya bila memang ada PPN.' : 'Dipisah menjadi DPP + PPN untuk laporan.'),
           ),
-          if (_ppn) TextField(controller: _tarifPpn, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tarif PPN efektif (%)', isDense: true)),
+          if (_ppn)
+            TextField(
+                controller: _tarifPpn,
+                onChanged: (_) => setState(() {}),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Tarif PPN efektif (%)', isDense: true)),
           if (_jenis == 'Pengeluaran') ...[
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
@@ -438,14 +454,21 @@ class _FormTransaksiState extends State<FormTransaksi> {
                 if (_pphJenis.isNotEmpty) _tarifPph.text = _pctTeks(_tarifBawaan(_pphJenis));
               }),
             ),
-            if (_pphJenis.isNotEmpty) TextField(controller: _tarifPph, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tarif PPh (%)', isDense: true)),
+            if (_pphJenis.isNotEmpty)
+              TextField(
+                  controller: _tarifPph,
+                  onChanged: (_) => setState(() {}),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Tarif PPh (%)', isDense: true)),
           ],
           if (_ppn || pph > 0) ...[
             const SizedBox(height: 8),
-            Text([
-              if (_ppn) 'DPP ${rp(dpp)} + PPN ${rp(j - dpp)}',
-              if (pph > 0) 'PPh ${rp(pph)} dipotong → penerima menerima ${rp(j - pph)}; PPh menjadi titipan yang wajib disetor (menu Pajak).',
-            ].join('\n'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            Text(
+                [
+                  if (_ppn) 'DPP ${rp(dpp)} + PPN ${rp(j - dpp)}',
+                  if (pph > 0) 'PPh ${rp(pph)} dipotong → penerima menerima ${rp(j - pph)}; PPh menjadi titipan yang wajib disetor (menu Pajak).',
+                ].join('\n'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ],
         ]),
       ),
@@ -461,7 +484,10 @@ class _FormTransaksiState extends State<FormTransaksi> {
       appBar: AppBar(title: Text(widget.x == null ? 'Catat transaksi' : 'Ubah transaksi')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'Pemasukan', label: Text('Pemasukan'), icon: Icon(Icons.call_received_rounded)), ButtonSegment(value: 'Pengeluaran', label: Text('Pengeluaran'), icon: Icon(Icons.call_made_rounded))],
+          segments: const [
+            ButtonSegment(value: 'Pemasukan', label: Text('Pemasukan'), icon: Icon(Icons.call_received_rounded)),
+            ButtonSegment(value: 'Pengeluaran', label: Text('Pengeluaran'), icon: Icon(Icons.call_made_rounded))
+          ],
           selected: {_jenis},
           onSelectionChanged: (s) => setState(() {
             _jenis = s.first;
@@ -492,7 +518,11 @@ class _FormTransaksiState extends State<FormTransaksi> {
           }),
         ),
         const SizedBox(height: 12),
-        TextField(controller: _jumlah, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _jenis == 'Pengeluaran' ? 'Jumlah bruto (Rp)' : 'Jumlah (Rp)', prefixText: 'Rp ')),
+        TextField(
+            controller: _jumlah,
+            onChanged: (_) => setState(() {}),
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: _jenis == 'Pengeluaran' ? 'Jumlah bruto (Rp)' : 'Jumlah (Rp)', prefixText: 'Rp ')),
         const SizedBox(height: 8),
         _pajak(),
         const SizedBox(height: 12),
@@ -512,7 +542,9 @@ class _FormTransaksiState extends State<FormTransaksi> {
           decoration: InputDecoration(labelText: _jenis == 'Pemasukan' ? 'Diterima di akun' : 'Dibayar dari akun'),
           items: [
             for (final a in daftar(widget.konteks['akun']).map(peta).where((a) => a['aktif'] != false && teks(a['kode']).isNotEmpty))
-              DropdownMenuItem(value: teks(a['kode']), child: Row(children: [Icon(ikonAkun(teks(a['jenis'])), size: 18), const SizedBox(width: 8), Expanded(child: Text(teks(a['nama']), overflow: TextOverflow.ellipsis))])),
+              DropdownMenuItem(
+                  value: teks(a['kode']),
+                  child: Row(children: [Icon(ikonAkun(teks(a['jenis'])), size: 18), const SizedBox(width: 8), Expanded(child: Text(teks(a['nama']), overflow: TextOverflow.ellipsis))])),
           ],
           onChanged: (v) => setState(() => _akun = v),
         ),
@@ -566,13 +598,21 @@ class _FormTransaksiState extends State<FormTransaksi> {
             if (_akun == null) return kabar(context, 'Pilih akun kas (tunai / bank / gateway).', galat: true);
             final r = await jalankan(context, () async {
               final isi = <String, dynamic>{
-                    if (widget.x != null) 'id': teks(widget.x!['id']),
-                    'tanggal': _tgl, 'jenis': _jenis, 'kategori': _kategori, 'jumlah': _angka(_jumlah.text), 'uraian': _uraian.text,
-                    'sumber': _sumber ?? '', 'pihak': _pihak.text, 'akun': _akun, if (_bukti != null) 'bukti': _bukti,
-                    'idWb': _jenisPihak == 'siswa' ? _idWb : '', 'idPengguna': _jenisPihak == 'staf' ? _idPengguna : '',
-                    'ppn': {'aktif': _ppn, if (_ppn) 'tarif': _pct(_tarifPpn.text)},
-                    'pph': _jenis == 'Pengeluaran' && _pphJenis.isNotEmpty ? {'jenis': _pphJenis, 'tarif': _pct(_tarifPph.text)} : null
-                  };
+                if (widget.x != null) 'id': teks(widget.x!['id']),
+                'tanggal': _tgl,
+                'jenis': _jenis,
+                'kategori': _kategori,
+                'jumlah': _angka(_jumlah.text),
+                'uraian': _uraian.text,
+                'sumber': _sumber ?? '',
+                'pihak': _pihak.text,
+                'akun': _akun,
+                if (_bukti != null) 'bukti': _bukti,
+                'idWb': _jenisPihak == 'siswa' ? _idWb : '',
+                'idPengguna': _jenisPihak == 'staf' ? _idPengguna : '',
+                'ppn': {'aktif': _ppn, if (_ppn) 'tarif': _pct(_tarifPpn.text)},
+                'pph': _jenis == 'Pengeluaran' && _pphJenis.isNotEmpty ? {'jenis': _pphJenis, 'tarif': _pct(_tarifPph.text)} : null
+              };
               // Tahap 2: transaksi baru tanpa bukti & pajak lewat Supabase; selain itu (atau ditolak) lewat Apps Script
               final k = await keuTulis(_t, 'trx', isi, fn: 'keu_trx_tulis');
               return k ?? peta(await Api.instance('waStafKeuSimpan', [_t, isi], const Duration(minutes: 2)));
@@ -601,7 +641,7 @@ class TagihanScreen extends StatefulWidget {
 
 class _TagihanScreenState extends State<TagihanScreen> {
   int _v = 0;
-  bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
+  bool _sb = true; // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
 
   Future<void> _form(Map<String, dynamic> d, [Map<String, dynamic>? x]) async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FormTagihan(data: d, x: x)));
@@ -612,6 +652,11 @@ class _TagihanScreenState extends State<TagihanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tagihan Warga Belajar'), actions: [
+        IconButton(
+          tooltip: 'Cetak tagihan (per siswa / per tagihan)',
+          icon: const Icon(Icons.print_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CetakTagihanScreen())),
+        ),
         IconButton(
           tooltip: 'Cek tunggakan (pindai kartu)',
           icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -657,8 +702,7 @@ class _TagihanScreenState extends State<TagihanScreen> {
                       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Tagihan dari templat Excel', style: TextStyle(fontWeight: FontWeight.w700)),
-                        const Text('Unduh templat berisi daftar siswa, isi nama tagihan, kategori, jumlah, dan jatuh tempo per siswa, lalu unggah.',
-                            style: TextStyle(fontSize: 12.5)),
+                        const Text('Unduh templat berisi daftar siswa, isi nama tagihan, kategori, jumlah, dan jatuh tempo per siswa, lalu unggah.', style: TextStyle(fontSize: 12.5)),
                         const SizedBox(height: 6),
                         Wrap(spacing: 8, runSpacing: 8, children: [
                           OutlinedButton.icon(onPressed: () => unduhTemplatTagihan(context, d), icon: const Icon(Icons.download_rounded), label: const Text('Unduh templat')),
@@ -684,7 +728,8 @@ class _TagihanScreenState extends State<TagihanScreen> {
                         Expanded(child: Text(teks(x['nama']), style: TextStyle(fontWeight: FontWeight.w700, color: x['aktif'] == true ? null : Theme.of(context).colorScheme.outline))),
                         if (x['aktif'] != true) Lencana('Ditutup', warna: Theme.of(context).colorScheme.outline),
                       ]),
-                      subtitle: Text('${x['aktif'] == true ? '' : 'Nonaktif: tidak ditagihkan ke siswa · '}${rp(x['jumlah'])} · ${teks(x['namaSasaran'])}${teks(x['jatuhTempo']).isEmpty ? '' : ' · tempo ${tglIndo(teks(x['jatuhTempo']))}'}\n'
+                      subtitle: Text(
+                          '${x['aktif'] == true ? '' : 'Nonaktif: tidak ditagihkan ke siswa · '}${rp(x['jumlah'])} · ${teks(x['namaSasaran'])}${teks(x['jatuhTempo']).isEmpty ? '' : ' · tempo ${tglIndo(teks(x['jatuhTempo']))}'}\n'
                           'Lunas ${angka(peta(x['ringkas'])['lunas'])}/${angka(peta(x['ringkas'])['peserta'])} · terkumpul ${rp(peta(x['ringkas'])['dibayar'])} · sisa ${rp(peta(x['ringkas'])['sisa'])}'),
                       isThreeLine: true,
                       trailing: catat
@@ -694,7 +739,9 @@ class _TagihanScreenState extends State<TagihanScreen> {
                                 if (v == 'hapus') {
                                   if (!await konfirmasi(context, 'Hapus tagihan?',
                                       '"${teks(x['nama'])}" dihapus permanen dan tidak bisa dikembalikan. Tagihan yang sudah ada pembayaran atau keringanan tidak bisa dihapus; tutup saja.',
-                                      ya: 'Hapus')) { return; }
+                                      ya: 'Hapus')) {
+                                    return;
+                                  }
                                   if (!mounted) return;
                                   final r = await jalankan(context, () => Api.instance('waStafTagihanHapus', [_t, teks(x['id'])]), teksProses: 'Menghapus...');
                                   if (r.ok && mounted) {
@@ -707,7 +754,9 @@ class _TagihanScreenState extends State<TagihanScreen> {
                                 if (tutup &&
                                     !await konfirmasi(context, 'Tutup tagihan?',
                                         '"${teks(x['nama'])}" menjadi nonaktif: tidak lagi ditagihkan ke siswa dan tidak dihitung sebagai tunggakan. Riwayat pembayaran tetap tersimpan, dan tagihan bisa diaktifkan lagi kapan saja.',
-                                        ya: 'Tutup')) { return; }
+                                        ya: 'Tutup')) {
+                                  return;
+                                }
                                 if (!mounted) return;
                                 final r = await jalankan(context, () => Api.instance('waStafTagihanAktif', [_t, teks(x['id']), !tutup]), teksProses: 'Menyimpan...');
                                 if (r.ok && mounted) {
@@ -721,9 +770,7 @@ class _TagihanScreenState extends State<TagihanScreen> {
                                 PopupMenuItem(
                                   value: 'hapus',
                                   enabled: angka(peta(x['ringkas'])['dibayar']) == 0 && angka(peta(x['ringkas'])['keringanan']) == 0,
-                                  child: Text(angka(peta(x['ringkas'])['dibayar']) == 0 && angka(peta(x['ringkas'])['keringanan']) == 0
-                                      ? 'Hapus tagihan'
-                                      : 'Hapus (tidak bisa: sudah ada pembayaran)'),
+                                  child: Text(angka(peta(x['ringkas'])['dibayar']) == 0 && angka(peta(x['ringkas'])['keringanan']) == 0 ? 'Hapus tagihan' : 'Hapus (tidak bisa: sudah ada pembayaran)'),
                                 ),
                               ],
                             )
@@ -733,7 +780,8 @@ class _TagihanScreenState extends State<TagihanScreen> {
               ]),
             ),
             if (catat)
-              Positioned(right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'tagBaru', onPressed: () => _form(d), icon: const Icon(Icons.add_rounded), label: const Text('Tagihan baru'))),
+              Positioned(
+                  right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'tagBaru', onPressed: () => _form(d), icon: const Icon(Icons.add_rounded), label: const Text('Tagihan baru'))),
           ]);
         },
       ),
@@ -743,7 +791,7 @@ class _TagihanScreenState extends State<TagihanScreen> {
 
 Future<void> tampilTunggakan(BuildContext context, String kode) async {
   final r = await jalankan(context, () async {
-    final sb = await keuBaca(_t, 'keu_tunggakan_wb', {'p_kode': kode});   // v1.109.0
+    final sb = await keuBaca(_t, 'keu_tunggakan_wb', {'p_kode': kode}); // v1.109.0
     if (sb != null && sb['tagihan'] is List) return sb;
     return peta(await Api.instance('waStafTunggakanWb', [_t, kode]));
   }, teksProses: 'Memeriksa tunggakan...');
@@ -765,7 +813,11 @@ Future<void> tampilTunggakan(BuildContext context, String kode) async {
           const SizedBox(height: 6),
           if (tg.isEmpty) const Text('Tidak ada tagihan aktif.'),
           for (final x in tg)
-            ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(teks(x['namaTagihan'])), subtitle: Text('Dibayar ${rp(x['dibayar'])}${angka(x['keringanan']) > 0 ? ' · keringanan ${rp(x['keringanan'])}' : ''}'),
+            ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(teks(x['namaTagihan'])),
+                subtitle: Text('Dibayar ${rp(x['dibayar'])}${angka(x['keringanan']) > 0 ? ' · keringanan ${rp(x['keringanan'])}' : ''}'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   Lencana(teks(x['status']) == 'Lunas' ? 'Lunas' : 'Sisa ${rp(x['sisa'])}', warna: warnaTrx(c, teks(x['status']))),
                   // v1.125.1: tombol bayar per tagihan langsung dari hasil pindai QR
@@ -800,7 +852,7 @@ class _FormTagihanState extends State<FormTagihan> {
   String? _kategori;
   String _sasaran = 'Semua';
   String? _nilai;
-  final Set<String> _siswa = {};   // v1.49.0: sasaran siswa tertentu
+  final Set<String> _siswa = {}; // v1.49.0: sasaran siswa tertentu
   String _tempo = '';
 
   @override
@@ -842,7 +894,9 @@ class _FormTagihanState extends State<FormTagihan> {
               width: 420,
               height: 460,
               child: Column(children: [
-                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama atau rombel', isDense: true), onChanged: (v) => atur(() => cari = v.trim().toLowerCase())),
+                TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama atau rombel', isDense: true),
+                    onChanged: (v) => atur(() => cari = v.trim().toLowerCase())),
                 Expanded(
                   child: ListView(children: [
                     for (final w in daftarTampil)
@@ -862,7 +916,10 @@ class _FormTagihanState extends State<FormTagihan> {
         },
       ),
     );
-    if (ok == true && mounted) setState(() => _siswa..clear()..addAll(pilih));
+    if (ok == true && mounted)
+      setState(() => _siswa
+        ..clear()
+        ..addAll(pilih));
   }
 
   @override
@@ -939,13 +996,22 @@ class _FormTagihanState extends State<FormTagihan> {
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: () async {
-            final r = await jalankan(context, () => Api.instance('waStafTagihanSimpan', [
-                  _t,
-                  {
-                    if (widget.x != null) 'id': teks(widget.x!['id']),
-                    'nama': _nama.text, 'kategori': _kategori ?? '', 'jumlah': _angka(_jumlah.text), 'sasaran': _sasaran, 'nilaiSasaran': _sasaran == 'Siswa' ? _siswa.join(',') : (_nilai ?? ''), 'jatuhTempo': _tempo, 'keterangan': _ket.text
-                  }
-                ]), teksProses: 'Menyimpan...');
+            final r = await jalankan(
+                context,
+                () => Api.instance('waStafTagihanSimpan', [
+                      _t,
+                      {
+                        if (widget.x != null) 'id': teks(widget.x!['id']),
+                        'nama': _nama.text,
+                        'kategori': _kategori ?? '',
+                        'jumlah': _angka(_jumlah.text),
+                        'sasaran': _sasaran,
+                        'nilaiSasaran': _sasaran == 'Siswa' ? _siswa.join(',') : (_nilai ?? ''),
+                        'jatuhTempo': _tempo,
+                        'keterangan': _ket.text
+                      }
+                    ]),
+                teksProses: 'Menyimpan...');
             if (r.ok && context.mounted) Navigator.pop(context, true);
           },
           child: const Text('Simpan'),
@@ -969,7 +1035,7 @@ class TagihanRinciScreen extends StatefulWidget {
 class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
   int _v = 0;
   late String _fokus = widget.idWbFokus ?? '';
-  bool _sb = true;   // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
+  bool _sb = true; // v1.105.0: pembukaan pertama dari Supabase; segarkan / setelah aksi -> Apps Script
   String _filter = 'Belum lunas';
   String _cari = '';
 
@@ -982,7 +1048,12 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(teks(w['nama']), style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('Sisa ${rp(w['sisa'])} dari ${rp(w['tagihan'])}')),
           if (angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.payments_rounded), title: const Text('Catat pembayaran'), onTap: () => Navigator.pop(c, 'bayar')),
-          if (angka(w['sisa']) > 0 && online) ListTile(leading: const Icon(Icons.credit_card_rounded), title: const Text('Bayar online'), subtitle: const Text('Sisa + biaya admin metode · buka sekarang atau kirim ke WB'), onTap: () => Navigator.pop(c, 'online')),
+          if (angka(w['sisa']) > 0 && online)
+            ListTile(
+                leading: const Icon(Icons.credit_card_rounded),
+                title: const Text('Bayar online'),
+                subtitle: const Text('Sisa + biaya admin metode · buka sekarang atau kirim ke WB'),
+                onTap: () => Navigator.pop(c, 'online')),
           if (angka(w['sisa']) > 0) ListTile(leading: const Icon(Icons.volunteer_activism_outlined), title: const Text('Beri keringanan'), onTap: () => Navigator.pop(c, 'ringan')),
         ]),
       ),
@@ -991,7 +1062,15 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
     if (a == 'online') {
       final kode = await pilihMetodeBayar(context, pokok: angka(w['sisa']), metode: metode, judul: 'Metode bayar ${teks(w['nama'])}');
       if (kode == null || !mounted) return;
-      final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanLinkBayar', [_t, {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'metode': kode}], const Duration(minutes: 2))),
+      final r = await jalankan(
+          context,
+          () async => peta(await Api.instance(
+              'waStafTagihanLinkBayar',
+              [
+                _t,
+                {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'metode': kode}
+              ],
+              const Duration(minutes: 2))),
           teksProses: 'Membuat link bayar...');
       if (r.ok && mounted) await tampilLinkBayar(context, r.data!);
       if (mounted) setState(() => _v++);
@@ -1008,13 +1087,13 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
       final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(s), 'akun': ak};
       var sb = false;
       final r = await jalankan(context, () async {
-        final k = await keuTulis(_t, 'bayar', isi);   // v1.106.0 (K3)
+        final k = await keuTulis(_t, 'bayar', isi); // v1.106.0 (K3)
         sb = k != null;
         return k ?? peta(await Api.instance('waStafTagihanBayar', [_t, isi]));
       }, teksProses: 'Mencatat pembayaran...');
       if (!r.ok || !mounted) return;
       setState(() {
-        _sb = sb;   // tercatat di Supabase -> rincian dari Supabase (antrean ikut dihitung)
+        _sb = sb; // tercatat di Supabase -> rincian dari Supabase (antrean ikut dihitung)
         _v++;
       });
       final k = r.data!;
@@ -1028,7 +1107,7 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
       final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(j), 'alasan': alasan};
       var sb = false;
       final r = await jalankan(context, () async {
-        final k = await keuTulis(_t, 'keringanan', isi);   // v1.106.0 (K3)
+        final k = await keuTulis(_t, 'keringanan', isi); // v1.106.0 (K3)
         sb = k != null;
         return k ?? await Api.instance('waStafTagihanKeringanan', [_t, isi]);
       }, teksProses: 'Menyimpan...');
@@ -1106,7 +1185,8 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
                 ),
               ]),
               const SizedBox(height: 6),
-              TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama', isDense: true), onChanged: (v) => setState(() => _cari = v.trim().toLowerCase())),
+              TextField(
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari nama', isDense: true), onChanged: (v) => setState(() => _cari = v.trim().toLowerCase())),
               const SizedBox(height: 6),
               if (wb.isEmpty) const Kosong(pesan: 'Tidak ada data.'),
               if (wb.isNotEmpty)
@@ -1136,8 +1216,7 @@ const _cssKeu = 'h2{text-align:center;font-size:13pt;margin:4px 0 8px}table{bord
     'th{font-weight:bold}.r{text-align:right}.c{text-align:center}.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:14pt;font-weight:bold}'
     '.ttd{width:100%;margin-top:22px}.ttd td{border:none;text-align:center;vertical-align:top}.ring td{border:none;padding:2px 4px}';
 
-String _kopKeu(Map<String, dynamic> l) =>
-    '<div class="kop"><div class="lb">${escHtml(teks(l['nama'], 'PKBM'))}</div><div>NPSN ${escHtml(teks(l['npsn']))} · ${escHtml(teks(l['alamat']))}</div></div>';
+String _kopKeu(Map<String, dynamic> l) => '<div class="kop"><div class="lb">${escHtml(teks(l['nama'], 'PKBM'))}</div><div>NPSN ${escHtml(teks(l['npsn']))} · ${escHtml(teks(l['alamat']))}</div></div>';
 
 String kwitansiHtml(Map<String, dynamic> k) {
   final l = peta(k['lembaga']);
@@ -1179,17 +1258,23 @@ class LaporanKasScreen extends StatefulWidget {
 class _LaporanKasScreenState extends State<LaporanKasScreen> {
   DateTime _bulan = DateTime.now();
   String _sumber = '';
-  String _akun = '';   // '' = buku kas umum; kode = buku pembantu akun; '-' = belum ditentukan
+  String _akun = ''; // '' = buku kas umum; kode = buku pembantu akun; '-' = belum ditentukan
   Map<String, dynamic>? _d;
-  String _kSb = '';   // v1.107.0 (K4)
+  String _kSb = ''; // v1.107.0 (K4)
 
   @override
   Widget build(BuildContext context) {
     final sumber = daftar(widget.konteks['sumber']).map((e) => teks(e)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Kas'), actions: [
-        IconButton(tooltip: 'PDF', icon: const Icon(Icons.picture_as_pdf_outlined), onPressed: () => _d == null ? null : htmlKePdf(context, nama: 'Buku_Kas_${_awalBulan(_bulan).substring(0, 7)}.pdf', args: [_t, bukuKasHtml(_d!)])),
-        IconButton(tooltip: 'Excel', icon: const Icon(Icons.grid_on_rounded), onPressed: () => _d == null ? null : bagikanExcel(context, bukuKasHtml(_d!, excel: true), 'Buku_Kas_${_awalBulan(_bulan).substring(0, 7)}.xls')),
+        IconButton(
+            tooltip: 'PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => _d == null ? null : htmlKePdf(context, nama: 'Buku_Kas_${_awalBulan(_bulan).substring(0, 7)}.pdf', args: [_t, bukuKasHtml(_d!)])),
+        IconButton(
+            tooltip: 'Excel',
+            icon: const Icon(Icons.grid_on_rounded),
+            onPressed: () => _d == null ? null : bagikanExcel(context, bukuKasHtml(_d!, excel: true), 'Buku_Kas_${_awalBulan(_bulan).substring(0, 7)}.xls')),
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_bulan|$_sumber|$_akun'),
@@ -1197,14 +1282,17 @@ class _LaporanKasScreenState extends State<LaporanKasScreen> {
           final k = '$_bulan|$_sumber|$_akun';
           if (_kSb != k && _sumber.isEmpty && _akun.isEmpty) {
             _kSb = k;
-            final sb = await keuBaca(_t, 'keu_laporan', {'p_dari': _awalBulan(_bulan), 'p_sampai': _akhirBulan(_bulan)});   // v1.107.0 (K4)
+            final sb = await keuBaca(_t, 'keu_laporan', {'p_dari': _awalBulan(_bulan), 'p_sampai': _akhirBulan(_bulan)}); // v1.107.0 (K4)
             if (sb != null && sb['baris'] is List) {
               _d = sb;
               return sb;
             }
           }
           _kSb = k;
-          final d = peta(await Api.instance('waStafKeuLaporan', [_t, {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan), if (_sumber.isNotEmpty) 'sumber': _sumber, if (_akun.isNotEmpty) 'akun': _akun}]));
+          final d = peta(await Api.instance('waStafKeuLaporan', [
+            _t,
+            {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan), if (_sumber.isNotEmpty) 'sumber': _sumber, if (_akun.isNotEmpty) 'akun': _akun}
+          ]));
           _d = d;
           return d;
         },
@@ -1292,7 +1380,11 @@ class _LaporanKasScreenState extends State<LaporanKasScreen> {
             ],
             if (kat.isNotEmpty) ...[
               const JudulBagian('Per kategori'),
-              Card(child: Column(children: [for (final k in kat) ListTile(dense: true, title: Text(teks(k['nama'])), subtitle: Text(teks(k['jenis'])), trailing: Text(rp(k['jumlah']), style: const TextStyle(fontWeight: FontWeight.w700)))])),
+              Card(
+                  child: Column(children: [
+                for (final k in kat)
+                  ListTile(dense: true, title: Text(teks(k['nama'])), subtitle: Text(teks(k['jenis'])), trailing: Text(rp(k['jumlah']), style: const TextStyle(fontWeight: FontWeight.w700)))
+              ])),
             ],
             const JudulBagian('Buku kas'),
             if (baris.isEmpty) const Kosong(pesan: 'Tidak ada transaksi disetujui pada periode ini.'),
@@ -1303,9 +1395,11 @@ class _LaporanKasScreenState extends State<LaporanKasScreen> {
                     ListTile(
                       dense: true,
                       title: Text(teks(b['uraian']), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${tglIndo(teks(b['tanggal']))} · ${teks(b['kategori'])}${teks(b['sumber']).isEmpty ? '' : ' · ${teks(b['sumber'])}'}${teks(b['akun']).isEmpty ? '' : ' · ${teks(b['akun'])}'}'),
+                      subtitle: Text(
+                          '${tglIndo(teks(b['tanggal']))} · ${teks(b['kategori'])}${teks(b['sumber']).isEmpty ? '' : ' · ${teks(b['sumber'])}'}${teks(b['akun']).isEmpty ? '' : ' · ${teks(b['akun'])}'}'),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(nilaiNum(b['masuk']) > 0 ? '+${rp(b['masuk'])}' : '-${rp(b['keluar'])}', style: TextStyle(fontWeight: FontWeight.w700, color: nilaiNum(b['masuk']) > 0 ? Colors.green : Theme.of(context).colorScheme.error)),
+                        Text(nilaiNum(b['masuk']) > 0 ? '+${rp(b['masuk'])}' : '-${rp(b['keluar'])}',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: nilaiNum(b['masuk']) > 0 ? Colors.green : Theme.of(context).colorScheme.error)),
                         Text(rp(b['saldo']), style: const TextStyle(fontSize: 11)),
                       ]),
                     ),
@@ -1333,7 +1427,8 @@ String bukuKasHtml(Map<String, dynamic> d, {bool excel = false}) {
   final b = StringBuffer();
   if (!excel) b.write(_kopKeu(l));
   final namaAkun = teks(d['namaAkun']);
-  b.write('<h2>${namaAkun.isEmpty ? 'BUKU KAS UMUM' : 'BUKU PEMBANTU ${escHtml(namaAkun.toUpperCase())}'}${teks(d['sumber']).isEmpty ? '' : ' · DANA ${escHtml(teks(d['sumber']).toUpperCase())}'}</h2>');
+  b.write(
+      '<h2>${namaAkun.isEmpty ? 'BUKU KAS UMUM' : 'BUKU PEMBANTU ${escHtml(namaAkun.toUpperCase())}'}${teks(d['sumber']).isEmpty ? '' : ' · DANA ${escHtml(teks(d['sumber']).toUpperCase())}'}</h2>');
   b.write('<p>Periode ${escHtml(tglIndo(teks(d['dari'])))} s.d. ${escHtml(tglIndo(teks(d['sampai'])))}</p>');
   b.write('<table><tr><th>No</th><th>Tanggal</th><th>No. Bukti</th><th>Uraian</th><th>Kategori</th><th>Sumber</th><th>Akun</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr>');
   b.write('<tr><td></td><td></td><td></td><td><i>Saldo awal</i></td><td></td><td></td><td></td><td></td><td></td><td class="r">${excel ? nilaiNum(d['saldoAwal']) : rp(d['saldoAwal'])}</td></tr>');
@@ -1344,10 +1439,12 @@ String bukuKasHtml(Map<String, dynamic> d, {bool excel = false}) {
     b.write('<tr><td class="c">$i</td><td>${escHtml(teks(x['tanggal']))}</td><td>${escHtml(teks(x['id']))}</td><td>${escHtml(teks(x['uraian']))}</td><td>${escHtml(teks(x['kategori']))}</td>'
         '<td>${escHtml(teks(x['sumber']))}</td><td>${escHtml(teks(x['akun']))}</td><td class="r">${uang(x['masuk'])}</td><td class="r">${uang(x['keluar'])}</td><td class="r">${excel ? nilaiNum(x['saldo']) : rp(x['saldo'])}</td></tr>');
   }
-  b.write('<tr><th colspan="7">Jumlah</th><th class="r">${uang(d['masuk'])}</th><th class="r">${uang(d['keluar'])}</th><th class="r">${excel ? nilaiNum(d['saldoAkhir']) : rp(d['saldoAkhir'])}</th></tr></table>');
+  b.write(
+      '<tr><th colspan="7">Jumlah</th><th class="r">${uang(d['masuk'])}</th><th class="r">${uang(d['keluar'])}</th><th class="r">${excel ? nilaiNum(d['saldoAkhir']) : rp(d['saldoAkhir'])}</th></tr></table>');
   final perAkun = daftar(d['perAkun']).map(peta).toList();
   if (namaAkun.isEmpty && perAkun.isNotEmpty) {
-    b.write('<h2 style="font-size:11pt;text-align:left;margin-top:14px">Posisi kas per akun</h2><table><tr><th>Akun</th><th>Saldo awal</th><th>Masuk</th><th>Keluar</th><th>Mutasi masuk</th><th>Mutasi keluar</th><th>Saldo akhir</th></tr>');
+    b.write(
+        '<h2 style="font-size:11pt;text-align:left;margin-top:14px">Posisi kas per akun</h2><table><tr><th>Akun</th><th>Saldo awal</th><th>Masuk</th><th>Keluar</th><th>Mutasi masuk</th><th>Mutasi keluar</th><th>Saldo akhir</th></tr>');
     for (final a in perAkun) {
       b.write('<tr><td>${escHtml(teks(a['nama']))}</td><td class="r">${uang(a['awal'])}</td><td class="r">${uang(a['masuk'])}</td><td class="r">${uang(a['keluar'])}</td>'
           '<td class="r">${uang(a['mutasiMasuk'])}</td><td class="r">${uang(a['mutasiKeluar'])}</td><td class="r">${excel ? nilaiNum(a['akhir']) : rp(a['akhir'])}</td></tr>');
@@ -1363,9 +1460,11 @@ String bukuKasHtml(Map<String, dynamic> d, {bool excel = false}) {
   }
   final mutasi = daftar(d['mutasi']).map(peta).toList();
   if (mutasi.isNotEmpty) {
-    b.write('<h2 style="font-size:11pt;text-align:left;margin-top:14px">Mutasi antar akun</h2><table><tr><th>Tanggal</th><th>No. Bukti</th><th>Dari</th><th>Ke</th><th>Uraian</th><th>Jumlah</th></tr>');
+    b.write(
+        '<h2 style="font-size:11pt;text-align:left;margin-top:14px">Mutasi antar akun</h2><table><tr><th>Tanggal</th><th>No. Bukti</th><th>Dari</th><th>Ke</th><th>Uraian</th><th>Jumlah</th></tr>');
     for (final m in mutasi) {
-      b.write('<tr><td>${escHtml(teks(m['tanggal']))}</td><td>${escHtml(teks(m['id']))}</td><td>${escHtml(teks(m['dari']))}</td><td>${escHtml(teks(m['ke']))}</td><td>${escHtml(teks(m['uraian']))}</td><td class="r">${uang(m['jumlah'])}</td></tr>');
+      b.write(
+          '<tr><td>${escHtml(teks(m['tanggal']))}</td><td>${escHtml(teks(m['id']))}</td><td>${escHtml(teks(m['dari']))}</td><td>${escHtml(teks(m['ke']))}</td><td>${escHtml(teks(m['uraian']))}</td><td class="r">${uang(m['jumlah'])}</td></tr>');
     }
     b.write('</table>');
   }
@@ -1377,7 +1476,8 @@ String bukuKasHtml(Map<String, dynamic> d, {bool excel = false}) {
     b.write('</table>');
   }
   if (excel) return '<html><head><meta charset="utf-8"></head><body>$b</body></html>';
-  b.write('<table class="ttd"><tr><td>Mengetahui,<br>Ketua Yayasan<br><br><br><br>(..............................)</td><td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
+  b.write(
+      '<table class="ttd"><tr><td>Mengetahui,<br>Ketua Yayasan<br><br><br><br>(..............................)</td><td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
   return dokumenA4(b.toString(), _cssKeu, lanskap: true);
 }
 
@@ -1418,7 +1518,13 @@ class _KategoriKeuScreenState extends State<KategoriKeuScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafKeuKategoriSimpan', [_t, {'kode': kode.text, 'nama': nama.text, 'jenis': jenis}]), teksProses: 'Menyimpan...');
+    final r = await jalankan(
+        context,
+        () => Api.instance('waStafKeuKategoriSimpan', [
+              _t,
+              {'kode': kode.text, 'nama': nama.text, 'jenis': jenis}
+            ]),
+        teksProses: 'Menyimpan...');
     if (r.ok && mounted) setState(() => _v++);
   }
 
@@ -1497,7 +1603,7 @@ class AkunKasScreen extends StatefulWidget {
 
 class _AkunKasScreenState extends State<AkunKasScreen> {
   int _v = 0;
-  String _kSb = '';   // v1.109.0: tiap tampilan baru sekali dari Supabase; segarkan -> Apps Script
+  String _kSb = ''; // v1.109.0: tiap tampilan baru sekali dari Supabase; segarkan -> Apps Script
   bool get _catat => peta(widget.konteks['peran'])['catat'] == true;
 
   Future<void> _ubah([Map<String, dynamic>? a]) async {
@@ -1533,7 +1639,13 @@ class _AkunKasScreenState extends State<AkunKasScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafKeuAkunSimpan', [_t, {'kode': kode.text, 'nama': nama.text, 'jenis': jenis, 'ket': ket.text, 'aktif': aktif}]), teksProses: 'Menyimpan...');
+    final r = await jalankan(
+        context,
+        () => Api.instance('waStafKeuAkunSimpan', [
+              _t,
+              {'kode': kode.text, 'nama': nama.text, 'jenis': jenis, 'ket': ket.text, 'aktif': aktif}
+            ]),
+        teksProses: 'Menyimpan...');
     if (r.ok && mounted) setState(() => _v++);
   }
 
@@ -1591,8 +1703,10 @@ class _AkunKasScreenState extends State<AkunKasScreen> {
                 ),
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('Mutasi = memindah uang antar tempat (mis. pencairan saldo gateway ke bank, setor tunai ke bank). '
-                    'Tidak dihitung sebagai pemasukan/pengeluaran dan tidak mengubah saldo sumber dana.', style: TextStyle(fontSize: 12)),
+                child: Text(
+                    'Mutasi = memindah uang antar tempat (mis. pencairan saldo gateway ke bank, setor tunai ke bank). '
+                    'Tidak dihitung sebagai pemasukan/pengeluaran dan tidak mengubah saldo sumber dana.',
+                    style: TextStyle(fontSize: 12)),
               ),
             ]),
           );
@@ -1627,14 +1741,15 @@ class _FormMutasiState extends State<FormMutasi> {
   @override
   Widget build(BuildContext context) {
     final aktif = widget.akun.where((a) => a['aktif'] != false && teks(a['kode']).isNotEmpty).toList();
-    DropdownMenuItem<String> item(Map<String, dynamic> a) =>
-        DropdownMenuItem(value: teks(a['kode']), child: Text('${teks(a['nama'])} (${rp(a['saldo'])})', overflow: TextOverflow.ellipsis));
+    DropdownMenuItem<String> item(Map<String, dynamic> a) => DropdownMenuItem(value: teks(a['kode']), child: Text('${teks(a['nama'])} (${rp(a['saldo'])})', overflow: TextOverflow.ellipsis));
     return Scaffold(
       appBar: AppBar(title: const Text('Mutasi antar akun')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        DropdownButtonFormField<String>(isExpanded: true, initialValue: _dari, decoration: const InputDecoration(labelText: 'Dari akun'), items: [for (final a in aktif) item(a)], onChanged: (v) => setState(() => _dari = v)),
+        DropdownButtonFormField<String>(
+            isExpanded: true, initialValue: _dari, decoration: const InputDecoration(labelText: 'Dari akun'), items: [for (final a in aktif) item(a)], onChanged: (v) => setState(() => _dari = v)),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(isExpanded: true, initialValue: _ke, decoration: const InputDecoration(labelText: 'Ke akun'), items: [for (final a in aktif) item(a)], onChanged: (v) => setState(() => _ke = v)),
+        DropdownButtonFormField<String>(
+            isExpanded: true, initialValue: _ke, decoration: const InputDecoration(labelText: 'Ke akun'), items: [for (final a in aktif) item(a)], onChanged: (v) => setState(() => _ke = v)),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {
@@ -1663,10 +1778,16 @@ class _FormMutasiState extends State<FormMutasi> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: () async {
             if (_dari == null || _ke == null) return kabar(context, 'Pilih akun asal dan tujuan.', galat: true);
-            final r = await jalankanSaldo(context, (paksa) => Api.instance('waStafKeuMutasi', [
-                  _t,
-                  {'tanggal': _tgl, 'dari': _dari, 'ke': _ke, 'jumlah': _angka(_jumlah.text), 'uraian': _uraian.text, if (_bukti != null) 'bukti': _bukti, 'paksa': paksa}
-                ], const Duration(minutes: 2)), teksProses: 'Menyimpan mutasi...');
+            final r = await jalankanSaldo(
+                context,
+                (paksa) => Api.instance(
+                    'waStafKeuMutasi',
+                    [
+                      _t,
+                      {'tanggal': _tgl, 'dari': _dari, 'ke': _ke, 'jumlah': _angka(_jumlah.text), 'uraian': _uraian.text, if (_bukti != null) 'bukti': _bukti, 'paksa': paksa}
+                    ],
+                    const Duration(minutes: 2)),
+                teksProses: 'Menyimpan mutasi...');
             if (r.ok && context.mounted) {
               kabar(context, 'Mutasi tercatat.');
               Navigator.pop(context, true);
@@ -1695,12 +1816,14 @@ class PajakScreen extends StatefulWidget {
 class _PajakScreenState extends State<PajakScreen> {
   DateTime _bulan = DateTime.now();
   int _v = 0;
-  String _kSb = '';   // v1.109.0
+  String _kSb = ''; // v1.109.0
   final Set<String> _pilih = {};
   Map<String, dynamic>? _d;
 
   Future<void> _aturan(Map<String, dynamic> a) async {
-    final c = {for (final k in ['ppnTarif', 'pph21Tarif', 'pph23Tarif', 'pph42Tarif']) k: TextEditingController(text: _pctTeks(a[k]))};
+    final c = {
+      for (final k in ['ppnTarif', 'pph21Tarif', 'pph23Tarif', 'pph42Tarif']) k: TextEditingController(text: _pctTeks(a[k]))
+    };
     const label = {'ppnTarif': 'PPN efektif (%)', 'pph21Tarif': 'PPh 21 bawaan (%)', 'pph23Tarif': 'PPh 23 bawaan (%)', 'pph42Tarif': 'PPh 4(2) bawaan (%)'};
     final ok = await showDialog<bool>(
       context: context,
@@ -1710,15 +1833,20 @@ class _PajakScreenState extends State<PajakScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             for (final e in c.entries) TextField(controller: e.value, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: label[e.key])),
             const SizedBox(height: 8),
-            const Text('Tarif hanya nilai bawaan saat mencatat (bisa diubah per transaksi). Pastikan sesuai ketentuan terbaru dari KPP / konsultan pajak lembaga.',
-                style: TextStyle(fontSize: 12)),
+            const Text('Tarif hanya nilai bawaan saat mencatat (bisa diubah per transaksi). Pastikan sesuai ketentuan terbaru dari KPP / konsultan pajak lembaga.', style: TextStyle(fontSize: 12)),
           ]),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan'))],
       ),
     );
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafKeuPajakAturan', [_t, {for (final e in c.entries) e.key: _pct(e.value.text) ?? 0}]), teksProses: 'Menyimpan...');
+    final r = await jalankan(
+        context,
+        () => Api.instance('waStafKeuPajakAturan', [
+              _t,
+              {for (final e in c.entries) e.key: _pct(e.value.text) ?? 0}
+            ]),
+        teksProses: 'Menyimpan...');
     if (r.ok && mounted) setState(() => _v++);
   }
 
@@ -1762,10 +1890,16 @@ class _PajakScreenState extends State<PajakScreen> {
     if (ok != true || !mounted) return;
     final akun = await pilihAkunKas(context, daftar(d['akun']).map(peta).toList(), judul: 'Disetor dari akun', awal: 'BANK');
     if (akun == null || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafKeuSetorPajak', [
-          _t,
-          {'ids': pilih.map((x) => teks(x['id'])).toList(), 'tanggal': tglIso(tgl), 'ntpn': ntpn.text, 'akun': akun, if (bukti != null) 'bukti': bukti}
-        ], const Duration(minutes: 2)), teksProses: 'Mencatat setoran...');
+    final r = await jalankan(
+        context,
+        () => Api.instance(
+            'waStafKeuSetorPajak',
+            [
+              _t,
+              {'ids': pilih.map((x) => teks(x['id'])).toList(), 'tanggal': tglIso(tgl), 'ntpn': ntpn.text, 'akun': akun, if (bukti != null) 'bukti': bukti}
+            ],
+            const Duration(minutes: 2)),
+        teksProses: 'Mencatat setoran...');
     if (r.ok && mounted) {
       kabar(context, 'Setoran pajak tercatat.');
       _pilih.clear();
@@ -1789,12 +1923,16 @@ class _PajakScreenState extends State<PajakScreen> {
         muat: () async {
           final k = '$_v|$_bulan';
           Map<String, dynamic>? d;
-          if (_kSb != k) {   // v1.109.0
+          if (_kSb != k) {
+            // v1.109.0
             _kSb = k;
             d = await keuBaca(_t, 'keu_pajak', {'p_dari': _awalBulan(_bulan), 'p_sampai': _akhirBulan(_bulan)});
             if (d != null && d['potong'] is! List) d = null;
           }
-          d ??= peta(await Api.instance('waStafKeuPajak', [_t, {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan)}]));
+          d ??= peta(await Api.instance('waStafKeuPajak', [
+            _t,
+            {'dari': _awalBulan(_bulan), 'sampai': _akhirBulan(_bulan)}
+          ]));
           _d = d;
           return d;
         },
@@ -1817,12 +1955,12 @@ class _PajakScreenState extends State<PajakScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.account_balance_rounded),
                   title: Text('Belum disetor ${rp(d['belumDisetor'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text('Tarif bawaan: PPN ${_pctTeks(a['ppnTarif'])}% · PPh 21 ${_pctTeks(a['pph21Tarif'])}% · PPh 23 ${_pctTeks(a['pph23Tarif'])}% · PPh 4(2) ${_pctTeks(a['pph42Tarif'])}%'),
+                  subtitle:
+                      Text('Tarif bawaan: PPN ${_pctTeks(a['ppnTarif'])}% · PPh 21 ${_pctTeks(a['pph21Tarif'])}% · PPh 23 ${_pctTeks(a['pph23Tarif'])}% · PPh 4(2) ${_pctTeks(a['pph42Tarif'])}%'),
                   trailing: catat ? IconButton(tooltip: 'Pengaturan pajak', icon: const Icon(Icons.tune_rounded), onPressed: () => _aturan(a)) : null,
                 ),
               ),
-              for (final j in daftar(d['perJenis']).map(peta))
-                ListTile(dense: true, title: Text(teks(j['jenis'])), trailing: Text('dipungut ${rp(j['dipungut'])} · disetor ${rp(j['disetor'])}')),
+              for (final j in daftar(d['perJenis']).map(peta)) ListTile(dense: true, title: Text(teks(j['jenis'])), trailing: Text('dipungut ${rp(j['dipungut'])} · disetor ${rp(j['disetor'])}')),
               JudulBagian('Potongan belum disetor', sub: '${belum.length} potongan'),
               if (belum.isEmpty) const Kosong(pesan: 'Tidak ada potongan pajak yang menunggu setor.'),
               if (belum.isNotEmpty)
@@ -1871,8 +2009,10 @@ class _PajakScreenState extends State<PajakScreen> {
                 ),
               const Padding(
                 padding: EdgeInsets.only(top: 10),
-                child: Text('Lembaga yang bukan PKP tidak memungut PPN; PPN pada pembelian adalah bagian dari harga dan dicatat sebagai informasi. '
-                    'Jasa pendidikan dibebaskan dari PPN. PPh yang dipotong adalah titipan negara dan wajib disetor.', style: TextStyle(fontSize: 12)),
+                child: Text(
+                    'Lembaga yang bukan PKP tidak memungut PPN; PPN pada pembelian adalah bagian dari harga dan dicatat sebagai informasi. '
+                    'Jasa pendidikan dibebaskan dari PPN. PPh yang dipotong adalah titipan negara dan wajib disetor.',
+                    style: TextStyle(fontSize: 12)),
               ),
             ]),
           );
@@ -1894,7 +2034,8 @@ String bukuPajakHtml(Map<String, dynamic> d) {
     b.write('<tr><td>${escHtml(teks(j['jenis']))}</td><td class="r">${rp(j['dipungut'])}</td><td class="r">${rp(j['disetor'])}</td></tr>');
   }
   b.write('<tr><th>Belum disetor (seluruhnya)</th><th colspan="2" class="r">${rp(d['belumDisetor'])}</th></tr></table>');
-  b.write('<h2 style="font-size:11pt;text-align:left;margin-top:12px">Potongan pajak</h2><table><tr><th>No</th><th>Tanggal</th><th>No. Bukti</th><th>Penerima</th><th>Uraian</th><th>Bruto</th><th>Jenis</th><th>Tarif</th><th>PPh</th><th>Disetor</th></tr>');
+  b.write(
+      '<h2 style="font-size:11pt;text-align:left;margin-top:12px">Potongan pajak</h2><table><tr><th>No</th><th>Tanggal</th><th>No. Bukti</th><th>Penerima</th><th>Uraian</th><th>Bruto</th><th>Jenis</th><th>Tarif</th><th>PPh</th><th>Disetor</th></tr>');
   var i = 0;
   for (final x in potong) {
     i++;
@@ -1906,20 +2047,23 @@ String bukuPajakHtml(Map<String, dynamic> d) {
   if (setor.isNotEmpty) {
     b.write('<h2 style="font-size:11pt;text-align:left;margin-top:12px">Setoran</h2><table><tr><th>Tanggal</th><th>No. Bukti</th><th>Jenis</th><th>NTPN</th><th>Akun</th><th>Jumlah</th></tr>');
     for (final s in setor) {
-      b.write('<tr><td>${escHtml(teks(s['tanggal']))}</td><td>${escHtml(teks(s['id']))}</td><td>${escHtml(teks(s['jenis']))}</td><td>${escHtml(teks(s['ntpn']))}</td><td>${escHtml(teks(s['akun']))}</td><td class="r">${rp(s['jumlah'])}</td></tr>');
+      b.write(
+          '<tr><td>${escHtml(teks(s['tanggal']))}</td><td>${escHtml(teks(s['id']))}</td><td>${escHtml(teks(s['jenis']))}</td><td>${escHtml(teks(s['ntpn']))}</td><td>${escHtml(teks(s['akun']))}</td><td class="r">${rp(s['jumlah'])}</td></tr>');
     }
     b.write('</table>');
   }
   final pb = daftar(ppn['baris']).map(peta).toList();
   if (pb.isNotEmpty) {
-    b.write('<h2 style="font-size:11pt;text-align:left;margin-top:12px">PPN dalam transaksi</h2><table><tr><th>Tanggal</th><th>No. Bukti</th><th>Jenis</th><th>Uraian</th><th>Jumlah</th><th>DPP</th><th>PPN</th></tr>');
+    b.write(
+        '<h2 style="font-size:11pt;text-align:left;margin-top:12px">PPN dalam transaksi</h2><table><tr><th>Tanggal</th><th>No. Bukti</th><th>Jenis</th><th>Uraian</th><th>Jumlah</th><th>DPP</th><th>PPN</th></tr>');
     for (final x in pb) {
       b.write('<tr><td>${escHtml(teks(x['tanggal']))}</td><td>${escHtml(teks(x['id']))}</td><td>${escHtml(teks(x['jenis']))}</td><td>${escHtml(teks(x['uraian']))}</td>'
           '<td class="r">${rp(x['jumlah'])}</td><td class="r">${rp(x['dpp'])}</td><td class="r">${rp(x['ppn'])}</td></tr>');
     }
     b.write('<tr><th colspan="6">PPN dibayar (pembelian)</th><th class="r">${rp(ppn['masukan'])}</th></tr></table>');
   }
-  b.write('<table class="ttd"><tr><td>Mengetahui,<br>Kepala Satuan Pendidikan<br><br><br><br>${teks(peta(d['lembaga'])['kepala']).isEmpty ? '(..............................)' : ttdKs('<b><u>${escHtml(teks(peta(d['lembaga'])['kepala']))}</u></b>')}</td><td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
+  b.write(
+      '<table class="ttd"><tr><td>Mengetahui,<br>Kepala Satuan Pendidikan<br><br><br><br>${teks(peta(d['lembaga'])['kepala']).isEmpty ? '(..............................)' : ttdKs('<b><u>${escHtml(teks(peta(d['lembaga'])['kepala']))}</u></b>')}</td><td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
   return dokumenA4(b.toString(), _cssKeu, lanskap: true);
 }
 
@@ -1928,7 +2072,7 @@ String bukuPajakHtml(Map<String, dynamic> d) {
 Future<void> tampilLinkBayar(BuildContext context, Map<String, dynamic> o) async {
   final url = teks(o['url']);
   final invoice = teks(o['invoice']);
-  final info = infoBayar(o['info']);   // v1.90.0: nomor VA / kode / QRIS langsung, sesuai konteks tagihan
+  final info = infoBayar(o['info']); // v1.90.0: nomor VA / kode / QRIS langsung, sesuai konteks tagihan
   final pesan = info != null
       ? pesanInfoBayar(info, nama: teks(o['nama']), judul: teks(o['tagihan']), lembaga: teks(o['lembaga'], 'PKBM'))
       : 'Yth. ${teks(o['nama'])}, berikut link pembayaran ${teks(o['tagihan'])} sebesar ${rp(o['jumlah'])} di ${teks(o['lembaga'], 'PKBM')}:\n$url\n'
@@ -1950,7 +2094,12 @@ Future<void> tampilLinkBayar(BuildContext context, Map<String, dynamic> o) async
         TextButton(
           onPressed: () async {
             Navigator.pop(c);
-            await bukaPembayaranDoku(context, url: url, judul: teks(o['tagihan']), keterangan: keteranganBayar(o), info: infoBayar(o['info']), lembaga: teks(o['lembaga']),
+            await bukaPembayaranDoku(context,
+                url: url,
+                judul: teks(o['tagihan']),
+                keterangan: keteranganBayar(o),
+                info: infoBayar(o['info']),
+                lembaga: teks(o['lembaga']),
                 cekStatus: () async => teks(peta(await Api.instance('waStafTagihanCekBayar', [_t, invoice], const Duration(minutes: 1)))['status'], 'Menunggu'));
           },
           child: const Text('Buka pembayaran'),
@@ -1989,7 +2138,8 @@ class _OrderOnlineScreenState extends State<OrderOnlineScreen> {
       };
 
   Future<void> _cek(Map<String, dynamic> o) async {
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanCekBayar', [_t, teks(o['invoice'])], const Duration(minutes: 1))), teksProses: 'Memeriksa status pembayaran...');
+    final r =
+        await jalankan(context, () async => peta(await Api.instance('waStafTagihanCekBayar', [_t, teks(o['invoice'])], const Duration(minutes: 1))), teksProses: 'Memeriksa status pembayaran...');
     if (r.ok && mounted) {
       kabar(context, 'Status: ${teks(r.data!['status'])}${teks(r.data!['galat']).isEmpty ? '' : '\n${teks(r.data!['galat'])}'}');
       setState(() => _v++);
@@ -2002,7 +2152,13 @@ class _OrderOnlineScreenState extends State<OrderOnlineScreen> {
       appBar: AppBar(title: const Text('Pembayaran online')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey(_v),
-        muat: () async => peta(await Api.instance('waStafTagihanOrder', [_t, {if (widget.idTagihan != null) 'idTagihan': widget.idTagihan}], const Duration(minutes: 2))),
+        muat: () async => peta(await Api.instance(
+            'waStafTagihanOrder',
+            [
+              _t,
+              {if (widget.idTagihan != null) 'idTagihan': widget.idTagihan}
+            ],
+            const Duration(minutes: 2))),
         bangun: (context, d, segarkan) {
           final order = daftar(d['order']).map(peta).toList();
           return RefreshIndicator(
@@ -2070,7 +2226,7 @@ class _TransferTagihanScreenState extends State<TransferTagihanScreen> {
     }
     if (!mounted) return;
     final r = await jalankan(context, () async {
-      final k = await keuTulis(_t, terima ? 'tf_terima' : 'tf_tolak', {'id': teks(x['id']), 'catatan': cat, 'akun': akun});   // v1.106.0 (K3)
+      final k = await keuTulis(_t, terima ? 'tf_terima' : 'tf_tolak', {'id': teks(x['id']), 'catatan': cat, 'akun': akun}); // v1.106.0 (K3)
       return k ?? await Api.instance('waStafTagihanTransferPutus', [_t, teks(x['id']), terima, cat, akun]);
     }, teksProses: 'Menyimpan...');
     if (r.ok && mounted) {
@@ -2087,7 +2243,10 @@ class _TransferTagihanScreenState extends State<TransferTagihanScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_semua'),
-        muat: () async => peta(await Api.instance('waStafTagihanTransfer', [_t, {'semua': _semua}])),
+        muat: () async => peta(await Api.instance('waStafTagihanTransfer', [
+          _t,
+          {'semua': _semua}
+        ])),
         bangun: (context, d, segarkan) {
           final tf = daftar(d['transfer']).map(peta).toList();
           final catat = d['catat'] == true;
@@ -2105,7 +2264,14 @@ class _TransferTagihanScreenState extends State<TransferTagihanScreen> {
                         subtitle: Text('${teks(x['rombel'])} · ${teks(x['tagihan'])}\nKe ${teks(x['rekening'])} · ${teks(x['waktu'])}'
                             '${teks(x['catatanSiswa']).isEmpty ? '' : '\nCatatan siswa: ${teks(x['catatanSiswa'])}'}'
                             '${teks(x['oleh']).isEmpty ? '' : '\n${teks(x['status'])} oleh ${teks(x['oleh'])} · ${teks(x['pada'])}${teks(x['catatan']).isEmpty ? '' : ' · ${teks(x['catatan'])}'}'}'),
-                        trailing: Lencana(teks(x['status']), warna: warnaTrx(context, teks(x['status']) == 'Diterima' ? 'Lunas' : teks(x['status']) == 'Ditolak' ? 'Ditolak' : 'Menunggu')),
+                        trailing: Lencana(teks(x['status']),
+                            warna: warnaTrx(
+                                context,
+                                teks(x['status']) == 'Diterima'
+                                    ? 'Lunas'
+                                    : teks(x['status']) == 'Ditolak'
+                                        ? 'Ditolak'
+                                        : 'Menunggu')),
                       ),
                       Wrap(spacing: 8, children: [
                         const SizedBox(width: 8),
@@ -2160,8 +2326,7 @@ class _DialogPilihPihakState extends State<_DialogPilihPihak> {
             child: tampil.isEmpty
                 ? const Center(child: Text('Tidak ditemukan.'))
                 : ListView(children: [
-                    for (final x in tampil)
-                      ListTile(dense: true, title: Text(teks(x['nama'])), subtitle: Text(teks(x['ket'])), onTap: () => Navigator.pop(context, x)),
+                    for (final x in tampil) ListTile(dense: true, title: Text(teks(x['nama'])), subtitle: Text(teks(x['ket'])), onTap: () => Navigator.pop(context, x)),
                   ]),
           ),
         ]),
