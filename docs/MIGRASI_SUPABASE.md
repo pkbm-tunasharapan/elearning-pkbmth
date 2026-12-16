@@ -555,3 +555,13 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - **Nilai dispensasi akademik mengikuti kelayakan terkini** (`klAkaLive_`, semester berjalan): bila kini akademik terpenuhi, nilai tidak ditahan; bila belum, alasan memakai kekurangan terkini (bukan `MAPEL KURANG` saat dispensasi). Bagian biaya tetap seperti sebelumnya. Saklar Buka nilai ON tetap membuka semuanya.
 - Upload nilai diskusi (`dtTulis_`) menandai sinkron Supabase penuh berikutnya agar penahanan nilai dihitung ulang.
 - **Tombol "Hitung ulang nilai tertahan"** (Kelayakan Ujian → Permohonan → Dispensasi · buka nilai, Admin / Kepala Sekolah; `waStafKelayakanHitungUlang`): kelayakan akademik setiap dispensasi semester ini dihitung ulang dari data terkini, simpanan status ujian & beranda siswa di Supabase ditandai basi, lalu ditampilkan daftar siswa yang kini terpenuhi (nilai tampil) dan yang masih kurang beserta kekurangannya. Tidak mengubah permohonan, dispensasi, maupun saklar buka nilai.
+
+## v1.153.4 — "Tugas tambahan selesai" dari kriteria Analisa Kelayakan (Admin)
+
+- Rincian siswa di Analisa Kelayakan Ujian → tombol **Tugas tambahan selesai** (UTS / UAS semester berjalan, kriteria akademik belum terpenuhi, khusus Admin; `waStafKelayakanTugasTambahan`).
+- Kekurangan diambil langsung dari kriteria kelayakan, hanya pada mapel yang belum memenuhi syarat dan hanya sesi sampai batas ujian:
+  - ketuntasan kurang → materi yang belum dibuka dicatat dibaca (tab Baca Materi), diskusi yang belum ditanggapi dicatat tuntas TANPA nilai (tab Jawaban);
+  - absensi kurang → sesi wajib absensi yang terlewat dicatat **Hadir** (tab Absensi).
+  - Kuis/ujian sesi tidak diisi otomatis (ditampilkan sebagai sisa). Item yang terlambat diunggah tutor tidak diisi (sudah tidak dihitung).
+- Pratinjau per mapel sebelum dicatat; keterangan wajib. Catatan bertanda "Diselesaikan Admin: Tugas tambahan <ujian>: <keterangan>" dan tercatat di tab PENYELESAIAN ADMIN + Log Aktivitas (sama seperti menu Penyelesaian oleh Admin).
+- Sesudahnya simpanan nilai siswa di Supabase disegarkan, sehingga nilai dispensasi yang kini memenuhi kriteria langsung tampil.

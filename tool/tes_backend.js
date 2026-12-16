@@ -1401,6 +1401,41 @@ tes('hitung ulang nilai tertahan: akademik terpenuhi/kurang dilaporkan, saklar O
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('tugas tambahan selesai: kekurangan diambil dari kriteria kelayakan (mapel kurang saja), admin saja, tercatat sebagai penyelesaian admin', () => {
+  const sv = ['stafDariToken_', 'klData_', 'keuWbSemua_', 'klKeysRombel_', 'klCocok_', 'klWb_', 'klBatas_', 'hdrOnline_', 'taInfo_', 'getSheet', 'abSheet_', 'bacaSheet_', 'absTab_',
+    'riwayatLupakan_', 'brdLupakanSiswa_', 'kcpTanda_', 'klAjuPeriode_', 'klBukaNilaiSegarkan_', 'bljKotor_', 'catat_', 'absWaktu_', 'perfGantiVersi_', 'SpreadsheetApp', 'taWaktuTeks_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const tulis = {};
+    const lembar = (nama, hdr) => ({ getLastRow: () => 1, getLastColumn: () => (hdr || []).length,
+      getRange: (r, c, n, m) => ({ getValues: () => [hdr || []], getValue: () => 'Catatan', setNumberFormat() { return this; }, setValue() { return this; }, setFontWeight() { return this; },
+        setValues: (v) => { tulis[nama] = (tulis[nama] || []).concat(v); } }) });
+    g.stafDariToken_ = (t) => ({ A: { nama: 'Admin', peran: 'Admin' }, KS: { nama: 'KS', peran: 'Kepala Sekolah' } }[t]);
+    g.klData_ = () => ({ periodeAktif: true, per: { smt: 1 }, cfg: {}, rb: { R7: { nama: 'Kelas 7' } }, peta: { kelas: { 'R7|SBD': [{ idMapel: 'M1', idRombel: 'BM1' }], 'R7|MTK': [{ idMapel: 'M2', idRombel: 'BM1' }] } },
+      item: { M1: [{ id: 'A', jenis: 'Materi', judul: 'a', n: 2, lewat: true }, { id: 'B', jenis: 'Diskusi', judul: 'b', n: 3, lewat: true }, { id: 'K', jenis: 'Ujian', judul: 'k', n: 3, lewat: true },
+        { id: 'T', jenis: 'Materi', judul: 't', n: 4, lewat: true, telat: true }, { id: 'Z', jenis: 'Diskusi', judul: 'z', n: 12, lewat: true }],
+        M2: [{ id: 'C', jenis: 'Materi', judul: 'c', n: 2, lewat: true }] }, baca: {}, jawab: {} });
+    g.keuWbSemua_ = () => [{ id: 'W1', nama: 'Ani', idRombel: 'R7' }];
+    g.klKeysRombel_ = () => ['R7|SBD', 'R7|MTK']; g.klCocok_ = () => ({ idRombel: 'BM1', nama: 'Ani' }); g.klBatas_ = () => 8;
+    g.klWb_ = () => ({ ujian: { UTS: { akaOk: false, mapel: [{ kode: 'SBD', nama: 'Seni Budaya', ok: false, okTuntas: false, okAbsen: false }, { kode: 'MTK', nama: 'Matematika', ok: true, okTuntas: true, okAbsen: true }] } } });
+    g.hdrOnline_ = () => ({ aktif: true, wajibLewat: { '1|1': true, '1|2': true, '1|9': true }, hadir: { 'M1|ani': { '1|1': true } } });
+    g.taInfo_ = () => ({ mulaiMs: 0 }); g.taWaktuTeks_ = () => '2026-08-01 00:00:00';
+    g.getSheet = () => lembar('jwb', ['ID Rombel', 'ID Mapel', 'Nama Mapel', 'ID Materi', 'Judul Materi', 'Jenis', 'Nama Siswa', 'Jawaban', 'Nilai', 'Waktu Kirim']);
+    g.abSheet_ = () => lembar('abs'); g.bacaSheet_ = () => lembar('baca'); g.absTab_ = () => lembar('audit');
+    g.riwayatLupakan_ = () => {}; g.brdLupakanSiswa_ = () => {}; g.kcpTanda_ = () => {}; g.klAjuPeriode_ = () => []; g.klBukaNilaiSegarkan_ = () => {};
+    g.bljKotor_ = () => {}; g.catat_ = () => {}; g.absWaktu_ = () => 'w'; g.perfGantiVersi_ = () => {}; g.SpreadsheetApp = { flush() {} };
+    const pr = g.waStafKelayakanTugasTambahan('A', { idWb: 'W1', ujian: 'UTS', pratinjau: true });
+    sama([pr.mapel.length, pr.mapel[0].mapel, pr.total], [1, 'Seni Budaya', { absensi: 1, materi: 1, diskusi: 1, kuis: 1 }], 'hanya mapel kurang; materi terlambat & sesi > batas dilewati; kuis jadi sisa');
+    sama(pr.mapel[0].sesiAbsensi, '2', 'absensi hanya sesi wajib terlewat <= batas yang belum hadir');
+    let galat = '';
+    try { g.waStafKelayakanTugasTambahan('KS', { idWb: 'W1', ujian: 'UTS', catatan: 'tugas lengkap' }); } catch (e) { galat = e.message; }
+    sama(/hanya dapat dicatat oleh Admin/.test(galat), true, 'KS tidak boleh');
+    const h = g.waStafKelayakanTugasTambahan('A', { idWb: 'W1', ujian: 'UTS', catatan: 'tugas portofolio' });
+    sama([h.sukses, tulis.abs.length, tulis.abs[0][6], /Diselesaikan Admin: Tugas tambahan UTS: tugas portofolio/.test(tulis.abs[0][8]), tulis.baca.length, tulis.jwb.length, tulis.jwb[0][8], tulis.audit.length],
+      [true, 1, 'Hadir', true, 1, 1, '', 3], 'ditulis: absensi Hadir, baca, diskusi tanpa nilai, audit');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
