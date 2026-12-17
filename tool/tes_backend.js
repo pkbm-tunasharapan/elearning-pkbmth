@@ -1499,6 +1499,9 @@ tes('mutasi tagihan siswa: debit tagihan, kredit bayar & keringanan, saldo berja
     const m = g.waStafTagihanMutasi('t', { idWb: 'W1' });
     sama(m.mutasi.map((x) => x.jenis + ':' + x.debit + ':' + x.kredit + ':' + x.saldo), ['Tagihan:100:0:100', 'Bayar:0:60:40', 'Keringanan:0:10:30', 'Tagihan:50:0:80'], 'urutan & saldo berjalan');
     sama([m.saldoAkhir, m.sisaTagihan, m.tagihan.length], [80, 80, 2], 'saldo akhir = sisa tagihan; tagihan nonaktif & transaksi ditolak tidak dihitung');
+    const t1 = m.tagihan.filter((x) => x.id === 'T1')[0];
+    sama(t1.bayar.map((x) => x.jenis + ':' + x.tanggal + ':' + x.jumlah), ['Bayar:2026-07-05:60', 'Keringanan:2026-07-20:10'], 'rincian pembayaran per tagihan');
+    sama([t1.lunasPada, m.tagihan.filter((x) => x.id === 'T2')[0].bayar.length], ['', 0], 'belum lunas -> tanpa tanggal lunas');
     const r = g.waStafTagihanMutasi('t', { idWb: 'W1', dari: '2026-07-10', sampai: '2026-08-31' });
     sama([r.saldoAwal, r.mutasi.map((x) => x.jenis), r.saldoAkhir], [40, ['Keringanan'], 30], 'rentang tanggal: saldo awal dibawa');
     g.keuWbSemua_ = () => [{ id: 'W2', nama: 'Budi', idRombel: 'R8', namaRombel: 'Kelas 8', aktif: true }, { id: 'W1', nama: 'Ani', idRombel: 'R7', namaRombel: 'Kelas 7', aktif: true },

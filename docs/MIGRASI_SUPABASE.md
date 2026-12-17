@@ -590,3 +590,9 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Perhitungan mutasi dipisah: `keuMutasiKonteks_()` (sekali baca TAGIHAN, TRANSAKSI, KERINGANAN TAGIHAN) + `keuMutasiWb_(w, c, dari, sampai)`; `waStafTagihanMutasi` memakainya.
 - Endpoint baru `waStafTagihanMutasiMassal(token, {idRombel?, dari?, sampai?, hanyaTunggakan?})`: mutasi semua siswa aktif yang bertagihan (urut rombel, nama).
 - Aplikasi: Tagihan Warga Belajar → ikon mutasi → pilih rombel (atau global PKBM), hanya yang menunggak, periode, isi PDF (ringkasan saja / ringkasan + mutasi tiap siswa di halaman tersendiri). Ringkasan: per rombel (siswa, menunggak, total tagihan, dibayar, keringanan, sisa) + daftar siswa + TTD Kepala & Bendahara.
+
+## v1.154.3 — Rincian tagihan sudah / belum terbayar di semua cetak mutasi
+
+- `keuMutasiWb_` kini menyertakan per tagihan: `keterangan`, `bayar` (rincian pembayaran & keringanan: tanggal, jumlah, cara/alasan, referensi) dan `lunasPada`.
+- Cetak mutasi per siswa (satu siswa maupun bagian per siswa di cetak massal): kotak STATUS (LUNAS / BELUM LUNAS + total yang harus dibayar), A. tagihan yang belum terbayar (beserta pembayaran sebelumnya), B. tagihan yang sudah lunas (tanggal lunas + rincian pembayaran), C. mutasi rekening koran. Pilihan "Keperluan cetak" (pengambilan ijazah, pembagian rapor, mengikuti ujian, pindah sekolah, arsip) tercantum di kepala dokumen.
+- Ringkasan massal: daftar siswa memuat rincian nama tagihan (nominal, sisa / lunas) + bagian C. ringkasan per nama tagihan.
