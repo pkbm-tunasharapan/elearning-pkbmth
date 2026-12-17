@@ -741,7 +741,7 @@ function rlSurelHtml_(o, k, adaLogo) {
     '<tr><td style="padding:14px 18px 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6B7A90;font-weight:700">Lampiran</td></tr>' +
     o.lampiran.map(function(n) { return '<tr><td style="padding:6px 18px;font-size:14px;color:#1F2A37">&#128206;&nbsp; ' + esc(n) + '</td></tr>'; }).join('') +
     '<tr><td style="padding:0 0 10px"></td></tr></table></td></tr>' : '';
-  var logo = adaLogo ? '<td style="background:#ffffff;border-radius:10px;padding:6px;width:52px;height:52px" align="center"><img src="cid:logo" width="48" alt="" style="display:block;max-width:48px;height:auto"></td>' : '';
+  var logo = adaLogo ? '<td style="width:60px" align="center" valign="middle"><img src="cid:logo" width="60" alt="" style="display:block;width:60px;max-width:60px;height:auto;border:0"></td>' : '';
   return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F5;padding:28px 0;font-family:\'Segoe UI\',Arial,sans-serif"><tr><td align="center">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border-radius:14px;overflow:hidden">' +
     '<tr><td style="background:#1E3A5F;padding:22px 32px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>' + logo +
@@ -766,7 +766,9 @@ function rlEmail_(x, judul, isi, lampiran, kepala) {
   try {
     var k = {};
     try { k = kwKop_(); } catch (eK) {}
-    var lembaga = k.nama || rlLembaga_(), b64 = k.logo || (typeof LOGO_KOP_B64 !== 'undefined' ? LOGO_KOP_B64 : ''), gambar = null;
+    var lembaga = k.nama || rlLembaga_(), gambar = null;
+    // logo berwarna (sampul rapor) berlatar transparan; cadangan: logo kop
+    var b64 = typeof LOGO_SUREL_B64 !== 'undefined' && LOGO_SUREL_B64 ? LOGO_SUREL_B64 : (k.logo || (typeof LOGO_KOP_B64 !== 'undefined' ? LOGO_KOP_B64 : ''));
     if (b64) { try { gambar = { logo: Utilities.newBlob(Utilities.base64Decode(b64), 'image/png', 'logo.png') }; } catch (eL) { gambar = null; } }
     var html = rlSurelHtml_({ judul: judul, kepala: kepala, nama: x['NAMA'], isi: isi, kode: x['ID'], tautan: rlLinkStatus_(x),
       lampiran: (lampiran || []).map(function(b) { try { return b.getName(); } catch (eN) { return ''; } }).filter(String) }, k, !!gambar);

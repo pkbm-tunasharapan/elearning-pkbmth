@@ -4441,6 +4441,7 @@ tes('referral: email pendaftar berformat (header, lencana, lampiran, tanpa rinci
     { nama: 'PKBM Tunas Harapan', yayasan: 'YAYASAN SEKAR ARUM', baris: ['Ijin Ops', 'Sekretariat : Jl. Living', 'eMail : a@b.c'] }, true);
   sama([/PENDAFTARAN DITERIMA/.test(h), /cid:logo/.test(h), /Rincian_Biaya\.pdf/.test(h), /A &lt;b&gt;/.test(h), (h.match(/<p style/g) || []).length, /Sekretariat : Jl\. Living<br>eMail/.test(h), /Ijin Ops/.test(h)],
     [true, true, true, true, 3, true, false]);
+  sama(g.LOGO_SUREL_B64 === fs.readFileSync(path.join(akar, 'assets', 'logo_surel.png')).toString('base64'), true, 'LogoSurel.gs tidak sama dengan assets/logo_surel.png: jalankan node tool/buat_logo_gs.js');
   sama([g.rlSurelGaya_('Pembayaran pendaftaran diterima')[0], g.rlSurelGaya_('Pendaftaran dibatalkan')[0], g.rlSurelGaya_('Konfirmasi pembayaran perlu diperbaiki')[0], g.rlSurelGaya_('Pendaftaran tidak dapat diterima')[0]],
     ['PEMBAYARAN DITERIMA', 'PENDAFTARAN DIBATALKAN', 'PERLU TINDAKAN', 'PENDAFTARAN TIDAK DITERIMA']);
   const tanpa = g.rlSurelHtml_({ judul: 'x', nama: 'n', isi: 'i', kode: 'k', lampiran: [] }, {}, false);
