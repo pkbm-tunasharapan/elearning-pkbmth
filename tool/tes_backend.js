@@ -4566,5 +4566,124 @@ tes('fase 0.4 telemetri pemicu: agregat ke cache, dikirim ke ops_catat paling se
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('v1.158.2 Data Induk ganda: deteksi NIK / NISN / nama + tgl lahir, Nonaktif & NIK berbeda tidak dihitung', () => {
+  const g = konteks;
+  const wb = [
+    { baris: 2, id: 'WB-82a6ecc7', nik: '3503045206090005', nisn: '3090275073', nama: 'DINDA SAPUTRI', tgl: '2009-06-12', status: 'Aktif', hp: '0822' },
+    { baris: 3, id: 'WB-533AFF76', nik: '3503045206090005', nisn: '3090275073', nama: 'Dinda Saputri', tgl: '2009-06-12', status: 'Aktif', email: 'd@x.id' },
+    { baris: 4, id: 'WB-ad4778f5', nik: '', nisn: '', nama: 'DINDA SAPUTRI', tgl: '2009-06-12', status: 'Aktif' },
+    { baris: 5, id: 'WB-K1', nik: '1111111111111111', nisn: '', nama: 'Hasan Husen', tgl: '2010-01-01', status: 'Aktif' },
+    { baris: 6, id: 'WB-K2', nik: '2222222222222222', nisn: '', nama: 'Hasan Husen', tgl: '2010-01-01', status: 'Aktif' },   // NIK beda = orang lain
+    { baris: 7, id: 'WB-L1', nik: '', nisn: '', nama: 'Rina', tgl: '2011-02-02', status: 'Aktif' },
+    { baris: 8, id: 'WB-L2', nik: '', nisn: '', nama: 'Rina', tgl: '2011-02-02', status: 'Nonaktif' },   // sudah digabung / keluar
+    { baris: 9, id: 'WB-M1', nik: '', nisn: '', nama: 'Muhamad Febri Khoirudin', tgl: '2008-05-05', status: 'Aktif' },
+    { baris: 10, id: 'WB-M2', nik: '', nisn: '', nama: 'Muhammad Febri Khoirudin', tgl: '2008-05-06', status: 'Calon' },
+  ];
+  const k = g.gdiKelompok_(wb, []);
+  sama(k.map((x) => x.baris.map((w) => w.id).join(',')), ['WB-82a6ecc7,WB-533AFF76,WB-ad4778f5', 'WB-M1,WB-M2']);
+  sama(k[0].alasan.sort(), ['NIK sama', 'NISN sama', 'Nama dan tanggal lahir sama'].sort());
+  sama(k[1].alasan, ['Nama mirip, tanggal lahir selisih 1 hari']);
+  sama(g.gdiKelompok_(wb, [k[0].kunci]).length, 1);   // "Bukan ganda" -> tidak muncul lagi
+  // calon baru (Kirim ke Data Induk / pendaftaran online): yang Aktif didahulukan, Nonaktif tetap terdeteksi
+  sama(g.gdiCariSama_(wb, { nama: 'Rina', tgl: '2011-02-02' }).map((w) => w.id), ['WB-L1', 'WB-L2']);
+  sama(g.gdiCariSama_(wb, { nama: 'Siswa Baru', tgl: '2011-02-02', nisn: '' }).length, 0);
+  sama(g.gdiCariSama_(wb, { nama: 'Orang Lain', nisn: '3090275073' }).length, 2);
+});
+
+tes('v1.158.2 gabung saling melengkapi: nilai akhir per kolom & ganti ID di sel', () => {
+  const g = konteks;
+  sama(g.gdiNilaiAkhir_('NO HP', '', ['0822', '0831']), '0822');            // kosong -> diisi
+  sama(g.gdiNilaiAkhir_('NO HP', '0831', ['0822']), '0831');                // terisi -> tetap
+  sama(g.gdiNilaiAkhir_('NO HP', '0831', ['0822'], '0822'), '0822');        // pilihan admin
+  sama(g.gdiNilaiAkhir_('STATUS', 'Calon', ['Nonaktif', 'Aktif']), 'Aktif');
+  sama(g.gdiNilaiAkhir_('KETERANGAN', 'Referral DAF-1', ['', 'Impor Dapodik', 'Referral DAF-1']), 'Referral DAF-1 | Impor Dapodik');
+  sama(g.gdiNilaiAkhir_('QR AKTIF', false, [true]), true);
+  sama([g.gdiGantiId_('WB-ab12', 'WB-ab12', 'WB-X'), g.gdiGantiId_('WB-ab12, WB-cd34', 'WB-ab12', 'WB-X'), g.gdiGantiId_('WB-ab123', 'WB-ab12', 'WB-X'),
+    g.gdiGantiId_('saya:WB-ab12', 'WB-ab12', 'WB-X')], ['WB-X', 'WB-X, WB-cd34', null, 'saya:WB-X']);
+  sama(g.gdiSaran_([{ id: 'A', status: 'Aktif', nik: '1' }, { id: 'B', status: 'Aktif' }], { A: {}, B: { TRANSAKSI: 2 } }), 'B');
+});
+
+tes('v1.158.2 gabung Data Induk: lengkapi, pindah transaksi/tagihan/biodata, cadangkan & hapus baris ganda', () => {
+  const g = konteks, sv = ['sswBacaMenu_', 'SpreadsheetApp', 'absLupakan_', 'absWaktu_'], simpan = {};
+  sv.forEach((x) => { simpan[x] = g[x]; });
+  const sheets = {};
+  const buat = (nama, v) => {
+    const sh = {
+      v, getName: () => nama, getParent: () => ss, getLastRow: () => v.length,
+      getDataRange: () => ({ getValues: () => v.map((b) => b.slice()) }),
+      getRange: (r, c, nr = 1, nc = 1) => ({
+        setNumberFormat() { return this; }, setFontWeight() { return this; },
+        setValues(x) { for (let i = 0; i < nr; i++) { while (v.length < r + i) v.push([]); for (let j = 0; j < nc; j++) v[r + i - 1][c + j - 1] = x[i][j]; } return this; },
+        setValue(x) { v[r - 1][c - 1] = x; return this; },
+      }),
+      deleteRow: (r) => { v.splice(r - 1, 1); },
+    };
+    sheets[nama] = sh; return sh;
+  };
+  const ss = {
+    getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => buat(n, []),
+    createTextFinder: (teks) => ({ matchCase() { return this; }, findAll: () => {
+      const out = [];
+      Object.values(sheets).forEach((sh) => sh.v.forEach((b, i) => b.forEach((x, j) => {
+        if (String(x).includes(teks)) out.push({ getSheet: () => sh, getFormula: () => '', getValue: () => sh.v[i][j], setValue: (y) => { sh.v[i][j] = y; } });
+      })));
+      return out;
+    } }),
+  };
+  const H = ['ID WB', 'NISN', 'NIK', 'NAMA WB', 'TANGGAL LAHIR', 'ROMBEL', 'NO HP', 'STATUS', 'EMAIL', 'KETERANGAN'];
+  const induk = buat('WARGA BELAJAR', [H,
+    ['WB-82a6ecc7', '3090275073', '3503045206090005', 'DINDA SAPUTRI', '2009-06-12', 'R10', '082252351020', 'Aktif', '', ''],
+    ['WB-533AFF76', '3090275073', '3503045206090005', 'Dinda Saputri', '2009-06-12', 'R10', '083193971052', 'Aktif', 'put@x.id', 'Pendaftaran referral DAF-1'],
+    ['WB-ad4778f5', '', '', 'DINDA SAPUTRI', '2009-06-12', 'R10', '', 'Aktif', '', ''],
+    ['WB-lain', '', '', 'BUDI', '2009-01-01', 'R10', '', 'Aktif', '', '']]);
+  buat('TRANSAKSI', [['ID TRANSAKSI', 'WARGA BELAJAR', 'JUMLAH'], ['T1', 'WB-533AFF76', 500000], ['T2', 'WB-533AFF76', 500000], ['T3', 'WB-lain', 1]]);
+  buat('TAGIHAN', [['ID TAGIHAN', 'NILAI SASARAN'], ['TAG-1', 'WB-533AFF76'], ['TAG-2', 'WB-82a6ecc7, WB-lain']]);
+  buat('BIODATA WB', [['ID WB', 'NAMA', 'AGAMA', 'ALAMAT'], ['WB-82a6ecc7', 'DINDA', 'Islam', ''], ['WB-533AFF76', 'Dinda', '', 'Jl. Mawar']]);
+  buat('PRESENSI HARIAN', [['ID', 'WARGA BELAJAR'], ['P1', 'WB-82a6ecc7'], ['P2', 'WB-ad4778f5']]);
+  buat('Log Aktivitas', [['Waktu', 'Detail'], ['x', 'WB-82a6ecc7']]);
+  g.SpreadsheetApp = { flush() {} };
+  g.absLupakan_ = () => {};
+  g.absWaktu_ = () => '2026-12-17 21:00:00';
+  g.sswBacaMenu_ = () => {
+    const v = induk.v, K = { id: 0, nisn: 1, nik: 2, nama: 3, tgl: 4, rombel: 5, hp: 6, status: 7, email: 8 };
+    return { sh: induk, head: H, K, rombel: { R10: 'C10' }, wb: v.slice(1).map((r, i) => ({ baris: i + 2, id: r[0], nisn: r[1], nik: r[2], nama: r[3], tgl: r[4], idRombel: r[5], namaRombel: 'C10', hp: r[6], status: r[7], email: r[8] })) };
+  };
+  try {
+    // ID dari referral dipertahankan; HP dipilih dari baris Dapodik (indeks 0)
+    const h = g.gdiGabung_('WB-533AFF76', ['WB-82a6ecc7', 'WB-533AFF76', 'WB-ad4778f5'], { 'NO HP': 0 }, 'Admin');
+    sama(induk.v.map((r) => r[0]), ['ID WB', 'WB-533AFF76', 'WB-lain']);
+    sama(induk.v[1], ['WB-533AFF76', '3090275073', '3503045206090005', 'Dinda Saputri', '2009-06-12', 'R10', '082252351020', 'Aktif', 'put@x.id', 'Pendaftaran referral DAF-1']);
+    sama(sheets.TRANSAKSI.v.map((r) => r[1]), ['WARGA BELAJAR', 'WB-533AFF76', 'WB-533AFF76', 'WB-lain']);
+    sama(sheets.TAGIHAN.v[2][1], 'WB-533AFF76, WB-lain');
+    sama(sheets['BIODATA WB'].v, [['ID WB', 'NAMA', 'AGAMA', 'ALAMAT'], ['WB-533AFF76', 'Dinda', 'Islam', 'Jl. Mawar']]);
+    sama(sheets['PRESENSI HARIAN'].v.map((r) => r[1]), ['WARGA BELAJAR', 'WB-533AFF76', 'WB-533AFF76']);
+    sama(sheets['Log Aktivitas'].v[1][1], 'WB-82a6ecc7');   // log riwayat tidak diubah
+    sama(sheets['CADANGAN GABUNG INDUK'].v.slice(1).map((r) => [r[1], r[3]]), [['WB-533AFF76', 'WB-82a6ecc7'], ['WB-533AFF76', 'WB-ad4778f5']]);
+    sama([h.lain, h.diisi], [['WB-82a6ecc7', 'WB-ad4778f5'], []]);
+    sama(h.pindah, { 'BIODATA WB': 2, TAGIHAN: 1, 'PRESENSI HARIAN': 2 });
+    // sesudah gabung tidak ada lagi kelompok ganda
+    sama(g.gdiKelompok_(g.sswBacaMenu_().wb, []).length, 0);
+  } finally { sv.forEach((x) => { g[x] = simpan[x]; }); }
+});
+
+tes('v1.158.2 urutan Dapodik & referral mana pun: tetap satu Data Induk', () => {
+  const g = konteks;
+  // referral disetujui dulu (Calon), lalu Dapodik menarik mutasi -> baris referral diperbarui, bukan ditambah
+  const sim = [{ baris: 2, id: 'WB-REF1', nik: '3503045206090005', nisn: '', nama: 'Dinda Saputri', jk: 'P', tempat: '', tgl: '2009-06-12', rombel: '', hp: '', status: 'Calon' }];
+  const pd = [{ nik: '3503045206090005', nisn: '3090275073', nama: 'DINDA SAPUTRI', jk: 'P', tempat: 'Malang', tgl: '2009-06-12', rombel: 'C10', hp: '' }];
+  const h = g.dpkBandingkan_(pd, sim, { R10: 'C10' });
+  sama([h.baru.length, h.berubah.length, h.berubah[0] && h.berubah[0].id, h.hilang.length], [0, 1, 'WB-REF1', 0]);
+  // Dapodik dulu, referral menyusul: sudah diuji pada rlWbAda_; bila dua baris cocok, yang Aktif didahulukan
+  const sv = ['absBaca_', 'absNilai_', 'absTgl_', 'honProgramRombel_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const kol = ['ID WB', 'NAMA WB', 'NIK', 'NISN', 'TANGGAL LAHIR', 'ROMBEL', 'STATUS'];
+  g.absBaca_ = () => ({ v: [kol, ['WB-OLD', 'DINDA SAPUTRI', '3503045206090005', '', '2009-06-12', 'R10', 'Nonaktif'], ['WB-DPK', 'DINDA SAPUTRI', '3503045206090005', '', '2009-06-12', 'R10', 'Aktif']] });
+  g.absNilai_ = (t, r, k) => r[kol.indexOf(k)];
+  g.absTgl_ = (v) => String(v);
+  g.honProgramRombel_ = () => ({});
+  try { sama(g.rlWbAda_({ nik: '3503045206090005', nama: 'Dinda Saputri', tanggalLahir: '2009-06-12' }).id, 'WB-DPK'); }
+  finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

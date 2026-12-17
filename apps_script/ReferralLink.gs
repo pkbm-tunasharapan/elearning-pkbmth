@@ -480,9 +480,11 @@ function rlWbAda_(d) {
       nisn: sTeks_(absNilai_(t, r, 'NISN')).replace(/\D/g, ''), nik: sTeks_(absNilai_(t, r, 'NIK')).replace(/\D/g, ''),
       tgl: absTgl_(absNilai_(t, r, 'TANGGAL LAHIR')), rombel: sTeks_(absNilai_(t, r, 'ROMBEL')).trim(), status: sTeks_(absNilai_(t, r, 'STATUS')).trim() });
   }
-  if (nik.length === 16) cocok = sim.filter(function(s) { return s.nik === nik; })[0];
-  if (!cocok && nisn.length >= 8) cocok = sim.filter(function(s) { return s.nisn === nisn; })[0];
-  if (!cocok && nm && tgl) cocok = sim.filter(function(s) { return dpkNorm_(s.nama) === nm && s.tgl === tgl; })[0];
+  // v1.158.2: bila ada beberapa yang cocok, utamakan yang Aktif / Calon (sama seperti impor Dapodik)
+  var pilih = function(arr) { return arr.filter(function(s) { return !s.status || s.status === 'Aktif' || s.status === 'Calon'; })[0] || arr[0]; };
+  if (nik.length === 16) cocok = pilih(sim.filter(function(s) { return s.nik === nik; }));
+  if (!cocok && nisn.length >= 8) cocok = pilih(sim.filter(function(s) { return s.nisn === nisn; }));
+  if (!cocok && nm && tgl) cocok = pilih(sim.filter(function(s) { return dpkNorm_(s.nama) === nm && s.tgl === tgl; }));
   if (!cocok || !cocok.id) return null;
   try { rombelSim = honProgramRombel_(); } catch (eR) {}   // nama rombel hanya untuk tampilan
   return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: (rombelSim[cocok.rombel] || {}).nama || '', status: cocok.status || 'Aktif' };
