@@ -25,6 +25,8 @@ class _SimulasiBiayaScreenState extends State<SimulasiBiayaScreen> {
   String _jalur = 'link';
   int _kelas = 10;
   DateTime? _lahir;
+  bool _pakaiUsia = false;
+  final _usia = TextEditingController();
   DateTime _daftar = DateTime.now();
   String _wajibDidik = 'otomatis';
   final _ubah = {for (final k in _kolom) k.$1: TextEditingController()};
@@ -43,6 +45,7 @@ class _SimulasiBiayaScreenState extends State<SimulasiBiayaScreen> {
   @override
   void dispose() {
     _nama.dispose();
+    _usia.dispose();
     for (final c in _ubah.values) {
       c.dispose();
     }
@@ -55,7 +58,8 @@ class _SimulasiBiayaScreenState extends State<SimulasiBiayaScreen> {
         'nama': _nama.text.trim(),
         'jalur': _jalur,
         'kelas': _kelas,
-        'tglLahir': _lahir == null ? '' : tglIso(_lahir!),
+        'tglLahir': _pakaiUsia || _lahir == null ? '' : tglIso(_lahir!),
+        'usiaKini': _pakaiUsia ? _usia.text.trim() : '',
         'tglDaftar': tglIso(_daftar),
         'ubah': {
           for (final e in _ubah.entries)
@@ -64,13 +68,21 @@ class _SimulasiBiayaScreenState extends State<SimulasiBiayaScreen> {
         },
       };
 
+  bool _usiaSiap() {
+    if (_pakaiUsia ? _usia.text.trim().isNotEmpty : _lahir != null) return true;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_pakaiUsia ? 'Isi usia calon dulu.' : 'Pilih tanggal lahir calon dulu (atau pakai "Usia saat ini").')));
+    return false;
+  }
+
   Future<void> _hitung() async {
+    if (!_usiaSiap()) return;
     final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanSimulasiBiaya', [_t, _isian()], const Duration(minutes: 2))), teksProses: 'Menghitung simulasi...');
     if (!r.ok || !mounted) return;
     setState(() => _hasil = r.data);
   }
 
   Future<void> _cetak() async {
+    if (!_usiaSiap()) return;
     final r = await jalankan(context, () async => peta(await Api.instance('waStafTagihanSimulasiBiayaCetak', [_t, _isian()], const Duration(minutes: 3))), teksProses: 'Menyusun PDF...');
     if (!r.ok || !mounted) return;
     await bukaPdfB64(context, teks(r.data!['b64']), teks(r.data!['nama'], 'Simulasi_Biaya.pdf'));
@@ -143,14 +155,40 @@ class _SimulasiBiayaScreenState extends State<SimulasiBiayaScreen> {
           }),
         ),
         const SizedBox(height: 8),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.cake_outlined),
-          title: const Text('Tanggal lahir'),
-          subtitle: Text(_lahir == null ? 'Belum diisi (kriteria usia tidak diperhitungkan)' : tglIndo(tglIso(_lahir!))),
-          trailing: _lahir == null ? null : IconButton(tooltip: 'Kosongkan', icon: const Icon(Icons.close), onPressed: () => setState(() => _lahir = null)),
-          onTap: () => _pilihTgl(true),
+        // v1.156.1: usia wajib (kriteria pendaftaran): tanggal lahir, atau angka usia bila tanggal lahir belum diketahui
+        const Text('Usia calon (wajib, kriteria biaya pendidikan)', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Tanggal lahir'), icon: Icon(Icons.cake_outlined)),
+            ButtonSegment(value: true, label: Text('Usia saat ini'), icon: Icon(Icons.pin_outlined)),
+          ],
+          selected: {_pakaiUsia},
+          onSelectionChanged: (v) => setState(() {
+            _pakaiUsia = v.first;
+            _hasil = null;
+          }),
         ),
+        if (_pakaiUsia)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextField(
+              controller: _usia,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+              onChanged: (_) => _berubah(),
+              decoration: InputDecoration(labelText: 'Usia saat ini', helperText: 'Usia pada tahun daftar (${_daftar.year}) dihitung otomatis', suffixText: 'tahun', isDense: true),
+            ),
+          )
+        else
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.cake_outlined),
+            title: const Text('Tanggal lahir'),
+            subtitle: Text(_lahir == null ? 'Ketuk untuk memilih' : '${tglIndo(tglIso(_lahir!))} · usia ${_daftar.year - _lahir!.year} tahun pada ${_daftar.year}'),
+            onTap: () => _pilihTgl(true),
+          ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.event_outlined),

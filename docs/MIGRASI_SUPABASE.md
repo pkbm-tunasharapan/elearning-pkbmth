@@ -638,3 +638,10 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Nominal bisa disesuaikan khusus simulasi (`ubah`: daftar, aqr, didik, uts, uas, upk, potongan, wajibDidik otomatis/ya/tidak);
   pengaturan lembaga tidak berubah, nominal yang diubah dicantumkan di PDF.
 - Konstanta bernama `SIMB` (nama `SB` sudah dipakai SyaratBayar.gs).
+
+## v1.156.1 — Simulasi biaya: usia wajib (tanggal lahir atau usia saat ini)
+
+- Kriteria usia selalu diperhitungkan: `sbSimulasi_` menolak bila tanggal lahir DAN `usiaKini` kosong.
+- `usiaKini` (usia saat ini): tahun lahir = tahun ini - usia; usia pada tahun daftar dihitung otomatis. Bila hasilnya tepat di batas,
+  ada catatan bahwa usia bisa +1 bila ulang tahun tahun ini belum lewat (pastikan dengan tanggal lahir).
+- Aplikasi: pilihan "Tanggal lahir" / "Usia saat ini"; Hitung/Cetak meminta usia diisi dulu.
