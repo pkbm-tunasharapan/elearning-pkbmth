@@ -4406,10 +4406,15 @@ tes('v1.151.1 format nilai: nilai tercatat (manual / ujian TH.E-Course) >= KKM t
 });
 
 tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ulang, bukan baris ganda', () => {
-  const g = konteks, asli = g.dpkDataSim_;
-  g.dpkDataSim_ = () => ({ rombelSim: { R1: 'C10' }, sim: [
-    { baris: 2, id: 'WB-A', nik: '3503045206090005', nisn: '3090275073', nama: 'DINDA SAPUTRI', tgl: '2009-06-12', rombel: 'R1', status: 'Aktif' },
-    { baris: 3, id: 'WB-B', nik: '', nisn: '', nama: 'Budi Santoso', tgl: '2008-01-02', rombel: '', status: 'Nonaktif' } ] });
+  const g = konteks, sv = ['absBaca_', 'absNilai_', 'absTgl_', 'honProgramRombel_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const kol = ['ID WB', 'NAMA WB', 'NIK', 'NISN', 'TANGGAL LAHIR', 'ROMBEL', 'STATUS'];
+  g.absBaca_ = () => ({ v: [kol,
+    ['WB-A', 'DINDA SAPUTRI', '3503045206090005', '3090275073', '2009-06-12', 'R1', 'Aktif'],
+    ['WB-B', 'Budi Santoso', '', '', '2008-01-02', '', 'Nonaktif']] });
+  g.absNilai_ = (t, r, k) => r[kol.indexOf(k)];
+  g.absTgl_ = (v) => String(v);
+  g.honProgramRombel_ = () => ({ R1: { nama: 'C10', program: 'PKT-C' } });
   try {
     const a = g.rlWbAda_({ nik: '3503045206090005', nama: 'Dinda S', tanggalLahir: '2001-01-01' });
     const b = g.rlWbAda_({ nik: '1111111111111111', nisn: '3090275073', nama: 'x' });
@@ -4427,7 +4432,7 @@ tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ul
       g.rlWbPakai_(t, { baris: 2, status: 'Nonaktif' }, {});
     } finally { g.absCol_ = asliCol; }
     sama(tulis, ['2:3=123', '2:4=a@b.c', '2:5=Calon']);
-  } finally { g.dpkDataSim_ = asli; }
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');

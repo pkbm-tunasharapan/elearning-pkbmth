@@ -472,12 +472,20 @@ function rlWbAda_(d) {
   d = d || {};
   var nik = String(d.nik || '').replace(/\D/g, ''), nisn = String(d.nisn || '').replace(/\D/g, '');
   var nm = dpkNorm_(d.nama), tgl = String(d.tanggalLahir || '').slice(0, 10);
-  var ds = dpkDataSim_(), sim = ds.sim, cocok = null;
+  var t = absBaca_('WARGA BELAJAR'), sim = [], rombelSim = {}, cocok = null;
+  for (var j = 1; j < t.v.length; j++) {
+    var r = t.v[j], nama = sTeks_(absNilai_(t, r, 'NAMA WB')).trim();
+    if (!nama) continue;
+    sim.push({ baris: j + 1, id: sTeks_(absNilai_(t, r, 'ID WB')).trim(), nama: nama,
+      nisn: sTeks_(absNilai_(t, r, 'NISN')).replace(/\D/g, ''), nik: sTeks_(absNilai_(t, r, 'NIK')).replace(/\D/g, ''),
+      tgl: absTgl_(absNilai_(t, r, 'TANGGAL LAHIR')), rombel: sTeks_(absNilai_(t, r, 'ROMBEL')).trim(), status: sTeks_(absNilai_(t, r, 'STATUS')).trim() });
+  }
   if (nik.length === 16) cocok = sim.filter(function(s) { return s.nik === nik; })[0];
   if (!cocok && nisn.length >= 8) cocok = sim.filter(function(s) { return s.nisn === nisn; })[0];
   if (!cocok && nm && tgl) cocok = sim.filter(function(s) { return dpkNorm_(s.nama) === nm && s.tgl === tgl; })[0];
-  if (!cocok) return null;
-  return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: ds.rombelSim[cocok.rombel] || '', status: cocok.status || 'Aktif' };
+  if (!cocok || !cocok.id) return null;
+  try { rombelSim = honProgramRombel_(); } catch (eR) {}   // nama rombel hanya untuk tampilan
+  return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: (rombelSim[cocok.rombel] || {}).nama || '', status: cocok.status || 'Aktif' };
 }
 // Isi kolom yang masih kosong pada baris Data Induk yang dipakai ulang (data lama tidak ditimpa).
 // Status: Aktif tetap Aktif; selain itu menjadi Calon sampai biaya pendaftaran lunas.
