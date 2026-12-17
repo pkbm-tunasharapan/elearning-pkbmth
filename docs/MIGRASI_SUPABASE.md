@@ -653,3 +653,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - v1.156.3: waktu bayar biaya pendidikan di simulasi tidak lagi menyebut "boleh dicicil" ("Setelah biaya pendaftaran lunas, sesuai ketentuan lembaga").
 - v1.156.4: saran "bila mendaftar Januari–akhir bulan batas tahun depan, biaya pendidikan tidak dikenakan" dihapus dari simulasi (layar & PDF).
 - v1.156.4: catatan simulasi hanya "Tanggal ujian bertanda (perkiraan) ..."; catatan biaya pendidikan tidak dikenakan & peringatan ulang tahun dihapus.
+
+### Impor Dapodik → salinan siswa segera
+- `waAdminDapodikTerapkan` kini memanggil `iksIndukSegera_()` sesudah kunci dilepas (hanya bila ada siswa/rombel yang ditambah, diperbarui, atau dinonaktifkan): tabel `rombel` dan `wb` langsung dikirim ke `induk_set` (tetap memakai sidik, jadi tidak mengirim bila tidak berubah). Hasil `supabase: true/false` ikut dikembalikan; galat dicatat di Log Galat tanpa menggagalkan impor, dan `bljPemicu` tetap mengulang ±10 menit kemudian.
+- `waAdminDapodikTerapkan` juga menandai salinan data induk (ITS) dan keuangan (KSB) basi, supaya pemicu berikutnya menghitung ulang.
+- `iksKirimInduk_` (satu tabel) dipakai bersama oleh `iksPemicu_` dan `iksIndukSegera_`.
