@@ -19,7 +19,8 @@ function sbTgl_(s, label, wajib) {
 }
 function sbTambahHari_(iso, n) { return new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10); }
 
-// x: {tglLahir, tglDaftar, kelas (1-12), jalur: 'link'|'standar', nama?, ubah?} -> rincian simulasi
+// x: {tglLahir | usiaKini (usia saat ini, tahun), tglDaftar, kelas (1-12), jalur: 'link'|'standar', nama?, ubah?} -> rincian simulasi
+// v1.156.1: usia WAJIB (kriteria pendaftaran): dari tanggal lahir, atau usia saat ini bila tanggal lahir belum diketahui.
 // ubah (opsional, HANYA untuk simulasi ini, pengaturan lembaga tidak berubah):
 //   {daftar, aqr, didik, uts, uas, upk, potongan (dari biaya pendidikan), wajibDidik: 'otomatis'|'ya'|'tidak'}
 var SB_UBAH = [['daftar', 'Biaya pendaftaran'], ['aqr', 'Aktivasi QR ID Card'], ['didik', 'Biaya pendidikan'], ['uts', 'Biaya UTS'], ['uas', 'Biaya UAS'], ['upk', 'Biaya UPK'], ['potongan', 'Potongan biaya pendidikan']];
@@ -45,16 +46,25 @@ function sbSimulasi_(x) {
   if (tglD < hari) throw new Error('Tanggal daftar tidak boleh sebelum hari ini.');
   if (tglD > sbTambahHari_(hari, SIMB.MAKS_HARI_DEPAN)) throw new Error('Tanggal daftar paling jauh sekitar satu tahun ke depan (kalender akademik belum tersedia).');
   if (tglL && tglL >= tglD) throw new Error('Tanggal lahir harus sebelum tanggal daftar.');
+  var usiaIsi = String(x.usiaKini === undefined || x.usiaKini === null ? '' : x.usiaKini).trim();
+  if (!tglL && !usiaIsi) throw new Error('Isi tanggal lahir atau usia calon: usia termasuk kriteria biaya pendidikan.');
+  if (!tglL) {
+    var uL = Math.round(Number(usiaIsi));
+    if (!(uL >= 4 && uL <= 90)) throw new Error('Usia tidak sah (4 sampai 90 tahun).');
+  }
+  // tanpa tanggal lahir: tahun lahir ~ tahun ini - usia saat ini (anggap ulang tahun tahun ini sudah lewat;
+  // bila belum, tahun lahir 1 lebih awal -> usia pada tahun daftar +1). Kriteria hanya memakai tahun.
+  var thKini = Number(hari.slice(0, 4)), tglHitung = tglL || ((thKini - uL) + '-01-01');
   var link = x.jalur !== 'standar';
   var a = bsAturan_(), paket = bsPaketKelas_(kelas), akhir = bsKelasAkhir_(paket), ub = sbUbah_(x.ubah), ubahan = [];
   var nominal = function(k, asli) { if (ub[k] === undefined || ub[k] === Math.round(Number(asli) || 0)) return Math.round(Number(asli) || 0); ubahan.push({ kunci: k, asli: Math.round(Number(asli) || 0), jadi: ub[k] }); return ub[k]; };
   var at = link ? rlAturan_() : null;
   var batas = link ? { usia: RL.USIA, bulanBatas: RL.BULAN_BATAS } : { usia: Number(a.usia) || 21, bulanBatas: Number(a.bulanBatas) || 8 };
-  var wajibAuto = rlWajibDidikAturan_(batas, tglL, tglD), wajib = wajibAuto;
+  var wajibAuto = rlWajibDidikAturan_(batas, tglHitung, tglD), wajib = wajibAuto;
   wajibAuto.alasan = String(wajibAuto.alasan || '').replace(/bulan ke-(\d+)/, function(m, n) { return 'akhir ' + (SIMB.BULAN[Number(n) - 1] || m); });
   if (ub.wajibDidik === 'ya') wajib = { wajib: true, alasan: 'Ditetapkan petugas (menurut kriteria: ' + (wajibAuto.wajib ? 'dikenakan' : 'tidak dikenakan') + ')' };
   if (ub.wajibDidik === 'tidak') wajib = { wajib: false, alasan: 'Dibebaskan petugas (menurut kriteria: ' + (wajibAuto.wajib ? 'dikenakan' : 'tidak dikenakan') + ')' };
-  var thD = Number(tglD.slice(0, 4)), usia = tglL ? thD - Number(tglL.slice(0, 4)) : null;
+  var thD = Number(tglD.slice(0, 4)), usia = thD - Number(tglHitung.slice(0, 4));
   var bDaftar = nominal('daftar', link ? at.resmiDaftar : a.daftar), bDidik = nominal('didik', (link ? at.didik : a.didik)[paket]);
   var aUj = JSON.parse(JSON.stringify(a));
   ['uts', 'uas', 'upk'].forEach(function(k) { aUj[k] = nominal(k, a[k]); });
@@ -91,14 +101,15 @@ function sbSimulasi_(x) {
   // kriteria & saran (mengapa biaya pendidikan dikenakan / tidak, dan bagaimana bila tanggal daftar berbeda)
   var bln = SIMB.BULAN[batas.bulanBatas - 1] || ('bulan ke-' + batas.bulanBatas);
   var kriteria = [
-    { teks: 'Usia pada tahun mendaftar tidak lebih dari ' + batas.usia + ' tahun', ok: usia === null ? null : usia <= batas.usia,
-      ket: usia === null ? 'Tanggal lahir belum diisi' : 'Usia ' + usia + ' tahun pada ' + thD },
+    { teks: 'Usia pada tahun mendaftar tidak lebih dari ' + batas.usia + ' tahun', ok: usia <= batas.usia,
+      ket: 'Usia ' + usia + ' tahun pada ' + thD + (tglL ? '' : ' (dari usia saat ini ' + uL + ' tahun; tanggal lahir belum diketahui)') },
     { teks: 'Mendaftar paling lambat akhir ' + bln, ok: Number(tglD.slice(5, 7)) <= batas.bulanBatas, ket: 'Mendaftar ' + rlTglIndo_(tglD) }
   ];
   var saran = [];
-  if (usia === null) saran.push('Isi tanggal lahir agar kriteria usia ikut diperhitungkan.');
-  if (wajib.wajib && usia !== null && usia <= batas.usia && Number(tglD.slice(5, 7)) > batas.bulanBatas) {
-    var thN = thD + 1, usiaN = thN - Number(tglL.slice(0, 4));
+  if (!tglL && usia === batas.usia) saran.push('Perkiraan dari usia saat ini: bila ulang tahun calon tahun ini BELUM lewat, usianya pada ' + thD + ' menjadi ' + (usia + 1) +
+    ' tahun (lebih dari ' + batas.usia + ') dan biaya pendidikan dikenakan. Pastikan dengan tanggal lahir.');
+  if (wajib.wajib && usia <= batas.usia && Number(tglD.slice(5, 7)) > batas.bulanBatas) {
+    var thN = thD + 1, usiaN = usia + 1;
     saran.push(usiaN <= batas.usia
       ? 'Bila mendaftar antara Januari dan akhir ' + bln + ' ' + thN + ' (usia ' + usiaN + ' tahun), biaya pendidikan tidak dikenakan, tetapi mulai belajar lebih lambat.'
       : 'Pada ' + thN + ' usia sudah ' + usiaN + ' tahun, sehingga biaya pendidikan tetap dikenakan.');
@@ -107,7 +118,7 @@ function sbSimulasi_(x) {
   if (ujian.some(function(u) { return u.perkiraan; })) saran.push('Tanggal ujian bertanda (perkiraan) mengikuti kalender akademik tahun berjalan dan dapat berubah.');
 
   return {
-    calon: { nama: String(x.nama || '').trim().slice(0, 120), tglLahir: tglL, tglDaftar: tglD, usia: usia, kelas: kelas, paket: paket, kelasAkhir: akhir,
+    calon: { nama: String(x.nama || '').trim().slice(0, 120), tglLahir: tglL, usiaKini: tglL ? null : uL, tglDaftar: tglD, usia: usia, kelas: kelas, paket: paket, kelasAkhir: akhir,
       lamaTahun: akhir ? akhir - kelas + 1 : 0 },
     jalur: link ? 'link' : 'standar', namaJalur: link ? 'Pendaftaran lewat link (referral)' : 'Pendaftaran langsung (Biaya Standar)',
     didik: { wajib: !!wajib.wajib, alasan: wajib.alasan, jumlah: bDidik, potongan: potongan, menurutKriteria: !!wajibAuto.wajib, pilihan: ub.wajibDidik },
@@ -137,7 +148,7 @@ function waStafTagihanSimulasiBiayaCetak(token, x) {
     '<table class="id">' + (s.nama ? '<tr><td>Nama calon</td><td>: <b>' + e(s.nama) + '</b></td></tr>' : '') +
     '<tr><td>Jalur pendaftaran</td><td>: ' + e(r.namaJalur) + '</td></tr>' +
     '<tr><td>Kelas tujuan</td><td>: Kelas ' + s.kelas + ' · Paket ' + s.paket + ' (kelas akhir ' + s.kelasAkhir + ', ' + s.lamaTahun + ' tahun pelajaran)</td></tr>' +
-    '<tr><td>Tanggal lahir</td><td>: ' + (s.tglLahir ? rlTglIndo_(s.tglLahir) + ' (usia ' + s.usia + ' tahun pada ' + s.tglDaftar.slice(0, 4) + ')' : '-') + '</td></tr>' +
+    '<tr><td>Tanggal lahir</td><td>: ' + (s.tglLahir ? rlTglIndo_(s.tglLahir) : 'belum diketahui (usia saat ini ' + s.usiaKini + ' tahun)') + ' · usia ' + s.usia + ' tahun pada ' + s.tglDaftar.slice(0, 4) + '</td></tr>' +
     '<tr><td>Rencana tanggal daftar</td><td>: ' + rlTglIndo_(s.tglDaftar) + '</td></tr></table>' +
     '<p class="p"><b>Kriteria biaya pendidikan</b> (dikenakan bila salah satu kriteria tidak terpenuhi)</p>' +
     '<table class="g"><tr><th style="width:6%">No</th><th>Kriteria</th><th style="width:30%">Keadaan calon</th><th style="width:12%">Terpenuhi</th></tr>' +
