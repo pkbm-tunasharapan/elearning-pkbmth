@@ -35,9 +35,15 @@ jobs:
         env: { DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
         run: |
           if [ -z "$DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL belum diisi."; exit 1; fi
+          # Periksa bentuk URI tanpa mencetak isinya: postgresql://postgres.<ref>:<sandi>@<host>:5432/postgres
+          # (sandi tanpa @ : / [ ] spasi; galat pg_dump bisa memuat potongan URI, jadi bentuk salah dihentikan di sini)
+          if ! printf '%s' "$DB_URL" | grep -Eq '^postgres(ql)?://postgres\.[a-z0-9]+:[^@:/ \[]+@[a-z0-9.-]+\.pooler\.supabase\.com:5432/postgres$'; then
+            echo "::error::Bentuk SUPABASE_DB_URL tidak sesuai. Salin URI Session pooler, ganti [YOUR-PASSWORD] (termasuk tanda kurung siku) dengan sandi yang hanya berisi huruf dan angka."
+            exit 1
+          fi
           mkdir -p supabase
           /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema-only --no-owner --no-privileges \
-            --schema=public --schema=private -f supabase/skema.tmp
+            --schema=public --schema=private -f supabase/skema.tmp 2> galat.txt || { sed -E 's#://[^ ]*#://***#g; s#[^ ]*pooler\.supabase\.com#***#g' galat.txt; exit 1; }
           # buang baris yang berubah tiap dump (versi & komentar waktu) agar diff hanya berisi perubahan nyata
           grep -v -E '^-- Dumped (from|by) |^\\restrict |^\\unrestrict ' supabase/skema.tmp > supabase/skema.sql
           rm supabase/skema.tmp
