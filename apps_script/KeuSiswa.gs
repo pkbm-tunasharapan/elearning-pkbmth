@@ -274,18 +274,28 @@ function keuMutasiWb_(w, c, dari, sampai) {
     var r = keuRinci_(t, [w], c.pb)[0];
     ev.push({ tanggal: t.dibuatPada || t.jatuhTempo || '', urut: 0, jenis: 'Tagihan', ref: t.id, uraian: 'Tagihan terbit: ' + t.nama + (t.jatuhTempo ? ' (jatuh tempo ' + t.jatuhTempo + ')' : ''), debit: t.jumlah, kredit: 0 });
     return { id: t.id, nama: t.nama, kategori: c.kat[t.kategori] ? c.kat[t.kategori].nama : t.kategori, jatuhTempo: t.jatuhTempo, terbit: t.dibuatPada || '',
-      jumlah: t.jumlah, dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status };
+      keterangan: String(t.keterangan || '').trim(), jumlah: t.jumlah, dibayar: r.dibayar, keringanan: r.keringanan, sisa: r.sisa, status: r.status, bayar: [] };
   }).sort(function(a, b) { return String(a.terbit || a.jatuhTempo).localeCompare(String(b.terbit || b.jatuhTempo)); });
   (c.trx[w.id] || []).forEach(function(x) {
     if (!ada[x.idTagihan]) return;
     var online = /DOKU|Midtrans/.test(x.uraian) || x.dicatatOleh === 'Gateway otomatis';
-    ev.push({ tanggal: x.tanggal, urut: 1, jenis: 'Bayar', ref: x.id, uraian: 'Pembayaran ' + (online ? 'online' : 'petugas / transfer') + ': ' + ada[x.idTagihan].nama, debit: 0, kredit: x.jumlah });
+    ev.push({ tanggal: x.tanggal, urut: 1, jenis: 'Bayar', ref: x.id, idTagihan: x.idTagihan, cara: online ? 'Online' : 'Petugas / transfer', uraian: 'Pembayaran ' + (online ? 'online' : 'petugas / transfer') + ': ' + ada[x.idTagihan].nama, debit: 0, kredit: x.jumlah });
   });
   (c.ker[w.id] || []).forEach(function(k) {
     if (!ada[k.idTagihan]) return;
-    ev.push({ tanggal: k.tanggal, urut: 2, jenis: 'Keringanan', ref: k.id, uraian: 'Keringanan: ' + ada[k.idTagihan].nama + (k.alasan ? ' (' + k.alasan + ')' : ''), debit: 0, kredit: k.jumlah });
+    ev.push({ tanggal: k.tanggal, urut: 2, jenis: 'Keringanan', ref: k.id, idTagihan: k.idTagihan, cara: k.alasan, uraian: 'Keringanan: ' + ada[k.idTagihan].nama + (k.alasan ? ' (' + k.alasan + ')' : ''), debit: 0, kredit: k.jumlah });
   });
   ev.sort(function(a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || a.urut - b.urut; });
+  // v1.154.3: rincian pembayaran/keringanan per tagihan (seluruh waktu) untuk bagian "sudah terbayar" / "belum terbayar"
+  var perTag = {};
+  ringkas.forEach(function(t) { perTag[t.id] = t; });
+  ev.forEach(function(e) {
+    if (e.jenis === 'Tagihan' || !e.idTagihan || !perTag[e.idTagihan]) return;
+    var t = perTag[e.idTagihan];
+    t.bayar.push({ tanggal: e.tanggal, ref: e.ref, jumlah: e.kredit, jenis: e.jenis, cara: e.cara || '' });
+    if (e.tanggal && (!t.terakhir || e.tanggal > t.terakhir)) t.terakhir = e.tanggal;
+  });
+  ringkas.forEach(function(t) { t.lunasPada = t.sisa <= 0 ? (t.terakhir || '') : ''; delete t.terakhir; });
   var saldo = 0, saldoAwal = 0, mutasi = [], tot = { debit: 0, kredit: 0 };
   ev.forEach(function(e) {
     saldo += e.debit - e.kredit;
