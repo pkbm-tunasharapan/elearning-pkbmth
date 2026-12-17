@@ -281,6 +281,31 @@ function pdfBening_(html) {
   return i >= 0 ? html.slice(0, i) + PDF_BENING + html.slice(i) : PDF_BENING + html;
 }
 
+// v1.155.3: gambar data-URI PNG yang sama berulang (watermark logo per halaman: <img src="data:..." style="width:Wmm">)
+// disimpan SEKALI sebagai latar CSS; tiap halaman cukup memakai kelasnya. Dokumen berkop per siswa (puluhan halaman)
+// sebelumnya membengkak > batas ukuran ("Dokumen terlalu besar untuk dibuat PDF").
+function pdfGambarSekali_(html) {
+  html = String(html || '');
+  var re = /<img src="(data:image\/png;base64,[A-Za-z0-9+\/=]+)" style="width:([\d.]+)mm">/g, hitung = {}, m;
+  while ((m = re.exec(html))) hitung[m[1]] = (hitung[m[1]] || 0) + 1;
+  var kelas = {}, css = '', n = 0;
+  Object.keys(hitung).forEach(function(uri) {
+    if (hitung[uri] < 2) return;
+    var u = { w: 1, h: 1 };
+    try { u = tksUkuran_(uri.slice(uri.indexOf(',') + 1)); } catch (e) {}
+    var k = 'pgs' + (n++);
+    kelas[uri] = { k: k, r: u.h / u.w };
+    css += '.' + k + '{display:inline-block;background:url(' + uri + ') no-repeat;background-size:100% 100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  });
+  if (!css) return html;
+  html = html.replace(re, function(t, uri, w) {
+    var x = kelas[uri];
+    return x ? '<span class="' + x.k + '" style="width:' + w + 'mm;height:' + (Number(w) * x.r).toFixed(1) + 'mm"></span>' : t;
+  });
+  var gaya = '<style>' + css + '</style>', i = html.search(/<\/head>/i);
+  return i >= 0 ? html.slice(0, i) + gaya + html.slice(i) : gaya + html;
+}
+
 // v1.155.1: ruang cap & tanda tangan seragam TKS.RUANG_MM di semua cetakan (server & aplikasi). Pola lama
 // "Jabatan<br><br><br><br>Nama" (3-6 <br>, ~15-20 mm) diganti satu jarak tetap, hanya bila diikuti nama/garis/ttd.
 function pdfRuangTtd_(html) {
