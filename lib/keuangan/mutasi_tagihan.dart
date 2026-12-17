@@ -112,7 +112,7 @@ const _cssMutasi = 'h2{text-align:center;font-size:13pt;margin:4px 0 8px}h3{font
     'th,td{border:1px solid #555;padding:3px 5px;font-size:9pt}th{font-weight:bold;background:#eee}tr{page-break-inside:avoid}thead{display:table-header-group}'
     '.r{text-align:right;white-space:nowrap}.c{text-align:center;white-space:nowrap}.ref{font-size:7.5pt;color:#444}.sub td{font-weight:bold;background:#f5f5f5}'
     '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:14pt;font-weight:bold}.info{font-size:8.5pt;margin:6px 0}'
-    '.ring td{border:none;padding:2px 4px;font-size:10pt}.ttd{width:100%;margin-top:18px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}.hal{page-break-before:always}.ket{font-size:8pt;color:#444}.rinci{font-size:8.5pt}.status{border:1.5px solid #333;padding:6px 8px;margin:8px 0;font-size:10.5pt;font-weight:bold}.ok{background:#e8f5e9}.nok{background:#fdecea}';
+    '.ring td{border:none;padding:2px 4px;font-size:10pt}.ttd{width:100%;margin-top:18px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}.hal{page-break-before:always}.ket{font-size:8pt;color:#444}.rinci{font-size:8.5pt}.status{border:1.5px solid #333;padding:6px 8px;margin:8px 0;font-size:10.5pt;font-weight:bold}.ok{background:#e8f5e9}.nok{background:#fdecea}h4{font-size:10pt;margin:10px 0 3px;page-break-after:avoid}.sd{margin-top:4px}.nokh{background:#fdecea}.okh{background:#e8f5e9}.ikh td{font-size:9.5pt}';
 
 /// v1.154.1: mutasi tagihan siswa ala rekening koran: ringkasan tagihan, lalu mutasi (debit = tagihan terbit,
 /// kredit = pembayaran / keringanan) dengan saldo tunggakan berjalan; bisa dibatasi rentang tanggal & dicetak PDF.
@@ -268,6 +268,7 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
   String _keperluan = '';
   bool _hanyaTunggakan = false;
   bool _lengkap = true;
+  bool _rinciTagihan = true;
   DateTimeRange? _rentang;
   int _v = 0;
 
@@ -303,6 +304,12 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
       }
     }
     final tot = {'siswa': 0, 'nunggak': 0, 'jumlah': 0, 'dibayar': 0, 'keringanan': 0, 'sisa': 0}.map((k, v) => MapEntry(k, per.values.fold<num>(0, (a, p) => a + p[k]!)));
+    final lunasSemua = siswa.where((s) => _n(s['sisaTagihan']) <= 0).length;
+    final pct = tot['jumlah']! > 0 ? ((tot['dibayar']! + tot['keringanan']!) * 100 / tot['jumlah']!) : 0;
+    b.write('<h3>Ikhtisar</h3><table class="ikh"><tr><td>Siswa bertagihan</td><td class="r">${tot['siswa']}</td><td>Total tagihan diterbitkan</td><td class="r">${rp(tot['jumlah']!)}</td></tr>'
+        '<tr><td>Siswa sudah lunas semua tagihan</td><td class="r">$lunasSemua</td><td>Sudah terbayar</td><td class="r">${rp(tot['dibayar']!)}</td></tr>'
+        '<tr><td>Siswa masih menunggak</td><td class="r">${tot['nunggak']}</td><td>Keringanan</td><td class="r">${rp(tot['keringanan']!)}</td></tr>'
+        '<tr><td>Persentase tertagih (bayar + keringanan)</td><td class="r">${pct.toStringAsFixed(1)}%</td><td><b>Belum terbayar</b></td><td class="r"><b>${rp(tot['sisa']!)}</b></td></tr></table>');
     b.write(
         '<h3>A. Ringkasan per rombel</h3><table><thead><tr><th>No</th><th>Rombel</th><th>Siswa</th><th>Menunggak</th><th>Total tagihan</th><th>Dibayar</th><th>Keringanan</th><th>Sisa</th></tr></thead><tbody>');
     var i = 0;
@@ -345,6 +352,7 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
                 });
         p['siswa'] = (p['siswa'] as num) + 1;
         if (_n(t['sisa']) <= 0) p['lunas'] = (p['lunas'] as num) + 1;
+        ((p['daftar'] ??= <Map<String, dynamic>>[]) as List<Map<String, dynamic>>).add({...t, 'siswa': peta(s['wb'])});
         for (final f in ['jumlah', 'dibayar', 'keringanan', 'sisa']) {
           p[f] = (p[f] as num) + _n(t[f]);
         }
@@ -360,6 +368,42 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
           '${r(p['jumlah'] as num)}${r(p['dibayar'] as num)}${r(p['keringanan'] as num)}${r(p['sisa'] as num)}</tr>');
     }
     b.write('<tr class="sub"><td colspan="6">Jumlah</td>${r(tot['jumlah']!)}${r(tot['dibayar']!)}${r(tot['keringanan']!)}${r(tot['sisa']!)}</tr></tbody></table>');
+    if (_rinciTagihan) {
+      b.write('<h3 class="hal">D. Rincian per tagihan: siapa yang belum dan sudah membayar</h3>');
+      var z = 0;
+      for (final p in pt.values) {
+        z++;
+        final xs = (p['daftar'] as List<Map<String, dynamic>>?) ?? const [];
+        final bl = xs.where((x) => _n(x['sisa']) > 0).toList(), sd = xs.where((x) => _n(x['sisa']) <= 0).toList();
+        int urut(Map<String, dynamic> a, Map<String, dynamic> c) {
+          final r0 = teks(peta(a['siswa'])['rombel']).compareTo(teks(peta(c['siswa'])['rombel']));
+          return r0 != 0 ? r0 : teks(peta(a['siswa'])['nama']).compareTo(teks(peta(c['siswa'])['nama']));
+        }
+
+        bl.sort(urut);
+        sd.sort(urut);
+        b.write('<h4>$z. ${escHtml(p['nama'])} <span class="ket">· ${rp(p['nominal'] as num)} per siswa${teks(p['tempo']).isEmpty ? '' : ' · jatuh tempo ${escHtml(_tgl(p['tempo']))}'}'
+            ' · ${xs.length} siswa: ${bl.length} belum lunas, ${sd.length} lunas</span></h4>');
+        b.write('<table><thead><tr><th colspan="5" class="nokh">Belum lunas (${bl.length} siswa · sisa ${rp(p['sisa'] as num)})</th></tr>'
+            '<tr><th>No</th><th>Nama</th><th>Rombel</th><th>Dibayar</th><th>Sisa</th></tr></thead><tbody>');
+        for (var k = 0; k < bl.length; k++) {
+          final x = bl[k], w = peta(x['siswa']);
+          b.write('<tr><td class="c">${k + 1}</td><td>${escHtml(teks(w['nama']))}</td><td>${escHtml(teks(w['rombel'], '-'))}</td>${r(_n(x['dibayar']))}${r(_n(x['sisa']))}</tr>');
+        }
+        if (bl.isEmpty) b.write('<tr><td colspan="5" class="c">Semua sudah lunas.</td></tr>');
+        b.write('</tbody></table>'
+            '<table class="sd"><thead><tr><th colspan="5" class="okh">Sudah lunas (${sd.length} siswa)</th></tr>'
+            '<tr><th>No</th><th>Nama</th><th>Rombel</th><th>Dibayar</th><th>Lunas tgl</th></tr></thead><tbody>');
+        for (var k = 0; k < sd.length; k++) {
+          final x = sd[k], w = peta(x['siswa']);
+          b.write('<tr><td class="c">${k + 1}</td><td>${escHtml(teks(w['nama']))}${_n(x['keringanan']) > 0 ? ' <span class="ket">(keringanan ${rp(_n(x['keringanan']))})</span>' : ''}</td>'
+              '<td>${escHtml(teks(w['rombel'], '-'))}</td>${r(_n(x['dibayar']))}<td class="c">${escHtml(_tgl(x['lunasPada']))}</td></tr>');
+        }
+        if (sd.isEmpty) b.write('<tr><td colspan="5" class="c">Belum ada.</td></tr>');
+        b.write('</tbody></table>');
+      }
+      if (_hanyaTunggakan) b.write('<p class="info">Catatan: dicetak dengan pilihan "hanya siswa yang masih menunggak", sehingga siswa yang sudah lunas semua tagihannya tidak tercantum.</p>');
+    }
     b.write('<table class="ttd"><tr><td>Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br><b><u>${escHtml(teks(l['kepala'], '..............................'))}</u></b></td>'
         '<td>${tanggalIni()}<br>Bendahara<br><br><br><br>(..............................)</td></tr></table>');
     if (_lengkap) {
@@ -439,6 +483,14 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
               value: _hanyaTunggakan,
               onChanged: (v) => setState(() => _hanyaTunggakan = v),
               title: const Text('Hanya siswa yang masih menunggak'),
+              subtitle: const Text('Matikan untuk laporan lengkap (termasuk siswa yang sudah lunas)'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _rinciTagihan,
+              onChanged: (v) => setState(() => _rinciTagihan = v),
+              title: const Text('Rincian per tagihan: siapa yang belum & sudah membayar'),
+              subtitle: const Text('Untuk laporan rapat / yayasan'),
             ),
             Wrap(spacing: 8, runSpacing: 6, children: [
               ChoiceChip(
@@ -482,7 +534,7 @@ class _MutasiMassalScreenState extends State<MutasiMassalScreen> {
                 child: Text(siswa.isEmpty
                     ? 'Tidak ada siswa bertagihan sesuai pilihan.'
                     : '${siswa.length} siswa bertagihan · $nunggak masih menunggak · total sisa ${rp(sisa)}\n'
-                        'PDF: ringkasan per rombel, daftar siswa beserta rincian tagihannya, dan ringkasan per nama tagihan${_lengkap ? ', lalu mutasi tiap siswa di halaman tersendiri' : ''}.'),
+                        'PDF: ikhtisar, ringkasan per rombel, daftar siswa beserta rincian tagihannya, ringkasan per nama tagihan${_rinciTagihan ? ', rincian siapa yang belum & sudah membayar per tagihan' : ''}${_lengkap ? ', lalu mutasi tiap siswa di halaman tersendiri' : ''}.'),
               ),
             ),
             const SizedBox(height: 8),
