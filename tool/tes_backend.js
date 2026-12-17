@@ -1560,6 +1560,32 @@ tes('PDF berkop per siswa: watermark berulang disimpan sekali (tidak lagi "Dokum
   } finally { Utilities.base64Decode = asli; }
 });
 
+tes('simulasi biaya calon siswa: kriteria pendaftaran, nominal bisa disesuaikan, tanpa mendaftar', () => {
+  const sv = ['taBaca_', 'muSemua_', 'absHariIni_', 'aqrTagihan_', 'bsAturan_', 'rfAturan_'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  const galatSb = (f, re) => { let m = ''; try { f(); } catch (e) { m = String(e.message); } if (!re.test(m)) throw new Error('galat diharapkan ' + re + ', didapat "' + m + '"'); };
+  try {
+    g.taBaca_ = () => ({ label: '2026/2027', mulai: '2026-07-27', sesiPerSemester: 18, uts: 9, uas: 18, upk: 0, jumlahSemester: 2 });
+    g.muSemua_ = () => []; g.absHariIni_ = () => '2026-12-17'; g.aqrTagihan_ = () => ({ jumlah: 20000 });
+    g.bsAturan_ = () => JSON.parse(JSON.stringify(g.BS.BAWAAN));
+    g.rfAturan_ = () => ({});
+    // usia 20, daftar Desember (setelah Agustus) -> biaya pendidikan dikenakan; kelas 10 -> sampai kelas 12
+    const r = g.sbSimulasi_({ kelas: 10, tglLahir: '2006-05-01', tglDaftar: '2026-12-17', jalur: 'link', nama: 'Budi' });
+    sama([r.calon.paket, r.calon.kelasAkhir, r.didik.wajib, r.item[0].prioritas, r.item[2].jumlah, r.kriteria.map((k) => k.ok)], ['C', 12, true, 1, 1500000, [true, false]]);
+    sama([r.totalAwal, r.total, r.item[r.item.length - 1].jenis, r.perTahun.length], [1720000, 1720000 + r.totalUjian, 'UPK', 3]);
+    sama(r.saran.some((t) => /Januari dan akhir Agustus 2027/.test(t)), true, 'saran daftar tahun depan');
+    // nominal disesuaikan + potongan; ujian ikut nominal baru
+    const u = g.sbSimulasi_({ kelas: 10, tglLahir: '2006-05-01', tglDaftar: '2026-12-17', jalur: 'link', ubah: { daftar: '150.000', uts: 30000, potongan: 500000 } });
+    sama([u.item[0].jumlah, u.item[2].jumlah, u.item.filter((t) => t.jenis === 'UTS').every((t) => t.jumlah === 30000), u.ubahan.map((x) => x.kunci)], [150000, 1000000, true, ['daftar', 'uts', 'potongan']]);
+    // petugas membebaskan biaya pendidikan
+    const b = g.sbSimulasi_({ kelas: 7, tglLahir: '2012-01-01', tglDaftar: '2027-01-10', jalur: 'standar', ubah: { wajibDidik: 'tidak' } });
+    sama([b.calon.paket, b.calon.kelasAkhir, b.didik.wajib, b.item.some((t) => t.prioritas === 3)], ['B', 9, false, false]);
+    galatSb(() => g.sbSimulasi_({ kelas: 13 }), /kelas tujuan/);
+    galatSb(() => g.sbSimulasi_({ kelas: 10, tglDaftar: '2026-01-01' }), /sebelum hari ini/);
+    galatSb(() => g.sbSimulasi_({ kelas: 10, ubah: { daftar: -5 } }), /tidak sah/);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
