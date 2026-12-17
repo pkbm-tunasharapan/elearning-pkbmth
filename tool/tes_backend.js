@@ -4453,5 +4453,28 @@ tes('referral: email pendaftar berformat (header, lencana, lampiran, tanpa rinci
   sama([/Lampiran/.test(tanpa), /cid:logo/.test(tanpa)], [false, false]);
 });
 
+tes('tahap 5 tulis: antrean Supabase memakai fungsi inti, putusan ulang tidak galat', () => {
+  const g = konteks;
+  const sv = ['indSimpanInti_', 'pdmPutusInti_', 'pdmBaca_', 'itsTulisSesudah_', 'itsTulisGagal_'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const panggil = [];
+    g.itsTulisSesudah_ = (t) => panggil.push('sesudah:' + t);
+    g.itsTulisGagal_ = (j) => panggil.push('gagal:' + j);
+    g.indSimpanInti_ = (p, k, d) => { panggil.push([p.nama, p.peran, k, d._idBaru].join('|')); return { sukses: true }; };
+    g.itsIndSimpan_({ tabel: 'wb', d: { _idBaru: 'WB-1' }, oleh: 'Ani', peran: 'Admin' });
+    g.indSimpanInti_ = () => { throw new Error('x'); };
+    g.itsIndSimpan_({ tabel: 'rombel', d: {} });
+    sama(panggil, ['Ani|Admin|wb|WB-1', 'sesudah:wb', 'gagal:simpan data induk']);
+    g.pdmPutusInti_ = simpan.pdmPutusInti_;
+    g.pdmBaca_ = () => [{ ID: 'P1', STATUS: 'Disetujui', _baris: 2 }];
+    sama(g.pdmPutusInti_({ nama: 'A' }, 'P1', { setuju: true, antrean: true }), { sukses: true, sudah: true });
+    let salah = ''; try { g.pdmPutusInti_({ nama: 'A' }, 'P1', { setuju: true }); } catch (e) { salah = e.message; }
+    sama(/sudah Disetujui/.test(salah), true);
+    const src = fs.readFileSync(path.join(akar, 'apps_script', 'Belajar.gs'), 'utf8');
+    sama(['ind_simpan', 'ind_nonaktif', 'pdm_putus'].every((j) => src.includes("x.jenis === '" + j + "'")), true);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

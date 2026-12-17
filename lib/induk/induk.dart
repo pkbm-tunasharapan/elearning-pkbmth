@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../absensi/umum.dart' show tglIso, tglIndo;
 import '../api.dart';
-import '../penanda.dart' show keuBaca;
+import '../penanda.dart' show keuBaca, rpcTulisStaf;
 import '../berkas.dart';
 import '../keuangan/biaya_standar.dart' show cetakRincianBiaya, cetakRekapTagihanSiswa;
 import '../keuangan/mutasi_tagihan.dart' show bukaMutasiTagihan;
@@ -550,11 +550,22 @@ class _FormIndukState extends State<FormInduk> {
       final n = teks(k['nama']);
       d[n] = _c.containsKey(n) ? _c[n]!.text : _nilai[n];
     }
-    final r = await jalankan(context, () => Api.instance('waStafIndukSimpan', [_t, teks(widget.data['tabel']), d]), teksProses: 'Menyimpan...');
+    final tabel = teks(widget.data['tabel']);
+    // v1.157.0: simpan lewat Supabase (antrean ke spreadsheet); null -> Apps Script seperti biasa
+    final r = await jalankan(context, () async => await rpcTulisStaf(_t, 'ind_staf_simpan', {'p_tabel': tabel, 'p_d': d}) ?? peta(await Api.instance('waStafIndukSimpan', [_t, tabel, d])),
+        teksProses: 'Menyimpan...');
     if (!r.ok || !mounted) return;
+    final h = peta(r.data);
     // v1.92.5: warga belajar baru langsung disalin ke data login e-learning
-    final nSiswa = int.tryParse(teks(peta(r.data)['siswaElearning'])) ?? 0;
-    kabar(context, nSiswa > 0 ? 'Tersimpan. Warga belajar sudah bisa login (kata sandi TH-tanggal lahir).' : 'Tersimpan.');
+    final nSiswa = int.tryParse(teks(h['siswaElearning'])) ?? 0;
+    final viaSb = teks(h['sumber']) == 'supabase';
+    kabar(
+        context,
+        nSiswa > 0
+            ? 'Tersimpan. Warga belajar sudah bisa login (kata sandi TH-tanggal lahir).'
+            : (viaSb && _baru && tabel == 'wb')
+                ? 'Tersimpan. Warga belajar bisa login dalam beberapa saat (kata sandi TH-tanggal lahir).'
+                : 'Tersimpan.');
     if (!widget.tertanam) Navigator.pop(context, true);
   }
 
@@ -567,7 +578,9 @@ class _FormIndukState extends State<FormInduk> {
   Future<void> _nonaktifkan() async {
     if (!await konfirmasi(context, 'Nonaktifkan data ini?', 'Data tidak dihapus, hanya dinonaktifkan dan bisa diaktifkan lagi dengan mengubahnya.', ya: 'Nonaktifkan')) return;
     if (!mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafIndukNonaktif', [_t, teks(widget.data['tabel']), teks(widget.baris!['_id'])]), teksProses: 'Menyimpan...');
+    final tabel = teks(widget.data['tabel']), id = teks(widget.baris!['_id']);
+    final r = await jalankan(context, () async => await rpcTulisStaf(_t, 'ind_staf_nonaktif', {'p_tabel': tabel, 'p_id': id}) ?? peta(await Api.instance('waStafIndukNonaktif', [_t, tabel, id])),
+        teksProses: 'Menyimpan...');
     if (r.ok && mounted) Navigator.pop(context, true);
   }
 

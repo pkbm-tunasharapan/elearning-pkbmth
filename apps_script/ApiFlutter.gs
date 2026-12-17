@@ -4897,11 +4897,14 @@ function indDaftarData_(p, k) {
     baris.push(o);
   }
   return { tabel: k, judul: s.judul, kunci: s.kunci, label: s.label, sub: s.sub || [], tunggal: !!s.tunggal, bisaHapus: !!s.hapus, tulis: absPeran_(p).admin || absPeran_(p).sa,
+    manual: !!s.manual, prefix: s.prefix || '', hapus: s.hapus || null,   // v1.157.0: simpan lewat Supabase (ind_staf_simpan)
     kolom: kolom, baris: baris, ref: indRef_(), bawaan: s.bawaan || {} };
 }
 // d: {_id? (kosong = baru), KOLOM: nilai, ...}
-function waStafIndukSimpan(token, k, d) {
-  var p = indWajib_(token, true), s = indSkema_(k);
+function waStafIndukSimpan(token, k, d) { return indSimpanInti_(indWajib_(token, true), k, d); }
+// Inti simpan Data Induk (dipakai juga antrean Supabase ind_simpan: d._idBaru = ID baris baru yang sudah dibuat Supabase).
+function indSimpanInti_(p, k, d) {
+  var s = indSkema_(k);
   d = d || {};
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -4944,8 +4947,9 @@ function waStafIndukSimpan(token, k, d) {
       if (s.manual) {
         id = String(isi[s.kunci]).toUpperCase().replace(/\s+/g, '');
         if (!/^[A-Z0-9-]{2,12}$/.test(id)) throw new Error(s.kunci + ' 2–12 huruf/angka.');
-        if (cari(id) >= 0) throw new Error(s.kunci + ' ' + id + ' sudah dipakai.');
-      } else id = (s.prefix || '') + absId_();
+        if (cari(id) >= 0) { if (d._idBaru) return { sukses: true, id: id, sudah: true }; throw new Error(s.kunci + ' ' + id + ' sudah dipakai.'); }
+      } else id = d._idBaru ? String(d._idBaru) : (s.prefix || '') + absId_();
+      if (d._idBaru && cari(id) >= 0) return { sukses: true, id: id, sudah: true };   // antrean diulang: sudah tersimpan
       isi[s.kunci] = id;
       Object.keys(s.bawaan || {}).forEach(function(h) { if (!(h in isi) || isi[h] === '') isi[h] = s.bawaan[h]; });
       if (absCol_(t, 'DICATAT PADA') >= 0) isi['DICATAT PADA'] = absWaktu_();
@@ -4966,8 +4970,9 @@ function waStafIndukSimpan(token, k, d) {
     return { sukses: true, id: String(d._id), siswaElearning: segar2.siswa || 0 };
   } finally { lock.releaseLock(); }
 }
-function waStafIndukNonaktif(token, k, id) {
-  var p = indWajib_(token, true), s = indSkema_(k);
+function waStafIndukNonaktif(token, k, id) { return indNonaktifInti_(indWajib_(token, true), k, id); }
+function indNonaktifInti_(p, k, id) {
+  var s = indSkema_(k);
   if (!s.hapus) throw new Error('Data ' + s.judul + ' tidak bisa dinonaktifkan.');
   var t = absBaca_(s.tab, s.hdr);
   for (var i = 1; i < t.v.length; i++) {
