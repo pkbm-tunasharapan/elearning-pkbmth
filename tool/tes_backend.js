@@ -4913,6 +4913,7 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
   buatLembar('SIM MAPEL', [g.in2Hdr_('mapel'), ['MTK', 'Matematika', 'Umum', 'A, B, C'], ['IPA', 'IPA', 'Umum', 'B']]);
   buatLembar('SIM ROMBEL', [g.in2Hdr_('rombel'), ['R1', 'A4', 'PKT-A', 2, '', 'TRUE'], ['', '', '', '', '', '']]);
   buatLembar('ENROLL MAPEL', [g.in2Hdr_('enroll'), ['E1', 'R1', 'MTK', 'TT-1', 'true', '2026-10-13 17:17', 'Disetujui', ''], ['E1', 'R1', 'MTK', 'TT-1', 'true', 'GANDA ID', 'Disetujui', '']]);
+  ['unit', 'ruang', 'pengaturan'].forEach((j) => buatLembar(g.IN2.TABEL[j].tab, [g.in2Hdr_(j)]));   // 02b: kosong di tes ini
   g.simSs_ = () => ({ getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []) });
   // ---- Supabase tiruan ----
   let db = null, mode = 'sheet', semuaGagal = false;
@@ -4934,8 +4935,8 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
   g.pmlCatatGalat_ = (a, fn, pesan) => galatLog.push(fn + ':' + pesan);
   g.bljRpc_ = (fn, isi) => {
     rpc.push(fn);
-    if (fn === 'induk2_sumber') return { kode: 200, data: mode };
-    if (fn === 'induk2_bayangan_set') { db = JSON.parse(JSON.stringify(isi.p_data)); return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } }; }
+    if (fn === 'induk2_mode') return { kode: 200, data: { sumber: mode, utama: mode === 'supabase' ? ['program', 'tutor', 'mapel', 'rombel', 'enroll'] : [] } };
+    if (fn === 'induk2_bayangan_set') { db = Object.assign(db || {}, JSON.parse(JSON.stringify(isi.p_data))); return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } }; }
     if (fn === 'induk2_semua') return semuaGagal ? { kode: 0 } : { kode: 200, data: Object.assign({ sumber: mode }, JSON.parse(JSON.stringify(db))) };
     if (fn === 'induk2_paritas_catat') return { kode: 200, data: 1 };
     if (fn === 'induk2_tulis') return { kode: 200, data: isi.p_item.map((op) => {
@@ -4949,7 +4950,7 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
     }) };
     return { kode: 0 };
   };
-  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.ABS_MEMO_.tab = {}; cache.remove('in2_mode'); };
+  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.ABS_MEMO_.tab = {}; g.ABS_MEMO_.ss = null; cache.remove('in2_mode2'); };
   try {
     ulang();
     // 1. sakelar mati: bayangan dinormalkan (boolean, angka -> teks, baris kosong / ID ganda tidak dikirim)
@@ -4995,7 +4996,9 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
     const nG = galatLog.length;
     s = g.in2Salin_(false);
     sama([s.editLangsung, galatLog.length - nG, lembar['SIM MAPEL'].v[1][1]], [1, 1, 'Matematika']);
-    sama(g.in2Kirim_(false), 'utama');
+    rpc.length = 0;   // 02b: tiga jenis lain masih bayangan -> hanya mereka yang dikirim
+    const kb = g.in2Kirim_(false);
+    sama([typeof kb, rpc, Object.keys(db).length], ['object', ['induk2_bayangan_set'], 8]);
     // 8. Supabase tidak terjangkau: salinan Sheet, tulis ditolak
     ulang(); semuaGagal = true;
     const t2 = g.absBaca_('ROMBEL');
@@ -5003,7 +5006,121 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
     pesan = ''; try { t2.sh.getRange(2, 2).setValue('X'); } catch (e) { pesan = e.message; } sama(pesan, g.IN2.PESAN_RO);
     // 9. tab lain tidak tersentuh
     sama(g.in2Jenis_('WARGA BELAJAR'), '');
-  } finally { sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE'); }
+  } finally { sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE2'); }
+});
+
+tes('Rancangan 02b: unit/ruang/pengaturan (sakelar per jenis, jam/angka/Ya-Tidak/teks berbaris, relasi unit, salinan)', () => {
+  const g = konteks, sv = ['bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'simSs_', 'absId_', 'absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'simTab_', 'absHariIni_', 'absSimBaca_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  [['ApiFlutter.gs', ['absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'absSimBaca_']], ['SumberData.gs', ['simTab_']]].forEach(([f, fns]) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    fns.forEach((fn) => {
+      const i = src.indexOf('function ' + fn + '('), satuBaris = src.indexOf('\n', i);
+      vm.runInContext(src.slice(i, src.slice(i, satuBaris).trim().endsWith('}') ? satuBaris : src.indexOf('\n}', i) + 2), konteks);
+    });
+  });
+  // ---- Sheet tiruan (getDisplayValues: jam Sheet = tanggal 1899 -> "09:00:00", angka -> "62,500") ----
+  const lembar = {}, tampil = (x) => x instanceof Date ? String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0') + ':00'
+    : (typeof x === 'number' ? x.toLocaleString('en-US') : String(x));
+  const buatLembar = (nama, v) => {
+    const sh = { v: v, getName: () => nama, getLastRow: () => sh.v.length, getLastColumn: () => sh.v.reduce((m, r) => Math.max(m, r.length), 0),
+      getDataRange: () => sh.getRange(1, 1, Math.max(1, sh.v.length), Math.max(1, sh.getLastColumn())), setFrozenRows: () => sh,
+      getRange: (r, c, nr, nc) => { nr = nr || 1; nc = nc || 1; const rg = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((sh.v[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+        getDisplayValues: () => rg.getValues().map((row) => row.map(tampil)),
+        setValues: (vals) => { vals.forEach((row, i) => { while (sh.v.length < r + i) sh.v.push([]); row.forEach((x, j) => { sh.v[r - 1 + i][c - 1 + j] = x; }); }); return rg; },
+        setValue: (x) => rg.setValues([[x]]),
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.v[r - 1 + i]) sh.v[r - 1 + i][c - 1 + j] = ''; while (sh.v.length && sh.v[sh.v.length - 1].every((x) => x === '')) sh.v.pop(); return rg; },
+        setNumberFormat: () => rg, setFontWeight: () => rg }; return rg; } };
+    lembar[nama] = sh; return sh;
+  };
+  ['program', 'tutor', 'mapel', 'rombel', 'enroll'].forEach((j) => buatLembar(g.simNamaTab_(g.IN2.TABEL[j].tab), [g.in2Hdr_(j)]));
+  buatLembar('UNIT BELAJAR', [g.in2Hdr_('unit'),
+    ['UNIT-A', 'Unit Losari', '', '', 'Ya', 'Admin', '2026-12-01 21:08:33', 'USR-1', ''],
+    ['UNIT-B', 'Unit Sampiran', 'Jl. Living\nNo 63', 'Kantor Pusat', 'Ya', 'Admin', '2026-11-12 9:50:45', '', 'Ya'],
+    ['UNIT-C', 'Unit Lama', '', '', 'Tidak', '', '', '', '']]);
+  buatLembar('RUANG BELAJAR', [g.in2Hdr_('ruang'), ['RK01', 'Ruang Kelas 01', 'UNIT-B', '15', '', 'TRUE'], ['RTR', 'Ruang Tutor', 'UNIT-B', 8, '', 'FALSE']]);
+  buatLembar('PENGATURAN', [g.in2Hdr_('pengaturan'), ['PKBM', 'PKBM Tunas', 'P99', 'Kab. Cirebon', 'ATIN', '2026/2027', 'Ganjil', 'PENGATURAN_Images/x.png', 62500, '',
+    new Date(Date.UTC(1899, 11, 30, 9, 0)), new Date(Date.UTC(1899, 11, 30, 18, 0)), '', 'YAYASAN', 'Ijin Ops\nAkta Notaris', '', '0812']]);
+  g.simSs_ = () => ({ getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []) });
+  // ---- Supabase tiruan (tipe kolom seperti database: angka -> integer, kosong -> null) ----
+  let db = {}, utama = ['program', 'tutor', 'mapel', 'rombel', 'enroll'], kiriman = null;
+  const rpc = [], galatLog = [], kunci = { unit: 'id', ruang: 'kode', pengaturan: 'id' };
+  const tipe = (n, x) => { ['honor_per_hadir', 'kapasitas'].forEach((k) => { if (k in x) x[k] = x[k] === '' || x[k] === null ? null : Number(x[k]); }); return x; };
+  g.bljKunci_ = () => 'k';
+  g.absId_ = () => 'abcd1234';
+  g.absHariIni_ = () => '2026-12-18';
+  g.pmlCatatGalat_ = (a, fn, pesan) => galatLog.push(fn + ':' + pesan);
+  g.bljRpc_ = (fn, isi) => {
+    rpc.push(fn);
+    if (fn === 'induk2_mode') return { kode: 200, data: { sumber: 'supabase', utama: utama.slice() } };
+    if (fn === 'induk2_bayangan_set') {
+      kiriman = JSON.parse(JSON.stringify(isi.p_data));
+      Object.keys(kiriman).forEach((n) => { db[n] = kiriman[n].map((x) => tipe(n, Object.assign({}, x))); });
+      return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } };
+    }
+    if (fn === 'induk2_semua') return { kode: 200, data: Object.assign({ sumber: 'supabase', utama: utama, program: [], tutor: [], mapel: [], rombel: [], enroll: [] }, JSON.parse(JSON.stringify(db))) };
+    if (fn === 'induk2_paritas_catat') return { kode: 200, data: 1 };
+    if (fn === 'induk2_tulis') return { kode: 200, data: isi.p_item.map((op) => {
+      const arr = db[op.tabel], i = arr.findIndex((x) => x[kunci[op.tabel]] === op.id);
+      const baru = tipe(op.tabel, Object.assign(i >= 0 ? {} : { aktif: true }, i >= 0 ? arr[i] : {}, JSON.parse(JSON.stringify(op.isi)), { [kunci[op.tabel]]: op.id }));
+      if (op.tabel === 'ruang' && !db.unit.some((u) => u.id === baru.unit)) return { ok: false, id: op.id, galat: 'Unit belajar tidak ditemukan.' };
+      if (op.tabel === 'unit' && baru.utama) db.unit.forEach((u) => { if (u.id !== op.id) u.utama = false; });
+      if (i >= 0) arr[i] = baru; else arr.push(baru);
+      return { ok: true, id: op.id };
+    }) };
+    return { kode: 0 };
+  };
+  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.ABS_MEMO_.tab = {}; g.ABS_MEMO_.ss = null; cache.remove('in2_mode2'); };
+  try {
+    ulang();
+    // 1. Rancangan 02 utama, 02b bayangan: hanya tiga jenis baru yang dikirim, dinormalkan
+    sama([g.in2Utama_('rombel'), g.in2Utama_('pengaturan'), g.in2Utama_(), g.in2Daftar_(false)], [true, false, true, ['unit', 'ruang', 'pengaturan']]);
+    g.in2Kirim_(false);
+    const pg = kiriman.pengaturan[0];
+    sama(Object.keys(kiriman), ['unit', 'ruang', 'pengaturan']);
+    sama([pg.jam_buka, pg.jam_tutup, pg.honor_per_hadir, pg.absensi_aktif, pg.kop_kwitansi, pg.tahun_pelajaran], ['09:00', '18:00', '62500', true, 'Ijin Ops\nAkta Notaris', '2026/2027']);
+    sama(kiriman.unit.map((u) => [u.id, u.aktif, u.utama]), [['UNIT-A', true, false], ['UNIT-B', true, true], ['UNIT-C', false, false]]);
+    sama([kiriman.unit[1].alamat, kiriman.ruang.map((r) => [r.kapasitas, r.aktif])], ['Jl. Living\nNo 63', [['15', true], ['8', false]]]);
+    // 2. paritas: Supabase mengembalikan integer -> tetap cocok
+    const p = g.in2Paritas_();
+    sama([p.jenis, p.selisih, p.jumlahSheet, p.jumlahSb], [['unit', 'ruang', 'pengaturan'], 0, 6, 6]);
+    // 3. sakelar per jenis dihidupkan: pembaca lama (getDisplayValues) mendapat nilai yang sama
+    utama = g.IN2.URUT.slice(); ulang();
+    const sim = g.absSimBaca_();
+    sama([sim.tahun, sim.semester, sim.jamBuka, sim.jamTutup, sim.aktif, sim.honor, sim.lembaga], ['2026/2027', 'Ganjil', '09:00', '18:00', true, 62500, 'PKBM Tunas']);
+    const tp = g.absBaca_('PENGATURAN');
+    sama([tp.sh.getName(), g.simTab_('PENGATURAN') === tp.sh, tp.sh.getRange(1, 1, 2, tp.v[0].length).getDisplayValues()[1][14]], ['PENGATURAN', true, 'Ijin Ops\nAkta Notaris']);
+    // 4. ganti semester otomatis (setValue satu sel) -> satu kolom saja yang dikirim
+    rpc.length = 0;
+    const lamaTulis = g.bljRpc_; let opTulis = null;
+    g.bljRpc_ = (fn, isi) => { if (fn === 'induk2_tulis') opTulis = isi.p_item; return lamaTulis(fn, isi); };
+    tp.sh.getRange(2, g.absCol_(tp, 'SEMESTER') + 1).setValue('Genap');
+    sama([opTulis, db.pengaturan[0].semester], [[{ tabel: 'pengaturan', aksi: 'simpan', id: 'PKBM', isi: { semester: 'Genap' } }], 'Genap']);
+    // 5. unit utama pindah; ruang ke unit yang tidak ada ditolak; ruang tanpa kode ditolak
+    const tu = g.absBaca_('UNIT BELAJAR');
+    tu.sh.getRange(2, g.absCol_(tu, 'UTAMA') + 1).setValue('Ya');
+    sama([opTulis[0].isi, db.unit.map((u) => u.utama)], [{ utama: true }, [true, false, false]]);
+    const tr = g.absBaca_('RUANG BELAJAR', g.IND.ruang.hdr);
+    let pesan = ''; try { tr.sh.appendRow(g.absBaris_(tr, { 'KODE RUANG': 'LAB', 'NAMA RUANG': 'Lab', 'UNIT': 'UNIT-X', 'AKTIF': true })); } catch (e) { pesan = e.message; }
+    sama([pesan, tr.v.length], ['Unit belajar tidak ditemukan.', 3]);
+    pesan = ''; try { tr.sh.appendRow(['', 'Tanpa Kode', 'UNIT-A', '', '', true]); } catch (e) { pesan = e.message; }
+    sama(pesan, 'KODE RUANG wajib diisi.');
+    tr.sh.appendRow(g.absBaris_(tr, { 'KODE RUANG': 'LAB', 'NAMA RUANG': 'Lab', 'UNIT': 'UNIT-A', 'KAPASITAS': '12', 'AKTIF': true }));
+    sama(db.ruang.find((r) => r.kode === 'LAB'), { aktif: true, nama: 'Lab', unit: 'UNIT-A', kapasitas: 12, kode: 'LAB' });
+    // 6. salinan Sheet: Ya/Tidak tetap, angka tetap angka, jam teks; lalu 'sama'
+    const s = g.in2Salin_(false);
+    sama([s.jumlah.unit, s.jumlah.ruang, s.jumlah.pengaturan, s.jumlah.rombel], [3, 3, 1, 0]);
+    sama([lembar['UNIT BELAJAR'].v[1].slice(4, 9), lembar['UNIT BELAJAR'].v[3][4]], [['Ya', 'Admin', '2026-12-01 21:08:33', 'USR-1', 'Ya'], 'Tidak']);
+    const lp = lembar['PENGATURAN'].v[1];
+    sama([lp[6], lp[8], lp[10], lp[12], lp[14], lembar['RUANG BELAJAR'].v[1][3]], ['Genap', 62500, '09:00', true, 'Ijin Ops\nAkta Notaris', 15]);
+    sama([g.in2Salin_(false), galatLog], ['sama', []]);   // peralihan jenis: tanpa laporan palsu
+    lembar['PENGATURAN'].v[1][6] = 'Ganjil';   // ubahan langsung di Sheet -> dicatat lalu ditimpa
+    props.deleteProperty('IN2_SALIN_CEK');
+    const s2 = g.in2Salin_(false);
+    sama([s2.editLangsung, galatLog.length, lembar['PENGATURAN'].v[1][6]], [1, 1, 'Genap']);
+    sama(g.in2Kirim_(false), 'utama');
+  } finally { sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE2'); }
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
