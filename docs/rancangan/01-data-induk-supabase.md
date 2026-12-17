@@ -1,6 +1,6 @@
 # Rancangan 01 — Data Induk: Supabase sebagai sumber utama
 
-Status: **RANCANGAN, menunggu persetujuan**. Belum ada kode atau data yang diubah.
+Status: **Disetujui 17 Des 2026. Tahap 1 (bayangan) berjalan.** Lihat juga `00-peta-migrasi.md` (sasaran akhir: Apps Script hanya Drive).
 
 ## 1. Tujuan
 
@@ -96,7 +96,7 @@ baca saja) dan penulisan ditolak dengan pesan jelas, supaya tidak ada dua versi 
 | Tahap | Isi | Dampak ke pengguna |
 |---|---|---|
 | **0. Bersihkan** | Gabung data Dinda (fitur v1.158.2). Saya jalankan pemeriksaan: tidak ada NIK/NISN ganda tersisa | – |
-| **1. Bayangan** | Buat tabel `wb`, `wb_biodata`, `wb_riwayat`, RPC, view `m_wb`. Isi awal dari Sheet. Setiap penulisan lama (Sheet) juga disalin ke `wb`. Uji kesamaan harian Sheet vs `wb` | Tidak ada; aplikasi masih memakai Sheet |
+| **1. Bayangan** ✅ dibuat | Buat tabel `wb`, `wb_biodata`, `wb_riwayat`, RPC, view `m_wb`. Isi awal dari Sheet. Setiap penulisan lama (Sheet) juga disalin ke `wb`. Uji kesamaan harian Sheet vs `wb` | Tidak ada; aplikasi masih memakai Sheet |
 | **2. Balik arah** | Semua penulis (tabel di §2) memakai RPC; salinan ke Sheet lewat antrean; pembaca Apps Script membaca Supabase; layar Data Induk membaca `wb` langsung | Simpan Data Induk lebih cepat; **edit langsung di Sheet tidak berlaku lagi** |
 | **3. Pantau** | ±1 minggu sekolah: uji kesamaan harian harus nol selisih, Log Galat bersih | – |
 | **4. Bersih-bersih** | Hapus jalur lama (`ind_tampil` untuk wb, `itsIndSimpan_` wb, `induk_set` wb, `gdiGabung_` versi Sheet) | – |
@@ -117,3 +117,15 @@ penulis & pembaca kembali ke Sheet (Sheet sudah lengkap karena salinan berjalan 
 1. Setuju bentuk tabel & aturan unik NIK/NISN (§3)?
 2. Setuju "Supabase menang" bila Sheet diedit langsung (§5.3)?
 3. Setuju mulai **Tahap 1 (bayangan)** — tidak mengubah perilaku aplikasi?
+
+## 10. Catatan pelaksanaan Tahap 1
+
+- Migrasi `rancangan01_wb_bayangan` (salinan di `supabase/rancangan/01_wb_bayangan.sql`): tabel `wb`, `wb_biodata`,
+  `wb_riwayat`, `wb_paritas`, pemicu jejak, RPC `wb_bayangan_set`, `wb_semua`, `wb_paritas_catat`.
+  Tabel tertutup untuk anon/authenticated (hanya lewat RPC ber-rahasia).
+- `m_wb` **tetap tabel** selama Tahap 1 (belum diganti view) supaya tidak ada perubahan perilaku.
+- Apps Script `IndukWbSupabase.gs`: `wbbKirim_` (dari `iksPemicu_` dan `iksIndukSegera_`, hanya bila isi berubah),
+  `wbbParitas_` sekali sehari, `wbbUji()` untuk dijalankan manual di editor.
+- Baris yang melanggar aturan (saat ini: Dinda Saputri, NIK/NISN ganda) dilewati dan dilaporkan ke Log Galat
+  sampai digabung.
+- Cek hasil: `select waktu, jumlah_sheet, jumlah_sb, cocok, selisih, contoh from wb_paritas order by id desc limit 5;`
