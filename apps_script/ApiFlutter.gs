@@ -503,7 +503,7 @@ function absTab_(nama, hdr) {
 }
 function absBaca_(nama, hdr) {
   if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama);   // Tahap 2: Supabase utama
-  if (typeof in2Jenis_ === 'function' && in2Jenis_(nama) && in2Utama_()) return in2Baca_(nama);   // Rancangan 02: rombel/tutor/mapel di Supabase
+  if (typeof in2Jenis_ === 'function' && in2Utama_(in2Jenis_(nama))) return in2Baca_(nama);   // Rancangan 02/02b: data induk di Supabase (per jenis)
   if (!hdr && ABS_MEMO_TAB_[nama] && ABS_MEMO_.tab[nama]) return ABS_MEMO_.tab[nama];
   var sh = hdr ? absTab_(nama, hdr) : absSs_().getSheetByName(simNamaTab_(nama));
   if (!sh) throw new Error('Tab "' + nama + '" tidak ditemukan di database.');

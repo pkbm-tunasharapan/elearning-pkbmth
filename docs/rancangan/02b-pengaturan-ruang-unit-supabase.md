@@ -1,6 +1,6 @@
 # Rancangan 02b: Pengaturan lembaga dan ruang belajar (+ unit belajar) ke Supabase
 
-Status: **usulan, menunggu persetujuan**. Belum ada yang diubah.
+Status: **disetujui 17 Des 2026** (ketiga keputusan §7: ya). Migrasi sudah diterapkan; Apps Script lewat PR. Lihat §8.
 
 ## 1. Tujuan
 
@@ -57,7 +57,7 @@ ruang_belajar (kode PK, nama wajib, unit → unit_belajar (ON UPDATE CASCADE), k
                keterangan, aktif bool)
 pengaturan (id PK = 'PKBM', satu baris saja, kolom per isian:
             nama_lembaga, npsn, alamat, kepala_pkbm, tahun_pelajaran, semester ('Ganjil'|'Genap'),
-            logo, honor_per_hadir int ≥ 0, kode_buka, jam_buka time, jam_tutup time, absensi_aktif bool,
+            logo, honor_per_hadir int ≥ 0, kode_buka, jam_buka teks 'HH:mm', jam_tutup teks 'HH:mm', absensi_aktif bool,
             nama_yayasan, kop_kwitansi, logo_kop, no_wa)
 ```
 
@@ -117,3 +117,36 @@ Kembali ke cara lama: keluarkan jenisnya dari `induk2_sumber_tabel`.
 2. Sakelar per tabel (`induk2_sumber_tabel`), supaya tabel baru melewati bayangan dulu walau sakelar Rancangan 02 sudah
    hidup?
 3. Seperti 02: satu PR, sakelar ketiga tabel dihidupkan setelah selisih 0?
+
+## 8. Catatan pelaksanaan
+
+- SQL: `supabase/rancangan/04_induk2b.sql`. Sudah diterapkan sebagai migrasi `rancangan02b_induk2b`; diuji dulu dalam
+  transaksi yang dibatalkan.
+  - Tabel: `unit_belajar`, `ruang_belajar`, `pengaturan`.
+  - Sakelar per jenis:
+    - `private.induk2_utama(jenis)`, `private.induk2_utama_daftar()`;
+    - RPC `induk2_mode` → `{sumber, utama: [jenis]}`;
+    - `private.konfig 'induk2_sumber_tabel'` berisi awal `program,tutor,mapel,rombel,enroll`.
+  - `induk2_bayangan_set` hanya memproses jenis yang **ada di kiriman** dan **belum utama**. Jenis lain tidak disentuh.
+  - `induk2_simpan`:
+    - kosong pada kolom yang boleh null (relasi opsional, angka) disimpan sebagai `null`;
+    - unit yang dijadikan utama otomatis melepas unit utama lama.
+  - `ind_staf_simpan`/`ind_staf_nonaktif` memakai `induk2_utama(p_tabel)`.
+- Jam disimpan sebagai teks `HH:mm`, tidak memakai tipe `time`, supaya sama persis dengan tampilan yang dibaca
+  `absSimBaca_`. Database menolak format lain ("Jam harus seperti 09:00").
+- Apps Script (`IndukDua.gs`):
+  - Tiga jenis baru ditambahkan.
+  - Jenis kolom baru:
+    - `angka`: bilangan bulat; di salinan Sheet tetap angka.
+    - `jam`: dibaca dari tampilan sel, karena nilai jam di Sheet berupa tanggal 1899 yang zona waktunya tidak bisa
+      dipercaya.
+    - `panjang`: baris baru dijaga, misalnya kop kwitansi dan alamat.
+  - `boolTeks`: unit tetap ditulis `Ya`/`Tidak` di salinan Sheet.
+  - `boolKosong`: ABSENSI AKTIF yang kosong tetap berarti aktif, seperti di `absSimBaca_`.
+  - `in2Utama_(jenis)` per jenis; `in2Pemicu_` menyalin jenis utama sekaligus mengirim bayangan jenis lain.
+- Sidik salinan Sheet diawali daftar jenis utama. Saat sebuah jenis beralih ke utama, salinan pertama tidak
+  melaporkan "perubahan langsung" palsu.
+- Uji di editor: `in2Uji()` → `{utama, bayangan, salin, kirim, paritas}`.
+- Sakelar ketiga jenis baru, setelah paritas selisih 0:
+  `update private.konfig set nilai = 'program,tutor,mapel,rombel,enroll,unit,ruang,pengaturan' where kunci = 'induk2_sumber_tabel'`.
+  Kembali: hapus jenis itu dari daftar.
