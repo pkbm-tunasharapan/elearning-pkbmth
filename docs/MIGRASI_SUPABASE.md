@@ -658,3 +658,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - `waAdminDapodikTerapkan` kini memanggil `iksIndukSegera_()` sesudah kunci dilepas (hanya bila ada siswa/rombel yang ditambah, diperbarui, atau dinonaktifkan): tabel `rombel` dan `wb` langsung dikirim ke `induk_set` (tetap memakai sidik, jadi tidak mengirim bila tidak berubah). Hasil `supabase: true/false` ikut dikembalikan; galat dicatat di Log Galat tanpa menggagalkan impor, dan `bljPemicu` tetap mengulang ±10 menit kemudian.
 - `waAdminDapodikTerapkan` juga menandai salinan data induk (ITS) dan keuangan (KSB) basi, supaya pemicu berikutnya menghitung ulang.
 - `iksKirimInduk_` (satu tabel) dipakai bersama oleh `iksPemicu_` dan `iksIndukSegera_`.
+
+### Pendaftaran referral tidak membuat data ganda (v1.156.2)
+- `rlWbAda_(d)` mencari pendaftar di WARGA BELAJAR: NIK (16 angka), lalu NISN, lalu nama + tanggal lahir.
+- Persetujuan link (`waStafRefVerifLinkPutus`) dan penyelesaian referral promotor (`rfSelesaikan_`) memakai ID WB yang sudah ada bila cocok: hanya kolom kosong yang diisi (`rlWbPakai_`), status Aktif tidak diturunkan (selain Aktif menjadi Calon / Aktif sesuai jalur). Tagihan dibuat atas ID WB itu.
+- Detail pendaftaran menampilkan kartu "Sudah ada di Data Induk" sebelum petugas menyetujui. Pembatalan hanya menonaktifkan WB berstatus Calon, jadi siswa Aktif hasil Dapodik aman.
