@@ -650,3 +650,4 @@ jalankan `itsUji`, perbarui deployment yang sama.
 
 - Dihapus dari PDF: teks pilihan pembayaran, daftar nominal yang disesuaikan, dan "Simulasi ini bukan tagihan" (nominal yang diubah tetap tampil di layar aplikasi untuk petugas).
 - Bila biaya pendidikan ditetapkan/dibebaskan petugas, PDF menulis "sesuai ketetapan lembaga" (`didik.alasanCalon`), dan saran usia/bulan daftar tidak dicetak agar tidak bertentangan.
+- v1.156.3: waktu bayar biaya pendidikan di simulasi tidak lagi menyebut "boleh dicicil" ("Setelah biaya pendaftaran lunas, sesuai ketentuan lembaga").

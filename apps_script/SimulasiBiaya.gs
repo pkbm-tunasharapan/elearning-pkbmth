@@ -79,7 +79,7 @@ function sbSimulasi_(x) {
   var jAqr = nominal('aqr', aqr ? aqr.jumlah : a.aqr);
   if (jAqr > 0) item.push({ prioritas: 2, kelompok: 'awal', uraian: 'Aktivasi QR ID Card', kapan: 'Setelah biaya pendaftaran lunas dan akun siswa aktif', jumlah: jAqr });
   if (wajib.wajib && bDidik - potongan > 0) item.push({ prioritas: 3, kelompok: 'awal', uraian: 'Biaya pendidikan Paket ' + paket + ' (sekali)' + (potongan ? ', ' + honRp_(bDidik) + ' dikurangi potongan ' + honRp_(potongan) : ''),
-    kapan: 'Boleh dicicil sesuai rencana bayar yang disepakati', jumlah: bDidik - potongan, alasan: wajib.alasan });
+    kapan: 'Setelah biaya pendaftaran lunas, sesuai ketentuan lembaga', jumlah: bDidik - potongan, alasan: wajib.alasan });
   var ujian = bpJadwalUjian_({ kelas: kelas, akhir: akhir, hari: tglD, a: aUj });
   ujian.forEach(function(u) {
     item.push({ prioritas: 5, kelompok: 'ujian', uraian: bpNamaUjian_(u) + ' (kelas ' + u.kelas + ')', kapan: bpKapanUjian_(u), jumlah: u.jumlah,
