@@ -7,6 +7,7 @@ import '../berkas.dart';
 import '../honor/honor.dart' show rp;
 import '../session.dart';
 import '../widgets.dart';
+import 'simulasi_biaya.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -96,7 +97,8 @@ class _BiayaStandarScreenState extends State<BiayaStandarScreen> {
   }
 
   Future<void> _proses() async {
-    if (!await konfirmasi(context, 'Proses sekarang?', 'Membuat tagihan ujian yang sudah waktunya dan tagihan siswa baru sesuai pratinjau. Siswa yang sudah punya tagihan sejenis dilewati.', ya: 'Proses')) {
+    if (!await konfirmasi(context, 'Proses sekarang?', 'Membuat tagihan ujian yang sudah waktunya dan tagihan siswa baru sesuai pratinjau. Siswa yang sudah punya tagihan sejenis dilewati.',
+        ya: 'Proses')) {
       return;
     }
     if (!mounted) return;
@@ -117,7 +119,8 @@ class _BiayaStandarScreenState extends State<BiayaStandarScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${teks(x['tagihan'])}\nTagihan ${rp(x['jumlah'])} · potongan ${rp(x['potongan'])} · dibayar ${rp(x['dibayar'])} · sisa ${rp(x['sisa'])}', style: const TextStyle(fontSize: 12.5)),
           const SizedBox(height: 8),
-          TextField(controller: jml, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Besar potongan (Rp)')),
+          TextField(
+              controller: jml, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Besar potongan (Rp)')),
           TextField(controller: alasan, maxLength: 150, decoration: const InputDecoration(labelText: 'Alasan (mis. hasil kesepakatan dengan orang tua)')),
         ]),
         actions: [
@@ -202,6 +205,10 @@ class _BiayaStandarScreenState extends State<BiayaStandarScreen> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 FilledButton.icon(onPressed: _berubah ? () => _simpan() : null, icon: const Icon(Icons.save_rounded), label: const Text('Simpan pengaturan')),
                 OutlinedButton.icon(onPressed: a['aktif'] == true ? _proses : null, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Proses sekarang')),
+                OutlinedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SimulasiBiayaScreen())),
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('Simulasi calon siswa')),
               ]),
             JudulBagian('Jadwal tagihan ujian (${ujian.length})', sub: 'Pratinjau tahun pelajaran berjalan. "Akan ditagih" = siswa yang belum punya tagihan sejenis.'),
             if (ujian.isEmpty) const Kosong(pesan: 'Belum ada jadwal ujian.'),

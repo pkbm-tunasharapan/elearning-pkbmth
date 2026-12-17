@@ -20,6 +20,7 @@ import 'ujian/masa_ujian.dart';
 import 'ujian/kelayakan.dart';
 import 'ujian/pengawas.dart';
 import 'keuangan/biaya_standar.dart';
+import 'keuangan/simulasi_biaya.dart';
 import 'keuangan/keuangan.dart';
 import 'keuangan/kwitansi.dart';
 import 'keuangan/va_custom.dart';
@@ -198,6 +199,12 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'keuangan', judul: 'Keuangan', ikon: Icons.account_balance_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const KeuanganScreen(), utama: true),
   MenuApp(id: 'biayaStandar', judul: 'Biaya Standar', ikon: Icons.price_change_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const BiayaStandarScreen()),
   MenuApp(
+      id: 'simulasiBiaya',
+      judul: 'Simulasi Biaya Pendidikan',
+      ikon: Icons.calculate_outlined,
+      peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'},
+      native: () => const SimulasiBiayaScreen()),
+  MenuApp(
       id: 'kwitansiSaya',
       judul: 'Kwitansi Saya',
       ikon: Icons.receipt_long_outlined,
@@ -272,7 +279,7 @@ final List<MenuApp> semuaMenu = [
 // v1.41.0: menu juga mengikuti izin per fitur (menu Peran & Izin). Menu yang memakai fitur lain: lihat _aliasFitur.
 const _aliasFitur = {'rppSemua': 'rpp'};
 // v1.102.1: menu yang memakai izin fitur lain TANPA dianggap menu ganda (beda dengan _aliasFitur)
-const _izinMenu = {'biayaStandar': 'keuangan'};
+const _izinMenu = {'biayaStandar': 'keuangan', 'simulasiBiaya': 'keuangan'};
 String _fiturIzin(String id) => _izinMenu[id] ?? _aliasFitur[id] ?? id;
 bool izinkanMenu(Sesi s, String id) {
   if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false; // hanya Admin utama
@@ -357,6 +364,7 @@ const _grupMenu = <String, String>{
   'petaSebaran': 'Warga Belajar',
   'keuangan': 'Keuangan',
   'biayaStandar': 'Keuangan',
+  'simulasiBiaya': 'Keuangan',
   'kwitansiSaya': 'Keuangan',
   'vaCustom': 'Keuangan',
   'kwitansi': 'Keuangan',
@@ -408,6 +416,7 @@ const _kataKunci = <String, String>{
   'keuangan': 'kas uang spp pembayaran',
   'kelulusan': 'kelulusan lulus lulusan sk penetapan berita acara rapat dewan guru upk biodata ijazah kelas akhir',
   'kwitansiSaya': 'kwitansi saya bukti pembayaran honor tutor',
+  'simulasiBiaya': 'simulasi estimasi biaya pendidikan sampai lulus calon siswa rincian pendaftaran perkiraan',
   'biayaStandar': 'biaya standar pendaftaran uts uas upk tagihan otomatis potongan biaya pendidikan dispensasi tawar',
   'kwitansi': 'kwitansi bukti bayar cetak struk nota tanda terima stempel',
   'vaCustom': 'va virtual account tagihan custom bayar pendaftaran qr umum orang tua',

@@ -627,3 +627,14 @@ jalankan `itsUji`, perbarui deployment yang sama.
   sebagai latar CSS, tiap halaman memakai kelasnya (rasio dari header PNG). Langsung berlaku tanpa APK.
 - Aplikasi (`sisipWatermark`): watermark per halaman juga dikirim sekali (kelas `.wmh`), sehingga unggahan kecil.
 - `cetak_tagihan.dart`: halaman siswa pertama kini juga `class="hal"` (sebelumnya tanpa watermark).
+
+## v1.156.0 — Simulasi biaya pendidikan calon siswa
+
+- Menu Keuangan > Simulasi Biaya Pendidikan (juga tombol di Biaya Standar). Estimasi sejak mendaftar sampai kelas akhir untuk calon
+  yang BELUM mendaftar; tidak ada data yang ditulis.
+- Server `SimulasiBiaya.gs`: `waStafTagihanSimulasiBiaya` (data) & `waStafTagihanSimulasiBiayaCetak` (PDF berkop), izin `keuWajib_ lihat`.
+  Kriteria biaya pendidikan sama dengan pendaftaran: jalur link (rlAturan_, RL.USIA/BULAN_BATAS) atau langsung (bsAturan_).
+  Ujian dari `bpJadwalUjian_` (kalender/masa ujian), urutan prioritas sama dengan Rincian Biaya pendaftar.
+- Nominal bisa disesuaikan khusus simulasi (`ubah`: daftar, aqr, didik, uts, uas, upk, potongan, wajibDidik otomatis/ya/tidak);
+  pengaturan lembaga tidak berubah, nominal yang diubah dicantumkan di PDF.
+- Konstanta bernama `SIMB` (nama `SB` sudah dipakai SyaratBayar.gs).
