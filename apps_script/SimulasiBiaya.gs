@@ -106,9 +106,6 @@ function sbSimulasi_(x) {
     { teks: 'Mendaftar paling lambat akhir ' + bln, ok: Number(tglD.slice(5, 7)) <= batas.bulanBatas, ket: 'Mendaftar ' + rlTglIndo_(tglD) }
   ];
   var saran = [];
-  if (!tglL && usia === batas.usia && ub.wajibDidik === 'otomatis') saran.push('Perkiraan dari usia saat ini: bila ulang tahun calon tahun ini BELUM lewat, usianya pada ' + thD + ' menjadi ' + (usia + 1) +
-    ' tahun (lebih dari ' + batas.usia + ') dan biaya pendidikan dikenakan. Pastikan dengan tanggal lahir.');
-  if (!wajib.wajib && bDidik > 0 && ub.wajibDidik === 'otomatis') saran.push('Biaya pendidikan Paket ' + paket + ' (' + honRp_(bDidik) + ') TIDAK dikenakan karena kedua kriteria terpenuhi. Bila mendaftar setelah akhir ' + bln + ' ' + thD + ', biaya ini dikenakan.');
   if (ujian.some(function(u) { return u.perkiraan; })) saran.push('Tanggal ujian bertanda (perkiraan) mengikuti kalender akademik tahun berjalan dan dapat berubah.');
 
   return {

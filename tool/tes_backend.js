@@ -1592,7 +1592,7 @@ tes('simulasi biaya calon siswa: kriteria pendaftaran, nominal bisa disesuaikan,
     sama([us.calon.usia, us.kriteria[0].ok, us.kriteria[1].ok, us.didik.wajib, /Usia 23 tahun/.test(us.didik.alasan)], [23, false, true, true, true]);
     // tepat di batas: peringatan ulang tahun
     const bt = g.sbSimulasi_({ kelas: 10, usiaKini: 21, tglDaftar: '2026-12-20', jalur: 'link' });
-    sama([bt.calon.usia, bt.kriteria[0].ok, bt.saran.some((t) => /BELUM lewat/.test(t))], [21, true, true]);
+    sama([bt.calon.usia, bt.kriteria[0].ok, bt.saran.every((t) => /^Tanggal ujian bertanda/.test(t))], [21, true, true]);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 200 }), /Usia tidak sah/);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 17, tglDaftar: '2026-01-01' }), /sebelum hari ini/);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 17, ubah: { daftar: -5 } }), /tidak sah/);
