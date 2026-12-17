@@ -3750,7 +3750,32 @@ function keuDaftarTrxInti_(q, semua) {
 function waStafKeuSimpan(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  return keuSimpanInti_(p, d || {}, {});
+  return keuIdem_(p, d, function() { return keuSimpanInti_(p, d || {}, {}); });
+}
+// Fase 0.6: kunci idempoten dari aplikasi (satu kunci per niat simpan). Kiriman ulang dengan kunci yang sama
+// (klik ganda, ulang sesudah koneksi putus) mengembalikan hasil pertama, tidak mencatat dua kali.
+// Penanda "sedang diproses" dipasang di dalam kunci skrip yang singkat, lalu pekerjaan berjalan di luar kunci itu
+// (fungsi inti memegang kuncinya sendiri). Hasil disimpan 6 jam; galat menghapus penanda agar boleh diulang.
+function keuIdem_(p, d, kerja) {
+  var k = d && d.kunci ? String(d.kunci).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) : '';
+  if (!k) return kerja();
+  k = 'keu_idem_' + String(p.id || p.nama || '') + '_' + k;
+  var c = CacheService.getScriptCache(), ada, lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    ada = c.get(k);
+    if (!ada) c.put(k, '{"proses":true}', 600);
+  } finally { lock.releaseLock(); }
+  if (ada) {
+    var o = {}; try { o = JSON.parse(ada); } catch (e) {}
+    if (o.proses) throw new Error('Simpanan yang sama sedang diproses. Tunggu sebentar lalu muat ulang daftar.');
+    o.ulang = true;
+    return o;
+  }
+  var r;
+  try { r = kerja(); } catch (e2) { try { c.remove(k); } catch (e3) {} throw e2; }
+  try { c.put(k, JSON.stringify(r), 21600); } catch (e4) { try { c.remove(k); } catch (e5) {} }
+  return r;
 }
 // Tahap 2: dipakai juga oleh antrean Supabase (ksbTerapkan_, opsi.id = ID dari Supabase, opsi.tanpaKunci).
 function keuSimpanInti_(p, d, opsi) {
@@ -4165,7 +4190,7 @@ function keuRinciBersama_() {
 function waStafTagihanBayar(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  return keuBayarInti_(p, d, {});
+  return keuIdem_(p, d, function() { return keuBayarInti_(p, d, {}); });   // Fase 0.6
 }
 // v1.105.0 (K3): juga dipakai antrean Supabase (o.id = ID dari Supabase, o.tanpaKunci = kunci dipegang pemanggil).
 function keuBayarInti_(p, d, o) {
@@ -4202,7 +4227,7 @@ function keuBayarInti_(p, d, o) {
 function waStafTagihanKeringanan(token, d) {
   var p = stafDariToken_(token);
   keuWajib_(p, 'catat');
-  return keuKerInti_(p, d, {});
+  return keuIdem_(p, d, function() { return keuKerInti_(p, d, {}); });   // Fase 0.6
 }
 function keuKerInti_(p, d, o) {
   d = d || {}; o = o || {};

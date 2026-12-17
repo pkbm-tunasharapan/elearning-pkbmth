@@ -1,0 +1,54 @@
+name: Salin Skema Supabase
+
+# Fase 0.1 audit kinerja: skema & fungsi Supabase (public, private) disimpan di repositori
+# (supabase/skema.sql) supaya terlacak di git dan bisa dipulihkan. Hanya STRUKTUR, tanpa data.
+# Perlu secret SUPABASE_DB_URL: URI koneksi "Session pooler" dari Supabase
+# (Project Settings > Database > Connection string), berisi kata sandi database.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * 0'   # Senin 02.17 WIB
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skema-supabase
+  cancel-in-progress: false
+
+jobs:
+  salin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+
+      - name: Pasang pg_dump 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Ambil skema
+        env: { DB_URL: '${{ secrets.SUPABASE_DB_URL }}' }
+        run: |
+          if [ -z "$DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL belum diisi."; exit 1; fi
+          mkdir -p supabase
+          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema-only --no-owner --no-privileges \
+            --schema=public --schema=private -f supabase/skema.tmp
+          # buang baris yang berubah tiap dump (versi & komentar waktu) agar diff hanya berisi perubahan nyata
+          grep -v -E '^-- Dumped (from|by) |^\\restrict |^\\unrestrict ' supabase/skema.tmp > supabase/skema.sql
+          rm supabase/skema.tmp
+          /usr/lib/postgresql/17/bin/psql "$DB_URL" -At -c "select version || '  ' || coalesce(name,'') from supabase_migrations.schema_migrations order by version" > supabase/migrasi.txt
+          wc -l supabase/skema.sql supabase/migrasi.txt
+
+      - name: Simpan bila berubah
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/skema.sql supabase/migrasi.txt
+          if git diff --cached --quiet; then echo "Skema tidak berubah."; exit 0; fi
+          git commit -m "Skema Supabase $(date -u +%Y-%m-%d) [skip ci]"
+          git push origin HEAD:main

@@ -428,13 +428,22 @@ function refWebhook_(body) {
   if (typeof gwCari_ === 'function' && gwCari_(String(body.order_id))) return gwMtNotif_(body);   // v1.89.0: order tagihan/VA/pendaftaran Midtrans
   var st = String(body.transaction_status || '');
   if (st !== 'settlement' && st !== 'capture') return { ok: true, status: st };
-  var x = rfBaca_('DAFTAR').filter(function(y) { return y['ORDER GATEWAY'] === String(body.order_id); })[0];
-  if (!x || ['Lunas', 'Pengembalian Diajukan', 'Dikembalikan'].indexOf(x['STATUS BAYAR']) >= 0) return { ok: true };
-  rfUbah_('DAFTAR', x._baris, { 'STATUS BAYAR': 'Lunas', 'JUMLAH BAYAR': Math.round(Number(body.gross_amount) || 0), 'VERIF BAYAR OLEH': 'QRIS otomatis', 'VERIF BAYAR PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
-  var oto = { nama: 'QRIS otomatis', peran: 'Sistem' };
-  rfCatatBayarAman_(rfCari_(x['ID']), oto, true);   // v1.44.0: pemasukan sebesar yang dibayar + biaya layanan terpisah
-  rfSelesaikan_(rfCari_(x['ID']), oto);
-  return { ok: true };
+  // Fase 0.7: Midtrans dapat mengirim notifikasi yang sama beberapa kali (dan bersamaan). Status dibaca ulang di
+  // dalam kunci, dan tulisan di-flush sebelum kunci dilepas, agar pemasukan tidak tercatat dua kali (pola gwSelesai_).
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var x = rfBaca_('DAFTAR').filter(function(y) { return y['ORDER GATEWAY'] === String(body.order_id); })[0];
+    if (!x || ['Lunas', 'Pengembalian Diajukan', 'Dikembalikan'].indexOf(x['STATUS BAYAR']) >= 0) return { ok: true };
+    rfUbah_('DAFTAR', x._baris, { 'STATUS BAYAR': 'Lunas', 'JUMLAH BAYAR': Math.round(Number(body.gross_amount) || 0), 'VERIF BAYAR OLEH': 'QRIS otomatis', 'VERIF BAYAR PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
+    var oto = { nama: 'QRIS otomatis', peran: 'Sistem' };
+    rfCatatBayarAman_(rfCari_(x['ID']), oto, true);   // v1.44.0: pemasukan sebesar yang dibayar + biaya layanan terpisah
+    rfSelesaikan_(rfCari_(x['ID']), oto);
+    return { ok: true };
+  } finally {
+    try { SpreadsheetApp.flush(); } catch (eF) {}
+    lock.releaseLock();
+  }
 }
 
 // ---------------- penyelesaian ----------------

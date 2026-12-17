@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'config.dart';
 import 'simpan_lokal.dart';
+import 'telemetri.dart';
 
 /// v1.92.0 (migrasi Modul 1): penanda "ada yang baru?" di Supabase.
 /// Sebelum memanggil waRuangCek / waStafRuangCek / waNotifCek ke Apps Script, aplikasi membaca penanda waktu
@@ -23,8 +25,7 @@ class Penanda {
     if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return false;
     try {
       final r = await http
-          .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/penanda_baca'),
-              headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: '{}')
+          .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/penanda_baca'), headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: '{}')
           .timeout(const Duration(seconds: 6));
       if (r.statusCode != 200) return false;
       final j = jsonDecode(r.body);
@@ -58,8 +59,7 @@ class SnapshotMateri {
     try {
       final r = await http
           .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/materi_snapshot_baca2'),
-              headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'},
-              body: jsonEncode({'p_id_mapel': idMapel, 'p_versi_klien': lama?.versi ?? 0}))
+              headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_id_mapel': idMapel, 'p_versi_klien': lama?.versi ?? 0}))
           .timeout(const Duration(seconds: 8));
       if (r.statusCode != 200) return null;
       final j = jsonDecode(r.body);
@@ -105,8 +105,7 @@ class RiwayatBelajar {
     try {
       final r = await http
           .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/riwayat_baca'),
-              headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'},
-              body: jsonEncode({'p_id_mapel': idMapel, 'p_tanda': tanda}))
+              headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_id_mapel': idMapel, 'p_tanda': tanda}))
           .timeout(const Duration(seconds: 8));
       if (r.statusCode != 200) return null;
       final j = jsonDecode(r.body);
@@ -127,7 +126,7 @@ Future<dynamic> tulisBelajar(String fn, Map<String, dynamic> args, Future<dynami
     Api.instance.bersihkanCache();
     return r;
   }
-  RiwayatBelajar.instance.catatTulis();   // jalur lama: salinan di Supabase menyusul lewat sinkron
+  RiwayatBelajar.instance.catatTulis(); // jalur lama: salinan di Supabase menyusul lewat sinkron
   return jalurLama();
 }
 
@@ -195,6 +194,16 @@ Future<Map<String, dynamic>?> keuSupabase(String fn, Map<String, dynamic> args, 
   return sb != null && sb[kunciDaftar] is List ? sb : null;
 }
 
+/// Fase 0.6: kunci idempoten per niat simpan keuangan (mis. 'bayar|tagihan|wb|jumlah').
+/// Kunci yang sama dipakai lagi selama niat itu belum berhasil (klik ulang sesudah koneksi putus), sehingga
+/// Supabase / Apps Script mengembalikan hasil pertama alih-alih mencatat dua kali. Lepas sesudah berhasil.
+final Map<String, String> _kunciNiat = {};
+String kunciNiat(String niat) => _kunciNiat.putIfAbsent(niat, () {
+      final r = Random.secure();
+      return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    });
+void kunciNiatSelesai(String niat) => _kunciNiat.remove(niat);
+
 /// v1.106.0 (K3): penulisan keuangan staf lewat Supabase (keu_tulis: catat bayar, keringanan, putus bukti transfer).
 /// Supabase memeriksa hak & sisa tagihan dari salinan terbaru + antrean; Apps Script menyalin ke Spreadsheet (antrean).
 /// null = Supabase menolak dengan aman ({lama} / galat server, tidak ada yang tersimpan) -> pakai jalur Apps Script.
@@ -204,18 +213,20 @@ Future<Map<String, dynamic>?> keuTulis(String? token, String jenis, Map<String, 
   final tanda = await TandaStaf.ambil(token);
   if (tanda.isEmpty) return null;
   http.Response r;
+  final jam = Stopwatch()..start();
   try {
     r = await http
         .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
-            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'},
-            body: jsonEncode({'p_tanda': tanda, 'p_jenis': jenis, 'p_isi': isi}))
+            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, 'p_jenis': jenis, 'p_isi': isi}))
         .timeout(const Duration(seconds: 20));
   } catch (e) {
-    throw ApiException('Koneksi terputus saat menyimpan. Muat ulang daftar dan periksa apakah sudah tercatat sebelum mencoba lagi.',
-        kode: 'E105', fn: fn, detail: '$e');
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: 'E105');
+    throw ApiException('Koneksi terputus saat menyimpan. Muat ulang daftar dan periksa apakah sudah tercatat sebelum mencoba lagi.', kode: 'E105', fn: fn, detail: '$e');
   }
+  Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: r.statusCode == 200 ? '' : 'HTTP${r.statusCode}');
   if (r.statusCode != 200) return null;
   final j = jsonDecode(r.body);
+  if (j is Map && j['sukses'] != true) Telemetri.cadangan(fn, j['alasan']);
   if (j is! Map || j['sukses'] != true) return null;
   unawaited(Api.instance('waStafKeuAntreanProses', [token]).then((_) => null, onError: (_) => null));
   return Map<String, dynamic>.from(j);
@@ -229,16 +240,19 @@ Future<Map<String, dynamic>?> rpcTulisStaf(String? token, String fn, Map<String,
   final tanda = await TandaStaf.ambil(token);
   if (tanda.isEmpty) return null;
   http.Response r;
+  final jam = Stopwatch()..start();
   try {
     r = await http
-        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
-            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, ...args}))
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'), headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode({'p_tanda': tanda, ...args}))
         .timeout(const Duration(seconds: 20));
   } catch (e) {
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: 'E105');
     throw ApiException('Koneksi terputus saat menyimpan. Muat ulang lalu periksa apakah sudah tersimpan sebelum mencoba lagi.', kode: 'E105', fn: fn, detail: '$e');
   }
+  Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: r.statusCode == 200 ? '' : 'HTTP${r.statusCode}');
   if (r.statusCode != 200) return null;
   final j = jsonDecode(r.body);
+  if (j is Map && j['lama'] == true) Telemetri.cadangan(fn, j['alasan']);
   if (j is! Map || j['lama'] == true) return null;
   return Map<String, dynamic>.from(j);
 }
@@ -259,16 +273,19 @@ Future<Map<String, dynamic>?> keuBaca(String? token, String fn, Map<String, dyna
 /// Panggil RPC Supabase tanpa tanda (mis. login siswa); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;
+  final jam = Stopwatch()..start();
   try {
     final r = await http
-        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
-            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode(args))
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'), headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode(args))
         .timeout(const Duration(seconds: 15));
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: r.statusCode == 200 ? '' : 'HTTP${r.statusCode}');
     if (r.statusCode != 200) return null;
     final j = jsonDecode(r.body);
+    if (j is Map && j['lama'] == true) Telemetri.cadangan(fn, j['alasan']);
     if (j is! Map || j['lama'] == true) return null;
     return Map<String, dynamic>.from(j);
   } catch (_) {
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: 'galat');
     return null;
   }
 }
@@ -276,23 +293,25 @@ Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args
 /// Baca dari Supabase (mis. draf); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcBelajar(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty || teks(args['p_tanda']).isEmpty) return null;
+  final jam = Stopwatch()..start();
   try {
     final r = await http
-        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'),
-            headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode(args))
+        .post(Uri.parse('$kSupabaseUrl/rest/v1/rpc/$fn'), headers: {'apikey': kSupabaseKunciPublik, 'Content-Type': 'application/json'}, body: jsonEncode(args))
         .timeout(const Duration(seconds: 15));
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: r.statusCode == 200 ? '' : 'HTTP${r.statusCode}');
     if (r.statusCode != 200) return null;
     final j = jsonDecode(r.body);
+    if (j is Map && j['lama'] == true) Telemetri.cadangan(fn, j['alasan']);
     if (j is! Map || j['lama'] == true) return null;
     return Map<String, dynamic>.from(j);
   } catch (_) {
+    Telemetri.catat('sb', fn, jam.elapsedMilliseconds, kode: 'galat');
     return null;
   }
 }
 
 /// Riwayat jawaban siswa satu mapel: Supabase bila sah, selain itu Apps Script (jalur lama).
-Future<dynamic> ambilRiwayatSiswa(String idMapel, String tanda, Future<dynamic> Function() jalurLama) async =>
-    (await RiwayatBelajar.instance.ambil(idMapel, tanda)) ?? await jalurLama();
+Future<dynamic> ambilRiwayatSiswa(String idMapel, String tanda, Future<dynamic> Function() jalurLama) async => (await RiwayatBelajar.instance.ambil(idMapel, tanda)) ?? await jalurLama();
 
 /// True bila PASTI tidak ada yang baru: setiap penanda dikenal (> 0), titik sejak dikenal (> 0),
 /// dan penanda lebih lama dari titik sejaknya (sama dengan jalur cepat server kcpTakAdaBaru_).
@@ -326,5 +345,9 @@ Future<({dynamic data, int umurMs})?> stafSimpan(String? token, String fn, List<
 /// Teks "N menit lalu" untuk umur simpanan.
 String umurSimpanTeks(int ms) {
   final m = (ms / 60000).floor();
-  return m < 1 ? 'baru saja' : m < 60 ? '$m menit lalu' : '${(m / 60).floor()} jam lalu';
+  return m < 1
+      ? 'baru saja'
+      : m < 60
+          ? '$m menit lalu'
+          : '${(m / 60).floor()} jam lalu';
 }
