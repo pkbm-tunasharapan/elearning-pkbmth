@@ -373,7 +373,7 @@ function waRefTinjauTolak(token, id, alasan) {
   alasan = String(alasan || '').trim();
   if (alasan.length < 5) throw new Error('Tulis alasan (minimal 5 huruf).');
   rfUbah_('DAFTAR', x._baris, { 'TAHAP': 'Ditolak', 'STATUS BERKAS': 'Ditolak', 'CATATAN PROMOTOR': alasan.slice(0, 300), 'DIPERBARUI': rfWaktu_() });
-  rlEmail_(x, 'Pendaftaran belum dapat diproses', 'Pendaftaran Anda belum dapat diproses: ' + alasan + '. Silakan hubungi orang yang merekomendasikan Anda.', []);
+  rlEmail_(x, 'Pendaftaran belum dapat diproses', 'Pendaftaran Anda belum dapat diproses.\nAlasan: ' + alasan + '.\nSilakan hubungi orang yang merekomendasikan Anda.', []);
   return { sukses: true };
 }
 function waRefKonfirmasiBukti(token, id, idKonfirmasi) {
@@ -393,7 +393,7 @@ function waRefKonfirmasiTeruskan(token, id, d) {
     if (al.length < 5) throw new Error('Tulis alasan (minimal 5 huruf).');
     k.status = 'Ditolak promotor'; k.catatanPetugas = al.slice(0, 200);
     rfUbah_('DAFTAR', x._baris, { 'KONFIRMASI': JSON.stringify(kon), 'TAHAP': 'Menunggu Pembayaran', 'DIPERBARUI': rfWaktu_() });
-    rlEmail_(x, 'Konfirmasi pembayaran perlu diperbaiki', 'Konfirmasi pembayaran ' + honRp_(k.jumlah) + ' belum dapat diteruskan: ' + al + '.', []);
+    rlEmail_(x, 'Konfirmasi pembayaran perlu diperbaiki', 'Konfirmasi pembayaran ' + honRp_(k.jumlah) + ' belum dapat diteruskan.\nAlasan: ' + al + '.\nSilakan perbaiki dan kirim ulang konfirmasi melalui halaman status pendaftaran.', []);
     return { sukses: true };
   }
   var tag = rlTagihanRinci_(x), rinci = Array.isArray(d.rincian) ? d.rincian : [];
@@ -472,12 +472,20 @@ function rlWbAda_(d) {
   d = d || {};
   var nik = String(d.nik || '').replace(/\D/g, ''), nisn = String(d.nisn || '').replace(/\D/g, '');
   var nm = dpkNorm_(d.nama), tgl = String(d.tanggalLahir || '').slice(0, 10);
-  var ds = dpkDataSim_(), sim = ds.sim, cocok = null;
+  var t = absBaca_('WARGA BELAJAR'), sim = [], rombelSim = {}, cocok = null;
+  for (var j = 1; j < t.v.length; j++) {
+    var r = t.v[j], nama = sTeks_(absNilai_(t, r, 'NAMA WB')).trim();
+    if (!nama) continue;
+    sim.push({ baris: j + 1, id: sTeks_(absNilai_(t, r, 'ID WB')).trim(), nama: nama,
+      nisn: sTeks_(absNilai_(t, r, 'NISN')).replace(/\D/g, ''), nik: sTeks_(absNilai_(t, r, 'NIK')).replace(/\D/g, ''),
+      tgl: absTgl_(absNilai_(t, r, 'TANGGAL LAHIR')), rombel: sTeks_(absNilai_(t, r, 'ROMBEL')).trim(), status: sTeks_(absNilai_(t, r, 'STATUS')).trim() });
+  }
   if (nik.length === 16) cocok = sim.filter(function(s) { return s.nik === nik; })[0];
   if (!cocok && nisn.length >= 8) cocok = sim.filter(function(s) { return s.nisn === nisn; })[0];
   if (!cocok && nm && tgl) cocok = sim.filter(function(s) { return dpkNorm_(s.nama) === nm && s.tgl === tgl; })[0];
-  if (!cocok) return null;
-  return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: ds.rombelSim[cocok.rombel] || '', status: cocok.status || 'Aktif' };
+  if (!cocok || !cocok.id) return null;
+  try { rombelSim = honProgramRombel_(); } catch (eR) {}   // nama rombel hanya untuk tampilan
+  return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: (rombelSim[cocok.rombel] || {}).nama || '', status: cocok.status || 'Aktif' };
 }
 // Isi kolom yang masih kosong pada baris Data Induk yang dipakai ulang (data lama tidak ditimpa).
 // Status: Aktif tetap Aktif; selain itu menjadi Calon sampai biaya pendaftaran lunas.
@@ -512,7 +520,7 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       if (catatan.length < 5) throw new Error('Tulis alasan penolakan (minimal 5 huruf).');
       rfUbah_('DAFTAR', x._baris, { 'TAHAP': 'Ditolak', 'STATUS BERKAS': 'Ditolak', 'PUTUSAN OLEH': r.p.nama, 'PUTUSAN PADA': rfWaktu_(), 'CATATAN PUTUSAN': catatan, 'DIPERBARUI': rfWaktu_() });
       rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran ditolak: ' + x['NAMA'], catatan);
-      rlEmail_(x, 'Pendaftaran tidak dapat diterima', 'Mohon maaf, pendaftaran Anda tidak dapat diterima: ' + catatan + '.', []);
+      rlEmail_(x, 'Pendaftaran tidak dapat diterima', 'Mohon maaf, pendaftaran Anda tidak dapat diterima.\nAlasan: ' + catatan + '.\nBila ada pertanyaan, silakan hubungi orang yang merekomendasikan Anda atau sekretariat.', []);
       catat_(r.p.peran, '-', r.p.nama, 'Tolak pendaftaran referral', x['ID'] + ' ' + x['NAMA'], 'OK');
       return { sukses: true };
     }
@@ -576,14 +584,11 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       }
       rfUbah_('DAFTAR', x._baris, { 'DOKUMEN': JSON.stringify(dok) });
     } catch (eD) { try { catat_('Sistem', '-', 'Referral', 'Gagal membuat dokumen pendaftaran', x['ID'] + ': ' + eD.message, 'GAGAL'); } catch (e9) {} }
-    // v1.142.0: waktu pembayaran per item (pendaftaran, aktivasi QR, biaya pendidikan, tiap ujian sampai kelas akhir) + pilihan pembayaran
-    var jdw = '';
-    try { jdw = '\n\nRincian biaya dan waktu pembayarannya:\n' + bpTeksJadwal_(bpJadwalPendaftar_(x)) + '\n\n' + bpTeksPilihan_(); } catch (eJ) { jdw = ''; }
-    var kelasTeks = rlKelasBeda_(x) ? 'Kelas yang Anda pilih saat mendaftar (kelas ' + x['KELAS AWAL'] + ') disesuaikan menjadi KELAS ' + x['KELAS TUJUAN'] +
-      '. Alasannya dijelaskan pada Surat Keterangan Penyesuaian Kelas terlampir. ' : '';
-    rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Selamat, pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui. Terlampir Surat Pernyataan Diterima' +
-      (kelasTeks ? ', Surat Keterangan Penyesuaian Kelas,' : '') + ' dan Rincian Biaya. ' + kelasTeks +
-      'Biaya pendaftaran wajib dibayar paling lambat ' + rlTglIndo_(jtDaftar) + '. Setelah membayar, lakukan konfirmasi pembayaran lewat halaman status pendaftaran Anda.' + jdw, lampiran);
+    // v1.156.3: rincian biaya, waktu & cara pembayaran ada di lampiran (Rincian Biaya) - email cukup mengarahkan ke lampiran
+    rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui.\n' +
+      (rlKelasBeda_(x) ? 'Kelas Anda disesuaikan menjadi kelas ' + x['KELAS TUJUAN'] + '; alasannya dijelaskan pada Surat Keterangan Penyesuaian Kelas terlampir.\n' : '') +
+      'Rincian biaya, waktu pembayaran, dan cara pembayaran tercantum pada dokumen terlampir. Mohon periksa lampiran dengan saksama, kemudian lakukan pembayaran dan konfirmasi melalui halaman status pendaftaran.',
+      lampiran, 'Selamat, pendaftaran Anda telah disetujui');
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
     catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb + (adaWb ? ' (data induk yang sudah ada)' : ''), 'OK');
     return { sukses: true, idWb: idWb, wbLama: !!adaWb };
@@ -633,7 +638,7 @@ function waStafRefVerifLinkBatal(token, id, alasan) {
     rfUbah_('DAFTAR', x._baris, { 'TAHAP': 'Dibatalkan', 'KONFIRMASI': JSON.stringify(kon), 'CATATAN PUTUSAN': ('Dibatalkan: ' + alasan).slice(0, 300),
       'PUTUSAN OLEH': r.p.nama, 'PUTUSAN PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran dibatalkan: ' + x['NAMA'], alasan);
-    try { rlEmail_(x, 'Pendaftaran dibatalkan', 'Pendaftaran Anda di ' + rlLembaga_() + ' dibatalkan karena: ' + alasan + '. Tagihan atas pendaftaran ini tidak berlaku lagi. ' +
+    try { rlEmail_(x, 'Pendaftaran dibatalkan', 'Pendaftaran Anda di ' + rlLembaga_() + ' dibatalkan.\nAlasan: ' + alasan + '.\nTagihan atas pendaftaran ini tidak berlaku lagi.\n' +
       'Bila ada pertanyaan, hubungi promotor Anda atau sekolah.', []); } catch (eE) {}
     catat_(r.p.peran, '-', r.p.nama, 'Batalkan pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' (' + tahap + ', ' + nonaktif + ' tagihan dinonaktifkan): ' + alasan.slice(0, 150), 'OK');
     return { sukses: true, tagihan: nonaktif };
@@ -676,7 +681,7 @@ function rlSetelahBayar_(idTagihan, idWb) {
       rfNotif_(x['PROMOTOR KUNCI'], 'Biaya pendaftaran lunas: ' + x['NAMA'], 'Cashback ' + honRp_(at.cashback) + (selisih ? ' + selisih ' + honRp_(selisih) : '') + ' masuk saldo Anda.');
       npKirim_('referral_atur', { judul: 'Atur siswa baru: ' + x['NAMA'], isi: 'Biaya pendaftaran lunas (kelas tujuan ' + x['KELAS TUJUAN'] + ', ' + x['PROGRAM'] + '). Atur unit, pemetaan rombel, dan label layanannya.',
         aksi: 'data_induk', ref: 'rlatur|' + x['ID'] });
-      rlEmail_(x, 'Pembayaran pendaftaran diterima', 'Pembayaran biaya pendaftaran Anda telah diterima. Kwitansi dapat diunduh di halaman status pendaftaran. ' +
+      rlEmail_(x, 'Pembayaran pendaftaran diterima', 'Terima kasih, pembayaran biaya pendaftaran Anda telah kami terima.\nKwitansi dapat diunduh di halaman status pendaftaran. ' +
         'Petugas akan segera mengatur kelas Anda dan memberi tahu cara masuk ke aplikasi.', []);
     }
     if (didik && didik.sisa <= 0 && !kred.pendidikan) kred.pendidikan = rfWaktu_();   // penanda lunas saja; kredit oleh Supabase
@@ -711,17 +716,71 @@ function rlWbStatus_(idWb, status) {
 // ---------------- email & dokumen ----------------
 function rlLembaga_() { try { return kwKop_().nama || 'PKBM Tunas Harapan'; } catch (e) { return 'PKBM Tunas Harapan'; } }
 function rlLinkStatus_(x) { return rlLinkWeb_(RL.WEB_BETA) + '?pendaftaran=' + x['KODE STATUS']; }
-function rlEmail_(x, judul, isi, lampiran) {
+// v1.156.3: email pendaftar berformat (header lembaga, lencana status, isi singkat, daftar lampiran, tombol halaman status).
+// isi: teks polos, paragraf dipisah '\n'. Rincian (biaya, jadwal) tidak ditulis di email: ada di lampiran / halaman status.
+var RL_SUREL_GAYA = [
+  [/tidak dapat diterima/i, 'PENDAFTARAN TIDAK DITERIMA', '#991B1B', '#FEE2E2'],
+  [/dibatalkan/i, 'PENDAFTARAN DIBATALKAN', '#991B1B', '#FEE2E2'],
+  [/perlu diperbaiki|belum dapat/i, 'PERLU TINDAKAN', '#9A3412', '#FFEDD5'],
+  [/^Pembayaran.*diterima/i, 'PEMBAYARAN DITERIMA', '#1E40AF', '#DBEAFE'],
+  [/DITERIMA$|disetujui/i, 'PENDAFTARAN DITERIMA', '#166534', '#DCFCE7']
+];
+function rlSurelGaya_(judul) {
+  for (var i = 0; i < RL_SUREL_GAYA.length; i++) if (RL_SUREL_GAYA[i][0].test(judul)) return RL_SUREL_GAYA[i].slice(1);
+  return ['PEMBERITAHUAN', '#1E3A5F', '#E0E7FF'];
+}
+// k: {nama, yayasan, baris[]} (kwKop_). Hasil HTML email (logo lewat cid:logo bila adaLogo).
+function rlSurelHtml_(o, k, adaLogo) {
+  var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var g = rlSurelGaya_(o.judul), nama = esc(k.nama || 'PKBM Tunas Harapan');
+  // kaki: nama · NPSN / alamat sekretariat / email · WA (dari Pengaturan Lembaga & KOP KWITANSI)
+  var buang = function(b) { return String(b).replace(/^[^:]{2,20}:\s*/, '').trim(); };
+  var brs = k.baris || [];
+  var alamat = brs.filter(function(b) { return /sekretariat|alamat/i.test(b); }).map(buang)[0] || k.alamat || '';
+  var surel = brs.filter(function(b) { return /e-?mail/i.test(b); }).map(buang)[0] || '';
+  var waAngka = String(k.wa || '').replace(/\D/g, '').replace(/^0/, '62');
+  var kontak = [surel ? esc(surel) : '', k.wa ? 'WA <a href="https://wa.me/' + waAngka + '" style="color:#1E3A5F;text-decoration:none;font-weight:700">' + esc(k.wa) + '</a>' : ''].filter(String).join(' &nbsp;·&nbsp; ');
+  var kaki = ['<b style="color:#4B5563">' + nama + '</b>' + (k.npsn ? ' &nbsp;·&nbsp; NPSN ' + esc(k.npsn) : ''), alamat ? esc(alamat) : '', kontak].filter(String);
+  var par = String(o.isi || '').split(/\n+/).map(function(t) { return t.trim(); }).filter(String)
+    .map(function(t) { return '<p style="margin:0 0 12px">' + esc(t) + '</p>'; }).join('');
+  var lamp = (o.lampiran || []).length ? '<tr><td style="padding:4px 32px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FB;border:1px solid #E3E8EF;border-radius:10px">' +
+    '<tr><td style="padding:14px 18px 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6B7A90;font-weight:700">Lampiran</td></tr>' +
+    o.lampiran.map(function(n) { return '<tr><td style="padding:6px 18px;font-size:14px;color:#1F2A37">&#128206;&nbsp; ' + esc(n) + '</td></tr>'; }).join('') +
+    '<tr><td style="padding:0 0 10px"></td></tr></table></td></tr>' : '';
+  var logo = adaLogo ? '<td style="width:60px" align="center" valign="middle"><img src="cid:logo" width="60" alt="" style="display:block;width:60px;max-width:60px;height:auto;border:0"></td>' : '';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F5;padding:28px 0;font-family:\'Segoe UI\',Arial,sans-serif"><tr><td align="center">' +
+    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border-radius:14px;overflow:hidden">' +
+    '<tr><td style="background:#1E3A5F;padding:22px 32px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>' + logo +
+    '<td style="padding-left:' + (adaLogo ? 16 : 0) + 'px">' + (k.yayasan ? '<div style="font-size:11px;letter-spacing:.12em;color:#C9A24B;font-weight:700">' + esc(k.yayasan) + '</div>' : '') +
+    '<div style="font-size:20px;color:#ffffff;font-weight:700;margin-top:2px">' + nama + '</div></td></tr></table></td></tr>' +
+    '<tr><td style="height:4px;background:#C9A24B;font-size:0;line-height:0">&nbsp;</td></tr>' +
+    '<tr><td style="padding:28px 32px 4px"><span style="display:inline-block;background:' + g[2] + ';color:' + g[1] + ';font-size:12px;font-weight:700;letter-spacing:.06em;padding:5px 12px;border-radius:999px">' + g[0] + '</span>' +
+    '<h1 style="margin:14px 0 0;font-size:22px;line-height:1.35;color:#1F2A37">' + esc(o.kepala || o.judul) + '</h1></td></tr>' +
+    '<tr><td style="padding:14px 32px 8px;font-size:15px;line-height:1.65;color:#374151"><p style="margin:0 0 12px">Yth. <b>' + esc(o.nama) + '</b>,</p>' + par + '</td></tr>' + lamp +
+    (o.tautan ? '<tr><td style="padding:18px 32px 6px"><a href="' + esc(o.tautan) + '" style="display:inline-block;background:#1E3A5F;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:8px">Buka Halaman Status Pendaftaran</a></td></tr>' : '') +
+    '<tr><td style="padding:6px 32px 26px;font-size:13px;color:#6B7A90">Kode pendaftaran: <b style="color:#1F2A37;letter-spacing:.04em">' + esc(o.kode) + '</b></td></tr>' +
+    '<tr><td style="padding:0 32px"><div style="border-top:1px solid #E5E7EB"></div></td></tr>' +
+    '<tr><td style="padding:18px 32px 6px;font-size:14px;color:#374151;line-height:1.6">Hormat kami,<br><b>' + nama + '</b></td></tr>' +
+    '<tr><td style="padding:14px 32px 24px;font-size:12px;color:#8A94A6;line-height:1.6;background:#FAFBFC;border-top:1px solid #EEF1F5">' +
+    kaki.join('<br>') + '<br><span style="display:inline-block;margin-top:8px;color:#A0A8B8">Email ini dikirim otomatis. Mohon tidak membalas email ini; hubungi sekretariat bila ada pertanyaan.</span></td></tr>' +
+    '</table></td></tr></table>';
+}
+function rlEmail_(x, judul, isi, lampiran, kepala) {
   var email = x['EMAIL'];
   if (!email || !emailValid_(email)) return;
   try {
-    var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-    var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><p>Yth. ' + esc(x['NAMA']) + ',</p><p>' + esc(isi).replace(/\n/g, '<br>') + '</p>' +
-      '<p>Kode pendaftaran: <b>' + esc(x['ID']) + '</b><br>Halaman status pendaftaran: <a href="' + rlLinkStatus_(x) + '">' + rlLinkStatus_(x) + '</a></p>' +
-      '<p>Hormat kami,<br>' + esc(rlLembaga_()) + '</p></div>';
-    var o = { name: rlLembaga_(), htmlBody: html };
+    var k = {};
+    try { k = kwKop_(); } catch (eK) {}
+    var lembaga = k.nama || rlLembaga_(), gambar = null;
+    // logo berwarna (sampul rapor) berlatar transparan; cadangan: logo kop
+    var b64 = typeof LOGO_SUREL_B64 !== 'undefined' && LOGO_SUREL_B64 ? LOGO_SUREL_B64 : (k.logo || (typeof LOGO_KOP_B64 !== 'undefined' ? LOGO_KOP_B64 : ''));
+    if (b64) { try { gambar = { logo: Utilities.newBlob(Utilities.base64Decode(b64), 'image/png', 'logo.png') }; } catch (eL) { gambar = null; } }
+    var html = rlSurelHtml_({ judul: judul, kepala: kepala, nama: x['NAMA'], isi: isi, kode: x['ID'], tautan: rlLinkStatus_(x),
+      lampiran: (lampiran || []).map(function(b) { try { return b.getName(); } catch (eN) { return ''; } }).filter(String) }, k, !!gambar);
+    var o = { name: lembaga, htmlBody: html };
+    if (gambar) o.inlineImages = gambar;
     if (lampiran && lampiran.length) o.attachments = lampiran;
-    MailApp.sendEmail(email, judul + ' - ' + rlLembaga_(), isi + '\n\nHalaman status: ' + rlLinkStatus_(x), o);
+    MailApp.sendEmail(email, judul + ' - ' + lembaga, 'Yth. ' + x['NAMA'] + ',\n\n' + isi + '\n\nKode pendaftaran: ' + x['ID'] + '\nHalaman status: ' + rlLinkStatus_(x) + '\n\nHormat kami,\n' + lembaga, o);
   } catch (e) {
     try { catat_('Sistem', '-', 'Referral', 'Email pendaftar gagal', x['ID'] + ': ' + String(e && e.message || e).slice(0, 150), 'GAGAL'); } catch (e2) {}
   }

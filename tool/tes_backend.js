@@ -4406,10 +4406,15 @@ tes('v1.151.1 format nilai: nilai tercatat (manual / ujian TH.E-Course) >= KKM t
 });
 
 tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ulang, bukan baris ganda', () => {
-  const g = konteks, asli = g.dpkDataSim_;
-  g.dpkDataSim_ = () => ({ rombelSim: { R1: 'C10' }, sim: [
-    { baris: 2, id: 'WB-A', nik: '3503045206090005', nisn: '3090275073', nama: 'DINDA SAPUTRI', tgl: '2009-06-12', rombel: 'R1', status: 'Aktif' },
-    { baris: 3, id: 'WB-B', nik: '', nisn: '', nama: 'Budi Santoso', tgl: '2008-01-02', rombel: '', status: 'Nonaktif' } ] });
+  const g = konteks, sv = ['absBaca_', 'absNilai_', 'absTgl_', 'honProgramRombel_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const kol = ['ID WB', 'NAMA WB', 'NIK', 'NISN', 'TANGGAL LAHIR', 'ROMBEL', 'STATUS'];
+  g.absBaca_ = () => ({ v: [kol,
+    ['WB-A', 'DINDA SAPUTRI', '3503045206090005', '3090275073', '2009-06-12', 'R1', 'Aktif'],
+    ['WB-B', 'Budi Santoso', '', '', '2008-01-02', '', 'Nonaktif']] });
+  g.absNilai_ = (t, r, k) => r[kol.indexOf(k)];
+  g.absTgl_ = (v) => String(v);
+  g.honProgramRombel_ = () => ({ R1: { nama: 'C10', program: 'PKT-C' } });
   try {
     const a = g.rlWbAda_({ nik: '3503045206090005', nama: 'Dinda S', tanggalLahir: '2001-01-01' });
     const b = g.rlWbAda_({ nik: '1111111111111111', nisn: '3090275073', nama: 'x' });
@@ -4427,7 +4432,25 @@ tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ul
       g.rlWbPakai_(t, { baris: 2, status: 'Nonaktif' }, {});
     } finally { g.absCol_ = asliCol; }
     sama(tulis, ['2:3=123', '2:4=a@b.c', '2:5=Calon']);
-  } finally { g.dpkDataSim_ = asli; }
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('referral: email pendaftar berformat (header, lencana, lampiran, tanpa rincian)', () => {
+  const g = konteks;
+  const h = g.rlSurelHtml_({ judul: 'Pendaftaran Anda DITERIMA', kepala: 'Selamat', nama: 'A <b>', isi: 'Satu.\nDua.', kode: 'DAF-1', tautan: 'https://x/?p=1', lampiran: ['Rincian_Biaya.pdf'] },
+    { nama: 'PKBM Tunas Harapan', yayasan: 'YAYASAN SEKAR ARUM', baris: ['Ijin Ops', 'Sekretariat : Jl. Living', 'eMail : a@b.c'] }, true);
+  sama([/PENDAFTARAN DITERIMA/.test(h), /cid:logo/.test(h), /Rincian_Biaya\.pdf/.test(h), /A &lt;b&gt;/.test(h), (h.match(/<p style/g) || []).length, /Jl\. Living<br>a@b\.c/.test(h), /Ijin Ops/.test(h)],
+    [true, true, true, true, 3, true, false]);
+  const kw = g.rlSurelHtml_({ judul: 'x', nama: 'n', isi: 'i', kode: 'k', lampiran: [] }, { nama: 'L', npsn: 'P99', wa: '0812-3456-789', alamat: 'Jl. A', baris: [] }, false);
+  sama([/NPSN P99/.test(kw), /wa\.me\/628123456789/.test(kw), /Jl\. A/.test(kw)], [true, true, true]);
+  sama([g.indNoWa_(' 0812-3456 789 '), g.indNoWa_('+6281234567'), g.indNoWa_('')], ['08123456789', '+6281234567', '']);
+  let salahWa = ''; try { g.indNoWa_('12ab'); } catch (e) { salahWa = e.message; }
+  sama(/9–15 angka/.test(salahWa), true);
+  sama(g.LOGO_SUREL_B64 === fs.readFileSync(path.join(akar, 'assets', 'logo_surel.png')).toString('base64'), true, 'LogoSurel.gs tidak sama dengan assets/logo_surel.png: jalankan node tool/buat_logo_gs.js');
+  sama([g.rlSurelGaya_('Pembayaran pendaftaran diterima')[0], g.rlSurelGaya_('Pendaftaran dibatalkan')[0], g.rlSurelGaya_('Konfirmasi pembayaran perlu diperbaiki')[0], g.rlSurelGaya_('Pendaftaran tidak dapat diterima')[0]],
+    ['PEMBAYARAN DITERIMA', 'PENDAFTARAN DIBATALKAN', 'PERLU TINDAKAN', 'PENDAFTARAN TIDAK DITERIMA']);
+  const tanpa = g.rlSurelHtml_({ judul: 'x', nama: 'n', isi: 'i', kode: 'k', lampiran: [] }, {}, false);
+  sama([/Lampiran/.test(tanpa), /cid:logo/.test(tanpa)], [false, false]);
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');

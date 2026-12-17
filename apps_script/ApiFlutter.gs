@@ -4817,7 +4817,8 @@ var IND = {
     judul: 'Ruang Belajar', label: 'NAMA RUANG', sub: ['KODE RUANG', 'UNIT'], wajib: ['KODE RUANG', 'NAMA RUANG', 'UNIT'], ref: { UNIT: 'unit' },
     bool: ['AKTIF'], bawaan: { AKTIF: true }, hapus: { AKTIF: false } },
   pengaturan: { tab: 'PENGATURAN', kunci: 'ID', tunggal: true, judul: 'Pengaturan Lembaga', label: 'NAMA LEMBAGA', ro: ['ID', 'LOGO'],
-    pilihan: { SEMESTER: ['Ganjil', 'Genap'] }, bool: ['ABSENSI AKTIF'] }
+    pilihan: { SEMESTER: ['Ganjil', 'Genap'] }, bool: ['ABSENSI AKTIF'],
+    kolomTambah: ['NO WA'], label2: { 'NO WA': 'NO WA SEKRETARIAT' } }   // v1.156.3: nomor WA sekretariat (kaki email pendaftar)
 };
 function indWajib_(token, tulis) {
   var p = stafDariToken_(token), q = absPeran_(p);
@@ -4828,6 +4829,25 @@ function indSkema_(k) {
   var s = IND[k];
   if (!s) throw new Error('Tabel tidak dikenal.');
   return s;
+}
+// Kolom baru yang belum ada di tab lama ditambahkan di ujung baris judul (sekali saja).
+function indPastikanKolom_(s) {
+  if (!s.kolomTambah || !s.kolomTambah.length) return;
+  var sh = absSs_().getSheetByName(simNamaTab_(s.tab));
+  if (!sh) return;
+  var lebar = Math.max(1, sh.getLastColumn()), hdr = sh.getRange(1, 1, 1, lebar).getValues()[0].map(function(x) { return String(x).trim().toUpperCase(); });
+  var kurang = s.kolomTambah.filter(function(h) { return hdr.indexOf(h) < 0; });
+  if (!kurang.length) return;
+  sh.getRange(1, lebar + 1, 1, kurang.length).setValues([kurang]).setFontWeight('bold');
+  sh.getRange(2, lebar + 1, Math.max(1, sh.getMaxRows() - 1), kurang.length).setNumberFormat('@');
+  try { absLupakan_(s.tab); } catch (e) {}
+}
+// Nomor WA/HP: angka saja (boleh diawali +), 9-15 digit. Kosong boleh.
+function indNoWa_(v) {
+  var x = String(v || '').replace(/[\s.\-()]/g, '');
+  if (!x) return '';
+  if (!/^\+?\d{9,15}$/.test(x)) throw new Error('NO WA harus 9–15 angka (boleh diawali +62).');
+  return x;
 }
 function indJenis_(s, h) {
   if ((s.ref || {})[h]) return 'ref';
@@ -4859,7 +4879,9 @@ function indRef_() {
 function waStafIndukDaftar(token, k) { return indDaftarData_(indWajib_(token, false), k); }
 // Tahap 5: dipakai juga oleh salinan Supabase (IndukTampilSupabase.gs).
 function indDaftarData_(p, k) {
-  var s = indSkema_(k), t = absBaca_(s.tab, s.hdr);
+  var s = indSkema_(k);
+  try { indPastikanKolom_(s); } catch (eK) {}
+  var t = absBaca_(s.tab, s.hdr);
   var hdr = t.v[0].map(function(x) { return String(x).trim(); }).filter(function(x) { return x; });
   var kolom = hdr.map(function(h) {
     var j = indJenis_(s, h);
@@ -4884,6 +4906,7 @@ function waStafIndukSimpan(token, k, d) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    try { indPastikanKolom_(s); } catch (eK) {}
     var t = absBaca_(s.tab, s.hdr), hdr = t.v[0].map(function(x) { return String(x).trim(); }), ref = null, baru = !d._id;
     var isi = {};
     hdr.forEach(function(h) {
@@ -4902,12 +4925,15 @@ function waStafIndukSimpan(token, k, d) {
       if (h === 'NIK' && v && !/^\d{16}$/.test(v)) throw new Error('NIK harus 16 angka.');
       if (h === 'EMAIL' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Error('Format email tidak sah.');
       if (h === 'HONOR PER HADIR') v = keuAngka_(v);
+      if (h === 'NO WA') v = indNoWa_(v);
       isi[h] = v;
     });
     var cari = function(id) { for (var i = 1; i < t.v.length; i++) if (sTeks_(absNilai_(t, t.v[i], s.kunci)).trim() === String(id)) return i; return -1; };
     if (s.tunggal) {
       var row1 = t.v[1].slice();
       Object.keys(isi).forEach(function(h) { var c = absCol_(t, h); if (c >= 0) row1[c] = isi[h]; });
+      var cWa = absCol_(t, 'NO WA');
+      if (cWa >= 0) t.sh.getRange(2, cWa + 1).setNumberFormat('@');   // angka 0 di depan tidak hilang
       t.sh.getRange(2, 1, 1, row1.length).setValues([row1]);
       catat_(p.peran, '-', p.nama, 'Pengaturan lembaga', Object.keys(isi).join(', '), 'OK');
       return { sukses: true, id: sTeks_(row1[absCol_(t, s.kunci)]) };
