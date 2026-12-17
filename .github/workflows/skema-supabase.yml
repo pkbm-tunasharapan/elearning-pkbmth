@@ -36,9 +36,9 @@ jobs:
         run: |
           if [ -z "$DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL belum diisi."; exit 1; fi
           # Periksa bentuk URI tanpa mencetak isinya: postgresql://postgres.<ref>:<sandi>@<host>:5432/postgres
-          # (sandi tanpa @ : / [ ] spasi; galat pg_dump bisa memuat potongan URI, jadi bentuk salah dihentikan di sini)
-          if ! printf '%s' "$DB_URL" | grep -Eq '^postgres(ql)?://postgres\.[a-z0-9]+:[^@:/ \[]+@[a-z0-9.-]+\.pooler\.supabase\.com:5432/postgres$'; then
-            echo "::error::Bentuk SUPABASE_DB_URL tidak sesuai. Salin URI Session pooler, ganti [YOUR-PASSWORD] (termasuk tanda kurung siku) dengan sandi yang hanya berisi huruf dan angka."
+          # (sandi tanpa @ : / ? # [ ] spasi; simbol aman: - _ . ~ atau kode persen; galat pg_dump bisa memuat potongan URI, jadi bentuk salah dihentikan di sini)
+          if ! printf '%s' "$DB_URL" | grep -Eq '^postgres(ql)?://postgres\.[a-z0-9]+:[^@:/ ?#\[]+@[a-z0-9.-]+\.pooler\.supabase\.com:5432/postgres$'; then
+            echo "::error::Bentuk SUPABASE_DB_URL tidak sesuai. Salin URI Session pooler, ganti [YOUR-PASSWORD] (termasuk tanda kurung siku) dengan sandi berisi huruf, angka dan simbol - _ . ~ saja (simbol lain tulis sebagai kode persen, mis. @ = %40)."
             exit 1
           fi
           mkdir -p supabase
