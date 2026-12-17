@@ -663,3 +663,7 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - `rlWbAda_(d)` mencari pendaftar di WARGA BELAJAR: NIK (16 angka), lalu NISN, lalu nama + tanggal lahir.
 - Persetujuan link (`waStafRefVerifLinkPutus`) dan penyelesaian referral promotor (`rfSelesaikan_`) memakai ID WB yang sudah ada bila cocok: hanya kolom kosong yang diisi (`rlWbPakai_`), status Aktif tidak diturunkan (selain Aktif menjadi Calon / Aktif sesuai jalur). Tagihan dibuat atas ID WB itu.
 - Detail pendaftaran menampilkan kartu "Sudah ada di Data Induk" sebelum petugas menyetujui. Pembatalan hanya menonaktifkan WB berstatus Calon, jadi siswa Aktif hasil Dapodik aman.
+
+### Email pendaftar referral berformat
+- `rlEmail_` memakai `rlSurelHtml_`: header (logo lewat `inlineImages` cid:logo, nama yayasan & lembaga dari `kwKop_`), lencana status (`rlSurelGaya_` menurut judul), isi singkat, kotak daftar lampiran, tombol halaman status, kode pendaftaran, kaki berisi baris Sekretariat/eMail dari KOP KWITANSI.
+- Email "Pendaftaran Anda DITERIMA" tidak lagi menuliskan rincian biaya/jadwal di badan email; cukup mengarahkan ke lampiran (Rincian Biaya, Surat Pernyataan Diterima, Surat Penyesuaian Kelas bila ada).

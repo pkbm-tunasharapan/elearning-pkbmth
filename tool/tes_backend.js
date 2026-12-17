@@ -4435,5 +4435,17 @@ tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ul
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('referral: email pendaftar berformat (header, lencana, lampiran, tanpa rincian)', () => {
+  const g = konteks;
+  const h = g.rlSurelHtml_({ judul: 'Pendaftaran Anda DITERIMA', kepala: 'Selamat', nama: 'A <b>', isi: 'Satu.\nDua.', kode: 'DAF-1', tautan: 'https://x/?p=1', lampiran: ['Rincian_Biaya.pdf'] },
+    { nama: 'PKBM Tunas Harapan', yayasan: 'YAYASAN SEKAR ARUM', baris: ['Ijin Ops', 'Sekretariat : Jl. Living', 'eMail : a@b.c'] }, true);
+  sama([/PENDAFTARAN DITERIMA/.test(h), /cid:logo/.test(h), /Rincian_Biaya\.pdf/.test(h), /A &lt;b&gt;/.test(h), (h.match(/<p style/g) || []).length, /Sekretariat : Jl\. Living<br>eMail/.test(h), /Ijin Ops/.test(h)],
+    [true, true, true, true, 3, true, false]);
+  sama([g.rlSurelGaya_('Pembayaran pendaftaran diterima')[0], g.rlSurelGaya_('Pendaftaran dibatalkan')[0], g.rlSurelGaya_('Konfirmasi pembayaran perlu diperbaiki')[0], g.rlSurelGaya_('Pendaftaran tidak dapat diterima')[0]],
+    ['PEMBAYARAN DITERIMA', 'PENDAFTARAN DIBATALKAN', 'PERLU TINDAKAN', 'PENDAFTARAN TIDAK DITERIMA']);
+  const tanpa = g.rlSurelHtml_({ judul: 'x', nama: 'n', isi: 'i', kode: 'k', lampiran: [] }, {}, false);
+  sama([/Lampiran/.test(tanpa), /cid:logo/.test(tanpa)], [false, false]);
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
