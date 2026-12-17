@@ -389,7 +389,7 @@ String tanggalBerkas() {
   return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
 }
 
-String? _wmLogo;   // data URI logo kop (asset), disimpan sekali
+String? _wmLogo; // data URI logo kop (asset), disimpan sekali
 Future<String> _logoKopDataUri() async {
   if (_wmLogo != null) return _wmLogo!;
   try {
@@ -411,7 +411,17 @@ Future<String> sisipWatermark(String html) async {
   if (html.contains('<div class="hal">')) {
     final wm = await watermarkHtml(logo, lanskap: lanskap, tetap: false);
     if (wm.isEmpty) return html;
-    return html.replaceAll('<div class="hal">', '<div class="hal" style="position:relative">$wm');
+    // v1.155.3: gambar watermark disimpan SEKALI sebagai latar CSS; tiap halaman hanya memakai kelasnya
+    // (dokumen berkop per siswa sebelumnya membengkak > batas ukuran PDF di server).
+    final m = RegExp(r'<img src="(data:image/png;base64,([^"]+))" style="width:([\d.]+)mm">').firstMatch(wm);
+    if (m == null || !html.contains('</head>')) return html.replaceAll('<div class="hal">', '<div class="hal" style="position:relative">$wm');
+    final b = base64Decode(m.group(2)!);
+    final rasio = b.length > 24 ? ByteData.sublistView(b).getUint32(20) / math.max(1, ByteData.sublistView(b).getUint32(16)) : 1.0;
+    final lebar = double.parse(m.group(3)!);
+    final satu = wm.replaceFirst(m.group(0)!, '<span class="wmh" style="width:${lebar}mm;height:${(lebar * rasio).toStringAsFixed(1)}mm"></span>');
+    final gaya = '<style>.wmh{display:inline-block;background:url(${m.group(1)}) no-repeat;background-size:100% 100%;'
+        '-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>';
+    return html.replaceFirst('</head>', '$gaya</head>').replaceAll('<div class="hal">', '<div class="hal" style="position:relative">$satu');
   }
   final wm = await watermarkHtml(logo, lanskap: lanskap);
   return wm.isEmpty ? html : html.replaceFirst('<body>', '<body>$wm');
@@ -440,8 +450,13 @@ Future<Uint8List?> pngSamar(Uint8List src, {double opasitas = 0.08, int sisi = 9
     final w = (img.width * skala).round(), h = (img.height * skala).round();
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-        Paint()..color = Colors.white.withValues(alpha: opasitas)..filterQuality = FilterQuality.high);
+    c.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+        Paint()
+          ..color = Colors.white.withValues(alpha: opasitas)
+          ..filterQuality = FilterQuality.high);
     final hasil = await rec.endRecording().toImage(w, h);
     final b = await hasil.toByteData(format: ui.ImageByteFormat.png);
     return b?.buffer.asUint8List();
@@ -465,8 +480,7 @@ Future<String> watermarkHtml(String dataUri, {bool lanskap = false, double ukura
 
 /// Dokumen HTML untuk dijadikan PDF. Ukuran kertas bawaan semua cetakan: F4 (21,5 × 33 cm); [lanskap] = 33 × 21,5 cm.
 /// (Nama fungsi tetap dokumenA4 agar pemanggil lama tidak berubah.)
-String dokumenA4(String html, String css, {bool lanskap = false}) =>
-    '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${lanskap ? '330mm 215mm' : '215mm 330mm'};margin:10mm}'
+String dokumenA4(String html, String css, {bool lanskap = false}) => '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${lanskap ? '330mm 215mm' : '215mm 330mm'};margin:10mm}'
     'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10pt;line-height:1.35}$css</style></head><body>$html</body></html>';
 
 // ───────────────────────── tampilan langkah proses ─────────────────────────
@@ -500,8 +514,7 @@ class DaftarLangkah extends StatelessWidget {
       if (tampilBar && langkah.isNotEmpty) ...[
         Row(children: [
           Expanded(
-            child: Text(semuaOk ? 'Selesai' : 'Tahap ${idx + 1} dari ${langkah.length} · ${langkah[idx].teks}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            child: Text(semuaOk ? 'Selesai' : 'Tahap ${idx + 1} dari ${langkah.length} · ${langkah[idx].teks}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           ),
           Text('${(p * 100).floor()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
         ]),

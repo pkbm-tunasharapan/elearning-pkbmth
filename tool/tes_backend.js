@@ -1542,6 +1542,24 @@ tes('ruang cap & ttd seragam (RUANG_MM) dan ukuran cap/ttd sebanding, lebar diba
   sama(g.TKS.CAP_MM - 3.5 < g.TKS.RUANG_MM, true, 'puncak cap di bawah baris jabatan');
 });
 
+tes('PDF berkop per siswa: watermark berulang disimpan sekali (tidak lagi "Dokumen terlalu besar")', () => {
+  const asli = Utilities.base64Decode;
+  Utilities.base64Decode = (b) => Array.from(Buffer.from(b, 'base64'));
+  try {
+    const png = Buffer.alloc(90000, 7); Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]).copy(png, 0);
+    png.writeUInt32BE(900, 16); png.writeUInt32BE(450, 20);
+    const wm = '<div data-wm="1" style="position:absolute;z-index:-1"><img src="data:image/png;base64,' + png.toString('base64') + '" style="width:120mm"></div>';
+    let html = '<html><head><style>x{}</style></head><body>';
+    for (let i = 0; i < 40; i++) html += '<div class="hal" style="position:relative">' + wm + 'Siswa ' + i + '</div>';
+    html += '</body></html>';
+    const h = g.pdfGambarSekali_(html);
+    sama([html.length > 3000000, h.length < 200000], [true, true], 'ukuran turun di bawah batas');
+    sama([(h.match(/base64,/g) || []).length, (h.match(/class="pgs0" style="width:120mm;height:60\.0mm"/g) || []).length], [1, 40], 'satu gambar, 40 pemakaian, rasio tetap');
+    const satu = '<html><head></head><body>' + wm + '</body></html>';
+    sama(g.pdfGambarSekali_(satu), satu, 'gambar tunggal tidak diubah');
+  } finally { Utilities.base64Decode = asli; }
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};

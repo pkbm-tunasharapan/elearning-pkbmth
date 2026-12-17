@@ -78,7 +78,7 @@ class _CetakTagihanScreenState extends State<CetakTagihanScreen> {
         final w = xs.first;
         i++;
         if (_perHalaman) {
-          b.write('<div class="${i > 1 ? 'hal' : ''}">$kop<h2>TAGIHAN WARGA BELAJAR</h2>'
+          b.write('<div class="hal">$kop<h2>TAGIHAN WARGA BELAJAR</h2>'
               '<table class="ring"><tr><td>Nama</td><td>: <b>${escHtml(teks(w['nama']))}</b></td></tr><tr><td>Rombel</td><td>: ${escHtml(teks(w['namaRombel']))}</td></tr>'
               '<tr><td>NISN</td><td>: ${escHtml(teks(w['nisn'], '-'))}</td></tr><tr><td>Tanggal</td><td>: ${tanggalIni()}</td></tr></table>');
         } else {
@@ -133,7 +133,7 @@ class _CetakTagihanScreenState extends State<CetakTagihanScreen> {
         'thead{display:table-header-group}.r{text-align:right;white-space:nowrap}.c{text-align:center}.sub td{font-weight:bold}'
         '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:14pt;font-weight:bold}.info{font-size:9pt;margin:2px 0 8px}'
         '.ring td{border:none;padding:2px 4px;font-size:10pt}.ttd{width:100%;margin-top:22px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}'
-        '.hal{page-break-before:always}.akhir{margin-top:12px}.akhir td{font-size:10pt}';
+        '.hal{page-break-before:always}.hal:first-child{page-break-before:auto}.akhir{margin-top:12px}.akhir td{font-size:10pt}';
     return dokumenA4(b.toString(), css);
   }
 

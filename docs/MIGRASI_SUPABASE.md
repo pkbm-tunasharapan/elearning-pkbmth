@@ -618,3 +618,12 @@ jalankan `itsUji`, perbarui deployment yang sama.
   `waStafHtmlPdf`): pola "Jabatan<br>x3-6 Nama" diganti jarak tetap `TKS.RUANG_MM` (32 mm). Tanpa APK baru.
 - Cap & tanda tangan sebanding ruang: `TKS.TTD_MM` 25, `TKS.CAP_MM` 33 (sebelumnya 19/29 untuk ruang ~20 mm); lebar dibatasi
   (`TTD_MAKS_LEBAR` 62 mm, `CAP_MAKS_LEBAR` 42 mm) dengan rasio gambar tetap. Kelulusan memakai `TKS.RUANG_MM` yang sama.
+
+## v1.155.3 — Perbaikan cetak tagihan per siswa berkop (E210 "Dokumen terlalu besar")
+
+- Penyebab: mode berkop per siswa = satu `<div class="hal">` per siswa, dan `sisipWatermark` menempel salinan PNG watermark
+  (~60-100 KB base64) di setiap halaman; 30+ siswa melewati batas 3 MB `waStafHtmlPdf`.
+- Server (`pdfGambarSekali_`, dipanggil di `waStafHtmlPdf`/`waSiswaHtmlPdf` sebelum cek ukuran): PNG data-URI berulang disimpan sekali
+  sebagai latar CSS, tiap halaman memakai kelasnya (rasio dari header PNG). Langsung berlaku tanpa APK.
+- Aplikasi (`sisipWatermark`): watermark per halaman juga dikirim sekali (kelas `.wmh`), sehingga unggahan kecil.
+- `cetak_tagihan.dart`: halaman siswa pertama kini juga `class="hal"` (sebelumnya tanpa watermark).
