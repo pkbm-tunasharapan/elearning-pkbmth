@@ -611,3 +611,10 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Semua HTML -> PDF di server (`waStafHtmlPdf`, `kluPdf_`, arsip, laporan nilai, kisi-kisi, RPP, ujian terpusat, MoU) disisipi
   `pdfBening_`: `table,thead,tbody,tfoot,tr,th,td{background-color:transparent!important}` sehingga watermark/tanda air (z-index:-1)
   tidak terpotong header berwarna/putih. Berlaku juga untuk cetakan aplikasi tanpa APK baru; CSS header berwarna di sumber Flutter ikut dihapus.
+
+## v1.155.2 — Ruang cap & tanda tangan seragam di semua cetakan (Apps Script)
+
+- `pdfRuangTtd_` (dipanggil dari `pdfBening_`, jadi berlaku di setiap HTML -> PDF server, termasuk cetakan aplikasi lewat
+  `waStafHtmlPdf`): pola "Jabatan<br>x3-6 Nama" diganti jarak tetap `TKS.RUANG_MM` (32 mm). Tanpa APK baru.
+- Cap & tanda tangan sebanding ruang: `TKS.TTD_MM` 25, `TKS.CAP_MM` 33 (sebelumnya 19/29 untuk ruang ~20 mm); lebar dibatasi
+  (`TTD_MAKS_LEBAR` 62 mm, `CAP_MAKS_LEBAR` 42 mm) dengan rasio gambar tetap. Kelulusan memakai `TKS.RUANG_MM` yang sama.

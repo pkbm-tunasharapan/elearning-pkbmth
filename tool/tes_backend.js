@@ -1533,6 +1533,15 @@ tes('cetak PDF: sel tabel selalu bening agar watermark tidak terpotong (sekali p
   sama(g.ttdKsSisip_('<p>x</p>').indexOf('data-bening') > 0, true, 'semua jalur ttdKsSisip_ ikut bening');
 });
 
+tes('ruang cap & ttd seragam (RUANG_MM) dan ukuran cap/ttd sebanding, lebar dibatasi', () => {
+  const r = g.pdfRuangTtd_('Kepala,<br><br><br><br><b><u>Nama</u></b>|Bendahara<br><br><br><br>(....)|a<br><br>b|<td><br><br><br></td>');
+  sama((r.match(/height:32mm/g) || []).length, 2, 'dua blok ttd dilebarkan, sel kosong & 2 br dibiarkan');
+  sama(/a<br><br>b/.test(r), true);
+  sama(g.tksUkuranMm_({ w: 160, h: 80 }, g.TKS.TTD_MM, g.TKS.TTD_MAKS_LEBAR), { w: '50.0', h: '25.0' }, 'ttd normal setinggi TTD_MM');
+  sama(g.tksUkuranMm_({ w: 400, h: 50 }, g.TKS.TTD_MM, g.TKS.TTD_MAKS_LEBAR), { w: '62.0', h: '7.8' }, 'ttd sangat lebar dikecilkan sebanding');
+  sama(g.TKS.CAP_MM - 3.5 < g.TKS.RUANG_MM, true, 'puncak cap di bawah baris jabatan');
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};
