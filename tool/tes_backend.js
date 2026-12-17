@@ -1573,7 +1573,7 @@ tes('simulasi biaya calon siswa: kriteria pendaftaran, nominal bisa disesuaikan,
     const r = g.sbSimulasi_({ kelas: 10, tglLahir: '2006-05-01', tglDaftar: '2026-12-17', jalur: 'link', nama: 'Budi' });
     sama([r.calon.paket, r.calon.kelasAkhir, r.didik.wajib, r.item[0].prioritas, r.item[2].jumlah, r.kriteria.map((k) => k.ok)], ['C', 12, true, 1, 1500000, [true, false]]);
     sama([r.totalAwal, r.total, r.item[r.item.length - 1].jenis, r.perTahun.length], [1720000, 1720000 + r.totalUjian, 'UPK', 3]);
-    sama(r.saran.some((t) => /Januari dan akhir Agustus 2027/.test(t)), true, 'saran daftar tahun depan');
+    sama(r.saran.some((t) => /Januari dan akhir/.test(t)), false, 'tanpa saran mendaftar tahun depan');
     // nominal disesuaikan + potongan; ujian ikut nominal baru
     const u = g.sbSimulasi_({ kelas: 10, tglLahir: '2006-05-01', tglDaftar: '2026-12-17', jalur: 'link', ubah: { daftar: '150.000', uts: 30000, potongan: 500000 } });
     sama([u.item[0].jumlah, u.item[2].jumlah, u.item.filter((t) => t.jenis === 'UTS').every((t) => t.jumlah === 30000), u.ubahan.map((x) => x.kunci)], [150000, 1000000, true, ['daftar', 'uts', 'potongan']]);
@@ -1592,7 +1592,7 @@ tes('simulasi biaya calon siswa: kriteria pendaftaran, nominal bisa disesuaikan,
     sama([us.calon.usia, us.kriteria[0].ok, us.kriteria[1].ok, us.didik.wajib, /Usia 23 tahun/.test(us.didik.alasan)], [23, false, true, true, true]);
     // tepat di batas: peringatan ulang tahun
     const bt = g.sbSimulasi_({ kelas: 10, usiaKini: 21, tglDaftar: '2026-12-20', jalur: 'link' });
-    sama([bt.calon.usia, bt.kriteria[0].ok, bt.saran.some((t) => /BELUM lewat/.test(t))], [21, true, true]);
+    sama([bt.calon.usia, bt.kriteria[0].ok, bt.saran.every((t) => /^Tanggal ujian bertanda/.test(t))], [21, true, true]);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 200 }), /Usia tidak sah/);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 17, tglDaftar: '2026-01-01' }), /sebelum hari ini/);
     galatSb(() => g.sbSimulasi_({ kelas: 10, usiaKini: 17, ubah: { daftar: -5 } }), /tidak sah/);
