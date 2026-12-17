@@ -4685,5 +4685,53 @@ tes('v1.158.2 urutan Dapodik & referral mana pun: tetap satu Data Induk', () => 
   finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('Rancangan 01 tahap 1: bayangan Data Induk -> Supabase (normalisasi, kirim bila berubah, galat aturan, uji kesamaan)', () => {
+  const g = konteks, sv = ['absBaca_', 'bioBaca_', 'bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'absHariIni_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const H = ['ID WB', 'NISN', 'NIK', 'NAMA WB', 'JENIS KELAMIN', 'TEMPAT LAHIR', 'TANGGAL LAHIR', 'ROMBEL', 'NO HP', 'STATUS', 'EMAIL'];
+  const HB = g.BIO.HDR;
+  const tab = (h, v) => ({ v: [h].concat(v), h: Object.fromEntries(h.map((x, i) => [x, i])) });
+  const wbV = [
+    ['WB-1', 82372364, 3209151804080004, '  ADI   DARMADI ', 'l', 'CIREBON', '2008-4-18', 'R1', '', '', 'a@b.id'],
+    ['WB-2', '', '', 'BUDI', '', '', '', 'R1', '', 'Nonaktif', ''],
+    ['WB-1', '', '', 'DUPLIKAT ID', '', '', '', '', '', '', ''],
+    ['', '', '', 'TANPA ID', '', '', '', '', '', '', ''],
+  ];
+  const bioV = [['WB-1', 'ADI', 'Islam', 'Jl. Mawar', '001'].concat(new Array(HB.length - 5).fill(''))];
+  const rpc = [];
+  let sb = null;
+  g.absBaca_ = (n) => (n === 'WARGA BELAJAR' ? tab(H, wbV) : null);
+  g.bioBaca_ = () => tab(HB, bioV);
+  g.bljKunci_ = () => 'k';
+  g.absHariIni_ = () => '2026-12-18';
+  const galatLog = [];
+  g.pmlCatatGalat_ = (a, fn, pesan) => galatLog.push(fn + ':' + pesan);
+  g.bljRpc_ = (fn, isi) => {
+    rpc.push(fn);
+    if (fn === 'wb_bayangan_set') { sb = JSON.parse(JSON.stringify({ wb: isi.p_wb, bio: isi.p_bio })); return { kode: 200, data: { wb: 2, bio: 1, galat: [{ id: 'WB-2', nama: 'BUDI', galat: 'uji' }] } }; }
+    if (fn === 'wb_semua') return { kode: 200, data: sb };
+    if (fn === 'wb_paritas_catat') return { kode: 200, data: 1 };
+    return { kode: 0 };
+  };
+  try {
+    const d = g.wbbData_();
+    sama(d.wb.map((x) => x.id), ['WB-1', 'WB-2']);   // ID ganda & tanpa ID tidak dikirim dua kali
+    sama(d.wb[0], { id: 'WB-1', nisn: '0082372364', nik: '3209151804080004', nama: 'ADI DARMADI', jk: 'L', tempat: 'CIREBON', tgl: '2008-04-18',
+      rombel: 'R1', hp: '', email: 'a@b.id', status: 'Aktif', ket: '' });
+    sama([d.wb[1].status, d.bio[0].rt, d.bio[0].id], ['Nonaktif', '001', 'WB-1']);
+    sama(g.wbbKirim_(false), { wb: 2, bio: 1, galat: 1 });
+    sama(g.wbbKirim_(false), 'sama');   // isi tidak berubah -> tidak dikirim lagi
+    sama(galatLog.length, 1);
+    g.wbbKirim_(true); sama(galatLog.length, 1);   // galat sama di hari yang sama -> tidak dilapor ulang
+    let p = g.wbbParitas_();
+    sama([p.cocok, p.selisih], [3, 0]);
+    sb.wb[0].hp = '0811'; sb.wb.push({ id: 'WB-9', nama: 'HANTU' }); sb.bio = [];
+    p = g.wbbParitas_();
+    sama([p.cocok, p.selisih], [1, 3]);
+    sama(p.contoh.map((c) => c.jenis + ' ' + c.id + ' ' + c.beda[0]), ['wb WB-1 hp: "" ≠ "0811"', 'bio WB-1 tidak ada di Supabase', 'wb WB-9 tidak ada di Sheet']);
+    sama(rpc.filter((x) => x === 'wb_paritas_catat').length, 2);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
