@@ -4439,8 +4439,13 @@ tes('referral: email pendaftar berformat (header, lencana, lampiran, tanpa rinci
   const g = konteks;
   const h = g.rlSurelHtml_({ judul: 'Pendaftaran Anda DITERIMA', kepala: 'Selamat', nama: 'A <b>', isi: 'Satu.\nDua.', kode: 'DAF-1', tautan: 'https://x/?p=1', lampiran: ['Rincian_Biaya.pdf'] },
     { nama: 'PKBM Tunas Harapan', yayasan: 'YAYASAN SEKAR ARUM', baris: ['Ijin Ops', 'Sekretariat : Jl. Living', 'eMail : a@b.c'] }, true);
-  sama([/PENDAFTARAN DITERIMA/.test(h), /cid:logo/.test(h), /Rincian_Biaya\.pdf/.test(h), /A &lt;b&gt;/.test(h), (h.match(/<p style/g) || []).length, /Sekretariat : Jl\. Living<br>eMail/.test(h), /Ijin Ops/.test(h)],
+  sama([/PENDAFTARAN DITERIMA/.test(h), /cid:logo/.test(h), /Rincian_Biaya\.pdf/.test(h), /A &lt;b&gt;/.test(h), (h.match(/<p style/g) || []).length, /Jl\. Living<br>a@b\.c/.test(h), /Ijin Ops/.test(h)],
     [true, true, true, true, 3, true, false]);
+  const kw = g.rlSurelHtml_({ judul: 'x', nama: 'n', isi: 'i', kode: 'k', lampiran: [] }, { nama: 'L', npsn: 'P99', wa: '0812-3456-789', alamat: 'Jl. A', baris: [] }, false);
+  sama([/NPSN P99/.test(kw), /wa\.me\/628123456789/.test(kw), /Jl\. A/.test(kw)], [true, true, true]);
+  sama([g.indNoWa_(' 0812-3456 789 '), g.indNoWa_('+6281234567'), g.indNoWa_('')], ['08123456789', '+6281234567', '']);
+  let salahWa = ''; try { g.indNoWa_('12ab'); } catch (e) { salahWa = e.message; }
+  sama(/9–15 angka/.test(salahWa), true);
   sama(g.LOGO_SUREL_B64 === fs.readFileSync(path.join(akar, 'assets', 'logo_surel.png')).toString('base64'), true, 'LogoSurel.gs tidak sama dengan assets/logo_surel.png: jalankan node tool/buat_logo_gs.js');
   sama([g.rlSurelGaya_('Pembayaran pendaftaran diterima')[0], g.rlSurelGaya_('Pendaftaran dibatalkan')[0], g.rlSurelGaya_('Konfirmasi pembayaran perlu diperbaiki')[0], g.rlSurelGaya_('Pendaftaran tidak dapat diterima')[0]],
     ['PEMBAYARAN DITERIMA', 'PENDAFTARAN DIBATALKAN', 'PERLU TINDAKAN', 'PENDAFTARAN TIDAK DITERIMA']);

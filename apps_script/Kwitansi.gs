@@ -166,6 +166,7 @@ function kwKop_() {
   var m = /(?:Kab(?:upaten)?\.?|Kota)\s+([A-Za-z ]+?)(?:\s+\d|,|$)/i.exec(g('ALAMAT'));
   out.kota = g('KOTA TTD') || (m ? m[1].trim() : '');
   out.kepala = ksNamaCetak_(g('KEPALA PKBM'));   // v1.92.0
+  out.npsn = g('NPSN'); out.alamat = g('ALAMAT'); out.wa = g('NO WA');   // v1.156.3: kaki email pendaftar
   var lg = g('LOGO KOP');
   if (lg) {
     try {

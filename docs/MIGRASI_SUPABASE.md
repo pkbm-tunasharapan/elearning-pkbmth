@@ -667,3 +667,5 @@ jalankan `itsUji`, perbarui deployment yang sama.
 ### Email pendaftar referral berformat
 - `rlEmail_` memakai `rlSurelHtml_`: header (logo lewat `inlineImages` cid:logo, nama yayasan & lembaga dari `kwKop_`), lencana status (`rlSurelGaya_` menurut judul), isi singkat, kotak daftar lampiran, tombol halaman status, kode pendaftaran, kaki berisi baris Sekretariat/eMail dari KOP KWITANSI.
 - Email "Pendaftaran Anda DITERIMA" tidak lagi menuliskan rincian biaya/jadwal di badan email; cukup mengarahkan ke lampiran (Rincian Biaya, Surat Pernyataan Diterima, Surat Penyesuaian Kelas bila ada).
+- Pengaturan Lembaga punya kolom **NO WA** (label "NO WA SEKRETARIAT"; `IND.pengaturan.kolomTambah`, dibuat otomatis oleh `indPastikanKolom_` saat Pengaturan Lembaga dibuka/disimpan, format teks agar 0 di depan tidak hilang, divalidasi `indNoWa_` 9–15 angka). `kwKop_` kini juga mengembalikan `npsn`, `alamat`, `wa`.
+- Kaki email pendaftar: nama lembaga · NPSN / alamat sekretariat / email · WA (tautan wa.me).

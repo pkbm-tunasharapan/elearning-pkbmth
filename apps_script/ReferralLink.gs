@@ -733,8 +733,14 @@ function rlSurelGaya_(judul) {
 function rlSurelHtml_(o, k, adaLogo) {
   var esc = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
   var g = rlSurelGaya_(o.judul), nama = esc(k.nama || 'PKBM Tunas Harapan');
-  var kaki = (k.baris || []).filter(function(b) { return /sekretariat|alamat|e-?mail|telp|hp|wa/i.test(b); });
-  if (!kaki.length) kaki = (k.baris || []).slice(-2);
+  // kaki: nama · NPSN / alamat sekretariat / email · WA (dari Pengaturan Lembaga & KOP KWITANSI)
+  var buang = function(b) { return String(b).replace(/^[^:]{2,20}:\s*/, '').trim(); };
+  var brs = k.baris || [];
+  var alamat = brs.filter(function(b) { return /sekretariat|alamat/i.test(b); }).map(buang)[0] || k.alamat || '';
+  var surel = brs.filter(function(b) { return /e-?mail/i.test(b); }).map(buang)[0] || '';
+  var waAngka = String(k.wa || '').replace(/\D/g, '').replace(/^0/, '62');
+  var kontak = [surel ? esc(surel) : '', k.wa ? 'WA <a href="https://wa.me/' + waAngka + '" style="color:#1E3A5F;text-decoration:none;font-weight:700">' + esc(k.wa) + '</a>' : ''].filter(String).join(' &nbsp;·&nbsp; ');
+  var kaki = ['<b style="color:#4B5563">' + nama + '</b>' + (k.npsn ? ' &nbsp;·&nbsp; NPSN ' + esc(k.npsn) : ''), alamat ? esc(alamat) : '', kontak].filter(String);
   var par = String(o.isi || '').split(/\n+/).map(function(t) { return t.trim(); }).filter(String)
     .map(function(t) { return '<p style="margin:0 0 12px">' + esc(t) + '</p>'; }).join('');
   var lamp = (o.lampiran || []).length ? '<tr><td style="padding:4px 32px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FB;border:1px solid #E3E8EF;border-radius:10px">' +
@@ -756,8 +762,7 @@ function rlSurelHtml_(o, k, adaLogo) {
     '<tr><td style="padding:0 32px"><div style="border-top:1px solid #E5E7EB"></div></td></tr>' +
     '<tr><td style="padding:18px 32px 6px;font-size:14px;color:#374151;line-height:1.6">Hormat kami,<br><b>' + nama + '</b></td></tr>' +
     '<tr><td style="padding:14px 32px 24px;font-size:12px;color:#8A94A6;line-height:1.6;background:#FAFBFC;border-top:1px solid #EEF1F5">' +
-    kaki.map(esc).join('<br>') + (kaki.length ? '<br>' : '') +
-    '<span style="color:#A0A8B8">Email ini dikirim otomatis. Mohon tidak membalas email ini; hubungi sekretariat bila ada pertanyaan.</span></td></tr>' +
+    kaki.join('<br>') + '<br><span style="display:inline-block;margin-top:8px;color:#A0A8B8">Email ini dikirim otomatis. Mohon tidak membalas email ini; hubungi sekretariat bila ada pertanyaan.</span></td></tr>' +
     '</table></td></tr></table>';
 }
 function rlEmail_(x, judul, isi, lampiran, kepala) {
