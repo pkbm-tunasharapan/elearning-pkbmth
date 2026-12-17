@@ -699,3 +699,15 @@ Pengaman:
 Tetap di Apps Script:
 - **Persetujuan pendaftaran lewat link referral** (`waStafRefVerifLinkPutus`). Daftarnya belum disalin ke Supabase, dan satu langkah ini sekaligus membuat tagihan, PDF rincian biaya dan email berlampiran.
 - **Impor Dapodik, cetak dokumen dan simpan banyak.**
+
+## v1.158.0 — Fase 0 audit kinerja: ukur dan amankan
+
+Rincian lengkap: `docs/audit/performance/18-MIGRATION-ROADMAP.md` bagian "Fase 0 — hasil pelaksanaan".
+
+Migrasi Supabase (sudah diterapkan): `fase0_antrean_batas_percobaan`, `fase0_keu_kunci_idempoten`, `fase0_ops_telemetri`.
+
+- **Antrean `bl_antrean`**: batas 8 percobaan, antrean mati dilaporkan ke Log Galat, sewa 7 menit. `bljAntreanUlang([id])` menghidupkan lagi butir mati.
+- **Kunci idempoten keuangan**: `p_isi.kunci` / `d.kunci` pada transaksi baru, catat bayar, keringanan. Kompatibel: tanpa kunci perilakunya sama seperti dulu.
+- **Telemetri** `ops_harian` (RPC `ops_catat`, anon, tanpa data pribadi): waktu panggilan dari aplikasi, alasan jalur cadangan, durasi pemicu, UrlFetch, sisa kuota email.
+- **Webhook Midtrans** `refWebhook_` memakai kunci skrip.
+- **Skema Supabase ke git**: workflow `skema-supabase.yml` (butuh secret `SUPABASE_DB_URL`).

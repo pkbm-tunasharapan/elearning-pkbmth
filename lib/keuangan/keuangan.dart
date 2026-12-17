@@ -597,8 +597,11 @@ class _FormTransaksiState extends State<FormTransaksi> {
           onPressed: () async {
             if (_kategori == null) return kabar(context, 'Pilih kategori.', galat: true);
             if (_akun == null) return kabar(context, 'Pilih akun kas (tunai / bank / gateway).', galat: true);
+            // Fase 0.6: satu kunci per formulir + isi utama (isi diubah sesudah gagal = niat baru)
+            final niat = 'trx|${identityHashCode(this)}|$_tgl|$_jenis|$_kategori|${_angka(_jumlah.text)}|${_uraian.text}|$_akun';
             final r = await jalankan(context, () async {
               final isi = <String, dynamic>{
+                if (widget.x == null) 'kunci': kunciNiat(niat),
                 if (widget.x != null) 'id': teks(widget.x!['id']),
                 'tanggal': _tgl,
                 'jenis': _jenis,
@@ -618,6 +621,7 @@ class _FormTransaksiState extends State<FormTransaksi> {
               final k = await keuTulis(_t, 'trx', isi, fn: 'keu_trx_tulis');
               return k ?? peta(await Api.instance('waStafKeuSimpan', [_t, isi], const Duration(minutes: 2)));
             }, teksProses: 'Menyimpan...');
+            if (r.ok) kunciNiatSelesai(niat);
             if (r.ok && context.mounted) {
               kabar(context, teks(peta(r.data)['status']) == 'Menunggu' ? 'Tersimpan, menunggu persetujuan Ketua Yayasan.' : 'Transaksi tersimpan.');
               Navigator.pop(context, true);
@@ -1106,13 +1110,15 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
         ak = await pilihAkunKas(context, akun, judul: 'Diterima di akun');
         if (ak == null || !mounted) return;
       }
-      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(s), 'akun': ak};
+      final niat = 'bayar|${widget.id}|${teks(w['idWb'])}|${_angka(s)}|$ak';
+      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(s), 'akun': ak, 'kunci': kunciNiat(niat)}; // Fase 0.6
       var sb = false;
       final r = await jalankan(context, () async {
         final k = await keuTulis(_t, 'bayar', isi); // v1.106.0 (K3)
         sb = k != null;
         return k ?? peta(await Api.instance('waStafTagihanBayar', [_t, isi]));
       }, teksProses: 'Mencatat pembayaran...');
+      if (r.ok) kunciNiatSelesai(niat);
       if (!r.ok || !mounted) return;
       setState(() {
         _sb = sb; // tercatat di Supabase -> rincian dari Supabase (antrean ikut dihitung)
@@ -1126,13 +1132,15 @@ class _TagihanRinciScreenState extends State<TagihanRinciScreen> {
       if (j == null || !mounted) return;
       final alasan = await mintaTeks(context, 'Alasan keringanan', label: 'mis. yatim, tidak mampu');
       if (alasan == null || !mounted) return;
-      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(j), 'alasan': alasan};
+      final niat = 'keringanan|${widget.id}|${teks(w['idWb'])}|${_angka(j)}';
+      final isi = {'idTagihan': widget.id, 'idWb': teks(w['idWb']), 'jumlah': _angka(j), 'alasan': alasan, 'kunci': kunciNiat(niat)}; // Fase 0.6
       var sb = false;
       final r = await jalankan(context, () async {
         final k = await keuTulis(_t, 'keringanan', isi); // v1.106.0 (K3)
         sb = k != null;
         return k ?? await Api.instance('waStafTagihanKeringanan', [_t, isi]);
       }, teksProses: 'Menyimpan...');
+      if (r.ok) kunciNiatSelesai(niat);
       if (r.ok && mounted) {
         setState(() {
           _sb = sb;

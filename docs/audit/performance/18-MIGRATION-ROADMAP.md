@@ -1,6 +1,6 @@
 # 18 — Peta Jalan Migrasi, Keamanan Migrasi, dan Putusan Akhir
 
-> **Status: usulan, menunggu persetujuan.** Tidak ada perubahan kode, data, infrastruktur atau fungsi lama yang dilakukan dalam audit ini.
+> **Status:** audit selesai. **Fase 0 sudah dikerjakan** (lihat bagian "Fase 0 — hasil pelaksanaan" di bawah); Fase 1 dan seterusnya menunggu persetujuan.
 
 ## 1. Tahapan
 
@@ -18,6 +18,26 @@ Perkiraan upaya memakai satuan hari kerja satu pengembang yang memahami sistem, 
 | 0.6 | Kunci idempoten transaksi keuangan (klien membuat UUID per formulir; RPC & AS menolak kunci yang sama) | transaksi ganda karena E105 tidak mungkin terjadi |
 | 0.7 | `LockService` + cek ulang di dalam kunci pada `refWebhook_` | kas pendaftaran tidak tercatat ganda |
 | 0.8 | Tinjauan manusia: 2 pasang kandidat transaksi kembar, 1 akun siswa tanpa Data Induk | dikonfirmasi atau dibetulkan oleh bendahara/admin |
+
+#### Fase 0 — hasil pelaksanaan (v1.158.0)
+
+| # | Yang dipasang | Di mana | Catatan |
+|---|---|---|---|
+| 0.1 | Workflow **Skema Supabase** (`pg_dump --schema-only` skema public+private, daftar migrasi) → `supabase/skema.sql`, `supabase/migrasi.txt` | `.github/workflows/skema-supabase.yml` (manual + Senin 02:17 WIB) | Perlu secret repositori `SUPABASE_DB_URL` (URI *Session pooler*). Tanpa secret, workflow gagal dengan pesan jelas; tidak ada yang lain terpengaruh |
+| 0.2 | Aplikasi mengukur setiap panggilan Apps Script (`Api.call`, tanpa cache lokal) dan RPC Supabase utama (`rpcBelajar`, `rpcTanpaTanda`, `rpcTulisStaf`, `keuTulis`) | `lib/telemetri.dart` → RPC `ops_catat` → tabel `ops_harian` | Agregat per hari/fungsi/kode/versi/platform: n, total, maks, lambat (>5 dtk). Tanpa argumen, nama, token. Dikirim tiap 2 menit; batas 80 entri per kiriman, 3.000 baris per hari |
+| 0.3 | Setiap `{lama:true}` dicatat sebagai `sumber='cadangan'`, `kode=alasan` | sama | Mis. `uj_mulai` + alasan → porsi jalur cadangan ujian terukur |
+| 0.4 | Durasi `bljPemicu`, `sinkronSimSetara`, `waSbAntrean` (total vs `_kerja`); hitungan UrlFetch RPC (`bljRpc_`); sisa kuota email | `apps_script/OpsTelemetri.gs` → `ops_catat` (`pf='gas'`), tiap 10 menit dari `bljPemicu` | Waktu tunggu antrean = `waSbAntrean` − `waSbAntrean_kerja`. UrlFetch yang dihitung hanya lewat `bljRpc_` (sebagian besar lalu lintas Supabase) |
+| 0.5 | `bl_antrean`: kolom `percobaan`, `galat`, `mati`, `dilapor`; sewa 7 menit (> 6 menit batas eksekusi); sesudah 8 kali diambil tanpa selesai → antrean mati | migrasi `fase0_antrean_batas_percobaan`; `Belajar.gs` | Galat per butir disimpan (`bl_antrean_galat`). Butir mati dilaporkan sekali ke **Log Galat** ("antrean mati", berisi perintah ulang). Hidupkan lagi dari editor: `bljAntreanUlang([id])` |
+| 0.6 | Kunci idempoten untuk transaksi baru, catat bayar, keringanan | migrasi `fase0_keu_kunci_idempoten`; `ApiFlutter.gs` `keuIdem_`; `lib/penanda.dart` `kunciNiat` | Aplikasi membuat kunci per niat (isi formulir); kunci tetap sama selama niat itu belum berhasil. Supabase: `keu_trx_tulis`/`keu_tulis` jadi pembungkus `private.keu_idem` (fungsi lama utuh di `private.*0`); kiriman ulang → hasil pertama + `ulang:true`. Apps Script: cache 6 jam per staf+kunci; kiriman bersamaan ditolak "sedang diproses" |
+| 0.7 | `refWebhook_` (QRIS Midtrans lama): `LockService` + baca ulang status di dalam kunci + `flush` sebelum lepas | `Referral.gs` | Pola sama dengan `gwSelesai_` |
+| 0.8 | Tinjauan data | laporan 16 diperbarui | Kandidat transaksi kembar **sah** (pihak berbeda: Yusup & Caridi). Akun tanpa Data Induk = beda ejaan "Muhamad"/"Muhammad Febri Khoirudin" (C12) — admin menyamakan ejaan. Tidak ada data yang diubah |
+
+Membaca telemetri (SQL editor Supabase):
+
+```sql
+select sumber, fn, kode, sum(n) n, round(sum(total_ms)::numeric / nullif(sum(n), 0)) rata_ms, max(maks_ms) maks_ms, sum(lambat) lambat
+  from ops_harian where hari >= current_date - 7 group by 1, 2, 3 order by sum(total_ms) desc limit 50;
+```
 
 ### Fase 1 — Jalur panas ujian (±1–2 minggu, sebelum masa ujian berikutnya)
 

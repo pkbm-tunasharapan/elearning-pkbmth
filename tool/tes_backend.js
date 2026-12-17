@@ -4476,5 +4476,95 @@ tes('tahap 5 tulis: antrean Supabase memakai fungsi inti, putusan ulang tidak ga
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('fase 0.5 antrean: galat per butir dikirim, butir mati dilaporkan ke Log Galat', () => {
+  const g = konteks;
+  const sv = ['bljRpc_', 'pmlCatatGalat_', 'bljSalinJawaban_', 'absWbSalinBanyak_'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const rpc = [], log = [];
+    g.pmlCatatGalat_ = (s, f, p, d) => log.push([f, p, d].join('|'));
+    g.bljSalinJawaban_ = (d) => { if (d.rusak) throw new Error('tab hilang'); };
+    g.absWbSalinBanyak_ = () => { throw new Error('kunci sibuk'); };
+    let ambil = 0;
+    g.bljRpc_ = (fn, isi) => {
+      rpc.push(fn + ':' + JSON.stringify(isi));
+      if (fn === 'bl_antrean_ambil') return ambil++ ? { kode: 200, data: [] } : { kode: 200, data: [
+        { id: 1, jenis: 'jawaban', data: {} }, { id: 2, jenis: 'jawaban', data: { rusak: 1 } }, { id: 3, jenis: 'absen_wb', data: {} }] };
+      if (fn === 'bl_antrean_mati_lapor') return { kode: 200, data: [{ id: 9, jenis: 'nilai', percobaan: 8, galat: 'nilai: x', dibuat: 't', ringkas: '{}' }] };
+      return { kode: 200, data: 1 };
+    };
+    sama(g.bljAntreanProses0_(), 1);
+    sama(rpc.filter((x) => /selesai|galat/.test(x)), ['bl_antrean_selesai:{"p_ids":[1]}',
+      'bl_antrean_galat:{"p_galat":[{"id":2,"galat":"jawaban: tab hilang"},{"id":3,"galat":"absen_wb: kunci sibuk"}]}']);
+    sama(g.bljAntreanMatiLapor_(), 1);
+    sama(/antrean mati\|Butir antrean #9 \(nilai\) gagal 8 kali.*bljAntreanUlang\(\[9\]\)/.test(log[log.length - 1]), true);
+    let salah = ''; try { g.bljAntreanUlang([]); } catch (e) { salah = e.message; }
+    sama(/Isi id/.test(salah), true);
+    g.bljAntreanUlang(['5']);
+    sama(rpc[rpc.length - 1], 'bl_antrean_ulang:{"p_ids":[5]}');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('fase 0.7 webhook Midtrans: status dibaca ulang di dalam kunci, notifikasi ganda tidak mencatat ulang', () => {
+  const g = konteks;
+  const sv = ['rfAturan_', 'gwCari_', 'rfBaca_', 'rfUbah_', 'rfCatatBayarAman_', 'rfSelesaikan_', 'rfCari_', 'LockService', 'SpreadsheetApp'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const jejak = [], baris = { ID: 'R1', 'ORDER GATEWAY': 'R1-x', 'STATUS BAYAR': 'Belum', _baris: 2 };
+    g.LockService = { getScriptLock: () => ({ waitLock: () => jejak.push('kunci'), releaseLock: () => jejak.push('lepas') }) };
+    g.SpreadsheetApp = { flush: () => jejak.push('flush') };
+    g.rfAturan_ = () => ({ gateway: { serverKey: 'K' } });
+    g.gwCari_ = () => null;
+    g.rfBaca_ = () => { jejak.push('baca'); return [Object.assign({}, baris)]; };
+    g.rfUbah_ = (t, b, o) => { Object.assign(baris, o); };
+    g.rfCari_ = () => baris;
+    g.rfCatatBayarAman_ = () => jejak.push('catat');
+    g.rfSelesaikan_ = () => {};
+    const sig = crypto.createHash('sha512').update('R1-x' + '200' + '150000.00' + 'K').digest('hex');
+    const body = { order_id: 'R1-x', status_code: '200', gross_amount: '150000.00', signature_key: sig, transaction_status: 'settlement' };
+    g.refWebhook_(body); g.refWebhook_(body);
+    sama(jejak, ['kunci', 'baca', 'catat', 'flush', 'lepas', 'kunci', 'baca', 'flush', 'lepas']);
+    sama(baris['STATUS BAYAR'], 'Lunas');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('fase 0.6 kunci idempoten keuangan: ulang dengan kunci sama tidak mencatat dua kali', () => {
+  const g = konteks;
+  let n = 0;
+  const p = { id: 'U1', nama: 'Ani' };
+  const kerja = () => ({ sukses: true, id: 'TRX-' + (++n) });
+  const a = g.keuIdem_(p, { kunci: 'abc-1' }, kerja);
+  const b = g.keuIdem_(p, { kunci: 'abc-1' }, kerja);
+  sama([a.id, b.id, b.ulang, n], ['TRX-1', 'TRX-1', true, 1]);
+  sama(g.keuIdem_({ id: 'U2' }, { kunci: 'abc-1' }, kerja).id, 'TRX-2');   // staf lain, kunci sama -> terpisah
+  sama(g.keuIdem_(p, {}, kerja).id, 'TRX-3');   // tanpa kunci -> seperti dulu
+  let salah = ''; try { g.keuIdem_(p, { kunci: 'gagal' }, () => { throw new Error('jaringan'); }); } catch (e) { salah = e.message; }
+  sama([salah, g.keuIdem_(p, { kunci: 'gagal' }, kerja).id], ['jaringan', 'TRX-4']);   // galat -> boleh diulang
+  cache.put('keu_idem_U1_sibuk', '{"proses":true}');
+  salah = ''; try { g.keuIdem_(p, { kunci: 'sibuk' }, kerja); } catch (e) { salah = e.message; }
+  sama([/sedang diproses/.test(salah), n], [true, 4]);
+});
+
+tes('fase 0.4 telemetri pemicu: agregat ke cache, dikirim ke ops_catat paling sering tiap 10 menit', () => {
+  const g = konteks;
+  const sv = ['UrlFetchApp', 'MailApp'];
+  const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    const kirim = [];
+    g.UrlFetchApp = { fetch: (u, o) => { kirim.push([u, JSON.parse(o.payload)]); return { getResponseCode: () => 200, getContentText: () => '1' }; } };
+    g.MailApp = { getRemainingDailyQuota: () => 95 };
+    cache.remove('ops_agg'); cache.remove('ops_kirim_akhir');
+    g.opsCatat_('pemicu', 'bljPemicu', 7000); g.opsCatat_('pemicu', 'bljPemicu', 1000); g.opsSimpan_();
+    g.opsCatat_('pemicu', 'bljPemicu', 2000);
+    sama(g.opsKirim_() > 0, true);
+    const b = kirim[0][1].p_isi.b;
+    sama([/rpc\/ops_catat$/.test(kirim[0][0]), kirim[0][1].p_isi.pf], [true, 'gas']);
+    sama(b.find((x) => x[1] === 'bljPemicu'), ['pemicu', 'bljPemicu', '', 3, 10000, 7000, 1]);
+    sama(b.find((x) => x[1] === 'email_sisa').slice(3, 5), [1, 95]);
+    g.opsCatat_('pemicu', 'bljPemicu', 5); sama(g.opsKirim_(), 0);   // < 10 menit: ditahan di cache
+    sama([kirim.length, /bljPemicu/.test(cache.get('ops_agg'))], [1, true]);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

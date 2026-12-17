@@ -282,6 +282,7 @@ function bljRpc_(fn, isi) {
     var rahasia = pndRahasia_();
     if (!rahasia) return { kode: 0 };
     isi.p_rahasia = rahasia;
+    try { opsCatat_('kuota', 'urlfetch_rpc', 0); } catch (eO) {}   // Fase 0.4
     var res = UrlFetchApp.fetch(PND.URL + '/rest/v1/rpc/' + fn, {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { apikey: PND.KUNCI_PUBLIK }, payload: JSON.stringify(isi)
@@ -433,10 +434,17 @@ function bljKirimPotong_(acuan, izin, pasang, penuh, mulai) {
 //   - sinkron INKREMENTAL bila ada tanda "kotor" sejak sinkron terakhir (paling sering tiap BLJ.JEDA_MS),
 //     dan tetap tiap BLJ.BERKALA_MS (nilai tertahan yang mungkin sudah dilunasi)
 function bljPemicu() {
+  var t0 = Date.now();   // Fase 0.4: durasi pemicu -> ops_harian
+  try { bljPemicu0_(); } finally {
+    try { opsCatat_('pemicu', 'bljPemicu', Date.now() - t0); opsKirim_(); } catch (eO) {}
+  }
+}
+function bljPemicu0_() {
   if (!bljKunci_()) return;
   if (PropertiesService.getScriptProperties().getProperty('BLJ_PEMICU_MENIT') !== String(BLJ.PEMICU_MENIT)) bljPastikanPemicu_();
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
+  try { bljAntreanMatiLapor_(); } catch (eAm) {}   // Fase 0.5: laporkan antrean mati ke Log Galat
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
   try { if (typeof iksPemicu_ === 'function') iksPemicu_(false); } catch (eIk) {}   // Tahap 0: tabel induk + login staf
   try { if (typeof ahsPemicu_ === 'function') ahsPemicu_(); } catch (eAh) {}   // Tahap 4: absensi harian hari ini
@@ -484,17 +492,22 @@ function waSbAntrean() {
   var c = CacheService.getScriptCache();
   if (c.get('blj_antrean')) { c.put('blj_antrean_lagi', '1', 300); return { jalan: true }; }
   c.put('blj_antrean', '1', 300);
-  var total = 0, mulai = Date.now(), sepi = 0;
+  var total = 0, mulai = Date.now(), sepi = 0, kerja = 0;
   try {
     while (Date.now() - mulai < 4 * 60000) {
       c.remove('blj_antrean_lagi');
+      var tk = Date.now();
       var n = bljAntreanProses_();
+      kerja += Date.now() - tk;
       total += n;
       if (n || c.get('blj_antrean_lagi')) { sepi = 0; continue; }
       if (++sepi > 3) break;
       Utilities.sleep(8000);
     }
-  } finally { c.remove('blj_antrean'); }
+  } finally {
+    c.remove('blj_antrean');
+    try { opsCatat_('pemicu', 'waSbAntrean', Date.now() - mulai); opsCatat_('pemicu', 'waSbAntrean_kerja', kerja); opsSimpan_(); } catch (eO) {}   // Fase 0.4
+  }
   return { diproses: total };
 }
 
@@ -514,7 +527,7 @@ function bljAntreanProses0_() {
   for (var putaran = 0; putaran < 5; putaran++) {
     var r = bljRpc_('bl_antrean_ambil', { p_maks: 50 });
     if (r.kode !== 200 || !Array.isArray(r.data) || !r.data.length) break;
-    var selesai = [], absWb = [];
+    var selesai = [], absWb = [], galat = [];
     r.data.forEach(function(x) {
       if (x.jenis === 'absen_wb') { absWb.push(x); return; }   // v1.104.5: absensi WB per mapel, disalin sekaligus di bawah
       try {
@@ -546,6 +559,7 @@ function bljAntreanProses0_() {
         }
         selesai.push(x.id);
       } catch (e) {
+        galat.push({ id: x.id, galat: x.jenis + ': ' + String(e && e.message || e) });   // Fase 0.5: dicatat di butir antrean
         try { pmlCatatGalat_('pemicu', 'waSbAntrean', String(e && e.message || e), e && e.stack, '', ''); } catch (e2) {}
       }
     });
@@ -554,14 +568,39 @@ function bljAntreanProses0_() {
         absWbSalinBanyak_(absWb.map(function(x) { return x.data; }));
         absWb.forEach(function(x) { selesai.push(x.id); });
       } catch (eW) {
+        absWb.forEach(function(x) { galat.push({ id: x.id, galat: 'absen_wb: ' + String(eW && eW.message || eW) }); });
         try { pmlCatatGalat_('pemicu', 'waSbAntrean', 'absen_wb: ' + String(eW && eW.message || eW), eW && eW.stack, '', ''); } catch (e3) {}
       }
     }
     if (selesai.length) bljRpc_('bl_antrean_selesai', { p_ids: selesai });
+    if (galat.length) { try { bljRpc_('bl_antrean_galat', { p_galat: galat }); } catch (eG) {} }
     total += selesai.length;
     if (r.data.length < 50) break;
   }
   return total;
+}
+
+// Fase 0.5: butir yang gagal 8 kali dipindah Supabase ke "antrean mati" (tidak diulang lagi agar tidak
+// membebani setiap putaran). Pemicu melaporkannya sekali ke Log Galat; sesudah penyebabnya diperbaiki,
+// hidupkan lagi dari editor: bljAntreanUlang([id, ...]).
+function bljAntreanMatiLapor_() {
+  var r = bljRpc_('bl_antrean_mati_lapor', {});
+  if (r.kode !== 200 || !Array.isArray(r.data)) return 0;
+  r.data.forEach(function(x) {
+    try {
+      pmlCatatGalat_('pemicu', 'antrean mati', 'Butir antrean #' + x.id + ' (' + x.jenis + ') gagal ' + x.percobaan +
+        ' kali dan dihentikan. Galat terakhir: ' + (x.galat || '-'), 'dibuat ' + x.dibuat + ' | data ' + (x.ringkas || '') +
+        ' | ulangi: bljAntreanUlang([' + x.id + '])', '', '');
+    } catch (e) {}
+  });
+  return r.data.length;
+}
+function bljAntreanUlang(ids) {
+  ids = (Array.isArray(ids) ? ids : [ids]).map(Number).filter(function(n) { return n > 0; });
+  if (!ids.length) throw new Error('Isi id butir antrean, mis. bljAntreanUlang([123])');
+  var r = bljRpc_('bl_antrean_ulang', { p_ids: ids });
+  Logger.log('Dihidupkan lagi: ' + JSON.stringify(r.data));
+  return r.data;
 }
 
 function bljSalinJawaban_(d) {

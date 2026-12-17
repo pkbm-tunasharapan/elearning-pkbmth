@@ -26,9 +26,9 @@ Semua pemeriksaan data dilakukan dengan kueri **baca saja** (Supabase `execute_s
 |---|---|---|
 | NISN ganda di antara WB aktif (`m_wb`, 131 baris) | 0 | terbukti |
 | Nama (kunci) ganda di antara WB aktif | 0 | terbukti |
-| Akun login siswa (`bl_siswa`, 119) tanpa pasangan Data Induk (nama kunci) | **1** | terbukti, perlu ditinjau admin |
+| Akun login siswa (`bl_siswa`, 119) tanpa pasangan Data Induk (nama kunci) | **1**: akun "Muhamad Febri Khoirudin" (C12); Data Induk "Muhammad Febri Khoirudin" (C12, aktif). Beda ejaan "Muhamad"/"Muhammad" | terbukti (Fase 0.8). Admin menyamakan ejaan di salah satu tab |
 | ID transaksi ganda (`keu_transaksi`, 124) | 0 | terbukti |
-| Transaksi kembar (tanggal, jenis, kategori, WB, jumlah, tagihan, uraian sama, tidak dibatalkan) | **2 pasang**, keduanya pengeluaran "Pembayaran tukang selama 2 hari" Rp250.000 (28 Nov dan 30 Nov), dicatat Admin Akademik | terbukti kembar. **Bisa sah** (dua tukang/dua pembayaran), perlu konfirmasi bendahara |
+| Transaksi kembar (tanggal, jenis, kategori, WB, jumlah, tagihan, uraian sama, tidak dibatalkan) | **0** sesudah ditinjau (Fase 0.8). Dua "pasang" kandidat (28 Nov: TRX-49B5336C & TRX-1C327A1E; 30 Nov: TRX-9EB067A5 & TRX-A57F33D0) ternyata berbeda **pihak terkait** (Yusup dan Caridi): dua tukang, masing-masing dibayar per periode | terbukti **sah**, bukan ganda. Pemeriksaan awal tidak memasukkan kolom pihak |
 | Referral: WB dobel dari pendaftaran yang sudah ada di Data Induk | sudah diperbaiki (rilis sebelumnya: `rlWbAda_`) | — |
 
 ## 3. Dual write dan sinkronisasi tertunda
@@ -84,7 +84,7 @@ Semua pemeriksaan data dilakukan dengan kueri **baca saja** (Supabase `execute_s
 
 **Risiko transaksi keuangan ganda:**
 - Kemungkinannya nyata bila koneksi putus sesudah server menyimpan dan staf menekan simpan lagi.
-- Dua pasang kandidat kembar di bagian 2 **tidak bisa dipastikan** berasal dari mekanisme ini (tanggal berbeda 2 hari, ID berbeda).
+- Dua pasang kandidat kembar di bagian 2 ternyata sah (pihak berbeda), jadi belum ada bukti kejadian. Risiko ini ditutup di Fase 0.6 (kunci idempoten).
 
 ## 7. Jejak audit
 
@@ -99,7 +99,7 @@ Semua pemeriksaan data dilakukan dengan kueri **baca saja** (Supabase `execute_s
 
 | Area | Status | Risiko utama |
 |---|---|---|
-| Transaksi keuangan | campuran SB/AS; cermin `keu_transaksi` lengkap (124) | tanpa idempotensi (SB dan AS); webhook Midtrans tanpa kunci; 2 pasang kandidat kembar |
+| Transaksi keuangan | campuran SB/AS; cermin `keu_transaksi` lengkap (124) | tanpa idempotensi (SB dan AS); webhook Midtrans tanpa kunci; 0 kembar (kandidat ternyata sah). Ditutup di Fase 0.6/0.7 |
 | Absensi | SB-first dengan dedupe; absensi tutor AS | rombel e-learning ≠ Data Induk (3 kejadian dalam 8 hari) |
 | Nilai | input SB → antrean; leger/impor AS | butir antrean beracun bila staf nonaktif (`nsbInput_` melempar galat → diulang tanpa batas) |
 | Hasil ujian | Supabase memimpin selama ujian | jendela sinkron p95 65 dtk; bila antrean macet, Sheets (rapor, kelayakan) tertinggal |

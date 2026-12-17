@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'config.dart';
+import 'telemetri.dart';
 
 /// Kode galat (dipakai admin untuk menelusuri di Pemeliharaan Sistem → Log Galat):
 /// E101 tidak terhubung · E102 waktu habis · E103 status HTTP · E104 jawaban server tak dikenali · E105 diproses tetapi jawaban terputus
@@ -83,8 +84,7 @@ class ApiException implements Exception {
   @override
   String toString() => '$ramah (Kode: $kodeLengkap)';
 
-  static String _bersihUrl(String s) =>
-      s.replaceAll(RegExp(r'https?://\S+'), '').replaceAll(RegExp(r'\(\s*\)'), '').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+  static String _bersihUrl(String s) => s.replaceAll(RegExp(r'https?://\S+'), '').replaceAll(RegExp(r'\(\s*\)'), '').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
 
   static String _klasifikasi(String p) {
     final s = p.toLowerCase();
@@ -259,15 +259,26 @@ class Api {
         return jsonDecode(c);
       }
     }
+    // Fase 0.2: waktu ujung-ke-ujung tiap panggilan Apps Script (cache lokal tidak dihitung)
+    final jam = Stopwatch()..start();
+    try {
+      final hasil = await _kirim(fn, body, kunciCache, batas);
+      Telemetri.catat('gas', fn, jam.elapsedMilliseconds);
+      return hasil;
+    } catch (e) {
+      Telemetri.catat('gas', fn, jam.elapsedMilliseconds, kode: e is ApiException && e.kode.isNotEmpty ? e.kode : 'galat');
+      rethrow;
+    }
+  }
+
+  Future<dynamic> _kirim(String fn, String body, String? kunciCache, Duration batas) async {
     final uri = Uri.parse(kApiUrl);
     http.Response res;
     var sudahDiproses = false;
     try {
       if (kIsWeb) {
         // Browser mengikuti redirect Apps Script sendiri. text/plain menghindari preflight CORS.
-        res = await http
-            .post(uri, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: body)
-            .timeout(batas);
+        res = await http.post(uri, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: body).timeout(batas);
       } else {
         final client = http.Client();
         try {

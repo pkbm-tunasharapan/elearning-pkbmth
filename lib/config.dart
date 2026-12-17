@@ -1,7 +1,6 @@
 /// Alamat backend Apps Script (deployment web app yang aktif, akhiran /exec).
 /// Bila deployment diganti, cukup ubah nilai ini lalu build ulang.
-const String kApiUrl =
-    'https://script.google.com/macros/s/AKfycbyNaVNpk4IJ4d-JrZbIGlP0vaYB2Fh1uRwvWgUK7u18eusfWmh7u_xVBNyi3YFoD-_1xg/exec';
+const String kApiUrl = 'https://script.google.com/macros/s/AKfycbyNaVNpk4IJ4d-JrZbIGlP0vaYB2Fh1uRwvWgUK7u18eusfWmh7u_xVBNyi3YFoD-_1xg/exec';
 
 /// Halaman staf versi web (dipakai untuk menu yang belum dibuat native).
 const String kWebUrl = kApiUrl;
@@ -12,7 +11,7 @@ const String kNamaSekolah = 'PKBM Tunas Harapan';
 /// Versi aplikasi yang tampil di laci menu & beranda (samakan dengan pubspec.yaml).
 /// Versi bisa ditimpa saat build (--dart-define=TH_VERSI=...). APK beta memakai nomor berbeda (mis. 1.91.90)
 /// agar tidak terhitung sebagai pemakai rilis uji resmi dan tidak memicu tawaran pembaruan.
-const String kVersi = String.fromEnvironment('TH_VERSI', defaultValue: '1.157.0');
+const String kVersi = String.fromEnvironment('TH_VERSI', defaultValue: '1.158.0');
 
 /// APK beta pengembangan (package terpisah, terpasang berdampingan dengan aplikasi produksi).
 const bool kBeta = bool.fromEnvironment('TH_BETA');
