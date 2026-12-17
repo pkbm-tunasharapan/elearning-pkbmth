@@ -119,6 +119,6 @@ function waSiswaHtmlPdf(token, html) {
   if (html.length < 50) throw new Error('Dokumen kosong.');
   if (html.length > 2000000) throw new Error('Dokumen terlalu besar untuk dibuat PDF.');
   html = ttdKsSisip_(html);   // v1.100.0
-  var pdf = Utilities.newBlob(html, 'text/html', 'dokumen.html').getAs('application/pdf');
+  var pdf = Utilities.newBlob(pdfBening_(html), 'text/html', 'dokumen.html').getAs('application/pdf');
   return { b64: Utilities.base64Encode(pdf.getBytes()) };
 }

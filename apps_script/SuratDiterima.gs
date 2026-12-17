@@ -257,8 +257,18 @@ function tksGaya_(g) {
     ') no-repeat;background-size:100% 100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
   return o;
 }
-function ttdKsSisip_(html) {
+// v1.155.1: sel tabel cetakan selalu bening (tanpa warna latar, termasuk putih) supaya tanda air/watermark
+// (z-index:-1) tidak terpotong oleh header atau baris berwarna. Dipasang di setiap HTML -> PDF.
+var PDF_BENING = '<style data-bening="1">table,thead,tbody,tfoot,tr,th,td{background-color:transparent!important}</style>';
+function pdfBening_(html) {
   html = String(html || '');
+  if (html.indexOf('data-bening="1"') >= 0) return html;
+  var i = html.search(/<\/head>/i);
+  return i >= 0 ? html.slice(0, i) + PDF_BENING + html.slice(i) : PDF_BENING + html;
+}
+
+function ttdKsSisip_(html) {
+  html = pdfBening_(html);
   if (html.indexOf('data-ttdks="1"') < 0) return html;
   var g = { cap: '', ttd: '' };
   try { g = tksGambar_(); } catch (e) {}

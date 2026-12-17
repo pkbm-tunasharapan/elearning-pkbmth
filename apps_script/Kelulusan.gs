@@ -127,6 +127,31 @@ function waStafKelulusanCetak(token, q) {
   var nmJ = { cover: 'Cover_Laporan_Kelulusan', ba: 'Berita_Acara_Rapat_Kelulusan', sk: 'SK_Penetapan_Kelulusan', daftar: 'Daftar_Lulusan_Nilai_UPK', lengkap: 'Laporan_Kelulusan_Lengkap' }[jenis] || 'Kelulusan';
   return kluPdf_(kluDok_(c, hal, lanskap), (c.draf ? 'DRAF_' : '') + nmJ + '_' + nmPk + '.pdf');
 }
+// v1.155.1: blok tanda tangan rapi: baris tempat/tanggal, jabatan, ruang cap & tanda tangan (32 mm; cap 29 mm), nama
+// diletakkan per baris tabel sehingga jabatan dan nama kolom kiri & kanan selalu sejajar.
+var KLL_TD = 'width:50%;text-align:center;vertical-align:top;font-size:10.5pt;padding:0;border:none';
+function kllTtd_(kiri, kanan) {
+  var sel = function(x, k) { return '<td style="' + KLL_TD + (x && x.kiri ? ';text-align:left;padding-left:14mm' : '') + '">' + ((x && x[k]) || '') + '</td>'; };
+  return '<table style="width:100%;border-collapse:collapse;margin-top:16px;page-break-inside:avoid">' +
+    '<tr>' + sel(kiri, 'atas') + sel(kanan, 'atas') + '</tr>' +
+    '<tr>' + sel(kiri, 'jabatan') + sel(kanan, 'jabatan') + '</tr>' +
+    '<tr><td style="' + KLL_TD + ';height:32mm"></td><td style="' + KLL_TD + ';height:32mm"></td></tr>' +
+    '<tr>' + sel(kiri, 'nama') + sel(kanan, 'nama') + '</tr>' +
+    '<tr>' + sel(kiri, 'nip') + sel(kanan, 'nip') + '</tr></table>';
+}
+// butir bernomor dengan indentasi gantung (nomor di kolom sendiri, teks rata kiri-kanan sejajar)
+function kllButir_(items) {
+  return '<table style="width:100%;border-collapse:collapse">' + items.map(function(it) {
+    return '<tr><td style="width:6mm;vertical-align:top;padding:0 0 3px 0;font-size:10.5pt">' + it[0] + '</td><td style="vertical-align:top;text-align:justify;padding:0 0 3px 0;font-size:10.5pt">' + it[1] + '</td></tr>';
+  }).join('') + '</table>';
+}
+// baris label : isi (Menimbang, Mengingat, Menetapkan, PERTAMA, ...) dengan kolom titik dua sejajar
+function kllPasal_(rows) {
+  return '<table style="width:100%;border-collapse:collapse;margin:4px 0 6px">' + rows.map(function(r) {
+    return '<tr><td style="width:26mm;vertical-align:top;padding:2px 0;font-size:10.5pt">' + r[0] + '</td><td style="width:5mm;vertical-align:top;padding:2px 0;font-size:10.5pt">' + (r[0] ? ':' : '') +
+      '</td><td style="vertical-align:top;text-align:justify;padding:2px 0;font-size:10.5pt">' + r[1] + '</td></tr>';
+  }).join('') + '</table>';
+}
 // Halaman satu jenis dokumen untuk satu paket. Hasil {hal: [...], lanskap}
 function kllHalaman_(d, jenis, q, c) {
   var k = c.kop, e = kluE_;
@@ -170,8 +195,8 @@ function kllHalaman_(d, jenis, q, c) {
       '<tr><td>Tidak lulus / belum ditetapkan</td><td class="c">' + (r.l - r.lulusL) + '</td><td class="c">' + (r.p - r.lulusP) + '</td><td class="c">' + (r.total - r.lulus) + '</td></tr></table>' +
       '<p class="p">Daftar nama peserta didik yang dinyatakan lulus dan nilai UPK tercantum dalam lampiran Surat Keputusan Kepala ' + e(lembaga) + ' tentang Penetapan Kelulusan. ' +
       'Demikian berita acara ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>' +
-      '<table class="tt"><tr><td>Ketua Yayasan,<br><br><br><br><b><u>' + e(ketua || '..............................') + '</u></b></td>' +
-      '<td>' + e(kota ? kota + ', ' : '') + e(tglTanpaHari) + '<br>Kepala ' + e(lembaga) + ',<br><br><br><br>' + ksNama + '</td></tr></table>',
+      kllTtd_({ atas: '&nbsp;', jabatan: 'Ketua Yayasan,', nama: '<b><u>' + e(ketua || '..............................') + '</u></b>' },
+        { atas: e(kota ? kota + ', ' : '') + e(tglTanpaHari), jabatan: 'Kepala ' + e(lembaga) + ',', nama: ksNama }),
       '<div class="jd">DAFTAR HADIR RAPAT DEWAN GURU<br>PENETAPAN KELULUSAN ' + e(judulPaket) + '</div><div class="sj">' + e(tglP) + ' · ' + e(tempat) + '</div>' +
       '<table class="g"><tr><th style="width:6%">No</th><th>Nama</th><th style="width:22%">Jabatan</th><th style="width:28%">Tanda tangan</th></tr>' +
       hadir.map(function(h, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(h[1]) + '</td><td>' + e(h[0]) + '</td><td style="height:22px">' + (i + 1) + '.</td></tr>'; }).join('') +
@@ -179,21 +204,28 @@ function kllHalaman_(d, jenis, q, c) {
   } else if (jenis === 'sk') {
     hal = ['<div class="jd">KEPUTUSAN KEPALA ' + e(lembaga.toUpperCase()) + '<br>NOMOR: ' + e(nomor || '........................................') + '</div>' +
       '<div class="jd" style="font-size:11pt">TENTANG<br>PENETAPAN KELULUSAN PESERTA DIDIK ' + e(judulPaket) + '<br>TAHUN PELAJARAN ' + e(d.tahun) + '</div>' +
-      '<div class="sj">KEPALA ' + e(lembaga.toUpperCase()) + ',</div>' +
-      '<table class="id" style="width:100%"><tr><td style="width:18%">Menimbang</td><td style="width:2%">:</td><td class="p">a. bahwa peserta didik kelas ' + d.kelasAkhir + ' ' + e(d.namaPaket) + ' telah menyelesaikan program pembelajaran dan mengikuti Ujian Pendidikan Kesetaraan;<br>' +
-      'b. bahwa berdasarkan hasil rapat dewan guru tanggal ' + e(tglTanpaHari) + ' perlu menetapkan kelulusan peserta didik dengan Surat Keputusan Kepala ' + e(lembaga) + '.</td></tr>' +
-      '<tr><td>Mengingat</td><td>:</td><td class="p">1. Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional;<br>2. Peraturan perundang-undangan tentang standar penilaian dan kelulusan pendidikan kesetaraan yang berlaku;<br>' +
-      '3. Berita Acara Rapat Dewan Guru Penetapan Kelulusan ' + e(lembaga) + ' tanggal ' + e(tglTanpaHari) + '.</td></tr></table>' +
-      '<div class="jd" style="font-size:11pt">MEMUTUSKAN</div>' +
-      '<table class="id" style="width:100%"><tr><td style="width:18%">Menetapkan</td><td style="width:2%">:</td><td></td></tr>' +
-      '<tr><td>PERTAMA</td><td>:</td><td class="p">Menyatakan peserta didik kelas ' + d.kelasAkhir + ' ' + e(d.namaPaket) + ' tahun pelajaran ' + e(d.tahun) + ' sebanyak <b>' + r.lulus + ' orang</b>, terdiri atas <b>' + r.lulusL +
-      ' laki-laki</b> dan <b>' + r.lulusP + ' perempuan</b>, dinyatakan <b>LULUS</b> sebagaimana tercantum dalam lampiran keputusan ini.</td></tr>' +
-      '<tr><td>KEDUA</td><td>:</td><td class="p">Rekapitulasi peserta didik kelas akhir:<table class="g" style="width:90%;margin-top:4px"><tr><th>Keterangan</th><th>Laki-laki</th><th>Perempuan</th><th>Jumlah</th></tr>' +
-      '<tr><td>Peserta didik kelas akhir</td><td class="c">' + r.l + '</td><td class="c">' + r.p + '</td><td class="c">' + r.total + '</td></tr>' +
-      '<tr><td>Lulus</td><td class="c">' + r.lulusL + '</td><td class="c">' + r.lulusP + '</td><td class="c"><b>' + r.lulus + '</b></td></tr>' +
-      '<tr><td>Tidak lulus / belum ditetapkan</td><td class="c">' + (r.l - r.lulusL) + '</td><td class="c">' + (r.p - r.lulusP) + '</td><td class="c">' + (r.total - r.lulus) + '</td></tr></table></td></tr>' +
-      '<tr><td>KETIGA</td><td>:</td><td class="p">Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.</td></tr></table>' +
-      '<table class="tt"><tr><td></td><td>Ditetapkan di ' + e(kota || '..........') + '<br>pada tanggal ' + e(tglTanpaHari) + '<br>Kepala ' + e(lembaga) + ',<br><br><br><br>' + ksNama + '</td></tr></table>'];
+      '<div class="sj" style="font-weight:bold">KEPALA ' + e(lembaga.toUpperCase()) + ',</div>' +
+      kllPasal_([
+        ['Menimbang', kllButir_([
+          ['a.', 'bahwa peserta didik kelas ' + d.kelasAkhir + ' ' + e(d.namaPaket) + ' telah menyelesaikan program pembelajaran dan mengikuti Ujian Pendidikan Kesetaraan;'],
+          ['b.', 'bahwa berdasarkan hasil rapat dewan guru tanggal ' + e(tglTanpaHari) + ' perlu menetapkan kelulusan peserta didik dengan Surat Keputusan Kepala ' + e(lembaga) + ';']])],
+        ['Mengingat', kllButir_([
+          ['1.', 'Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional;'],
+          ['2.', 'Peraturan perundang-undangan tentang standar penilaian dan kelulusan pendidikan kesetaraan yang berlaku;'],
+          ['3.', 'Berita Acara Rapat Dewan Guru Penetapan Kelulusan ' + e(lembaga) + ' tanggal ' + e(tglTanpaHari) + '.']])]]) +
+      '<div class="jd" style="font-size:11pt;margin:8px 0 4px">MEMUTUSKAN:</div>' +
+      kllPasal_([
+        ['Menetapkan', '<b>KEPUTUSAN KEPALA ' + e(lembaga.toUpperCase()) + ' TENTANG PENETAPAN KELULUSAN PESERTA DIDIK ' + e(judulPaket) + ' TAHUN PELAJARAN ' + e(d.tahun) + '.</b>'],
+        ['KESATU', 'Menyatakan peserta didik kelas ' + d.kelasAkhir + ' ' + e(d.namaPaket) + ' tahun pelajaran ' + e(d.tahun) + ' sebanyak <b>' + r.lulus + ' orang</b>, terdiri atas <b>' + r.lulusL +
+          ' laki-laki</b> dan <b>' + r.lulusP + ' perempuan</b>, dinyatakan <b>LULUS</b> sebagaimana tercantum dalam lampiran keputusan ini.'],
+        ['KEDUA', 'Rekapitulasi peserta didik kelas akhir:<table class="g" style="width:100%;margin-top:4px"><tr><th>Keterangan</th><th style="width:16%">Laki-laki</th><th style="width:16%">Perempuan</th><th style="width:14%">Jumlah</th></tr>' +
+          '<tr><td>Peserta didik kelas akhir</td><td class="c">' + r.l + '</td><td class="c">' + r.p + '</td><td class="c">' + r.total + '</td></tr>' +
+          '<tr><td>Lulus</td><td class="c">' + r.lulusL + '</td><td class="c">' + r.lulusP + '</td><td class="c"><b>' + r.lulus + '</b></td></tr>' +
+          '<tr><td>Tidak lulus / belum ditetapkan</td><td class="c">' + (r.l - r.lulusL) + '</td><td class="c">' + (r.p - r.lulusP) + '</td><td class="c">' + (r.total - r.lulus) + '</td></tr></table>'],
+        ['KETIGA', 'Keputusan ini berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diperbaiki sebagaimana mestinya.']]) +
+      kllTtd_(null, { kiri: true, atas: '<table style="border-collapse:collapse;text-align:left"><tr><td style="padding:0 4px 0 0;font-size:10.5pt;border:none">Ditetapkan di</td><td style="padding:0;font-size:10.5pt;border:none">: ' + e(kota || '..........') + '</td></tr>' +
+        '<tr><td style="padding:0 4px 0 0;font-size:10.5pt;border:none">Pada tanggal</td><td style="padding:0;font-size:10.5pt;border:none">: ' + e(tglTanpaHari) + '</td></tr></table>',
+        jabatan: 'Kepala ' + e(lembaga) + ',', nama: ksNama })];
   } else if (jenis === 'daftar') {
     lanskap = d.mapel.length > 5;
     var kolom = d.mapel.map(function(m) { return '<th style="font-size:8pt">' + e(m.nama) + '</th>'; }).join('');
@@ -206,7 +238,7 @@ function kllHalaman_(d, jenis, q, c) {
           '<td class="c"><b>' + (s.rataUpk === null ? '-' : s.rataUpk) + '</b></td><td class="c">LULUS</td></tr>';
       }).join('') : '<tr><td colspan="' + (7 + d.mapel.length) + '" class="c">Belum ada peserta didik yang ditetapkan lulus.</td></tr>') +
       '</table><p class="kk">Jumlah lulusan: ' + r.lulus + ' orang (laki-laki ' + r.lulusL + ', perempuan ' + r.lulusP + ').' + (d.mapel.length ? '' : ' Nilai UPK belum diinput (menu Nilai, jenis UPK).') + '</p>' +
-      '<table class="tt"><tr><td></td><td>' + e(kota ? kota + ', ' : '') + e(tglTanpaHari) + '<br>Kepala ' + e(lembaga) + ',<br><br><br><br>' + ksNama + '</td></tr></table>'];
+      kllTtd_(null, { atas: e(kota ? kota + ', ' : '') + e(tglTanpaHari), jabatan: 'Kepala ' + e(lembaga) + ',', nama: ksNama })];
   } else throw new Error('Jenis dokumen tidak dikenal.');
   return { hal: hal, lanskap: lanskap };
 }

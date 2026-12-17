@@ -208,7 +208,7 @@ class _LaporanDapodikScreenState extends State<LaporanDapodikScreen> {
 }
 
 const _css = 'h2{text-align:center;font-size:13pt;margin:2px 0}h3{font-size:10.5pt;margin:12px 0 4px}.sub{text-align:center;font-size:9pt;margin:0 0 8px}'
-    'table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 4px;font-size:8.5pt;vertical-align:top}th{background:#eee}'
+    'table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 4px;font-size:8.5pt;vertical-align:top}'
     '.ket{font-size:8pt;color:#444}';
 
 String _html(Map<String, dynamic> d) {

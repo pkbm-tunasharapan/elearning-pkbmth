@@ -95,7 +95,7 @@ function kluDok_(c, halaman, lanskap) {
     '.yy{font-size:10pt;font-weight:bold}.lb{font-size:14pt;font-weight:bold}.kc{font-size:8.5pt}' +
     '.jd{text-align:center;font-weight:bold;font-size:12pt;margin:4px 0 2px}.sj{text-align:center;font-size:10pt;margin-bottom:8px}' +
     'table.id{border-collapse:collapse;margin-bottom:8px}table.id td{padding:1px 6px 1px 0;font-size:10pt;vertical-align:top}' +
-    'table.g{width:100%;border-collapse:collapse}table.g th,table.g td{border:1px solid #333;padding:4px 5px;font-size:9.5pt;vertical-align:middle}table.g th{background:#e8e8e8}' +
+    'table.g{width:100%;border-collapse:collapse}table.g th,table.g td{border:1px solid #333;padding:4px 5px;font-size:9.5pt;vertical-align:middle}' +
     '.c{text-align:center}.r{text-align:right}.p{text-align:justify;margin:6px 0}.gs{border-bottom:1px dotted #333;height:20px}' +
     'table.tt{width:100%;margin-top:14px;border-collapse:collapse}table.tt td{width:50%;text-align:center;vertical-align:top;font-size:10.5pt;padding:0}' +
     '.kk{font-size:8pt;color:#555;margin-top:6px}' +
@@ -114,7 +114,7 @@ function kluDok_(c, halaman, lanskap) {
   return ttdKsSisip_('<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + isi + '</body></html>');
 }
 function kluPdf_(html, nama) {
-  return { nama: nama, b64: Utilities.base64Encode(Utilities.newBlob(html, 'text/html', 'dok.html').getAs('application/pdf').getBytes()) };
+  return { nama: nama, b64: Utilities.base64Encode(Utilities.newBlob(pdfBening_(html), 'text/html', 'dok.html').getAs('application/pdf').getBytes()) };
 }
 function kluIdentitas_(c, r) {
   var s = r.slot;

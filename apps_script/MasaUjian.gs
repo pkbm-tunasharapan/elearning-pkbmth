@@ -463,7 +463,7 @@ function waStafMasaKunciSiswa(token, idMasa, idSlot, idMapel) {
   });
   var html = '<div style="text-align:center;font-weight:bold;font-size:12pt">' + e(mp.judul) + ' — KUNCI JAWABAN PER SISWA</div>' +
     '<div style="text-align:center;font-size:10.5pt;margin:3px 0 10px">' + e(mp.m.namaMapel) + ' · ' + e(mp.m.namaRombel) + ' · ' + e(ujTeksWaktu_(j.mulaiMs)) + '</div>' +
-    '<table style="width:100%;border-collapse:collapse;font-size:10pt" border="1" cellpadding="4"><tr style="background:#eee"><th>No</th><th>Nama</th><th>Kode naskah</th><th>Kunci (nomor awal tiap 5 soal)</th></tr>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:10pt" border="1" cellpadding="4"><tr><th>No</th><th>Nama</th><th>Kode naskah</th><th>Kunci (nomor awal tiap 5 soal)</th></tr>' +
     baris.join('') + '</table><p class="k">Soal tiap siswa berbeda: cocokkan kode naskah di lembar siswa sebelum mengoreksi. ' + mp.soal.length +
     ' soal, skor per soal ' + (Math.round(10000 / Math.max(1, mp.soal.length)) / 100) + ' (total 100). KKM ' + j.kkm + '. Rahasia: hanya untuk tutor/pengawas.</p>';
   try { catat_(p.peran, '', p.nama, 'Unduh kunci per siswa', m.id + ' ' + s.id + ' ' + idMapel + ' (' + wbs.length + ' siswa)', 'OK'); } catch (e2) {}

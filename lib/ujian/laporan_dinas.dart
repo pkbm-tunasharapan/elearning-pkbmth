@@ -45,7 +45,7 @@ const _css = '.kopisi{text-align:center}.yy{font-size:10pt;font-weight:bold}.lb{
     '.garis{border-top:2px solid #111;border-bottom:.5px solid #111;height:2px;margin:4px 0 8px}'
     '.c{text-align:center}.judul{text-align:center;font-weight:bold;font-size:12pt;margin:6px 0 2px}.p{text-align:justify;margin:3px 0}'
     'table.k{width:100%;border-collapse:collapse}table.k td{vertical-align:top;padding:2px 3px;font-size:10.5pt}'
-    'table.g{width:100%;border-collapse:collapse}table.g th,table.g td{border:1px solid #444;padding:3px 5px;font-size:9.5pt;vertical-align:top}table.g th{background:#eee}'
+    'table.g{width:100%;border-collapse:collapse}table.g th,table.g td{border:1px solid #444;padding:3px 5px;font-size:9.5pt;vertical-align:top}'
     'table.id{width:100%;border-collapse:collapse;margin:6px 0 8px}table.id td{border:1px solid #777;padding:4px 6px;font-size:9.5pt}'
     '.kol{column-count:2;-webkit-column-count:2;column-gap:8mm;column-rule:.5pt solid #999}'
     'table.sq{width:100%;border-collapse:collapse;margin-bottom:6px;page-break-inside:avoid}table.sq td{vertical-align:top;padding:0;font-size:9.5pt;line-height:1.3}'

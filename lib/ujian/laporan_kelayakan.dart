@@ -192,7 +192,7 @@ class _LaporanKelayakanScreenState extends State<LaporanKelayakanScreen> {
   static const _css = '.kopisi{text-align:center}.yy{font-size:10pt;font-weight:bold;letter-spacing:.5pt}.lb{font-size:15pt;font-weight:bold}'
       '.garis{border-top:2px solid #111;border-bottom:.5px solid #111;height:2px;margin:4px 0 8px}'
       'h2{text-align:center;font-size:12pt;margin:6px 0 2px}.sub{text-align:center;margin-bottom:6px}'
-      'table{border-collapse:collapse;width:100%;margin-top:6px}th,td{border:1px solid #555;padding:3px 5px;font-size:8.5pt;vertical-align:top}th{font-weight:bold;background:#eee}'
+      'table{border-collapse:collapse;width:100%;margin-top:6px}th,td{border:1px solid #555;padding:3px 5px;font-size:8.5pt;vertical-align:top}th{font-weight:bold}'
       '.c{text-align:center}.sub td{font-weight:bold}.kecil{font-size:7.5pt;color:#333}table.ringkas{width:45%}'
       'table.ttd{margin-top:16px}table.ttd td{border:none;width:50%;font-size:10pt;text-align:center}';
 

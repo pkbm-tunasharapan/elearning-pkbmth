@@ -75,7 +75,7 @@ class _Absensi extends StatelessWidget {
   Future<void> _cetak(BuildContext context, Map<String, dynamic> d, List<Map<String, dynamic>> rows) async {
     final b = StringBuffer('<h2 style="text-align:center;margin:0">BUKTI KEHADIRAN SISWA</h2><p style="text-align:center;margin:2px 0 8px">Tanggal ${escHtml(tanggal)} · '
         '${rows.length} absensi</p><table style="width:100%;border-collapse:collapse;font-size:8.5pt">'
-        '<tr>${['No', 'Foto', 'Nama / rombel', 'Mapel / sesi', 'Waktu', 'Lokasi', 'Perangkat', 'Catatan'].map((h) => '<th style="border:1px solid #555;padding:3px;background:#eee">$h</th>').join()}</tr>');
+        '<tr>${['No', 'Foto', 'Nama / rombel', 'Mapel / sesi', 'Waktu', 'Lokasi', 'Perangkat', 'Catatan'].map((h) => '<th style="border:1px solid #555;padding:3px">$h</th>').join()}</tr>');
     for (var i = 0; i < rows.length; i++) {
       final x = rows[i];
       final td = (String v) => '<td style="border:1px solid #555;padding:3px;vertical-align:top">$v</td>';
@@ -196,7 +196,7 @@ class _Pakta extends StatelessWidget {
         '<h3 style="text-align:center;margin:4px 0">REKAP PAKTA INTEGRITAS PESERTA UJIAN</h3><p style="text-align:center;margin:0 0 6px">Tanggal ${escHtml(tanggal)}</p>'
         '<p style="font-size:9pt;text-align:justify;border:1px solid #999;padding:6px"><i>"${escHtml(teks(d['teks']))}"</i></p>'
         '<table style="width:100%;border-collapse:collapse;font-size:9pt">'
-        '<tr>${['No', 'Nama', 'Rombel', 'Mata pelajaran', 'Waktu', 'Tanda tangan'].map((h) => '<th style="border:1px solid #555;padding:3px;background:#eee">$h</th>').join()}</tr>');
+        '<tr>${['No', 'Nama', 'Rombel', 'Mata pelajaran', 'Waktu', 'Tanda tangan'].map((h) => '<th style="border:1px solid #555;padding:3px">$h</th>').join()}</tr>');
     for (var i = 0; i < rows.length; i++) {
       final x = rows[i];
       final td = (String v) => '<td style="border:1px solid #555;padding:3px;vertical-align:middle">$v</td>';
