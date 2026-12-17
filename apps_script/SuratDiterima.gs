@@ -230,7 +230,9 @@ function skdStatusUntuk_(idWb, kelas, program) {
 // Berkas HTML menandai nama Kepala Sekolah dengan <span data-ttdks="1">NAMA</span>. Saat HTML diubah ke PDF di server
 // (waStafHtmlPdf / waSiswaHtmlPdf / berkas buatan server), penanda diganti cap + tanda tangan (PNG transparan) di atas nama.
 // Gambar tidak pernah dikirim ke perangkat pengguna; hanya tertanam di PDF hasil.
-var TKS = { PENANDA: /<span data-ttdks="1">/g, TTD_MM: 19, CAP_MM: 29 };
+// v1.155.1: ukuran cap & ttd sebanding ruang tanda tangan (RUANG_MM): ttd ~78% tinggi ruang, cap ~1,03x ruang
+// (bawah cap 3,5 mm di bawah garis nama, puncaknya tetap di bawah baris jabatan). Lebar dibatasi agar tidak masuk kolom sebelah.
+var TKS = { PENANDA: /<span data-ttdks="1">/g, RUANG_MM: 32, TTD_MM: 25, CAP_MM: 33, TTD_MAKS_LEBAR: 62, CAP_MAKS_LEBAR: 42 };
 var TKS_GAMBAR_ = null;
 // lebar/tinggi PNG dari header IHDR (byte 16-23)
 function tksUkuran_(b64) {
@@ -247,14 +249,25 @@ function tksGambar_() {
   return g;
 }
 // gambar dimuat SEKALI per dokumen (kelas CSS berlatar data URI); tiap tanda tangan hanya memakai kelasnya
+// tinggi gambar mengikuti TKS, dikecilkan sebanding bila lebarnya melewati batas (rasio asli dipertahankan)
+function tksUkuranMm_(u, tinggi, maksLebar) {
+  var r = (u && u.w && u.h) ? u.w / u.h : 1, h = Math.min(tinggi, maksLebar / r);
+  return { w: (h * r).toFixed(1), h: h.toFixed(1) };
+}
 function tksGaya_(g) {
   var o = '';
-  if (g.cap) o += '.tks-cap{position:absolute;left:-7mm;bottom:-3.5mm;width:' + (TKS.CAP_MM * g.capU.w / g.capU.h).toFixed(1) + 'mm;height:' + TKS.CAP_MM +
-    'mm;background:url(data:image/png;base64,' + g.cap + ') no-repeat;background-size:100% 100%;opacity:0.93;transform:rotate(-8deg);-webkit-transform:rotate(-8deg);' +
-    '-webkit-print-color-adjust:exact;print-color-adjust:exact}';
-  if (g.ttd) o += '.tks-ttdw{position:absolute;left:-50mm;right:-50mm;bottom:1.2mm;text-align:center;line-height:0}' +
-    '.tks-ttd{display:inline-block;width:' + (TKS.TTD_MM * g.ttdU.w / g.ttdU.h).toFixed(1) + 'mm;height:' + TKS.TTD_MM + 'mm;background:url(data:image/png;base64,' + g.ttd +
-    ') no-repeat;background-size:100% 100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  if (g.cap) {
+    var c = tksUkuranMm_(g.capU, TKS.CAP_MM, TKS.CAP_MAKS_LEBAR);
+    o += '.tks-cap{position:absolute;left:-7mm;bottom:-3.5mm;width:' + c.w + 'mm;height:' + c.h +
+      'mm;background:url(data:image/png;base64,' + g.cap + ') no-repeat;background-size:100% 100%;opacity:0.93;transform:rotate(-8deg);-webkit-transform:rotate(-8deg);' +
+      '-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  }
+  if (g.ttd) {
+    var t = tksUkuranMm_(g.ttdU, TKS.TTD_MM, TKS.TTD_MAKS_LEBAR);
+    o += '.tks-ttdw{position:absolute;left:-50mm;right:-50mm;bottom:1.2mm;text-align:center;line-height:0}' +
+      '.tks-ttd{display:inline-block;width:' + t.w + 'mm;height:' + t.h + 'mm;background:url(data:image/png;base64,' + g.ttd +
+      ') no-repeat;background-size:100% 100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  }
   return o;
 }
 // v1.155.1: sel tabel cetakan selalu bening (tanpa warna latar, termasuk putih) supaya tanda air/watermark
@@ -263,8 +276,16 @@ var PDF_BENING = '<style data-bening="1">table,thead,tbody,tfoot,tr,th,td{backgr
 function pdfBening_(html) {
   html = String(html || '');
   if (html.indexOf('data-bening="1"') >= 0) return html;
+  html = pdfRuangTtd_(html);
   var i = html.search(/<\/head>/i);
   return i >= 0 ? html.slice(0, i) + PDF_BENING + html.slice(i) : PDF_BENING + html;
+}
+
+// v1.155.1: ruang cap & tanda tangan seragam TKS.RUANG_MM di semua cetakan (server & aplikasi). Pola lama
+// "Jabatan<br><br><br><br>Nama" (3-6 <br>, ~15-20 mm) diganti satu jarak tetap, hanya bila diikuti nama/garis/ttd.
+function pdfRuangTtd_(html) {
+  var ruang = '<div style="height:' + TKS.RUANG_MM + 'mm;line-height:0;font-size:0"></div>';
+  return String(html || '').replace(/(?:<br\s*\/?>\s*){3,6}(?=(?:<b\b|<u\b|<span\b|<img\b|\(|[^<\s]))/gi, ruang);
 }
 
 function ttdKsSisip_(html) {

@@ -135,7 +135,7 @@ function kllTtd_(kiri, kanan) {
   return '<table style="width:100%;border-collapse:collapse;margin-top:16px;page-break-inside:avoid">' +
     '<tr>' + sel(kiri, 'atas') + sel(kanan, 'atas') + '</tr>' +
     '<tr>' + sel(kiri, 'jabatan') + sel(kanan, 'jabatan') + '</tr>' +
-    '<tr><td style="' + KLL_TD + ';height:32mm"></td><td style="' + KLL_TD + ';height:32mm"></td></tr>' +
+    '<tr><td style="' + KLL_TD + ';height:' + TKS.RUANG_MM + 'mm"></td><td style="' + KLL_TD + ';height:' + TKS.RUANG_MM + 'mm"></td></tr>' +
     '<tr>' + sel(kiri, 'nama') + sel(kanan, 'nama') + '</tr>' +
     '<tr>' + sel(kiri, 'nip') + sel(kanan, 'nip') + '</tr></table>';
 }
