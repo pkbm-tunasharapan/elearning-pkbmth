@@ -5,6 +5,7 @@ import '../screens/ujian.dart' show pilihWaktu;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'cetak_remedial.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -62,8 +63,7 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
         builder: (d, setD) => AlertDialog(
           title: const Text('Batalkan rencana remedial?'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${teks(r['judul'])} · ${angka(r['aktif'])} siswa. Kartu remedial di beranda siswa hilang dan siswa diberi tahu.',
-                style: const TextStyle(fontSize: 13)),
+            Text('${teks(r['judul'])} · ${angka(r['aktif'])} siswa. Kartu remedial di beranda siswa hilang dan siswa diberi tahu.', style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 10),
             TextField(controller: c, maxLines: 2, onChanged: (_) => setD(() {}), decoration: const InputDecoration(labelText: 'Alasan (wajib)', border: OutlineInputBorder())),
           ]),
@@ -77,8 +77,7 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
     final alasan = c.text;
     c.dispose();
     if (ok != true || !mounted) return;
-    final r2 = await jalankan(context, () async => peta(await Api.instance('waStafRemedialBatal', [_t, teks(r['id']), alasan], const Duration(minutes: 2))),
-        teksProses: 'Membatalkan...');
+    final r2 = await jalankan(context, () async => peta(await Api.instance('waStafRemedialBatal', [_t, teks(r['id']), alasan], const Duration(minutes: 2))), teksProses: 'Membatalkan...');
     if (!r2.ok || !mounted) return;
     kabar(context, teks(r2.data?['pesan'], 'Rencana dibatalkan.'));
     setState(() => _v++);
@@ -101,8 +100,10 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
         const SizedBox(height: 4),
         if (tugas)
           for (final e in jd.entries)
-            Text('${teks(peta(e.value)['unit']).isEmpty ? '' : 'Unit ${teks(peta(e.value)['unit'])}: '}${tglRemedial(teks(peta(e.value)['tanggal']))}'
-                '${teks(peta(e.value)['jam']).isEmpty ? '' : ' · ${teks(peta(e.value)['jam'])}'}', style: const TextStyle(fontSize: 12.5))
+            Text(
+                '${teks(peta(e.value)['unit']).isEmpty ? '' : 'Unit ${teks(peta(e.value)['unit'])}: '}${tglRemedial(teks(peta(e.value)['tanggal']))}'
+                '${teks(peta(e.value)['jam']).isEmpty ? '' : ' · ${teks(peta(e.value)['jam'])}'}',
+                style: const TextStyle(fontSize: 12.5))
         else
           Text('Akses ${teks(r['aksesMulai'])} s/d ${teks(r['aksesSelesai'])}', style: const TextStyle(fontSize: 12.5)),
         Text('$aktif siswa menunggu nilai${angka(r['dinilai']) > 0 ? ' · ${angka(r['dinilai'])} sudah dinilai' : ''} · oleh ${teks(r['tutor'])} · ${teks(r['waktu'])}',
@@ -127,7 +128,8 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${teks(k['mapel'])} · ${teks(k['rombel'])}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 2),
-          Text('${siswa.length} siswa di bawah KKM ${_angka(k['kkm'])}${punya > 0 ? ' · $punya sudah punya rencana' : ''}'
+          Text(
+              '${siswa.length} siswa di bawah KKM ${_angka(k['kkm'])}${punya > 0 ? ' · $punya sudah punya rencana' : ''}'
               '${siswa.any((s) => s['aju'] is Map) ? ' · ${siswa.where((s) => s['aju'] is Map).length} mengajukan remedial' : ''}',
               style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           for (final r in rencana) _rencana(masa, k, r),
@@ -151,7 +153,13 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
       appBar: AppBar(title: const Text('Rencana Remedial')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_v|$_idMasa'),
-        muat: () async => peta(await Api.instance('waStafRemedialData', [_t, {'idMasa': _idMasa}], const Duration(minutes: 3))),
+        muat: () async => peta(await Api.instance(
+            'waStafRemedialData',
+            [
+              _t,
+              {'idMasa': _idMasa}
+            ],
+            const Duration(minutes: 3))),
         bangun: (c, d, segar) {
           final daftarMasa = daftar(d['daftarMasa']).map(peta).toList();
           final masa = d['masa'] == null ? null : peta(d['masa']);
@@ -180,6 +188,15 @@ class _RencanaRemedialScreenState extends State<RencanaRemedialScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Cari mapel / rombel', isDense: true, border: OutlineInputBorder()),
               ),
+              if (masa != null && daftar(d['kelas']).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CetakRemedialScreen(data: d))),
+                    icon: const Icon(Icons.print_outlined, size: 18),
+                    label: const Text('Cetak daftar remedial (per mapel / per rombel)'),
+                  ),
+                ),
               const JudulBagian('Kelas dengan siswa remedial'),
               if (masa == null)
                 const Kosong(pesan: 'Belum ada masa ujian.')
@@ -212,6 +229,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
   final _judul = TextEditingController();
   final _instruksi = TextEditingController();
   final _cara = TextEditingController(text: 'Dicetak, lalu dikumpulkan kepada tutor saat tatap muka.');
+
   /// unit ('-' = tanpa unit) -> {tanggal, jam, lokasi}
   final _jadwal = <String, Map<String, String>>{};
   (String, String)? _mulai, _selesai;
@@ -268,8 +286,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
 
   Future<void> _tanggalLain(String unit) async {
     final n = DateTime.now();
-    final t = await showDatePicker(
-        context: context, firstDate: DateTime(n.year, n.month, n.day), lastDate: n.add(const Duration(days: 120)), helpText: 'Tanggal pengumpulan');
+    final t = await showDatePicker(context: context, firstDate: DateTime(n.year, n.month, n.day), lastDate: n.add(const Duration(days: 120)), helpText: 'Tanggal pengumpulan');
     if (t == null || !mounted) return;
     setState(() => _jadwal[unit] = {'tanggal': _iso(t), 'jam': '', 'lokasi': ''});
   }
@@ -297,8 +314,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
                     '${teks(o['lokasi']).isEmpty ? '' : ' · ${teks(o['lokasi'])}'}',
                     overflow: TextOverflow.ellipsis),
               ),
-            DropdownMenuItem(
-                value: 'lain', child: Text(!ada && kini != null ? 'Tanggal lain: ${tglRemedial(kini['tanggal']!)}' : 'Tanggal lain (pilih di kalender)...')),
+            DropdownMenuItem(value: 'lain', child: Text(!ada && kini != null ? 'Tanggal lain: ${tglRemedial(kini['tanggal']!)}' : 'Tanggal lain (pilih di kalender)...')),
           ],
           onChanged: (v) {
             if (v == null) return;
@@ -313,8 +329,8 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
         if (opsi.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Belum ada jadwal tatap muka unit ini dalam 45 hari ke depan: pilih tanggal di kalender.',
-                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child:
+                Text('Belum ada jadwal tatap muka unit ini dalam 45 hari ke depan: pilih tanggal di kalender.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
       ]),
     );
@@ -325,7 +341,10 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
     if (a == null || !mounted) return;
     final b = await pilihWaktu(context, mulai: DateTime.tryParse(a.$1), judul: 'Akses ujian remedial ditutup');
     if (b == null || !mounted) return;
-    setState(() { _mulai = a; _selesai = b; });
+    setState(() {
+      _mulai = a;
+      _selesai = b;
+    });
   }
 
   Future<void> _simpan() async {
@@ -350,8 +369,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
       if (_bentuk == 'ujian') ...{'mulaiTanggal': _mulai!.$1, 'mulaiJam': _mulai!.$2, 'selesaiTanggal': _selesai!.$1, 'selesaiJam': _selesai!.$2},
       if (widget.lama != null) 'ganti': teks(widget.lama!['id']),
     };
-    final r = await jalankan(context, () async => peta(await Api.instance('waStafRemedialSimpan', [_t, d], const Duration(minutes: 3))),
-        teksProses: 'Menyimpan rencana...');
+    final r = await jalankan(context, () async => peta(await Api.instance('waStafRemedialSimpan', [_t, d], const Duration(minutes: 3))), teksProses: 'Menyimpan rencana...');
     if (!r.ok || !mounted) return;
     kabar(context, teks(r.data?['pesan'], 'Rencana remedial tersimpan.'));
     Navigator.of(context).pop(true);
@@ -399,16 +417,13 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
         ),
         const SizedBox(height: 12),
         if (_bentuk == 'tugas') ...[
-          TextField(
-              controller: _judul,
-              decoration: const InputDecoration(labelText: 'Judul tugas', hintText: 'mis. Makalah: Keamanan Data Pribadi', border: OutlineInputBorder())),
+          TextField(controller: _judul, decoration: const InputDecoration(labelText: 'Judul tugas', hintText: 'mis. Makalah: Keamanan Data Pribadi', border: OutlineInputBorder())),
           const SizedBox(height: 10),
           TextField(
               controller: _instruksi,
               minLines: 3,
               maxLines: 8,
-              decoration: const InputDecoration(
-                  labelText: 'Instruksi', hintText: 'Apa yang dikerjakan, format, jumlah halaman, sumber, dll.', border: OutlineInputBorder(), alignLabelWithHint: true)),
+              decoration: const InputDecoration(labelText: 'Instruksi', hintText: 'Apa yang dikerjakan, format, jumlah halaman, sumber, dll.', border: OutlineInputBorder(), alignLabelWithHint: true)),
           const SizedBox(height: 10),
           TextField(controller: _cara, decoration: const InputDecoration(labelText: 'Cara pengumpulan', border: OutlineInputBorder())),
           const SizedBox(height: 12),
@@ -425,10 +440,7 @@ class _FormRencanaRemedialState extends State<FormRencanaRemedial> {
           ),
           const SizedBox(height: 10),
           TextField(
-              controller: _instruksi,
-              minLines: 2,
-              maxLines: 5,
-              decoration: const InputDecoration(labelText: 'Catatan untuk siswa (opsional)', border: OutlineInputBorder(), alignLabelWithHint: true)),
+              controller: _instruksi, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Catatan untuk siswa (opsional)', border: OutlineInputBorder(), alignLabelWithHint: true)),
         ],
         const SizedBox(height: 16),
         FilledButton.icon(
@@ -504,10 +516,12 @@ class _Baris extends StatelessWidget {
           Icon(ikon, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
-              TextSpan(text: isi),
-            ]), style: const TextStyle(fontSize: 13)),
+            child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: isi),
+                ]),
+                style: const TextStyle(fontSize: 13)),
           ),
         ]),
       );

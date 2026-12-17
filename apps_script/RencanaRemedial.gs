@@ -186,6 +186,7 @@ function waStafRemedialData(token, q) {
   d.daftarMasa = daftar;
   d.hariIni = absHariIni_();
   d.peran = p.peran;
+  try { d.lembaga = nilLembaga_(); } catch (eL) {}   // v1.155.0: kop cetak daftar remedial
   return d;
 }
 

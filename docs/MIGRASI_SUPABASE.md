@@ -597,3 +597,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Cetak mutasi per siswa (satu siswa maupun bagian per siswa di cetak massal): kotak STATUS (LUNAS / BELUM LUNAS + total yang harus dibayar), A. tagihan yang belum terbayar (beserta pembayaran sebelumnya), B. tagihan yang sudah lunas (tanggal lunas + rincian pembayaran), C. mutasi rekening koran. Pilihan "Keperluan cetak" (pengambilan ijazah, pembagian rapor, mengikuti ujian, pindah sekolah, arsip) tercantum di kepala dokumen.
 - Ringkasan massal: daftar siswa memuat rincian nama tagihan (nominal, sisa / lunas) + bagian C. ringkasan per nama tagihan.
 - Rekap global (Mutasi tagihan semua siswa): bagian **Ikhtisar** (siswa bertagihan / lunas semua / menunggak, total diterbitkan, terbayar, keringanan, belum terbayar, persentase tertagih) dan **D. Rincian per tagihan**: untuk tiap tagihan, daftar siswa yang belum lunas (dibayar, sisa) dan yang sudah lunas (tanggal lunas). Bisa dimatikan lewat sakelar; untuk laporan rapat/yayasan pilih "Ringkasan saja" dan matikan "hanya yang menunggak".
+
+## v1.155.0 — Cetak daftar siswa remedial (per mapel / per rombel)
+
+- Rencana Remedial → **Cetak daftar remedial**: PDF dari data `waStafRemedialData` (siswa di bawah KKM satu masa ujian, dalam wewenang pengguna) — tidak ada pembacaan data baru. `waStafRemedialData` kini menyertakan `lembaga` untuk kop.
+- Pengelompokan per mapel (untuk tutor pengampu) atau per rombel (untuk wali kelas); penyaring mapel, rombel, hanya yang belum selesai; ringkasan jumlah (belum ada rencana / sedang remedial / sudah dinilai); opsi satu halaman per kelompok dan kolom kosong "Nilai remedial" & "Paraf".
