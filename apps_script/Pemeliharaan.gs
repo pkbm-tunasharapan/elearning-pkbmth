@@ -131,6 +131,20 @@ function pmlCekData_() {
     if (perNisn[n].length < 2) return;
     perNisn[n].forEach(function(x) { tambah('NISN ganda (SIM)', x.nama, x.nisn, x.id, '', simRb[x.rombel] || x.rombel, perNisn[n].length + ' baris aktif memakai NISN ini.', x.kunci); });
   });
+  // v1.158.2: orang yang sama tercatat lebih dari sekali di Data Induk (NIK / NISN / nama + tanggal lahir)
+  try {
+    var lst = [];
+    for (var g = 1; g < wb.v.length; g++) {
+      var rg = wb.v[g];
+      lst.push({ id: sTeks_(absNilai_(wb, rg, 'ID WB')).trim(), nik: absNilai_(wb, rg, 'NIK'), nisn: absNilai_(wb, rg, 'NISN'), nama: sTeks_(absNilai_(wb, rg, 'NAMA WB')).trim(),
+        tgl: absTgl_(absNilai_(wb, rg, 'TANGGAL LAHIR')), rombel: sTeks_(absNilai_(wb, rg, 'ROMBEL')).trim(), status: sTeks_(absNilai_(wb, rg, 'STATUS')).trim() });
+    }
+    gdiKelompok_(lst, gdiDaftarAbaikan_()).forEach(function(k) {
+      k.baris.forEach(function(x) {
+        tambah('Ganda di Data Induk', x.nama, sswNisn_(x.nisn), x.id, '', simRb[x.rombel] || x.rombel, k.alasan.join('; ') + ' (' + k.baris.length + ' data). Gabungkan di Analisa Data Ganda.', 'wb|' + x.id);
+      });
+    });
+  } catch (eG) {}
 
   var elRb = {};
   getSheetData(CONFIG.SHEETS.ROMBEL).forEach(function(r, i) {

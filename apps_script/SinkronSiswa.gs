@@ -175,7 +175,9 @@ function sswRencana_() {
   bm.rows.forEach(function (r) {
     if (r.wb) return;
     var kembar = bm.rows.some(function (o) { return o !== r && o.wb && sswMirip_(o.nama, r.nama); });
-    rencana.calonKeMenu.push({ kunci: r.kunci, nama: r.nama, rombel: r.namaRombel, tgl: r.tgl, nisn: r.nisn, kontak: r.kontak, terdaftar: r.terdaftar, curigaGanda: kembar });
+    // v1.158.2: sudah ada di Data Induk tetapi tidak bisa dicocokkan pasti (mis. dua baris identik) -> jangan dikirim lagi
+    var diInduk = gdiCariSama_(menu.wb, r).map(function (w) { return { id: w.id, nama: w.nama, namaRombel: w.namaRombel, tgl: w.tgl, status: w.status || 'Aktif' }; });
+    rencana.calonKeMenu.push({ kunci: r.kunci, nama: r.nama, rombel: r.namaRombel, tgl: r.tgl, nisn: r.nisn, kontak: r.kontak, terdaftar: r.terdaftar, curigaGanda: kembar, diInduk: diInduk });
   });
   return { rencana: rencana, menu: menu, bm: bm };
 }
@@ -274,6 +276,11 @@ function waAdminKirimKeMenu(token, kunciBaris) {
     var r = x.bm.rows.filter(function (b) { return b.kunci === kunciBaris; })[0];
     if (!r) throw new Error('Data siswa sudah berubah. Muat ulang daftar lalu coba lagi.');
     if (r.wb) throw new Error(r.nama + ' sudah ada di Data Induk.');
+    var sama = gdiCariSama_(x.menu.wb, r);
+    if (sama.length) {
+      throw new Error(r.nama + ' sudah ada di Data Induk (' + sama.map(function (w) { return w.id + (w.namaRombel ? ' ' + w.namaRombel : ''); }).join(', ') +
+        '). Tidak dikirim agar tidak ganda.' + (sama.length > 1 ? ' Gabungkan dulu datanya di Analisa Data Ganda → Ganda di Data Induk.' : ''));
+    }
     sswTulisInduk_(x, r, adm.nama || 'Admin');
     catat_('Admin', adm.id, adm.nama, 'Kirim siswa ke Data Induk', r.nama + ' (' + r.namaRombel + ')', 'OK');
     return { ok: true, nama: r.nama };
@@ -289,6 +296,11 @@ function sswDaftarKeInduk_(barisSiswa) {
     var x = sswRencana_();
     var r = x.bm.rows.filter(function (b) { return Number(b.baris) === Number(barisSiswa); })[0];
     if (!r || r.wb) return false;
+    var sama = gdiCariSama_(x.menu.wb, r);
+    if (sama.length) {   // v1.158.2: sudah ada (cocoknya belum pasti) -> jangan buat baris ganda
+      try { catat_('Sistem', '', 'Data Induk', 'Siswa baru tidak ditambahkan (sudah ada)', r.nama + ' ~ ' + sama.map(function (w) { return w.id; }).join(', '), 'OK'); } catch (e0) {}
+      return false;
+    }
     sswTulisInduk_(x, r, 'Pendaftaran online');
     try { catat_('Sistem', '', 'Data Induk', 'Siswa baru ke Data Induk', r.nama + ' (' + r.namaRombel + ', pendaftaran online)', 'OK'); } catch (e1) {}
     try { absLupakan_('WARGA BELAJAR'); if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e2) {}
@@ -390,7 +402,7 @@ function analisaDataGanda() {
 function waAdminGandaDaftar(token) {
   wajibAdmin_(token);
   var nr = sswBacaBm_().namaRombel;
-  return { pasangan: sswAnalisaGanda_(), waktu: waktuSekarang_(), rombel: Object.keys(nr).map(function (id) { return { id: id, nama: nr[id] }; }) };
+  return { pasangan: sswAnalisaGanda_(), induk: (function () { try { return gdiDaftar_(); } catch (e) { return []; } })(), waktu: waktuSekarang_(), rombel: Object.keys(nr).map(function (id) { return { id: id, nama: nr[id] }; }) };
 }
 
 function waAdminGandaAbaikan(token, kunciPasangan) {

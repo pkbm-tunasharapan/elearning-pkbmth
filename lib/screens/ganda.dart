@@ -50,7 +50,9 @@ class _GandaScreenState extends State<GandaScreen> {
   }
 
   Future<void> _samakan(Map<String, dynamic> x) async {
-    if (!await konfirmasi(context, 'Samakan dengan Data Induk',
+    if (!await konfirmasi(
+        context,
+        'Samakan dengan Data Induk',
         '${teks(x['kolom'])} "${teks(x['bm'])}" di Belajar Mandiri diganti menjadi "${teks(x['menu'])}" sesuai Data Induk (nama dan rombel). '
             'Jawaban, absensi, chat, hasil ujian, profil, dan PIN siswa ini ikut dipindah. Siswa yang sedang masuk akan diperbarui otomatis.',
         ya: 'Samakan')) {
@@ -97,7 +99,10 @@ class _GandaScreenState extends State<GandaScreen> {
               ListTile(
                 dense: true,
                 title: Text(b.first),
-                subtitle: Text([for (var i = 1; i < b.length; i++) if (b[i].isNotEmpty) '${kepala[i]}: ${b[i]}'].join(' · ')),
+                subtitle: Text([
+                  for (var i = 1; i < b.length; i++)
+                    if (b[i].isNotEmpty) '${kepala[i]}: ${b[i]}'
+                ].join(' · ')),
               ),
           ],
         );
@@ -126,7 +131,8 @@ class _GandaScreenState extends State<GandaScreen> {
               Lencana('${daftar(r['perluCek']).length} perlu dicek', warna: cs.error),
               Lencana('${daftar(r['calonKeMenu']).length} hanya di BM', warna: Colors.orange),
             ]),
-            if (teks(r['terakhir']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Pelengkapan terakhir: ${teks(r['terakhir'])}', style: Theme.of(context).textTheme.bodySmall)),
+            if (teks(r['terakhir']).isNotEmpty)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text('Pelengkapan terakhir: ${teks(r['terakhir'])}', style: Theme.of(context).textTheme.bodySmall)),
             if (daftar(r['keBm']).isNotEmpty)
               lipat('Akan dilengkapi di Belajar Mandiri (${daftar(r['keBm']).length})',
                   tabel(['Nama', 'Kolom', 'Isi'], daftar(r['keBm']).map(peta).map((x) => [teks(x['nama']), teks(x['kolom']), teks(x['nilai'])]).toList())),
@@ -161,11 +167,21 @@ class _GandaScreenState extends State<GandaScreen> {
                 'Hanya ada di Belajar Mandiri (${daftar(r['calonKeMenu']).length})',
                 Column(children: [
                   for (final c in daftar(r['calonKeMenu']).map(peta))
-                    ListTile(
-                      title: Text(teks(c['nama'])),
-                      subtitle: Text([teks(c['rombel']), 'lahir ${teks(c['tgl'])}', if (c['curigaGanda'] == true) '⚠ mirip siswa lain'].join(' · ')),
-                      trailing: TextButton(onPressed: () => _kirim(c), child: const Text('Kirim ke Data Induk')),
-                    ),
+                    Builder(builder: (context) {
+                      // v1.158.2: sudah ada di Data Induk (tidak bisa dicocokkan pasti) -> tidak boleh dikirim lagi
+                      final ada = daftar(c['diInduk']).map(peta).toList();
+                      return ListTile(
+                        title: Text(teks(c['nama'])),
+                        subtitle: Text([
+                          teks(c['rombel']),
+                          'lahir ${teks(c['tgl'])}',
+                          if (c['curigaGanda'] == true) '⚠ mirip siswa lain',
+                          if (ada.isNotEmpty) '⚠ sudah ada di Data Induk: ${ada.map((w) => '${teks(w['id'])} ${teks(w['namaRombel'])} (${teks(w['status'])})').join(', ')}',
+                          if (ada.length > 1) 'Gabungkan dulu di "Ganda di Data Induk" di bawah.',
+                        ].join(' · ')),
+                        trailing: ada.isEmpty ? TextButton(onPressed: () => _kirim(c), child: const Text('Kirim ke Data Induk')) : const Icon(Icons.block, color: Colors.orange),
+                      );
+                    }),
                 ]),
                 buka: true,
               ),
@@ -189,13 +205,21 @@ class _GandaDaftar extends StatelessWidget {
           muat: () async => peta(await Api.instance('waAdminGandaDaftar', [Sesi.instance.token], const Duration(seconds: 240))),
           bangun: (context, d, segarkan) {
             final pasangan = daftar(d['pasangan']).map(peta).toList();
+            final induk = daftar(d['induk']).map(peta).toList();
             final rombel = daftar(d['rombel']).map(peta).toList();
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text('🧬 Analisa Data Siswa Ganda', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 IconButton(tooltip: 'Analisa ulang', onPressed: onBerubah, icon: const Icon(Icons.refresh)),
               ]),
-              Text('${pasangan.length} indikasi · dianalisa ${teks(d['waktu'])}', style: Theme.of(context).textTheme.bodySmall),
+              Text('Dianalisa ${teks(d['waktu'])}', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Text('Ganda di Data Induk (${induk.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Warga belajar yang tercatat lebih dari sekali di WARGA BELAJAR (mis. impor Dapodik + pendaftaran referral).'),
+              if (induk.isEmpty) const Kosong(pesan: 'Tidak ada data ganda di Data Induk.', ikon: Icons.verified_outlined),
+              for (final k in induk) KartuGandaInduk(k: k, onBerubah: onBerubah),
+              const Divider(height: 28),
+              Text('Ganda di akun Belajar Mandiri (${pasangan.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
               if (pasangan.isEmpty) const Kosong(pesan: 'Tidak ditemukan indikasi data ganda.', ikon: Icons.verified_outlined),
               for (final p in pasangan) _KartuPasangan(p: p, rombel: rombel, onBerubah: onBerubah),
             ]);
@@ -245,7 +269,10 @@ class _KartuPasangan extends StatelessWidget {
                 : Column(children: [kiri, const SizedBox(height: 8), kanan]);
           }),
           const SizedBox(height: 8),
-          Text(menu.isEmpty ? 'Tidak ditemukan di Data Induk (kemungkinan belum ada di Dapodik).' : 'Di Data Induk: ${teks(menu['nama'])} · ${teks(menu['namaRombel'])} · lahir ${teks(menu['tgl'])}${teks(menu['nisn']).isNotEmpty ? ' · NISN ${teks(menu['nisn'])}' : ''}',
+          Text(
+              menu.isEmpty
+                  ? 'Tidak ditemukan di Data Induk (kemungkinan belum ada di Dapodik).'
+                  : 'Di Data Induk: ${teks(menu['nama'])} · ${teks(menu['namaRombel'])} · lahir ${teks(menu['tgl'])}${teks(menu['nisn']).isNotEmpty ? ' · NISN ${teks(menu['nisn'])}' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
@@ -275,6 +302,188 @@ class _KartuPasangan extends StatelessWidget {
             ),
           ]),
         ]),
+      ),
+    );
+  }
+}
+
+/// v1.158.2: satu kelompok data ganda di Data Induk (WARGA BELAJAR).
+class KartuGandaInduk extends StatelessWidget {
+  const KartuGandaInduk({super.key, required this.k, required this.onBerubah});
+  final Map<String, dynamic> k;
+  final VoidCallback onBerubah;
+
+  @override
+  Widget build(BuildContext context) {
+    final baris = daftar(k['baris']).map(peta).toList();
+    final ids = baris.map((w) => teks(w['id'])).toList();
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final x in daftar(k['alasan'])) Lencana('$x', warna: Colors.orange)]),
+          const SizedBox(height: 8),
+          for (final w in baris)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${teks(w['id'])} · ${teks(w['status'])}${teks(w['id']) == teks(k['saran']) ? ' · disarankan dipertahankan' : ''}', style: Theme.of(context).textTheme.bodySmall),
+                Text(teks(w['nama']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text([
+                  teks(w['namaRombel']),
+                  'lahir ${teks(w['tgl'])}',
+                  if (teks(w['nik']).isNotEmpty) 'NIK ${teks(w['nik'])}',
+                  if (teks(w['nisn']).isNotEmpty) 'NISN ${teks(w['nisn'])}',
+                  if (teks(w['hp']).isNotEmpty) teks(w['hp']),
+                  if (teks(w['email']).isNotEmpty) teks(w['email']),
+                ].where((x) => x.isNotEmpty).join(' · ')),
+              ]),
+            ),
+          Wrap(spacing: 8, children: [
+            FilledButton.tonal(
+              onPressed: () async {
+                final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => GabungIndukScreen(ids: ids)));
+                if (ok == true) onBerubah();
+              },
+              child: const Text('Gabungkan…'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (!await konfirmasi(context, 'Bukan ganda', 'Tandai data ini bukan orang yang sama? Kelompok ini tidak akan muncul lagi di analisa.')) return;
+                if (!context.mounted) return;
+                final r = await jalankan(context, () => Api.instance('waAdminGandaIndukAbaikan', [Sesi.instance.token, teks(k['kunci'])]));
+                if (r.ok && context.mounted) {
+                  kabar(context, 'Ditandai bukan data ganda.');
+                  onBerubah();
+                }
+              },
+              child: const Text('Bukan ganda'),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Gabung saling melengkapi: pilih ID yang dipertahankan; kolom kosong diisi dari data lain, isian yang berbeda dipilih.
+class GabungIndukScreen extends StatefulWidget {
+  const GabungIndukScreen({super.key, required this.ids});
+  final List<String> ids;
+
+  @override
+  State<GabungIndukScreen> createState() => _GabungIndukScreenState();
+}
+
+class _GabungIndukScreenState extends State<GabungIndukScreen> {
+  String? _simpan;
+  final Map<String, int> _pilih = {};
+
+  String _jejak(Map<String, dynamic> j, String id) {
+    final m = peta(j[id]);
+    if (m.isEmpty) return 'belum dipakai di catatan lain';
+    return m.entries.map((e) => '${e.key} ${e.value}').join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Gabungkan Data Induk')),
+      body: Muatan<Map<String, dynamic>>(
+        muat: () async => peta(await Api.instance('waAdminGandaIndukRinci', [Sesi.instance.token, widget.ids], const Duration(seconds: 120))),
+        bangun: (context, d, segarkan) {
+          final ids = daftar(d['ids']).map((x) => '$x').toList();
+          final baris = daftar(d['baris']).map(peta).toList();
+          final kolom = daftar(d['kolom']).map(peta).toList();
+          final jejak = peta(d['jejak']);
+          final simpan = _simpan ?? teks(d['saran'], ids.first);
+          final iS = ids.indexOf(simpan);
+          // kolom berbeda: bawaan = nilai baris dipertahankan bila terisi, selain itu nilai pertama yang terisi
+          int bawaan(List<String> nilai) => iS >= 0 && nilai[iS].isNotEmpty ? iS : nilai.indexWhere((v) => v.isNotEmpty);
+          String akhir(Map<String, dynamic> c) {
+            final nilai = daftar(c['nilai']).map((x) => '$x').toList();
+            final nama = teks(c['nama']);
+            if (nama == 'STATUS') return nilai.any((v) => v == 'Aktif' || v.isEmpty) ? 'Aktif' : (nilai.contains('Calon') ? 'Calon' : nilai[iS]);
+            if (nama == 'KETERANGAN') return nilai.where((v) => v.isNotEmpty).toSet().join(' | ');
+            final i = _pilih[nama] ?? bawaan(nilai);
+            return i >= 0 ? nilai[i] : '';
+          }
+
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+            const Text('Data digabung saling melengkapi: kolom yang kosong diisi dari data lain, isian yang berbeda Anda pilih. '
+                'Transaksi, tagihan, referral, biodata, absensi, nilai, dan catatan lain yang memakai ID lain dipindah ke ID yang dipertahankan. '
+                'Baris lain disimpan utuh di tab "CADANGAN GABUNG INDUK" lalu dihapus dari Data Induk.'),
+            const JudulBagian('ID WB yang dipertahankan'),
+            RadioGroup<String>(
+              groupValue: simpan,
+              onChanged: (v) => setState(() {
+                _simpan = v;
+                _pilih.clear();
+              }),
+              child: Column(children: [
+                for (var i = 0; i < ids.length; i++)
+                  RadioListTile<String>(
+                    value: ids[i],
+                    title: Text('${ids[i]} · ${teks(baris[i]['nama'])}'),
+                    subtitle: Text('${teks(baris[i]['status'])} · dipakai: ${_jejak(jejak, ids[i])}'),
+                  ),
+              ]),
+            ),
+            for (final c in kolom.where((c) => c['beda'] == true)) ...[
+              JudulBagian('${teks(c['nama'])} (berbeda, pilih satu)'),
+              RadioGroup<int>(
+                groupValue: _pilih[teks(c['nama'])] ?? bawaan(daftar(c['nilai']).map((x) => '$x').toList()),
+                onChanged: (v) => setState(() => _pilih[teks(c['nama'])] = v ?? 0),
+                child: Column(children: [
+                  for (var i = 0; i < ids.length; i++)
+                    if (teks(daftar(c['nilai'])[i]).isNotEmpty) RadioListTile<int>(value: i, title: Text(teks(daftar(c['nilai'])[i])), subtitle: Text(ids[i])),
+                ]),
+              ),
+            ],
+            const JudulBagian('Hasil gabungan'),
+            for (final c in kolom)
+              ListTile(
+                dense: true,
+                title: Text(teks(c['nama'])),
+                subtitle: Text(akhir(c).isEmpty ? '-' : akhir(c)),
+                trailing: iS >= 0 && teks(daftar(c['nilai'])[iS]).isEmpty && akhir(c).isNotEmpty ? const Lencana('dilengkapi', warna: Colors.green) : null,
+              ),
+            const SizedBox(height: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () async {
+                final lain = ids.where((x) => x != simpan).join(', ');
+                if (!await konfirmasi(context, 'Gabungkan', 'Gabungkan $lain ke $simpan? Catatan yang memakai ID lain akan dipindah ke $simpan.')) return;
+                if (!context.mounted) return;
+                final nilai = <String, int>{};
+                for (final c in kolom.where((c) => c['beda'] == true)) {
+                  final n = teks(c['nama']);
+                  final i = _pilih[n] ?? bawaan(daftar(c['nilai']).map((x) => '$x').toList());
+                  if (i >= 0) nilai[n] = i;
+                }
+                final r = await jalankan(
+                    context,
+                    () => Api.instance(
+                        'waAdminGandaIndukGabung',
+                        [
+                          Sesi.instance.token,
+                          {'simpan': simpan, 'ids': ids, 'nilai': nilai}
+                        ],
+                        const Duration(seconds: 240)),
+                    teksProses: 'Menggabungkan...');
+                if (r.ok && context.mounted) {
+                  kabar(context, 'Berhasil: ${teks(peta(r.data)['ket'])}');
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Gabungkan'),
+            ),
+          ]);
+        },
       ),
     );
   }
@@ -350,27 +559,44 @@ class _GabungScreenState extends State<_GabungScreen> {
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text('Satu baris dipertahankan, baris lainnya dihapus (salinannya disimpan di tab "Cadangan_Hapus_Siswa"). Kolom kosong pada baris yang dipertahankan diisi dari baris yang dihapus. Jawaban, absensi, chat, hasil ujian, profil, dan PIN ikut dipindah ke data yang dipertahankan.'),
+          child: Text(
+              'Satu baris dipertahankan, baris lainnya dihapus (salinannya disimpan di tab "Cadangan_Hapus_Siswa"). Kolom kosong pada baris yang dipertahankan diisi dari baris yang dihapus. Jawaban, absensi, chat, hasil ujian, profil, dan PIN ikut dipindah ke data yang dipertahankan.'),
         ),
-        _grup('Baris yang dipertahankan', [
-          MapEntry('a', 'A: ${teks(a['nama'])} (${teks(a['namaRombel'])}, ${teks(a['tgl'])})${a['terdaftar'] == true ? ' — sudah dipakai login' : ''}'),
-          MapEntry('b', 'B: ${teks(b['nama'])} (${teks(b['namaRombel'])}, ${teks(b['tgl'])})${b['terdaftar'] == true ? ' — sudah dipakai login' : ''}'),
-        ], simpan, (v) => setState(() => simpan = v)),
-        _grup('Nama (dipakai untuk masuk)', [
-          MapEntry(teks(a['nama']), '${teks(a['nama'])} (A)'),
-          MapEntry(teks(b['nama']), '${teks(b['nama'])} (B)'),
-          MapEntry(teks(menu['nama']), '${teks(menu['nama'])} (Data Induk)'),
-        ], nama, (v) => setState(() => nama = v)),
-        _grup('Tanggal lahir (kata sandi = TH-ddmmyyyy)', [
-          MapEntry(teks(a['tgl']), '${teks(a['tgl'])} (A)'),
-          MapEntry(teks(b['tgl']), '${teks(b['tgl'])} (B)'),
-          MapEntry(teks(menu['tgl']), '${teks(menu['tgl'])} (Data Induk)'),
-        ], tgl, (v) => setState(() => tgl = v)),
-        _grup('Rombel', [
-          MapEntry(teks(a['rombel']), '${teks(a['namaRombel'])} (A)'),
-          MapEntry(teks(b['rombel']), '${teks(b['namaRombel'])} (B)'),
-          MapEntry(_idRombelMenu, '${namaRombel[_idRombelMenu] ?? teks(menu['namaRombel'])} (Data Induk)'),
-        ], rombel, (v) => setState(() => rombel = v)),
+        _grup(
+            'Baris yang dipertahankan',
+            [
+              MapEntry('a', 'A: ${teks(a['nama'])} (${teks(a['namaRombel'])}, ${teks(a['tgl'])})${a['terdaftar'] == true ? ' — sudah dipakai login' : ''}'),
+              MapEntry('b', 'B: ${teks(b['nama'])} (${teks(b['namaRombel'])}, ${teks(b['tgl'])})${b['terdaftar'] == true ? ' — sudah dipakai login' : ''}'),
+            ],
+            simpan,
+            (v) => setState(() => simpan = v)),
+        _grup(
+            'Nama (dipakai untuk masuk)',
+            [
+              MapEntry(teks(a['nama']), '${teks(a['nama'])} (A)'),
+              MapEntry(teks(b['nama']), '${teks(b['nama'])} (B)'),
+              MapEntry(teks(menu['nama']), '${teks(menu['nama'])} (Data Induk)'),
+            ],
+            nama,
+            (v) => setState(() => nama = v)),
+        _grup(
+            'Tanggal lahir (kata sandi = TH-ddmmyyyy)',
+            [
+              MapEntry(teks(a['tgl']), '${teks(a['tgl'])} (A)'),
+              MapEntry(teks(b['tgl']), '${teks(b['tgl'])} (B)'),
+              MapEntry(teks(menu['tgl']), '${teks(menu['tgl'])} (Data Induk)'),
+            ],
+            tgl,
+            (v) => setState(() => tgl = v)),
+        _grup(
+            'Rombel',
+            [
+              MapEntry(teks(a['rombel']), '${teks(a['namaRombel'])} (A)'),
+              MapEntry(teks(b['rombel']), '${teks(b['namaRombel'])} (B)'),
+              MapEntry(_idRombelMenu, '${namaRombel[_idRombelMenu] ?? teks(menu['namaRombel'])} (Data Induk)'),
+            ],
+            rombel,
+            (v) => setState(() => rombel = v)),
         if (peringatan.isNotEmpty)
           Container(
             margin: const EdgeInsets.all(16),
@@ -448,7 +674,8 @@ class _KartuSinkronOtomatisState extends State<_KartuSinkronOtomatis> {
       child: SwitchListTile(
         secondary: const Icon(Icons.autorenew_rounded),
         title: const Text('Sinkron otomatis Data Induk', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(_galat ?? (_aktif == null ? 'Memeriksa...' : (_aktif! ? 'Aktif: data rombel, mapel, tutor, dan siswa disinkronkan tiap 15 menit.' : 'Mati: sinkron hanya saat tombol "Sinkron sekarang" ditekan.'))),
+        subtitle: Text(_galat ??
+            (_aktif == null ? 'Memeriksa...' : (_aktif! ? 'Aktif: data rombel, mapel, tutor, dan siswa disinkronkan tiap 15 menit.' : 'Mati: sinkron hanya saat tombol "Sinkron sekarang" ditekan.'))),
         value: _aktif ?? false,
         onChanged: _aktif == null || _sibuk ? null : _atur,
       ),

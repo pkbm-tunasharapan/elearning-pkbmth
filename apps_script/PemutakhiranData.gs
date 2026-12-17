@@ -214,11 +214,15 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
   var hasil = [];
   try {
     absLupakan_();
-    var t = absBaca_('WARGA BELAJAR'), nikAda = {};
-    for (var i = 1; i < t.v.length; i++) { var nk = String(absNilai_(t, t.v[i], 'NIK') || '').replace(/\D/g, ''); if (nk) nikAda[nk] = true; }
+    var t = absBaca_('WARGA BELAJAR'), ada = [];
+    // v1.158.2: sudah ada di Data Induk bila NIK / NISN / nama + tanggal lahir sama (bukan hanya NIK)
+    for (var i = 1; i < t.v.length; i++) {
+      ada.push({ id: sTeks_(absNilai_(t, t.v[i], 'ID WB')).trim(), nik: absNilai_(t, t.v[i], 'NIK'), nisn: absNilai_(t, t.v[i], 'NISN'),
+        nama: sTeks_(absNilai_(t, t.v[i], 'NAMA WB')).trim(), tgl: absTgl_(absNilai_(t, t.v[i], 'TANGGAL LAHIR')), status: sTeks_(absNilai_(t, t.v[i], 'STATUS')).trim() });
+    }
     var rows = [];
     pilih.forEach(function(c) {
-      if (c.nik && nikAda[c.nik]) return;
+      if (gdiCariSama_(ada, c).length) return;
       var idWb = 'WB-' + absId_().toUpperCase();
       rows.push(absBaris_(t, {
         'ID WB': idWb, 'NAMA WB': c.nama, 'NIK': c.nik, 'NISN': c.nisn, 'JENIS KELAMIN': c.jk, 'TEMPAT LAHIR': c.tempat, 'TANGGAL LAHIR': c.tgl,
@@ -227,7 +231,7 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
         'KETERANGAN': ('Pendaftaran form pemutakhiran ' + c.idForm + (c.diisi ? ' (diisi ' + c.diisi + ')' : '') + ', kelas tujuan ' + (c.namaRombel || c.program || '-') +
           (c.lampiran ? '; lampiran ' + (c.lampiran.status || '-') + (c.lampiran.url ? ': ' + c.lampiran.url : '') : '; tanpa lampiran')).slice(0, 480)
       }));
-      if (c.nik) nikAda[c.nik] = true;
+      ada.push({ id: idWb, nik: c.nik, nisn: c.nisn, nama: c.nama, tgl: c.tgl, status: 'Calon' });
       hasil.push({ idWb: idWb, nama: c.nama, rombel: c.namaRombel || c.program, form: c.idForm });
     });
     if (rows.length) {

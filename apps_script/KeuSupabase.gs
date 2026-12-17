@@ -12,7 +12,7 @@
 // ============================================================================
 var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 'KSB_PARITAS_TGL', PROP_TAMPIL: 'KSB_TAMPIL_SIDIK',
   // fungsi aplikasi yang menulis data keuangan / warga belajar / siswa (hanya yang juga cocok dengan SHEET_MEMO_TULIS)
-  POLA_KOTOR: /Keu|Tagihan|Honor|Aqr|VaCustom|MasaBayar|SiswaBayar|SiswaCekBayar|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)|StafInduk|SamakanInduk|AdminSiswaTerapkan|SinkronSiswaTerapkan|DapodikTerapkan|Pengguna/,   // v1.105.0: sempit - jangan login/profil siswa
+  POLA_KOTOR: /Keu|Tagihan|Honor|Aqr|VaCustom|MasaBayar|SiswaBayar|SiswaCekBayar|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)|StafInduk|SamakanInduk|GandaInduk|AdminSiswaTerapkan|SinkronSiswaTerapkan|DapodikTerapkan|Pengguna/,   // v1.105.0: sempit - jangan login/profil siswa
   // penulis keuangan yang namanya tidak cocok dengan SHEET_MEMO_TULIS
   TULIS_LAIN: { waStafTagihanKeringanan: 1, waStafTagihanAktif: 1, waRefKonfirmasiTeruskan: 1, waStafVaCustomCek: 1 },
   // K3: fungsi yang membaca/menulis keuangan -> antrean Supabase diterapkan dulu ke Spreadsheet
