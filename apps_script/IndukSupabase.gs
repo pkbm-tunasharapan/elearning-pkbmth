@@ -9,13 +9,17 @@
 // ============================================================================
 var IKS = { PROP_SIDIK: 'IKS_SIDIK_', PROP_CABUT: 'IKS_CABUT_' };
 
-function iksData_() {
+function iksData_rombel_() {
   var rombel = [];
   getSheetData(CONFIG.SHEETS.ROMBEL).forEach(function(r, i) {
     var id = sTeks_(r[0]).trim();
     if (i === 0 || !id) return;
     rombel.push({ id: id, nama: sTeks_(r[1]).trim(), wali: sTeks_(r[2]).trim(), aktif: sTeks_(r[3]).trim() !== 'Nonaktif' });
   });
+  return rombel;
+}
+function iksData_() {
+  var rombel = iksData_rombel_();
   var wb = keuWbSemua_();
   var pep = pepper_(), staf = bacaPengguna_().map(function(p) {
     var aktif = p.status === 'Aktif' && !!p.peran;
@@ -34,16 +38,7 @@ function iksData_() {
 function iksPemicu_(paksa) {
   if (!bljKunci_()) return null;
   var sp = PropertiesService.getScriptProperties(), d = iksData_(), hasil = {};
-  Object.keys(d).forEach(function(tb) {
-    var sd = aisSidik_(JSON.stringify(d[tb]));
-    if (!paksa && sp.getProperty(IKS.PROP_SIDIK + tb) === sd) { hasil[tb] = 'sama'; return; }
-    var r = bljRpc_('induk_set', { p_tabel: tb, p_baris: d[tb], p_sidik: sd });
-    if (r && r.kode === 200) { sp.setProperty(IKS.PROP_SIDIK + tb, sd); hasil[tb] = d[tb].length; }
-    else {
-      hasil[tb] = 'gagal';
-      try { pmlCatatGalat_('pemicu', 'iksPemicu_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
-    }
-  });
+  Object.keys(d).forEach(function(tb) { hasil[tb] = iksKirimInduk_(sp, tb, d[tb], paksa); });
   try { hasil.buka = iksSalin_('buka', iksBukaData_(), sp, paksa); } catch (eB) { hasil.buka = 'gagal'; }   // Tahap 1: Buka Sesi
   // Tahap 1: kelola materi - tiap +-25 menit saja (membaca tab Materi & Soal); simpanan lewat aplikasi dikirim seketika
   var kmAkhir = Number(sp.getProperty('IKS_KM_AKHIR') || 0);
@@ -54,6 +49,29 @@ function iksPemicu_(paksa) {
   }
   iksBersihCabut_(sp);
   return hasil;
+}
+
+// Satu tabel induk -> Supabase (hanya bila sidiknya berubah, kecuali paksa). Hasil: jumlah | 'sama' | 'gagal'.
+function iksKirimInduk_(sp, tb, baris, paksa) {
+  var sd = aisSidik_(JSON.stringify(baris));
+  if (!paksa && sp.getProperty(IKS.PROP_SIDIK + tb) === sd) return 'sama';
+  var r = bljRpc_('induk_set', { p_tabel: tb, p_baris: baris, p_sidik: sd });
+  if (r && r.kode === 200) { sp.setProperty(IKS.PROP_SIDIK + tb, sd); return baris.length; }
+  try { pmlCatatGalat_('pemicu', 'iksPemicu_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
+  return 'gagal';
+}
+
+// Sesudah impor Dapodik / perubahan data siswa: salin rombel + warga belajar SEKARANG (tanpa menunggu bljPemicu +-10 menit).
+// Ringan: tidak membaca staf, tahun ajaran, maupun materi. Galat tidak menggagalkan penyimpanan (pemicu berikutnya mengulang).
+function iksIndukSegera_() {
+  try {
+    if (!bljKunci_()) return null;
+    var sp = PropertiesService.getScriptProperties(), rombel = iksData_rombel_();
+    return { rombel: iksKirimInduk_(sp, 'rombel', rombel, false), wb: iksKirimInduk_(sp, 'wb', keuWbSemua_(), false) };
+  } catch (e) {
+    try { pmlCatatGalat_('server', 'iksIndukSegera_', String(e && e.message || e), e && e.stack, '', ''); } catch (eL) {}
+    return null;
+  }
 }
 
 function iksUji() { var h = iksPemicu_(true); Logger.log(JSON.stringify(h)); return h; }

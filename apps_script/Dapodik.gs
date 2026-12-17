@@ -311,8 +311,8 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   if (!simpan || simpan.oleh !== p.id) throw new Error('Pratinjau sudah kedaluwarsa (lebih dari 1 jam). Unggah ulang file Dapodik.');
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
+  var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, biodata: 0 };
   try {
-    var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, biodata: 0 };
     var d = dpkDataSim_();
     // 0. pengaman: file tidak lengkap tidak boleh menonaktifkan banyak warga belajar (dicek sebelum menulis apa pun)
     if (opsi.nonaktifkanHilang === true) {
@@ -390,8 +390,13 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
       catat_(p.peran, '', p.nama, 'Impor Dapodik', simpan.namaFile + ': +' + hasil.ditambah + ' baru, ' + hasil.diperbarui + ' diperbarui, ' +
         hasil.dinonaktifkan + ' nonaktif, ' + hasil.rombelDibuat + ' rombel baru, ' + hasil.elearning + ' siswa e-learning, ' + hasil.biodata + ' biodata', 'OK');
     } catch (e) {}
-    return hasil;
   } finally {
     kunci.releaseLock();
   }
+  // siswa/rombel baru langsung tersalin ke Supabase (sesudah kunci dilepas; galat tidak menggagalkan impor)
+  if (hasil.ditambah || hasil.diperbarui || hasil.dinonaktifkan || hasil.rombelDibuat) {
+    var sb = typeof iksIndukSegera_ === 'function' ? iksIndukSegera_() : null;
+    hasil.supabase = !!(sb && sb.wb !== 'gagal' && sb.rombel !== 'gagal');
+  }
+  return hasil;
 }

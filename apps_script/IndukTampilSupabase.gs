@@ -9,7 +9,7 @@
 
 var ITS = {
   PROP_AKHIR: 'ITS_AKHIR_MS', PROP_KOTOR: 'ITS_KOTOR_MS', SELA_MS: 30 * 60000, POTONG: 1500000,
-  POLA_KOTOR: /^(waStafInduk(Simpan|SimpanBanyak|Nonaktif|NonaktifBanyak)|waStafDaftarMandiriPutus|waDaftarVerifikasi|waStafWaliSimpan|waAdminTaSimpan|waAdminAturDaftar|waStafKenaikanSimpan|waStafUnit(Simpan|Tetapkan|ImporTerapkan)|waStafAqr(Atur|AturMassal)|wa[A-Za-z]*Biodata[A-Za-z]*(Simpan|Kirim|Ubah|Impor|Terapkan)[A-Za-z]*)$/
+  POLA_KOTOR: /^(waStafInduk(Simpan|SimpanBanyak|Nonaktif|NonaktifBanyak)|waAdminDapodikTerapkan|waStafDaftarMandiriPutus|waDaftarVerifikasi|waStafWaliSimpan|waAdminTaSimpan|waAdminAturDaftar|waStafKenaikanSimpan|waStafUnit(Simpan|Tetapkan|ImporTerapkan)|waStafAqr(Atur|AturMassal)|wa[A-Za-z]*Biodata[A-Za-z]*(Simpan|Kirim|Ubah|Impor|Terapkan)[A-Za-z]*)$/
 };
 
 function itsData_() {
