@@ -489,6 +489,7 @@ function absSs_() { return ABS_MEMO_.ss || (ABS_MEMO_.ss = simSs_()); }
 function absLupakan_(nama) {
   if (nama) delete ABS_MEMO_.tab[nama]; else ABS_MEMO_.tab = {};
   if (typeof wbuLupakan_ === 'function' && WBU_MEMO_.mode) wbuLupakan_(nama);   // Rancangan 01 Tahap 2
+  if (typeof in2Lupakan_ === 'function' && IN2_MEMO_.mode) in2Lupakan_(nama);   // Rancangan 02
 }
 function absTab_(nama, hdr) {
   var ss = absSs_();
@@ -502,6 +503,7 @@ function absTab_(nama, hdr) {
 }
 function absBaca_(nama, hdr) {
   if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama);   // Tahap 2: Supabase utama
+  if (typeof in2Jenis_ === 'function' && in2Jenis_(nama) && in2Utama_()) return in2Baca_(nama);   // Rancangan 02: rombel/tutor/mapel di Supabase
   if (!hdr && ABS_MEMO_TAB_[nama] && ABS_MEMO_.tab[nama]) return ABS_MEMO_.tab[nama];
   var sh = hdr ? absTab_(nama, hdr) : absSs_().getSheetByName(simNamaTab_(nama));
   if (!sh) throw new Error('Tab "' + nama + '" tidak ditemukan di database.');
@@ -4934,7 +4936,7 @@ function waStafIndukSimpan(token, k, d) { return indSimpanInti_(indWajib_(token,
 // Inti simpan Data Induk (dipakai juga antrean Supabase ind_simpan: d._idBaru = ID baris baru yang sudah dibuat Supabase).
 function indSimpanInti_(p, k, d) {
   var s = indSkema_(k);
-  wbuOleh_(p && p.nama);
+  wbuOleh_(p && p.nama); in2Oleh_(p && p.nama);
   d = d || {};
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -5003,7 +5005,7 @@ function indSimpanInti_(p, k, d) {
 function waStafIndukNonaktif(token, k, id) { return indNonaktifInti_(indWajib_(token, true), k, id); }
 function indNonaktifInti_(p, k, id) {
   var s = indSkema_(k);
-  wbuOleh_(p && p.nama);
+  wbuOleh_(p && p.nama); in2Oleh_(p && p.nama);
   if (!s.hapus) throw new Error('Data ' + s.judul + ' tidak bisa dinonaktifkan.');
   var t = absBaca_(s.tab, s.hdr);
   for (var i = 1; i < t.v.length; i++) {

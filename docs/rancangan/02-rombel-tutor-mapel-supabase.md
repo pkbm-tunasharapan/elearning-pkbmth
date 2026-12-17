@@ -48,7 +48,7 @@ induk2_riwayat (jejak perubahan: tabel, id, sebelum, sesudah, oleh, waktu)
 - Satu kombinasi rombel × mapel hanya boleh punya **satu baris enroll aktif** (unik sebagian). Ini aturan
   yang selama ini dijaga kode; sekarang dijaga database.
 - Data rekening/e-wallet tutor: tabel tertutup (hanya lewat RPC ber-rahasia), sama seperti `wb`.
-- Kolom yang hanya ada di Sheet dan tidak dikenal tetap ikut tersimpan (kolom `lain jsonb`), supaya tidak ada isi yang hilang.
+- Kolom Sheet yang tidak dikenal tidak disimpan. Pemeriksaan 17 Des: kelima tab tidak punya kolom tambahan.
 
 ## 4. Cara kerja (memakai ulang mesin Rancangan 01)
 
@@ -89,3 +89,28 @@ Kembali ke cara lama: hapus `induk2_sumber` dari `private.konfig`.
 1. Cakupan: rombel, tutor, mapel **ditambah ENROLL MAPEL dan PROGRAM** (keduanya mengikat ketiga tabel itu)?
 2. Relasi & aturan unik dijaga database (§3)?
 3. Bayangan + utama dalam satu PR, sakelar dihidupkan setelah selisih 0 (§4)?
+
+Disetujui 17 Des 2026: ketiganya **ya**.
+
+## 8. Catatan pelaksanaan
+
+- SQL: `supabase/rancangan/03_induk2.sql` (migrasi `rancangan02_induk2`, `_bawaan`, `_pesan`, sudah diterapkan).
+  - Tabel: `program`, `tutor`, `mapel`, `rombel`, `enroll_mapel`, `induk2_riwayat`, `induk2_paritas`.
+  - RPC: `induk2_sumber`, `induk2_semua`, `induk2_tulis`, `induk2_bayangan_set`, `induk2_paritas_catat`.
+- Nama kolom memakai nama pendek: `rombel`/`mapel`/`tutor`, bukan `id_rombel`/`kode_mapel`/`id_tutor`.
+- `induk2_tulis` menggabungkan isian dengan baris yang sudah ada (cukup kirim kolom yang berubah).
+  - Baris baru memakai nilai bawaan kolom, termasuk sel kosong di Sheet, misalnya `pribadi = true`.
+  - Sel PROGRAM/TUTOR kosong disimpan sebagai `null`.
+- Pesan galat ramah:
+  - "Tutor tidak ditemukan."
+  - "Mapel ini sudah aktif di rombel tersebut."
+  - "Data masih dipakai di tabel lain; nonaktifkan saja."
+- `induk2_bayangan_set` melewatkan tabel yang kiriman barisnya kurang dari separuh isi sekarang (pengaman Sheet kosong/terpotong).
+- Apps Script: `IndukDua.gs` (mesin umum IN2). Kaitannya:
+  - `absBaca_`/`absLupakan_`/`indSimpanInti_`/`indNonaktifInti_` (ApiFlutter)
+  - `simTab_` (SumberData)
+  - `iksPemicu_`/`iksIndukSegera_` (IndukSupabase): bayangan saat sakelar mati, salinan saat hidup.
+- Saat sakelar hidup, `ind_staf_simpan`/`ind_staf_nonaktif` untuk rombel/tutor/mapel/enroll tidak menulis cermin lama;
+  penulisan lewat Apps Script → `induk2_tulis`.
+- Uji di editor: jalankan `in2Uji()` (sumber, jumlah baris, hasil paritas).
+- Sakelar: `insert into private.konfig (kunci, nilai) values ('induk2_sumber', 'supabase')`. Kembali: hapus baris itu.

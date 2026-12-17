@@ -23,5 +23,6 @@ function simNamaTab_(nama) { return SIM_ALIAS[nama] || nama; }
 function simTab_(nama) {
   // Rancangan 01 Tahap 2: Data Induk warga belajar dibaca/ditulis lewat Supabase (lembar tiruan, IndukWbUtama.gs)
   if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama).sh;
+  if (typeof in2Jenis_ === 'function' && in2Jenis_(nama) && in2Utama_()) return in2Baca_(nama).sh;   // Rancangan 02
   return simSs_().getSheetByName(simNamaTab_(nama));
 }
