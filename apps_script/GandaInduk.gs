@@ -224,17 +224,24 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
     var akhir = gdiNilaiAkhir_(h, rS[c], nilaiLain, pil);
     if (gdiTeksSel_(akhir) !== gdiTeksSel_(rS[c])) { if (gdiKosong_(rS[c])) diisi.push(h); rS[c] = akhir; }
   });
-  // 1. baris yang dipertahankan: lengkap (NIK/NISN/HP tetap teks)
-  [K.nik, K.nisn, K.hp, menu.head.indexOf('HP')].forEach(function(c) { if (c >= 0) sh.getRange(wS.baris, c + 1).setNumberFormat('@'); });
-  sh.getRange(wS.baris, 1, 1, rS.length).setValues([rS.map(function(v, c) { return (c === K.nik || c === K.nisn || c === K.hp) ? gdiTeksSel_(v) : v; })]);
-  // 2. cadangkan baris lain utuh
+  var sb = !!sh._wbu;   // Rancangan 01 Tahap 2: Data Induk di Supabase
+  // 1. cadangkan baris lain utuh
   var cad = ss.getSheetByName(GDI.TAB_CADANGAN) || ss.insertSheet(GDI.TAB_CADANGAN), lebar = menu.head.length;
   if (cad.getLastRow() === 0) cad.getRange(1, 1, 1, lebar + 3).setValues([['DIGABUNG PADA', 'DIGABUNG KE', 'OLEH'].concat(menu.v[0])]).setFontWeight('bold');
   var cadRows = lain.map(function(w) { return [absWaktu_(), simpan, oleh].concat(menu.v[w.baris - 1].map(gdiTeksSel_)); });
   cad.getRange(cad.getLastRow() + 1, 1, cadRows.length, lebar + 3).setNumberFormat('@').setValues(cadRows);
+  // 2. baris yang dipertahankan: lengkap (NIK/NISN/HP tetap teks)
+  if (sb) {   // satu transaksi: baris lain dihapus dulu (NIK/NISN tidak bentrok), biodata digabung
+    wbuOleh_(oleh);
+    wbuGabung_(simpan, lain.map(function(w) { return w.id; }), rS);
+  } else {
+    [K.nik, K.nisn, K.hp, menu.head.indexOf('HP')].forEach(function(c) { if (c >= 0) sh.getRange(wS.baris, c + 1).setNumberFormat('@'); });
+    sh.getRange(wS.baris, 1, 1, rS.length).setValues([rS.map(function(v, c) { return (c === K.nik || c === K.nisn || c === K.hp) ? gdiTeksSel_(v) : v; })]);
+  }
   // 3. tab satu-baris-per-WB: lengkapi baris ID yang dipertahankan, buang baris ID lain
   var pindah = {};
   GDI.UNIK.forEach(function(tab) {
+    if (sb && tab === 'BIODATA WB') return;   // sudah digabung di Supabase
     var t = ss.getSheetByName(tab);
     if (!t || t.getLastRow() < 2) return;
     var v = t.getDataRange().getValues(), kId = v[0].map(function(x) { return String(x).trim().toUpperCase(); }).indexOf('ID WB');
@@ -256,7 +263,7 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
   lain.forEach(function(w) {
     ss.createTextFinder(w.id).matchCase(true).findAll().forEach(function(rg) {
       var tab = rg.getSheet().getName();
-      if (GDI.LEWATI[tab] || rg.getFormula()) return;
+      if (GDI.LEWATI[tab] || (sb && tab === 'BIODATA WB') || rg.getFormula()) return;
       var baru = gdiGantiId_(gdiTeksSel_(rg.getValue()), w.id, simpan);
       if (baru === null) return;
       rg.setValue(baru);
@@ -264,7 +271,7 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
     });
   });
   // 5. hapus baris lain dari Data Induk (dari bawah supaya nomor baris tidak bergeser)
-  lain.map(function(w) { return w.baris; }).sort(function(a, b) { return b - a; }).forEach(function(b) { sh.deleteRow(b); });
+  if (!sb) lain.map(function(w) { return w.baris; }).sort(function(a, b) { return b - a; }).forEach(function(b) { sh.deleteRow(b); });
   SpreadsheetApp.flush();
   absLupakan_();
   return { nama: gdiTeksSel_(rS[K.nama]), lain: lain.map(function(w) { return w.id; }), diisi: diisi, pindah: pindah };
