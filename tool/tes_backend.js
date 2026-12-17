@@ -4733,5 +4733,157 @@ tes('Rancangan 01 tahap 1: bayangan Data Induk -> Supabase (normalisasi, kirim b
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('Rancangan 01 tahap 2: Supabase utama Data Induk (tabel maya, lembar tiruan -> wb_tulis, antrean, darurat hanya-baca, salinan Sheet)', () => {
+  const g = konteks, sv = ['bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'simSs_', 'absId_', 'absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'bioBaca_', 'simTab_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  // tes lain mengganti fungsi-fungsi ini: muat ulang definisi asli dari berkasnya
+  [['ApiFlutter.gs', ['absBaca_', 'absLupakan_', 'absBaris_', 'absCol_']], ['Biodata.gs', ['bioBaca_']], ['SumberData.gs', ['simTab_']]].forEach(([f, fns]) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    fns.forEach((fn) => {
+      const i = src.indexOf('function ' + fn + '('), j = src.indexOf('\n}', i);
+      const satuBaris = src.indexOf('\n', i);
+      const akhir = src.slice(i, satuBaris).trim().endsWith('}') ? satuBaris : j + 2;
+      vm.runInContext(src.slice(i, akhir), konteks);
+    });
+  });
+  // ---- Supabase tiruan ----
+  let db = { wb: [
+    { id: 'WB-A', nisn: '0012345678', nik: '3201010101010001', nama: 'ADI', jk: 'L', tempat: 'BOGOR', tgl: '2008-01-02', rombel: 'R1', hp: '0811', email: '', status: 'Aktif', ket: '' },
+    { id: 'WB-B', nisn: '', nik: '', nama: 'BUDI', jk: '', tempat: '', tgl: '', rombel: 'R1', hp: '', email: '', status: 'Calon', ket: '' },
+  ], bio: [{ id: 'WB-A', nama: 'ADI', agama: 'Islam', alamat: '' }, { id: 'WB-B', nama: 'BUDI', agama: '', alamat: 'Jl. Melati' }] };
+  let mode = 'supabase', semuaGagal = false;
+  const rpc = [], oleh = [];
+  const salinIsi = (o) => JSON.parse(JSON.stringify(o));
+  g.bljKunci_ = () => 'k';
+  g.absId_ = () => 'abcd1234';
+  const galatLog = [];
+  g.pmlCatatGalat_ = (a, fn, pesan) => galatLog.push(fn + ':' + pesan);
+  g.bljRpc_ = (fn, isi) => {
+    rpc.push(fn);
+    if (fn === 'wb_sumber') return { kode: 200, data: mode };
+    if (fn === 'wb_semua') return semuaGagal ? { kode: 0 } : { kode: 200, data: salinIsi({ sumber: mode, wb: db.wb, bio: db.bio }) };
+    if (fn === 'wb_tulis') {
+      oleh.push(isi.p_oleh);
+      return { kode: 200, data: isi.p_item.map((op) => {
+        const ada = db.wb.find((x) => x.id === (op.id || op.simpan));
+        if (op.aksi === 'simpan') {
+          if (op.isi.nik && db.wb.some((x) => x.nik === op.isi.nik && x.id !== op.id)) return { ok: false, id: op.id, galat: 'NIK ' + op.isi.nik + ' sudah dipakai' };
+          if (ada) Object.assign(ada, op.isi); else db.wb.push(Object.assign({ id: op.id, nisn: '', nik: '', nama: '', jk: '', tempat: '', tgl: '', rombel: '', hp: '', email: '', status: 'Aktif', ket: '' }, op.isi));
+          return { ok: true, id: op.id };
+        }
+        if (op.aksi === 'hapus') { db.wb = db.wb.filter((x) => x.id !== op.id); db.bio = db.bio.filter((x) => x.id !== op.id); return { ok: true, id: op.id }; }
+        if (op.aksi === 'bio') { if (!ada) return { ok: false, id: op.id, galat: 'tidak ditemukan' }; const b = db.bio.find((x) => x.id === op.id); if (b) Object.assign(b, op.isi); else db.bio.push(Object.assign({ id: op.id }, op.isi)); return { ok: true, id: op.id }; }
+        if (op.aksi === 'gabung') {
+          db.wb = db.wb.filter((x) => op.hapus.indexOf(x.id) < 0); db.bio = db.bio.filter((x) => op.hapus.indexOf(x.id) < 0);
+          Object.assign(db.wb.find((x) => x.id === op.simpan), op.isi);
+          if (op.bio) { db.bio = db.bio.filter((x) => x.id !== op.simpan); db.bio.push(Object.assign({ id: op.simpan }, op.bio)); }
+          return { ok: true, id: op.simpan };
+        }
+        return { ok: false, galat: 'aksi?' };
+      }) };
+    }
+    return { kode: 0 };
+  };
+  // ---- Sheet tiruan (salinan) ----
+  const lembar = {};
+  const buatLembar = (nama, v) => {
+    const sh = { v: v, getName: () => nama, getLastRow: () => sh.v.length, getLastColumn: () => sh.v.reduce((m, r) => Math.max(m, r.length), 0),
+      getDataRange: () => sh.getRange(1, 1, Math.max(1, sh.v.length), Math.max(1, sh.getLastColumn())), setFrozenRows: () => sh,
+      getRange: (r, c, nr, nc) => { nr = nr || 1; nc = nc || 1; const rg = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((sh.v[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+        setValues: (vals) => { vals.forEach((row, i) => { while (sh.v.length < r + i) sh.v.push([]); row.forEach((x, j) => { sh.v[r - 1 + i][c - 1 + j] = x; }); }); return rg; },
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.v[r - 1 + i]) sh.v[r - 1 + i][c - 1 + j] = ''; while (sh.v.length && sh.v[sh.v.length - 1].every((x) => x === '')) sh.v.pop(); return rg; },
+        setNumberFormat: () => rg, setFontWeight: () => rg }; return rg; } };
+    lembar[nama] = sh; return sh;
+  };
+  buatLembar('WARGA BELAJAR', [g.WBU.HDR_WB.slice(0, 11)]);
+  buatLembar('BIODATA WB', [g.BIO.HDR.slice()]);
+  g.simSs_ = () => ({ getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []), getSpreadsheetTimeZone: () => 'Asia/Jakarta' });
+  const ulang = () => { g.WBU_MEMO_.mode = null; g.WBU_MEMO_.wb = null; g.WBU_MEMO_.bio = null; g.WBU_MEMO_.tunda = null; g.ABS_MEMO_.tab = {}; cache.remove('wbu_mode'); };
+  try {
+    ulang();
+    // 1. sakelar
+    sama(g.wbUtama_(), true);
+    sama(props.getProperty('WBU_MODE'), 'supabase');
+    // 2. baca: tabel maya + simTab_ = lembar tiruan yang sama
+    let t = g.absBaca_('WARGA BELAJAR');
+    sama([t.v.length, t.v[0].length, t.v[1][g.absCol_(t, 'NISN')], t.v[1][g.absCol_(t, 'KETERANGAN')]], [3, 12, '0012345678', '']);
+    sama(g.simTab_('WARGA BELAJAR') === t.sh, true);
+    sama(g.bioBaca_().v[2][g.BIO.HDR.indexOf('ALAMAT')], 'Jl. Melati');
+    const m = g.sswBacaMenu_();   // Analisa Ganda / Sinkron dua arah membaca lewat simTab_
+    sama([m.wb.length, m.wb[0].nisn, m.wb[0].tgl, m.wb[1].status, m.sh === t.sh, m.K.email >= 0], [2, '0012345678', '2008-01-02', 'Calon', true, true]);
+    // 3. ubah satu sel -> hanya kolom itu yang dikirim
+    rpc.length = 0;
+    t.sh.getRange(2, g.absCol_(t, 'NO HP') + 1).setNumberFormat('@').setValue('0822');
+    sama(db.wb[0].hp, '0822'); sama(rpc, ['wb_tulis']);
+    t.sh.getRange(2, g.absCol_(t, 'NO HP') + 1).setValue('0822');   // tidak berubah -> tidak dikirim
+    sama(rpc, ['wb_tulis']);
+    // 4. tambah baris: ID dibuat, angka NISN dinormalkan
+    t.sh.appendRow(g.absBaris_(t, { 'NAMA WB': 'CICI', 'NISN': 12345, 'TANGGAL LAHIR': '2009-5-6', 'ROMBEL': 'R2', 'JENIS KELAMIN': 'perempuan' }));
+    const cici = db.wb.find((x) => x.nama === 'CICI');
+    sama([cici.id, cici.nisn, cici.tgl, cici.jk, cici.status], ['WB-ABCD1234', '0000012345', '2009-05-06', 'P', 'Aktif']);
+    sama(t.v[3][0], 'WB-ABCD1234');
+    // 5. aturan Supabase menolak -> galat dilempar, tabel maya tidak berubah
+    let pesan = '';
+    try { t.sh.getRange(3, g.absCol_(t, 'NIK') + 1).setValue('3201010101010001'); } catch (e) { pesan = e.message; }
+    sama([/NIK 3201010101010001 sudah dipakai/.test(pesan), t.v[2][g.absCol_(t, 'NIK')]], [true, '']);
+    // 6. ID tidak boleh diubah; judul tidak boleh diubah
+    pesan = ''; try { t.sh.getRange(2, 1).setValue('WB-X'); } catch (e) { pesan = e.message; } sama(pesan, 'ID WB tidak bisa diubah.');
+    pesan = ''; try { t.sh.getRange(1, 1).setValue('KODE'); } catch (e) { pesan = e.message; } sama(pesan, 'Judul kolom Data Induk tidak bisa diubah.');
+    // 7. antrean: tambah + lengkapi baris yang sama = satu operasi, satu permintaan
+    rpc.length = 0; g.wbuTunda_(); g.wbuOleh_('Admin Uji');
+    t.sh.appendRow(g.absBaris_(t, { 'ID WB': 'WB-DPK1', 'NAMA WB': 'DEDE', 'STATUS': 'Aktif' }));
+    t.sh.getRange(t.sh.getLastRow(), g.absCol_(t, 'NIK') + 1).setValue('3201010101010009');
+    t.sh.getRange(2, g.absCol_(t, 'STATUS') + 1).setValue('Nonaktif');
+    sama(rpc, []);
+    sama(g.wbuKirim_(), 2);
+    sama([rpc, db.wb.find((x) => x.id === 'WB-DPK1').nik, db.wb[0].status, oleh[oleh.length - 1]], [['wb_tulis'], '3201010101010009', 'Nonaktif', 'Admin Uji']);
+    // 7b. absLupakan_ di tengah antrean: antrean terkirim, mode antrean tetap
+    rpc.length = 0; g.wbuTunda_();
+    t.sh.getRange(2, g.absCol_(t, 'EMAIL') + 1).setValue('adi@x.id');
+    g.absLupakan_(); t = g.absBaca_('WARGA BELAJAR');
+    t.sh.getRange(2, g.absCol_(t, 'EMAIL') + 1).setValue('adi2@x.id');
+    sama([rpc, db.wb[0].email, g.WBU_MEMO_.tunda.length], [['wb_tulis', 'wb_semua'], 'adi@x.id', 1]);
+    g.wbuKirim_(); sama(db.wb[0].email, 'adi2@x.id');
+    // 8. hapus baris -> hapus di Supabase (biodata ikut)
+    g.absLupakan_('WARGA BELAJAR'); t = g.absBaca_('WARGA BELAJAR');
+    const iB = t.v.findIndex((r) => r[0] === 'WB-B');
+    t.sh.deleteRow(iB + 1);
+    sama([db.wb.some((x) => x.id === 'WB-B'), db.bio.some((x) => x.id === 'WB-B'), t.v.some((r) => r[0] === 'WB-B')], [false, false, false]);
+    // 9. biodata baru lewat lembar tiruan
+    const b = g.bioBaca_();
+    b.sh.getRange(b.sh.getLastRow() + 1, 1, 1, b.v[0].length).setValues([g.absBaris_(b, { 'ID WB': 'WB-DPK1', 'NAMA': 'DEDE', 'AGAMA': 'Islam' })]);
+    sama(db.bio.find((x) => x.id === 'WB-DPK1').agama, 'Islam');
+    // 10. gabung: hapus lain lalu lengkapi + biodata digabung
+    db.wb.push({ id: 'WB-C2', nisn: '', nik: '', nama: 'CICI', jk: 'P', tempat: 'BEKASI', tgl: '2009-05-06', rombel: 'R2', hp: '0899', email: '', status: 'Aktif', ket: '' });
+    db.bio.push({ id: 'WB-C2', nama: 'CICI', agama: 'Kristen', alamat: 'Jl. Kenari' });
+    g.absLupakan_(); t = g.absBaca_('WARGA BELAJAR');
+    const rC = t.v.find((r) => r[0] === 'WB-ABCD1234').slice(); rC[g.absCol_(t, 'TEMPAT LAHIR')] = 'BEKASI'; rC[g.absCol_(t, 'NO HP')] = '0899';
+    g.wbuGabung_('WB-ABCD1234', ['WB-C2'], rC);
+    const cc = db.wb.filter((x) => x.nama === 'CICI');
+    sama([cc.length, cc[0].tempat, cc[0].hp, db.bio.find((x) => x.id === 'WB-ABCD1234').agama, db.bio.some((x) => x.id === 'WB-C2')], [1, 'BEKASI', '0899', 'Kristen', false]);
+    // 11. salinan Sheet: tulis ulang, lalu 'sama'; ubah langsung di Sheet -> dicatat & ditimpa
+    let s = g.wbuSalin_(false);
+    sama([s.wb, lembar['WARGA BELAJAR'].v[0].length, lembar['WARGA BELAJAR'].v.length - 1], [db.wb.length, 12, db.wb.length]);
+    sama(lembar['WARGA BELAJAR'].v.find((r) => r[0] === 'WB-A')[1], '0012345678');
+    sama(g.wbuSalin_(false), 'sama');
+    lembar['WARGA BELAJAR'].v.find((r) => r[0] === 'WB-A')[3] = 'ADI DIUBAH';
+    props.deleteProperty('WBU_SALIN_CEK');
+    const nGalat = galatLog.length;
+    s = g.wbuSalin_(false);
+    sama([s.editLangsung, galatLog.length - nGalat, lembar['WARGA BELAJAR'].v.find((r) => r[0] === 'WB-A')[3]], [1, 1, 'ADI']);
+    // 12. tahap 1 berhenti di mode utama
+    sama(g.wbbKirim_(false), 'utama');
+    // 13. Supabase tidak terjangkau: baca salinan Sheet, tulis ditolak
+    ulang(); semuaGagal = true;
+    t = g.absBaca_('WARGA BELAJAR');
+    sama(t.v.length - 1, db.wb.length);
+    pesan = ''; try { t.sh.getRange(2, 4).setValue('X'); } catch (e) { pesan = e.message; } sama(pesan, g.WBU.PESAN_RO);
+    // 14. sakelar mati: semua kembali ke Sheet (tidak ada lembar tiruan)
+    semuaGagal = false; mode = 'sheet'; ulang();
+    sama([g.wbUtama_(), g.wbuSalin_(false)], [false, null]);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); ulang(); props.deleteProperty('WBU_MODE'); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

@@ -313,6 +313,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   kunci.waitLock(30000);
   var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, biodata: 0 };
   try {
+    wbuTunda_(); wbuOleh_(p.nama);   // Tahap 2: perubahan Data Induk dikirim ke Supabase sekaligus
     var d = dpkDataSim_();
     // 0. pengaman: file tidak lengkap tidak boleh menonaktifkan banyak warga belajar (dicek sebelum menulis apa pun)
     if (opsi.nonaktifkanHilang === true) {
@@ -373,6 +374,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
     if (opsi.nonaktifkanHilang === true) {
       h.hilang.forEach(function(x) { tulis(x.baris, 'STATUS', 'Nonaktif'); hasil.dinonaktifkan++; });
     }
+    wbuKirim_();
     SpreadsheetApp.flush();
     absLupakan_();
     // 5. sheet Siswa e-learning mengikuti Dapodik (rombel + NISN yang kosong)
@@ -391,6 +393,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
         hasil.dinonaktifkan + ' nonaktif, ' + hasil.rombelDibuat + ' rombel baru, ' + hasil.elearning + ' siswa e-learning, ' + hasil.biodata + ' biodata', 'OK');
     } catch (e) {}
   } finally {
+    wbuBatal_();
     kunci.releaseLock();
   }
   // siswa/rombel baru langsung tersalin ke Supabase (sesudah kunci dilepas; galat tidak menggagalkan impor)

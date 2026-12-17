@@ -20,6 +20,7 @@ function bioTeks_(s) {
 // Menyimpan biodata dari baris Dapodik ke tab BIODATA WB (perbarui bila ID WB sudah ada, tambah bila belum).
 function bioSimpanDariDapodik_(pd) {
   var d = dpkDataSim_(), idx = dpkIndeks_(d.sim);
+  wbuTunda_();   // Tahap 2: satu permintaan ke Supabase
   var t = bioBaca_(), barisPerId = {};
   for (var i = 1; i < t.v.length; i++) {
     var id = sTeks_(absNilai_(t, t.v[i], 'ID WB')).trim();
@@ -41,6 +42,7 @@ function bioSimpanDariDapodik_(pd) {
     n++;
   });
   if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, lebar).setNumberFormat('@').setValues(baru);
+  wbuKirim_();
   return n;
 }
 

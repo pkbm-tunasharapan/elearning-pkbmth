@@ -20,4 +20,8 @@ var SIM_ALIAS = {
 
 function simNamaTab_(nama) { return SIM_ALIAS[nama] || nama; }
 
-function simTab_(nama) { return simSs_().getSheetByName(simNamaTab_(nama)); }
+function simTab_(nama) {
+  // Rancangan 01 Tahap 2: Data Induk warga belajar dibaca/ditulis lewat Supabase (lembar tiruan, IndukWbUtama.gs)
+  if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama).sh;
+  return simSs_().getSheetByName(simNamaTab_(nama));
+}

@@ -22,8 +22,10 @@ function wbbNisn_(v) {
 function wbbNik_(v) { return typeof v === 'number' ? (v > 0 ? String(Math.round(v)) : '') : String(v === null || v === undefined ? '' : v).replace(/\D/g, ''); }
 
 // Baris Sheet -> bentuk kiriman (sama persis dengan keluaran wb_semua). Hasil: {wb: [...], bio: [...]}
-function wbbData_() {
-  var t = absBaca_('WARGA BELAJAR'), wb = [], bio = [], ada = {};
+// t/b opsional (salinan Sheet di Tahap 2); bawaan absBaca_ + bioBaca_.
+function wbbData_(t, b) {
+  t = t || absBaca_('WARGA BELAJAR');
+  var wb = [], bio = [], ada = {};
   for (var i = 1; i < t.v.length; i++) {
     var r = t.v[i], id = wbbTeks_(absNilai_(t, r, 'ID WB'));
     if (!id || ada[id]) continue;
@@ -35,7 +37,8 @@ function wbbData_() {
       status: wbbTeks_(absNilai_(t, r, 'STATUS')) || 'Aktif', ket: wbbTeks_(absNilai_(t, r, 'KETERANGAN')) });
   }
   try {
-    var b = bioBaca_(), adaB = {};
+    b = b || bioBaca_();
+    var adaB = {};
     for (var j = 1; j < b.v.length; j++) {
       var idB = wbbTeks_(absNilai_(b, b.v[j], 'ID WB'));
       if (!idB || adaB[idB]) continue;
@@ -51,6 +54,7 @@ function wbbData_() {
 // Kirim bayangan bila berubah. Hasil: {wb, bio, galat} | 'sama' | 'gagal' | null (kunci belum disiapkan)
 function wbbKirim_(paksa) {
   if (!bljKunci_()) return null;
+  if (typeof wbUtama_ === 'function' && wbUtama_()) return 'utama';   // Tahap 2: Supabase sumber utama, tidak ada yang dikirim
   var sp = PropertiesService.getScriptProperties(), d = wbbData_(), sd = aisSidik_(JSON.stringify(d));
   if (!paksa && sp.getProperty(WBB.PROP_SIDIK) === sd) return 'sama';
   var r = bljRpc_('wb_bayangan_set', { p_wb: d.wb, p_bio: d.bio });
@@ -73,14 +77,11 @@ function wbbKirim_(paksa) {
   return { wb: r.data.wb, bio: r.data.bio, galat: galat.length };
 }
 
-// Bandingkan isi Supabase dengan Sheet per kolom. Hasil disimpan di wb_paritas.
-function wbbParitas_(d) {
-  var r = bljRpc_('wb_semua', {});
-  if (!r || r.kode !== 200 || !r.data) return null;
-  d = d || wbbData_();
+// Bandingkan isi Sheet (d) dengan isi Supabase (s, bentuk sama) per kolom. Hasil: {cocok, selisih, contoh}
+function wbbBanding_(d, s) {
   var sb = {}, contoh = [], cocok = 0, selisih = 0;
-  (r.data.wb || []).forEach(function(x) { sb['wb|' + x.id] = x; });
-  (r.data.bio || []).forEach(function(x) { sb['bio|' + x.id] = x; });
+  (s.wb || []).forEach(function(x) { sb['wb|' + x.id] = x; });
+  (s.bio || []).forEach(function(x) { sb['bio|' + x.id] = x; });
   var banding = function(jenis, baris, kolom) {
     baris.forEach(function(x) {
       var y = sb[jenis + '|' + x.id], beda = [];
@@ -97,13 +98,25 @@ function wbbParitas_(d) {
     selisih++;
     if (contoh.length < 20) contoh.push({ jenis: k.split('|')[0], id: sb[k].id, nama: sb[k].nama, beda: ['tidak ada di Sheet'] });
   });
-  var hasil = { jumlahSheet: d.wb.length, jumlahSb: (r.data.wb || []).length, cocok: cocok, selisih: selisih, contoh: contoh, galat: [] };
+  return { cocok: cocok, selisih: selisih, contoh: contoh };
+}
+
+// Bandingkan isi Supabase dengan Sheet per kolom. Hasil disimpan di wb_paritas.
+function wbbParitas_(d) {
+  var r = bljRpc_('wb_semua', {});
+  if (!r || r.kode !== 200 || !r.data) return null;
+  d = d || wbbData_();
+  var b = wbbBanding_(d, r.data);
+  var hasil = { jumlahSheet: d.wb.length, jumlahSb: (r.data.wb || []).length, cocok: b.cocok, selisih: b.selisih, contoh: b.contoh, galat: [] };
   bljRpc_('wb_paritas_catat', { p_isi: hasil });
   return hasil;
 }
 
 // Dipanggil iksPemicu_: kirim bila berubah; uji kesamaan sekali sehari (sesudah pukul 01 WIB).
 function wbbPemicu_() {
+  if (typeof wbUtama_ === 'function' && wbUtama_()) {   // Tahap 2: salin Supabase -> Sheet (+ deteksi ubah langsung)
+    try { return { salin: wbuSalin_(false) }; } catch (eS) { try { pmlCatatGalat_('pemicu', 'wbuSalin_', String(eS && eS.message || eS), eS && eS.stack, '', ''); } catch (eL) {} return { salin: 'gagal' }; }
+  }
   var h = { kirim: wbbKirim_(false) };
   try {
     var sp = PropertiesService.getScriptProperties(), hari = absHariIni_();

@@ -486,7 +486,10 @@ var ABS = {
 var ABS_MEMO_ = { ss: null, tab: {} };
 var ABS_MEMO_TAB_ = { 'ROMBEL': 1, 'MAPEL': 1, 'ENROLL MAPEL': 1, 'TUTOR': 1, 'WARGA BELAJAR': 1, 'PENGATURAN': 1 };
 function absSs_() { return ABS_MEMO_.ss || (ABS_MEMO_.ss = simSs_()); }
-function absLupakan_(nama) { if (nama) delete ABS_MEMO_.tab[nama]; else ABS_MEMO_.tab = {}; }
+function absLupakan_(nama) {
+  if (nama) delete ABS_MEMO_.tab[nama]; else ABS_MEMO_.tab = {};
+  if (typeof wbuLupakan_ === 'function' && WBU_MEMO_.mode) wbuLupakan_(nama);   // Rancangan 01 Tahap 2
+}
 function absTab_(nama, hdr) {
   var ss = absSs_();
   var sh = ss.getSheetByName(simNamaTab_(nama));
@@ -498,6 +501,7 @@ function absTab_(nama, hdr) {
   return sh;
 }
 function absBaca_(nama, hdr) {
+  if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama);   // Tahap 2: Supabase utama
   if (!hdr && ABS_MEMO_TAB_[nama] && ABS_MEMO_.tab[nama]) return ABS_MEMO_.tab[nama];
   var sh = hdr ? absTab_(nama, hdr) : absSs_().getSheetByName(simNamaTab_(nama));
   if (!sh) throw new Error('Tab "' + nama + '" tidak ditemukan di database.');
@@ -4826,7 +4830,7 @@ function brdLupakanSiswa_(idRombel, nama) {
 // langsung dari aplikasi (menggantikan AppSheet). Tidak ada hapus permanen: "hapus" = nonaktif.
 // ============================================================================
 var IND = {
-  wb: { tab: 'WARGA BELAJAR', kunci: 'ID WB', judul: 'Warga Belajar', label: 'NAMA WB', sub: ['ROMBEL', 'NISN'], wajib: ['NAMA WB', 'ROMBEL'],
+  wb: { tab: 'WARGA BELAJAR', kunci: 'ID WB', prefix: 'WB-', judul: 'Warga Belajar', label: 'NAMA WB', sub: ['ROMBEL', 'NISN'], wajib: ['NAMA WB', 'ROMBEL'],
     pilihan: { 'JENIS KELAMIN': ['L', 'P'], STATUS: ['Aktif', 'Nonaktif', 'Lulus', 'Keluar'] }, ref: { ROMBEL: 'rombel' }, tanggal: ['TANGGAL LAHIR'], bawaan: { STATUS: 'Aktif' }, hapus: { STATUS: 'Nonaktif' } },
   tutor: { tab: 'TUTOR', kunci: 'ID TUTOR', judul: 'Tutor', label: 'NAMA TUTOR', sub: ['EMAIL', 'NO HP'], wajib: ['NAMA TUTOR'], prefix: 'TT-',
     pilihan: { 'METODE PEMBAYARAN': ['Transfer Bank', 'E-Wallet', 'Tunai'], 'E-WALLET': ['', 'DANA', 'OVO', 'GoPay', 'ShopeePay', 'LinkAja'] }, bool: ['AKTIF', 'ATAS NAMA PRIBADI'], bawaan: { AKTIF: true }, hapus: { AKTIF: false } },
@@ -4930,6 +4934,7 @@ function waStafIndukSimpan(token, k, d) { return indSimpanInti_(indWajib_(token,
 // Inti simpan Data Induk (dipakai juga antrean Supabase ind_simpan: d._idBaru = ID baris baru yang sudah dibuat Supabase).
 function indSimpanInti_(p, k, d) {
   var s = indSkema_(k);
+  wbuOleh_(p && p.nama);
   d = d || {};
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -4998,6 +5003,7 @@ function indSimpanInti_(p, k, d) {
 function waStafIndukNonaktif(token, k, id) { return indNonaktifInti_(indWajib_(token, true), k, id); }
 function indNonaktifInti_(p, k, id) {
   var s = indSkema_(k);
+  wbuOleh_(p && p.nama);
   if (!s.hapus) throw new Error('Data ' + s.judul + ' tidak bisa dinonaktifkan.');
   var t = absBaca_(s.tab, s.hdr);
   for (var i = 1; i < t.v.length; i++) {

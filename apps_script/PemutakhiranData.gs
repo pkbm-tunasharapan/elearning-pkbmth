@@ -165,6 +165,7 @@ function waAdminImporPemutakhiranTerapkan(token, kunci) {
   var nWb = 0, nBio = 0, waktu = absWaktu_();
   try {
     absLupakan_();
+    wbuTunda_(); wbuOleh_(p.nama);
     var t = absBaca_('WARGA BELAJAR'), barisWb = {};
     for (var i = 1; i < t.v.length; i++) { var id = sTeks_(absNilai_(t, t.v[i], 'ID WB')).trim(); if (id) barisWb[id] = i; }
     var tb = bioBaca_(), barisBio = {}, bioBaru = [];
@@ -193,8 +194,9 @@ function waAdminImporPemutakhiranTerapkan(token, kunci) {
       else { bioBaru.push(rb); barisBio[x.id] = -1; }
     });
     if (bioBaru.length) tb.sh.getRange(tb.sh.getLastRow() + 1, 1, bioBaru.length, bioBaru[0].length).setNumberFormat('@').setValues(bioBaru);
+    wbuKirim_();
     try { SpreadsheetApp.flush(); } catch (eF) {}
-  } finally { lk.releaseLock(); }
+  } finally { wbuBatal_(); lk.releaseLock(); }
   try { CacheService.getScriptCache().remove('pmk_' + String(kunci) + '_n'); } catch (eC) {}
   try { absLupakan_(); } catch (eL) {}
   catat_(p.peran, '-', p.nama, 'Lengkapi dari pemutakhiran', nWb + ' kolom Data Induk, ' + nBio + ' kolom biodata (' + d.rencana.length + ' siswa)', 'OK');
@@ -214,6 +216,7 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
   var hasil = [];
   try {
     absLupakan_();
+    wbuOleh_(p.nama);
     var t = absBaca_('WARGA BELAJAR'), ada = [];
     // v1.158.2: sudah ada di Data Induk bila NIK / NISN / nama + tanggal lahir sama (bukan hanya NIK)
     for (var i = 1; i < t.v.length; i++) {

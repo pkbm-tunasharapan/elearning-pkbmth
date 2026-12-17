@@ -101,7 +101,7 @@ baca saja) dan penulisan ditolak dengan pesan jelas, supaya tidak ada dua versi 
 | **3. Pantau** | ±1 minggu sekolah: uji kesamaan harian harus nol selisih, Log Galat bersih | – |
 | **4. Bersih-bersih** | Hapus jalur lama (`ind_tampil` untuk wb, `itsIndSimpan_` wb, `induk_set` wb, `gdiGabung_` versi Sheet) | – |
 
-Kembali ke cara lama (bila tahap 2 bermasalah): matikan sakelar `WB_SUMBER=supabase` di Script Properties ->
+Kembali ke cara lama (bila tahap 2 bermasalah): matikan sakelar `wb_sumber` di `private.konfig` (lihat §11) ->
 penulis & pembaca kembali ke Sheet (Sheet sudah lengkap karena salinan berjalan terus).
 
 ## 8. Yang belum termasuk (rancangan berikutnya)
@@ -129,3 +129,28 @@ penulis & pembaca kembali ke Sheet (Sheet sudah lengkap karena salinan berjalan 
 - Baris yang melanggar aturan (saat ini: Dinda Saputri, NIK/NISN ganda) dilewati dan dilaporkan ke Log Galat
   sampai digabung.
 - Cek hasil: `select waktu, jumlah_sheet, jumlah_sb, cocok, selisih, contoh from wb_paritas order by id desc limit 5;`
+
+## 11. Catatan pelaksanaan Tahap 2 (balik arah)
+
+- Migrasi `rancangan01_wb_utama` (salinan di `supabase/rancangan/02_wb_utama.sql`): `wb_tulis` (simpan/status/hapus/bio/gabung,
+  banyak operasi sekali kirim, pesan galat yang bisa dibaca admin), `wb_sumber`, `wb_semua` ikut melaporkan sumber.
+  Saat sakelar hidup: `wb_bayangan_set` berhenti, `ind_staf_simpan`/`ind_staf_nonaktif` untuk wb menjawab `lama`
+  (aplikasi memakai jalur Apps Script yang kini menulis ke Supabase).
+- **Sakelar ada di Supabase**, bukan Script Properties: `private.konfig` kunci `wb_sumber` = `supabase`.
+  Apps Script membacanya lewat `wb_sumber` (cache 60 detik). Kembali ke Sheet: hapus kunci itu
+  (`delete from private.konfig where kunci = 'wb_sumber'`). Salinan Sheet sudah lengkap, jadi tidak ada data hilang;
+  perubahan sesudah itu kembali dikirim ke bayangan oleh Tahap 1.
+- Apps Script `IndukWbUtama.gs` — tidak ada penulis yang ditulis ulang satu per satu:
+  - `absBaca_('WARGA BELAJAR' | 'BIODATA WB')` dan `simTab_(...)` mengembalikan **tabel maya** dari `wb_semua`
+    (bentuk sama dengan tab Sheet, kolom KETERANGAN tersedia). Semua 47 berkas pembaca langsung ikut.
+  - `t.sh` = **lembar tiruan**: `getRange().setValue(s)`, `appendRow`, `deleteRow` menjadi `wb_tulis` (hanya kolom
+    yang berubah). Aturan Supabase (NIK/NISN unik, format) menolak dengan pesan yang tampil di aplikasi.
+    Mengubah ID WB, judul kolom, menambah kolom, atau mengosongkan tab ditolak.
+  - Penulisan massal (Impor Dapodik, biodata Dapodik, Lengkapi dari pemutakhiran, Sinkron dua arah) memakai antrean:
+    `wbuTunda_()` … `wbuKirim_()` = satu permintaan.
+  - Gabung data ganda memakai operasi `gabung` (baris lain dihapus dulu supaya NIK/NISN tidak bentrok; biodata digabung).
+  - Supabase tidak terjangkau: tabel dibaca dari salinan Sheet, semua penulisan ditolak (dicatat di Log Galat).
+  - Salinan: `wbuSalin_` (dari pemicu) menulis ulang WARGA BELAJAR + BIODATA WB bila isi Supabase berubah
+    (NISN/NIK/HP/tanggal sebagai teks). Sheet dicek paling lambat 15 menit sekali; perubahan langsung di Sheet
+    dicatat ke Log Galat lalu ditimpa. `wbuUji()` di editor = lihat mode + salin paksa.
+- Syarat menghidupkan sakelar: PR tahap 2 sudah ter-deploy, Dinda Saputri sudah digabung, `wb_paritas` terakhir selisih 0.

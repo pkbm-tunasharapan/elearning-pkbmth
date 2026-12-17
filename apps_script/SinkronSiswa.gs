@@ -202,6 +202,7 @@ function sswTerapkan_(oleh) {
   try {
     var x = sswRencana_(), r = x.rencana, menu = x.menu;
     var waktu = waktuSekarang_(), log = [];
+    wbuTunda_(); wbuOleh_(oleh);   // Tahap 2: isian BM -> Data Induk dikirim ke Supabase sekaligus
     var shS = getSheet(CONFIG.SHEETS.SISWA);
     // MENU -> BM (hanya sel kosong; cek ulang sebelum menulis)
     r.keBm.forEach(function (u) {
@@ -236,10 +237,12 @@ function sswTerapkan_(oleh) {
       c.setValue(u.nilai);
       log.push([waktu, 'BM → Data Induk', u.nama, u.kolom, '', u.nilai, oleh]);
     });
+    wbuKirim_(true);   // isian yang ditolak (mis. NIK sudah dipakai) -> Log Galat; sinkron tetap jalan
     sswRiwayat_(log);
     PropertiesService.getScriptProperties().setProperty('SINKRON_SISWA_TERAKHIR', waktu);
     return { dilengkapiBm: r.keBm.length, tglDibetulkan: r.tglDibetulkan.length, dilengkapiMenu: r.keMenu.length, perluCek: r.perluCek.length, calonKeMenu: r.calonKeMenu.length, tercatat: log.length, waktu: waktu };
   } finally {
+    wbuBatal_();
     kunci.releaseLock();
   }
 }
