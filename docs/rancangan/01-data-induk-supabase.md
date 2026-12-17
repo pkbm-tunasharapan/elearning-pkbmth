@@ -1,6 +1,6 @@
 # Rancangan 01 — Data Induk: Supabase sebagai sumber utama
 
-Status: **Disetujui 17 Des 2026. Tahap 1 (bayangan) berjalan.** Lihat juga `00-peta-migrasi.md` (sasaran akhir: Apps Script hanya Drive).
+Status: **Disetujui 17 Des 2026. Tahap 1 (bayangan) berjalan.** Lihat juga `00-peta-migrasi.md` (sasaran akhir: data & logika di Supabase, layanan Google tetap di Apps Script).
 
 ## 1. Tujuan
 
