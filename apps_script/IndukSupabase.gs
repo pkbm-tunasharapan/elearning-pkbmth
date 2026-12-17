@@ -40,6 +40,7 @@ function iksPemicu_(paksa) {
   var sp = PropertiesService.getScriptProperties(), d = iksData_(), hasil = {};
   Object.keys(d).forEach(function(tb) { hasil[tb] = iksKirimInduk_(sp, tb, d[tb], paksa); });
   try { if (typeof wbbPemicu_ === 'function') hasil.wbBayangan = wbbPemicu_(); } catch (eW) { hasil.wbBayangan = 'gagal'; }   // Rancangan 01 Tahap 1
+  try { if (typeof in2Pemicu_ === 'function') hasil.induk2 = in2Pemicu_(); } catch (e2) { hasil.induk2 = 'gagal'; }   // Rancangan 02
   try { hasil.buka = iksSalin_('buka', iksBukaData_(), sp, paksa); } catch (eB) { hasil.buka = 'gagal'; }   // Tahap 1: Buka Sesi
   // Tahap 1: kelola materi - tiap +-25 menit saja (membaca tab Materi & Soal); simpanan lewat aplikasi dikirim seketika
   var kmAkhir = Number(sp.getProperty('IKS_KM_AKHIR') || 0);
@@ -70,6 +71,7 @@ function iksIndukSegera_() {
     var sp = PropertiesService.getScriptProperties(), rombel = iksData_rombel_();
     var h = { rombel: iksKirimInduk_(sp, 'rombel', rombel, false), wb: iksKirimInduk_(sp, 'wb', keuWbSemua_(), false) };
     try { if (typeof wbbKirim_ === 'function') h.wbBayangan = wbbKirim_(false); } catch (eW) { h.wbBayangan = 'gagal'; }   // Rancangan 01 Tahap 1
+    try { if (typeof in2Kirim_ === 'function') h.induk2 = in2Kirim_(false); } catch (e2) { h.induk2 = 'gagal'; }   // Rancangan 02
     return h;
   } catch (e) {
     try { pmlCatatGalat_('server', 'iksIndukSegera_', String(e && e.message || e), e && e.stack, '', ''); } catch (eL) {}

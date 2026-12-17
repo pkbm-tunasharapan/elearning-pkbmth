@@ -4885,5 +4885,126 @@ tes('Rancangan 01 tahap 2: Supabase utama Data Induk (tabel maya, lembar tiruan 
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); ulang(); props.deleteProperty('WBU_MODE'); }
 });
 
+tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lembar tiruan -> induk2_tulis, relasi, salinan, darurat)', () => {
+  const g = konteks, sv = ['bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'simSs_', 'absId_', 'absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'simTab_', 'absHariIni_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  [['ApiFlutter.gs', ['absBaca_', 'absLupakan_', 'absBaris_', 'absCol_']], ['SumberData.gs', ['simTab_']]].forEach(([f, fns]) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    fns.forEach((fn) => {
+      const i = src.indexOf('function ' + fn + '('), satuBaris = src.indexOf('\n', i);
+      vm.runInContext(src.slice(i, src.slice(i, satuBaris).trim().endsWith('}') ? satuBaris : src.indexOf('\n}', i) + 2), konteks);
+    });
+  });
+  // ---- Sheet tiruan ----
+  const lembar = {};
+  const buatLembar = (nama, v) => {
+    const sh = { v: v, getName: () => nama, getLastRow: () => sh.v.length, getLastColumn: () => sh.v.reduce((m, r) => Math.max(m, r.length), 0),
+      getDataRange: () => sh.getRange(1, 1, Math.max(1, sh.v.length), Math.max(1, sh.getLastColumn())), setFrozenRows: () => sh,
+      getRange: (r, c, nr, nc) => { nr = nr || 1; nc = nc || 1; const rg = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((sh.v[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+        setValues: (vals) => { vals.forEach((row, i) => { while (sh.v.length < r + i) sh.v.push([]); row.forEach((x, j) => { sh.v[r - 1 + i][c - 1 + j] = x; }); }); return rg; },
+        setValue: (x) => rg.setValues([[x]]),
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.v[r - 1 + i]) sh.v[r - 1 + i][c - 1 + j] = ''; while (sh.v.length && sh.v[sh.v.length - 1].every((x) => x === '')) sh.v.pop(); return rg; },
+        setNumberFormat: () => rg, setFontWeight: () => rg }; return rg; } };
+    lembar[nama] = sh; return sh;
+  };
+  buatLembar('PROGRAM', [['KODE PROGRAM', 'NAMA PROGRAM', 'SETARA'], ['PKT-A', 'Paket A', 'SD/MI']]);
+  buatLembar('TUTOR', [g.in2Hdr_('tutor'), ['TT-1', '', 'Budi', 'b@x.id', '', true, '', '', '', 'BCA', 8180085654, 'TRUE', 'Budi'], ['TT-2', '', 'Ani', '', '', 'FALSE', '', '', '', '', '', true, '']]);
+  buatLembar('SIM MAPEL', [g.in2Hdr_('mapel'), ['MTK', 'Matematika', 'Umum', 'A, B, C'], ['IPA', 'IPA', 'Umum', 'B']]);
+  buatLembar('SIM ROMBEL', [g.in2Hdr_('rombel'), ['R1', 'A4', 'PKT-A', 2, '', 'TRUE'], ['', '', '', '', '', '']]);
+  buatLembar('ENROLL MAPEL', [g.in2Hdr_('enroll'), ['E1', 'R1', 'MTK', 'TT-1', 'true', '2026-10-13 17:17', 'Disetujui', ''], ['E1', 'R1', 'MTK', 'TT-1', 'true', 'GANDA ID', 'Disetujui', '']]);
+  g.simSs_ = () => ({ getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []) });
+  // ---- Supabase tiruan ----
+  let db = null, mode = 'sheet', semuaGagal = false;
+  const rpc = [], galatLog = [];
+  const kunci = { program: 'kode', tutor: 'id', mapel: 'kode', rombel: 'id', enroll: 'id' };
+  const cek = (n, x) => {   // relasi & unik sederhana
+    if (n === 'rombel' && x.tutor && !db.tutor.some((y) => y.id === x.tutor)) return 'Tutor tidak ditemukan.';
+    if (n === 'enroll') {
+      if (!db.rombel.some((y) => y.id === x.rombel)) return 'Rombel tidak ditemukan.';
+      if (x.tutor && !db.tutor.some((y) => y.id === x.tutor)) return 'Tutor tidak ditemukan.';
+      if (x.aktif && db.enroll.some((y) => y.id !== x.id && y.aktif && y.rombel === x.rombel && y.mapel === x.mapel)) return 'Mapel ini sudah aktif di rombel tersebut.';
+    }
+    return '';
+  };
+  const dipakai = (n, id) => (n === 'tutor' && (db.rombel.some((y) => y.tutor === id) || db.enroll.some((y) => y.tutor === id))) || (n === 'rombel' && db.enroll.some((y) => y.rombel === id));
+  g.bljKunci_ = () => 'k';
+  g.absId_ = () => 'abcd1234';
+  g.absHariIni_ = () => '2026-12-18';
+  g.pmlCatatGalat_ = (a, fn, pesan) => galatLog.push(fn + ':' + pesan);
+  g.bljRpc_ = (fn, isi) => {
+    rpc.push(fn);
+    if (fn === 'induk2_sumber') return { kode: 200, data: mode };
+    if (fn === 'induk2_bayangan_set') { db = JSON.parse(JSON.stringify(isi.p_data)); return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } }; }
+    if (fn === 'induk2_semua') return semuaGagal ? { kode: 0 } : { kode: 200, data: Object.assign({ sumber: mode }, JSON.parse(JSON.stringify(db))) };
+    if (fn === 'induk2_paritas_catat') return { kode: 200, data: 1 };
+    if (fn === 'induk2_tulis') return { kode: 200, data: isi.p_item.map((op) => {
+      const arr = db[op.tabel], i = arr.findIndex((x) => x[kunci[op.tabel]] === op.id);
+      if (op.aksi === 'hapus') { if (dipakai(op.tabel, op.id)) return { ok: false, id: op.id, galat: 'Data masih dipakai di tabel lain; nonaktifkan saja.' }; if (i >= 0) arr.splice(i, 1); return { ok: true, id: op.id }; }
+      const baru = Object.assign(i >= 0 ? {} : { aktif: true, status: 'Disetujui' }, i >= 0 ? arr[i] : {}, op.isi, { [kunci[op.tabel]]: op.id });
+      const salah = cek(op.tabel, baru);
+      if (salah) return { ok: false, id: op.id, galat: salah };
+      if (i >= 0) arr[i] = baru; else arr.push(baru);
+      return { ok: true, id: op.id };
+    }) };
+    return { kode: 0 };
+  };
+  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.ABS_MEMO_.tab = {}; cache.remove('in2_mode'); };
+  try {
+    ulang();
+    // 1. sakelar mati: bayangan dinormalkan (boolean, angka -> teks, baris kosong / ID ganda tidak dikirim)
+    sama(g.in2Utama_(), false);
+    let k = g.in2Kirim_(false);
+    sama([db.tutor[0].aktif, db.tutor[0].rekening, db.tutor[0].pribadi, db.tutor[1].aktif, db.rombel.length, db.rombel[0].tingkat, db.enroll.length, db.enroll[0].aktif],
+      [true, '8180085654', true, false, 1, '2', 1, true]);
+    sama(g.in2Kirim_(false), 'sama');
+    let p = g.in2Paritas_();
+    sama([p.selisih, p.jumlahSheet, p.jumlahSb], [0, 7, 7]);
+    // 2. sakelar hidup: tabel maya + simTab_ (nama SIM ROMBEL) = lembar yang sama
+    mode = 'supabase'; ulang();
+    const t = g.absBaca_('ROMBEL');
+    sama([t.v.length, t.v[1][g.absCol_(t, 'AKTIF')], t.sh.getName(), g.simTab_('ROMBEL') === t.sh], [2, true, 'SIM ROMBEL', true]);
+    // 3. ubah wali kelas: tutor harus ada (relasi), galat tampil, tabel maya tidak berubah
+    let pesan = '';
+    try { t.sh.getRange(2, g.absCol_(t, 'TUTOR') + 1).setValue('TT-9'); } catch (e) { pesan = e.message; }
+    sama([pesan, t.v[1][g.absCol_(t, 'TUTOR')]], ['Tutor tidak ditemukan.', '']);
+    rpc.length = 0;
+    t.sh.getRange(2, g.absCol_(t, 'TUTOR') + 1).setValue('TT-1');
+    sama([db.rombel[0].tutor, rpc], ['TT-1', ['induk2_tulis']]);
+    // 4. tutor baru lewat appendRow: ID TT- dibuat, AKTIF boolean
+    const tt = g.absBaca_('TUTOR');
+    tt.sh.appendRow(g.absBaris_(tt, { 'NAMA TUTOR': 'Citra', 'AKTIF': 'TRUE', 'EMAIL': 'c@x.id' }));
+    sama(db.tutor.find((x) => x.nama === 'Citra'), { aktif: true, status: 'Disetujui', nama: 'Citra', email: 'c@x.id', id: 'TT-abcd1234' });
+    // 5. hapus tutor yang masih dipakai ditolak; mapel tanpa kode ditolak
+    pesan = ''; try { tt.sh.deleteRow(2); } catch (e) { pesan = e.message; } sama(pesan, 'Data masih dipakai di tabel lain; nonaktifkan saja.');
+    const tm = g.absBaca_('MAPEL');
+    pesan = ''; try { tm.sh.appendRow(['', 'Fisika', '', '']); } catch (e) { pesan = e.message; } sama(pesan, 'KODE MAPEL wajib diisi.');
+    // 6. antrean: lepas enroll lama + aktifkan yang baru = satu permintaan, urutan dijaga
+    const te = g.absBaca_('ENROLL MAPEL');
+    rpc.length = 0; g.in2Tunda_();
+    te.sh.getRange(2, g.absCol_(te, 'AKTIF') + 1).setValue(false);
+    te.sh.appendRow(g.absBaris_(te, { 'ID ENROLL': 'E2', 'ROMBEL': 'R1', 'MAPEL': 'MTK', 'TUTOR': 'TT-abcd1234', 'AKTIF': true }));
+    sama([rpc.slice(), g.in2Kirim2_(), rpc], [[], 2, ['induk2_tulis']]);
+    sama([db.enroll.find((x) => x.id === 'E1').aktif, db.enroll.find((x) => x.id === 'E2').tutor], [false, 'TT-abcd1234']);
+    // 7. salinan Sheet: tulis ulang (boolean tetap boolean), lalu 'sama'; ubahan langsung -> dicatat & ditimpa
+    let s = g.in2Salin_(false);
+    sama([s.jumlah.tutor, lembar['SIM ROMBEL'].v.length, lembar['SIM ROMBEL'].v[1][4], lembar['TUTOR'].v[1][5]], [3, 2, 'TT-1', true]);
+    sama(g.in2Salin_(false), 'sama');
+    lembar['SIM MAPEL'].v[1][1] = 'DIUBAH LANGSUNG';
+    props.deleteProperty('IN2_SALIN_CEK');
+    const nG = galatLog.length;
+    s = g.in2Salin_(false);
+    sama([s.editLangsung, galatLog.length - nG, lembar['SIM MAPEL'].v[1][1]], [1, 1, 'Matematika']);
+    sama(g.in2Kirim_(false), 'utama');
+    // 8. Supabase tidak terjangkau: salinan Sheet, tulis ditolak
+    ulang(); semuaGagal = true;
+    const t2 = g.absBaca_('ROMBEL');
+    sama(t2.v.length, 2);
+    pesan = ''; try { t2.sh.getRange(2, 2).setValue('X'); } catch (e) { pesan = e.message; } sama(pesan, g.IN2.PESAN_RO);
+    // 9. tab lain tidak tersentuh
+    sama(g.in2Jenis_('WARGA BELAJAR'), '');
+  } finally { sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE'); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
