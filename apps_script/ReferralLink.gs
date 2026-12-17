@@ -454,6 +454,7 @@ function waStafRefVerifLinkDetail(token, id) {
   var o = rlRingkas_(x, true), at = rlAturan_(), d = rlJson_(x['DATA'], {});
   var w = rlWajibDidik_(d.tanggalLahir, String(x['WAKTU']).slice(0, 10)), paket = rlPaket_(x['PROGRAM']);
   o.bawaan = { daftar: at.resmiDaftar, pendidikan: w.wajib ? (at.didik[paket] || 0) : 0, alasan: w.alasan };
+  if (!x['ID WB'] && rlTahap_(x) === 'Menunggu Persetujuan') { try { o.wbAda = rlWbAda_(d); } catch (eW) {} }
   o.bolehPutus = (r.admin || r.q.ks) && rlTahap_(x) === 'Menunggu Persetujuan';
   o.bolehBatal = (r.admin || r.q.ks) && RL_BATAL_TAHAP.indexOf(rlTahap_(x)) >= 0;   // v1.135.0
   return o;
@@ -465,6 +466,37 @@ function waStafRefVerifLinkBerkas(token, id, jenis) {
   if (jenis === 'ttdPromotor') return rfBerkasB64_(x['TTD PROMOTOR']);
   return rfBerkasB64_(rlJson_(x['BERKAS'], {})[jenis]);
 }
+// Pendaftar yang sudah ada di Data Induk (mis. hasil impor Dapodik): cocok NIK, lalu NISN, lalu nama + tanggal lahir.
+// Hasil: {baris, id, nama, rombel, namaRombel, status} | null.
+function rlWbAda_(d) {
+  d = d || {};
+  var nik = String(d.nik || '').replace(/\D/g, ''), nisn = String(d.nisn || '').replace(/\D/g, '');
+  var nm = dpkNorm_(d.nama), tgl = String(d.tanggalLahir || '').slice(0, 10);
+  var ds = dpkDataSim_(), sim = ds.sim, cocok = null;
+  if (nik.length === 16) cocok = sim.filter(function(s) { return s.nik === nik; })[0];
+  if (!cocok && nisn.length >= 8) cocok = sim.filter(function(s) { return s.nisn === nisn; })[0];
+  if (!cocok && nm && tgl) cocok = sim.filter(function(s) { return dpkNorm_(s.nama) === nm && s.tgl === tgl; })[0];
+  if (!cocok) return null;
+  return { baris: cocok.baris, id: cocok.id, nama: cocok.nama, rombel: cocok.rombel, namaRombel: ds.rombelSim[cocok.rombel] || '', status: cocok.status || 'Aktif' };
+}
+// Isi kolom yang masih kosong pada baris Data Induk yang dipakai ulang (data lama tidak ditimpa).
+// Status: Aktif tetap Aktif; selain itu menjadi Calon sampai biaya pendaftaran lunas.
+function rlWbPakai_(t, ada, isi) {
+  var r = t.v[ada.baris - 1] || [], teks = { 'NIK': true, 'NISN': true, 'NO HP': true, 'HP': true };
+  Object.keys(isi).forEach(function(k) {
+    var c = absCol_(t, k), v = isi[k];
+    if (c < 0 || v === '' || v === null || v === undefined) return;
+    if (sTeks_(r[c]).trim()) return;
+    var sel = t.sh.getRange(ada.baris, c + 1);
+    if (teks[k]) sel.setNumberFormat('@');
+    sel.setValue(v);
+  });
+  var cs = absCol_(t, 'STATUS');
+  if (cs >= 0 && ada.status !== 'Aktif') t.sh.getRange(ada.baris, cs + 1).setValue('Calon');
+  try { absLupakan_('WARGA BELAJAR'); } catch (eL) {}
+  try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
+}
+
 // Admin / KS: setuju -> Data Induk (Calon), tagihan, dokumen, email. Tolak -> email ke pendaftar.
 function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
   var r = rfPetugas_(token);
@@ -486,21 +518,30 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
     }
     var d = rlJson_(x['DATA'], {});
     // 1. Data Induk (status Calon sampai biaya pendaftaran lunas)
-    var idWb = 'WB-' + absId_().toUpperCase();
-    var t = absBaca_('WARGA BELAJAR');
+    //    Sudah ada (mis. impor Dapodik, cocok NIK/NISN/nama+tgl lahir) -> pakai ID WB itu, jangan buat baris ganda.
     var alamat = [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.dusun, d.kelurahan, d.kecamatan, d.kodePos].filter(String).join(', ');
-    var barisWb = absBaris_(t, {
-      'ID WB': idWb, 'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
+    var isiWb = {
+      'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
       'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': d.email, 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
-      'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program, 'STATUS': 'Calon',
+      'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program,
       'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ', kelas tujuan ' + x['KELAS TUJUAN'] + ')'
-    });
-    // v1.99.1: NIK/NISN/HP sebagai teks (appendRow mengubah "0054..." menjadi angka)
-    var rWb = t.sh.getLastRow() + 1;
-    ['NIK', 'NISN', 'NO HP', 'HP'].forEach(function(k) { var c = absCol_(t, k); if (c >= 0) t.sh.getRange(rWb, c + 1).setNumberFormat('@'); });
-    t.sh.getRange(rWb, 1, 1, barisWb.length).setValues([barisWb]);
-    try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
-    try { absLupakan_('WARGA BELAJAR'); } catch (eL) {}   // baris baru harus terbaca saat menyusun rincian biaya
+    };
+    var t = absBaca_('WARGA BELAJAR'), adaWb = rlWbAda_(d), idWb;
+    if (adaWb) {
+      idWb = adaWb.id;
+      t = absBaca_('WARGA BELAJAR');
+      rlWbPakai_(t, adaWb, isiWb);
+    } else {
+      idWb = 'WB-' + absId_().toUpperCase();
+      isiWb['ID WB'] = idWb; isiWb['STATUS'] = 'Calon';
+      var barisWb = absBaris_(t, isiWb);
+      // v1.99.1: NIK/NISN/HP sebagai teks (appendRow mengubah "0054..." menjadi angka)
+      var rWb = t.sh.getLastRow() + 1;
+      ['NIK', 'NISN', 'NO HP', 'HP'].forEach(function(k) { var c = absCol_(t, k); if (c >= 0) t.sh.getRange(rWb, c + 1).setNumberFormat('@'); });
+      t.sh.getRange(rWb, 1, 1, barisWb.length).setValues([barisWb]);
+      try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
+      try { absLupakan_('WARGA BELAJAR'); } catch (eL) {}   // baris baru harus terbaca saat menyusun rincian biaya
+    }
     // 2. Tagihan atas nama peserta
     rfKategori_(RF.KAT_DAF, 'Pendaftaran', 'Pemasukan');
     rfKategori_(RL.KAT_DIK, 'Biaya Pendidikan', 'Pemasukan');
@@ -544,8 +585,8 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       (kelasTeks ? ', Surat Keterangan Penyesuaian Kelas,' : '') + ' dan Rincian Biaya. ' + kelasTeks +
       'Biaya pendaftaran wajib dibayar paling lambat ' + rlTglIndo_(jtDaftar) + '. Setelah membayar, lakukan konfirmasi pembayaran lewat halaman status pendaftaran Anda.' + jdw, lampiran);
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
-    catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb, 'OK');
-    return { sukses: true, idWb: idWb };
+    catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb + (adaWb ? ' (data induk yang sudah ada)' : ''), 'OK');
+    return { sukses: true, idWb: idWb, wbLama: !!adaWb };
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
 }
 

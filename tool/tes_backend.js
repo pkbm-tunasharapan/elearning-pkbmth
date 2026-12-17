@@ -4405,5 +4405,30 @@ tes('v1.151.1 format nilai: nilai tercatat (manual / ujian TH.E-Course) >= KKM t
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('referral: pendaftar yang sudah ada di Data Induk (impor Dapodik) dipakai ulang, bukan baris ganda', () => {
+  const g = konteks, asli = g.dpkDataSim_;
+  g.dpkDataSim_ = () => ({ rombelSim: { R1: 'C10' }, sim: [
+    { baris: 2, id: 'WB-A', nik: '3503045206090005', nisn: '3090275073', nama: 'DINDA SAPUTRI', tgl: '2009-06-12', rombel: 'R1', status: 'Aktif' },
+    { baris: 3, id: 'WB-B', nik: '', nisn: '', nama: 'Budi Santoso', tgl: '2008-01-02', rombel: '', status: 'Nonaktif' } ] });
+  try {
+    const a = g.rlWbAda_({ nik: '3503045206090005', nama: 'Dinda S', tanggalLahir: '2001-01-01' });
+    const b = g.rlWbAda_({ nik: '1111111111111111', nisn: '3090275073', nama: 'x' });
+    const c = g.rlWbAda_({ nik: '2222222222222222', nama: 'budi  santoso', tanggalLahir: '2008-01-02' });
+    const d = g.rlWbAda_({ nik: '3333333333333333', nama: 'Dinda Saputri', tanggalLahir: '2010-01-01' });
+    sama([a && a.id, a && a.namaRombel, b && b.id, c && c.id, c && c.status, d], ['WB-A', 'C10', 'WB-A', 'WB-B', 'Nonaktif', null]);
+    // isi kolom kosong saja; Aktif tetap, selain itu jadi Calon
+    const tulis = [];
+    const sh = { getRange: (r, c) => ({ setNumberFormat() { return this; }, setValue: (v) => tulis.push(r + ':' + c + '=' + v) }) };
+    const t = { sh, v: [['ID WB', 'NAMA WB', 'NIK', 'EMAIL', 'STATUS'], ['WB-A', 'DINDA', '', '', 'Aktif']], h: {} };
+    const asliCol = g.absCol_;
+    g.absCol_ = (tt, k) => ['ID WB', 'NAMA WB', 'NIK', 'EMAIL', 'STATUS'].indexOf(k);
+    try {
+      g.rlWbPakai_(t, { baris: 2, status: 'Aktif' }, { 'NAMA WB': 'Dinda S', 'NIK': '123', 'EMAIL': 'a@b.c' });
+      g.rlWbPakai_(t, { baris: 2, status: 'Nonaktif' }, {});
+    } finally { g.absCol_ = asliCol; }
+    sama(tulis, ['2:3=123', '2:4=a@b.c', '2:5=Calon']);
+  } finally { g.dpkDataSim_ = asli; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

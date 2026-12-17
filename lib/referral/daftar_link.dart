@@ -45,13 +45,16 @@ Future<void> bagikanLinkSaya(BuildContext context, String token) async {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Link pendaftaran Anda', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
         const SizedBox(height: 6),
-        Text('Kirim link ini ke calon peserta. Siapa pun yang mendaftar lewat link ini tercatat sebagai rekomendasi Anda. '
-            'Biaya tidak terlihat oleh pendaftar; Anda mengaturnya saat meninjau.', style: TextStyle(fontSize: 13, color: Theme.of(c).colorScheme.onSurfaceVariant)),
+        Text(
+            'Kirim link ini ke calon peserta. Siapa pun yang mendaftar lewat link ini tercatat sebagai rekomendasi Anda. '
+            'Biaya tidak terlihat oleh pendaftar; Anda mengaturnya saat meninjau.',
+            style: TextStyle(fontSize: 13, color: Theme.of(c).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         SelectableText(link, style: const TextStyle(fontWeight: FontWeight.w700)),
         Text('Kode: ${teks(d['kode'])}', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
-        Text('Biaya resmi: pendaftaran ${rpRef(d['resmiDaftar'])} · pendidikan Paket A ${rpRef(peta(d['didik'])['A'])}, B ${rpRef(peta(d['didik'])['B'])}, '
+        Text(
+            'Biaya resmi: pendaftaran ${rpRef(d['resmiDaftar'])} · pendidikan Paket A ${rpRef(peta(d['didik'])['A'])}, B ${rpRef(peta(d['didik'])['B'])}, '
             'C ${rpRef(peta(d['didik'])['C'])} (bila dikenakan). Saldo Anda: cashback ${rpRef(d['cashback'])} + selisih pendaftaran di atas biaya resmi saat pendaftaran lunas; '
             'biaya pendidikan bawaan → ${_persenRef(d['bonusPersen'])}% dari setiap pembayaran biaya pendidikan, di atas bawaan → hanya selisihnya.',
             style: const TextStyle(fontSize: 12.5)),
@@ -100,8 +103,7 @@ class _AwalDaftarState extends State<_AwalDaftar> {
   Map<String, dynamic>? _hasil;
 
   Future<void> _isi() async {
-    final h = await Navigator.of(context).push<Map<String, dynamic>>(
-        MaterialPageRoute(builder: (_) => FormPendaftaranRef(token: '', konteks: widget.info, kodeLink: widget.kode)));
+    final h = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => FormPendaftaranRef(token: '', konteks: widget.info, kodeLink: widget.kode)));
     if (h != null && mounted) setState(() => _hasil = h);
   }
 
@@ -117,17 +119,19 @@ class _AwalDaftarState extends State<_AwalDaftar> {
           const SizedBox(height: 10),
           Text('Selamat datang!', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
-          Text('Anda direkomendasikan oleh ${teks(widget.info['promotor'])}. Siapkan foto/scan KK, pas foto, KTP atau akta, ijazah terakhir, '
-              'dan rapor terakhir (dianjurkan untuk kelas 6, 9, 12). Isian bertanda * wajib diisi.', textAlign: TextAlign.center),
+          Text(
+              'Anda direkomendasikan oleh ${teks(widget.info['promotor'])}. Siapkan foto/scan KK, pas foto, KTP atau akta, ijazah terakhir, '
+              'dan rapor terakhir (dianjurkan untuk kelas 6, 9, 12). Isian bertanda * wajib diisi.',
+              textAlign: TextAlign.center),
           const SizedBox(height: 20),
-          FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _isi, icon: const Icon(Icons.edit_note_rounded), label: const Text('Isi formulir pendaftaran')),
+          FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _isi, icon: const Icon(Icons.edit_note_rounded), label: const Text('Isi formulir pendaftaran')),
         ] else ...[
           const Icon(Icons.check_circle_rounded, size: 72, color: Colors.green),
           const SizedBox(height: 10),
           Text('Pendaftaran terkirim', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
-          Text('Nomor pendaftaran ${teks(h['id'])}. Data Anda sedang diperiksa oleh ${teks(h['promotor'])}. Kabar selanjutnya dikirim ke e-mail Anda.',
-              textAlign: TextAlign.center),
+          Text('Nomor pendaftaran ${teks(h['id'])}. Data Anda sedang diperiksa oleh ${teks(h['promotor'])}. Kabar selanjutnya dikirim ke e-mail Anda.', textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Card(
             child: ListTile(
@@ -169,8 +173,7 @@ class StatusPendaftaranScreen extends StatefulWidget {
 class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
   int _v = 0;
 
-  Future<void> _dokumen(String jenis, String nama) =>
-      lihatBerkasRef(context, () => Api.instance('waRlDokumen', [widget.kodeStatus, jenis], const Duration(minutes: 2)));
+  Future<void> _dokumen(String jenis, String nama) => lihatBerkasRef(context, () => Api.instance('waRlDokumen', [widget.kodeStatus, jenis], const Duration(minutes: 2)));
 
   Future<void> _konfirmasi(Map<String, dynamic> d) async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _KonfirmasiBayar(kodeStatus: widget.kodeStatus, d: d)));
@@ -224,8 +227,7 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Surat Pernyataan Diterima'), onTap: () => _dokumen('diterima', 'Surat'))),
                 if (dok.contains('kelas'))
                   Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Surat Keterangan Penyesuaian Kelas'), onTap: () => _dokumen('kelas', 'Surat Kelas'))),
-                if (dok.contains('biaya'))
-                  Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Rincian Biaya'), onTap: () => _dokumen('biaya', 'Rincian'))),
+                if (dok.contains('biaya')) Card(child: ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('Rincian Biaya'), onTap: () => _dokumen('biaya', 'Rincian'))),
               ],
               // v1.99.1: Surat Keterangan Diterima (resmi, bernomor) setelah tagihan lunas & terverifikasi
               if (d['suratDiterima'] is Map) ...[
@@ -253,12 +255,10 @@ class _StatusPendaftaranScreenState extends State<StatusPendaftaranScreen> {
                       trailing: Lencana(teks(t['status']), warna: teks(t['status']) == 'Lunas' ? Colors.green : cs.error),
                     ),
                   ),
-                for (final r in daftar(d['rekening']).map(peta))
-                  Text('Transfer: ${teks(r['bank'])} · ${teks(r['nomor'])} a.n. ${teks(r['atasNama'])}', style: const TextStyle(fontSize: 12.5)),
+                for (final r in daftar(d['rekening']).map(peta)) Text('Transfer: ${teks(r['bank'])} · ${teks(r['nomor'])} a.n. ${teks(r['atasNama'])}', style: const TextStyle(fontSize: 12.5)),
                 const SizedBox(height: 8),
-                if (d['bolehKonfirmasi'] == true)
-                  FilledButton.icon(onPressed: () => _konfirmasi(d), icon: const Icon(Icons.verified_rounded), label: const Text('Konfirmasi pembayaran')),
-                if (d['bolehKonfirmasi'] != true && d['menungguPeriksa'] == true)   // v1.124.0
+                if (d['bolehKonfirmasi'] == true) FilledButton.icon(onPressed: () => _konfirmasi(d), icon: const Icon(Icons.verified_rounded), label: const Text('Konfirmasi pembayaran')),
+                if (d['bolehKonfirmasi'] != true && d['menungguPeriksa'] == true) // v1.124.0
                   const Card(
                     color: Color(0xFFFFF4DB),
                     child: ListTile(
@@ -335,8 +335,13 @@ class _KonfirmasiBayarState extends State<_KonfirmasiBayar> {
     if (_metode == 'Transfer' && _bukti == null) return kabar(context, 'Unggah foto bukti transfer.', galat: true);
     final r = await jalankan(
         context,
-        () async => peta(await Api.instance('waRlKonfirmasi',
-            [widget.kodeStatus, {'jumlah': j, 'metode': _metode, 'rekening': _metode == 'Transfer' ? _rekening : '', 'bukti': _metode == 'Transfer' ? _bukti : null, 'catatan': _catatan.text.trim()}], const Duration(minutes: 2))),
+        () async => peta(await Api.instance(
+            'waRlKonfirmasi',
+            [
+              widget.kodeStatus,
+              {'jumlah': j, 'metode': _metode, 'rekening': _metode == 'Transfer' ? _rekening : '', 'bukti': _metode == 'Transfer' ? _bukti : null, 'catatan': _catatan.text.trim()}
+            ],
+            const Duration(minutes: 2))),
         teksProses: 'Mengirim konfirmasi...');
     if (r.ok && mounted) {
       kabar(context, teks(r.data!['pesan'], 'Konfirmasi terkirim.'));
@@ -411,7 +416,7 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
   int _v = 0;
   final _daftar = TextEditingController(), _didik = TextEditingController(), _catatan = TextEditingController(), _alasanKelas = TextEditingController();
   String _jadwal = '';
-  String _kelas = '';   // v1.143.0: kelas yang ditetapkan promotor (awal = pilihan pendaftar)
+  String _kelas = ''; // v1.143.0: kelas yang ditetapkan promotor (awal = pilihan pendaftar)
   String? _ttd;
   bool _isi = false;
 
@@ -439,19 +444,33 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
       return kabar(context, 'Tulis alasan penyesuaian kelas (minimal 15 huruf). Alasan ini dikirim ke pendaftar.', galat: true);
     }
     if (_ttd == null) return kabar(context, 'Tanda tangani dulu.', galat: true);
-    if (!await konfirmasi(context, 'Kirim ke pimpinan?', '${ubahKelas ? 'Kelas disesuaikan: kelas $dipilih → kelas $_kelas. ' : ''}Berkas dinyatakan sesuai. Biaya: pendaftaran ${rpRef(_angkaDari(_daftar))}'
-        '${bw['wajibPendidikan'] == true ? ', pendidikan ${rpRef(_angkaDari(_didik))} (rencana bayar ${tglIndo(_jadwal)})' : ''}. Admin/KS akan menyetujui.', ya: 'Kirim')) {
+    if (!await konfirmasi(
+        context,
+        'Kirim ke pimpinan?',
+        '${ubahKelas ? 'Kelas disesuaikan: kelas $dipilih → kelas $_kelas. ' : ''}Berkas dinyatakan sesuai. Biaya: pendaftaran ${rpRef(_angkaDari(_daftar))}'
+            '${bw['wajibPendidikan'] == true ? ', pendidikan ${rpRef(_angkaDari(_didik))} (rencana bayar ${tglIndo(_jadwal)})' : ''}. Admin/KS akan menyetujui.',
+        ya: 'Kirim')) {
       return;
     }
     if (!mounted) return;
     final r = await jalankan(
         context,
-        () => Api.instance('waRefTinjauKirim', [
+        () => Api.instance(
+            'waRefTinjauKirim',
+            [
               widget.token,
               widget.id,
-              {'biayaDaftar': _angkaDari(_daftar), 'biayaPendidikan': _angkaDari(_didik), 'jadwalPendidikan': _jadwal, 'catatan': _catatan.text.trim(), 'ttd': _ttd,
-                'kelas': ubahKelas ? _kelas : dipilih, 'alasanKelas': ubahKelas ? _alasanKelas.text.trim() : ''}
-            ], const Duration(minutes: 2)),
+              {
+                'biayaDaftar': _angkaDari(_daftar),
+                'biayaPendidikan': _angkaDari(_didik),
+                'jadwalPendidikan': _jadwal,
+                'catatan': _catatan.text.trim(),
+                'ttd': _ttd,
+                'kelas': ubahKelas ? _kelas : dipilih,
+                'alasanKelas': ubahKelas ? _alasanKelas.text.trim() : ''
+              }
+            ],
+            const Duration(minutes: 2)),
         teksProses: 'Mengirim...');
     if (r.ok && mounted) {
       kabar(context, 'Terkirim ke Admin, Kepala Sekolah, dan Bendahara.');
@@ -491,12 +510,19 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
       alasan = c.text.trim();
       c.dispose();
       if (ok != true) return;
-    } else if (!await konfirmasi(context, 'Teruskan ke bendahara?', '${rpRef(k['jumlah'])} (${teks(k['metode'])}). Dibagi otomatis: biaya pendaftaran dilunasi lebih dulu, sisanya ke biaya pendidikan.',
+    } else if (!await konfirmasi(
+        context, 'Teruskan ke bendahara?', '${rpRef(k['jumlah'])} (${teks(k['metode'])}). Dibagi otomatis: biaya pendaftaran dilunasi lebih dulu, sisanya ke biaya pendidikan.',
         ya: 'Teruskan')) {
       return;
     }
     if (!mounted) return;
-    final r = await jalankan(context, () => Api.instance('waRefKonfirmasiTeruskan', [widget.token, widget.id, {'idKonfirmasi': k['id'], 'terima': terima, 'alasan': alasan}]));
+    final r = await jalankan(
+        context,
+        () => Api.instance('waRefKonfirmasiTeruskan', [
+              widget.token,
+              widget.id,
+              {'idKonfirmasi': k['id'], 'terima': terima, 'alasan': alasan}
+            ]));
     if (r.ok && mounted) {
       kabar(context, terima ? 'Diteruskan ke bendahara untuk diverifikasi.' : 'Konfirmasi dikembalikan ke pendaftar.');
       setState(() => _v++);
@@ -530,7 +556,8 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
             const SizedBox(height: 6),
             Lencana(tahap, warna: warnaTahap(context, tahap)),
             const JudulBagian('Data pendaftar'),
-            Text('NIK ${teks(data['nik'])} · lahir ${teks(data['tempatLahir'])}, ${tglIndo(teks(data['tanggalLahir']))}\n'
+            Text(
+                'NIK ${teks(data['nik'])} · lahir ${teks(data['tempatLahir'])}, ${tglIndo(teks(data['tanggalLahir']))}\n'
                 'HP ${teks(d['hp'])} · ${teks(d['email'])}\nAlamat: ${teks(data['alamat'])}\nIbu: ${teks(data['ibuNama'])} · sekolah asal: ${teks(data['sekolahAsal'], '-')}',
                 style: const TextStyle(fontSize: 13)),
             const JudulBagian('Berkas'),
@@ -544,8 +571,7 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
             ]),
             if (d['kelasAkhir'] == true && !daftar(d['berkas']).map(teks).contains('rapor'))
               Padding(padding: const EdgeInsets.only(top: 6), child: Text('Rapor belum diunggah (dianjurkan untuk kelas akhir).', style: TextStyle(color: cs.error, fontSize: 12.5))),
-            if (tahap != 'Menunggu Promotor' && teks(d['kelasAwal']).isNotEmpty)
-              _InfoKelas(dari: teks(d['kelasAwal']), ke: teks(d['kelas']), alasan: teks(d['alasanKelas'])),
+            if (tahap != 'Menunggu Promotor' && teks(d['kelasAwal']).isNotEmpty) _InfoKelas(dari: teks(d['kelasAwal']), ke: teks(d['kelas']), alasan: teks(d['alasanKelas'])),
             if (tahap == 'Menunggu Promotor') ...[
               // v1.143.0: penyesuaian kelas (mis. memilih kelas 12, hanya memungkinkan kelas 11) + alasan untuk pendaftar
               const JudulBagian('Kelas', sub: 'Sesuaikan bila pendaftar tidak memungkinkan di kelas pilihannya'),
@@ -570,12 +596,20 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
                 ),
               ],
               const JudulBagian('Biaya & teknis pembayaran', sub: 'Hanya terlihat oleh Anda dan petugas; tidak ditampilkan kepada pendaftar sebelum disetujui'),
-              TextField(controller: _daftar, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Biaya pendaftaran (min. ${rpRef(bw['daftar'])}) · wajib lunas', isDense: true)),
+              TextField(
+                  controller: _daftar,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(labelText: 'Biaya pendaftaran (min. ${rpRef(bw['daftar'])}) · wajib lunas', isDense: true)),
               const SizedBox(height: 10),
               if (bw['wajibPendidikan'] == true) ...[
                 Text('Biaya pendidikan dikenakan: ${teks(bw['alasan'])}.', style: const TextStyle(fontSize: 12.5)),
                 const SizedBox(height: 6),
-                TextField(controller: _didik, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Biaya pendidikan Paket ${teks(d['paket'])} (min. ${rpRef(bw['pendidikan'])})', isDense: true)),
+                TextField(
+                    controller: _didik,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(labelText: 'Biaya pendidikan Paket ${teks(d['paket'])} (min. ${rpRef(bw['pendidikan'])})', isDense: true)),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -612,7 +646,8 @@ class _TinjauLinkScreenState extends State<TinjauLinkScreen> {
               ]),
             ] else ...[
               const JudulBagian('Biaya'),
-              Text('Pendaftaran ${rpRef(d['biayaDaftar'])}${angka(d['biayaPendidikan']) > 0 ? ' · pendidikan ${rpRef(d['biayaPendidikan'])} (rencana bayar ${tglIndo(teks(d['jadwalPendidikan']))})' : ''}'),
+              Text(
+                  'Pendaftaran ${rpRef(d['biayaDaftar'])}${angka(d['biayaPendidikan']) > 0 ? ' · pendidikan ${rpRef(d['biayaPendidikan'])} (rencana bayar ${tglIndo(teks(d['jadwalPendidikan']))})' : ''}'),
               if (teks(d['catatanPutusan']).isNotEmpty) Text('Catatan pimpinan: ${teks(d['catatanPutusan'])}', style: const TextStyle(fontSize: 12.5)),
               for (final t in daftar(d['tagihan']).map(peta))
                 ListTile(
@@ -674,7 +709,13 @@ class _AdminPendaftaranLinkScreenState extends State<AdminPendaftaranLinkScreen>
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
       key: ValueKey('$_tahap|$_v'),
-      muat: () async => peta(await Api.instance('waStafRefVerifLinkDaftar', [widget.token, {'tahap': _tahap}], const Duration(minutes: 1))),
+      muat: () async => peta(await Api.instance(
+          'waStafRefVerifLinkDaftar',
+          [
+            widget.token,
+            {'tahap': _tahap}
+          ],
+          const Duration(minutes: 1))),
       bangun: (context, d, segarkan) {
         final data = daftar(d['data']).map(peta).toList();
         return RefreshIndicator(
@@ -724,9 +765,11 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
       builder: (dl) => AlertDialog(
         title: Text(setuju ? 'Setujui pendaftaran?' : 'Tolak pendaftaran?'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(setuju
-              ? 'Peserta masuk Data Induk (status Calon), tagihan dibuat, dan pendaftar menerima Surat Pernyataan Diterima serta Rincian Biaya lewat e-mail.'
-              : 'Pendaftar diberi tahu lewat e-mail.', style: const TextStyle(fontSize: 13)),
+          Text(
+              setuju
+                  ? 'Peserta masuk Data Induk (status Calon), tagihan dibuat, dan pendaftar menerima Surat Pernyataan Diterima serta Rincian Biaya lewat e-mail.'
+                  : 'Pendaftar diberi tahu lewat e-mail.',
+              style: const TextStyle(fontSize: 13)),
           TextField(controller: c, maxLines: 2, decoration: InputDecoration(labelText: setuju ? 'Catatan (opsional)' : 'Alasan penolakan')),
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(dl, false), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(dl, true), child: Text(setuju ? 'Setujui' : 'Tolak'))],
@@ -735,7 +778,8 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
     final a = c.text.trim();
     c.dispose();
     if (ok != true || !mounted) return;
-    final r = await jalankan(context, () => Api.instance('waStafRefVerifLinkPutus', [widget.token, widget.id, setuju, a], const Duration(minutes: 3)), teksProses: setuju ? 'Menyetujui & membuat dokumen...' : 'Menolak...');
+    final r = await jalankan(context, () => Api.instance('waStafRefVerifLinkPutus', [widget.token, widget.id, setuju, a], const Duration(minutes: 3)),
+        teksProses: setuju ? 'Menyetujui & membuat dokumen...' : 'Menolak...');
     if (r.ok && mounted) {
       kabar(context, setuju ? 'Disetujui. Dokumen dikirim ke e-mail pendaftar.' : 'Pendaftaran ditolak.');
       Navigator.pop(context);
@@ -750,8 +794,10 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
       builder: (dl) => AlertDialog(
         title: Text('Batalkan pendaftaran $nama?'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Tagihan pendaftar dinonaktifkan, peserta (status Calon) di Data Induk menjadi Nonaktif, '
-              'promotor dan pendaftar diberi tahu. Hanya untuk pendaftaran yang belum dibayar.', style: TextStyle(fontSize: 13)),
+          const Text(
+              'Tagihan pendaftar dinonaktifkan, peserta (status Calon) di Data Induk menjadi Nonaktif, '
+              'promotor dan pendaftar diberi tahu. Hanya untuk pendaftaran yang belum dibayar.',
+              style: TextStyle(fontSize: 13)),
           TextField(controller: c, maxLines: 2, decoration: const InputDecoration(labelText: 'Alasan pembatalan (wajib)')),
         ]),
         actions: [
@@ -768,8 +814,7 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
     c.dispose();
     if (ok != true || !mounted) return;
     if (a.length < 5) return kabar(context, 'Alasan minimal 5 huruf.', galat: true);
-    final r = await jalankan(context, () => Api.instance('waStafRefVerifLinkBatal', [widget.token, widget.id, a], const Duration(minutes: 2)),
-        teksProses: 'Membatalkan pendaftaran...');
+    final r = await jalankan(context, () => Api.instance('waStafRefVerifLinkBatal', [widget.token, widget.id, a], const Duration(minutes: 2)), teksProses: 'Membatalkan pendaftaran...');
     if (r.ok && mounted) {
       kabar(context, 'Pendaftaran dibatalkan. Promotor dan pendaftar sudah diberi tahu.');
       Navigator.pop(context);
@@ -792,7 +837,8 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
             const SizedBox(height: 6),
             Lencana(teks(d['tahap']), warna: warnaTahap(context, teks(d['tahap']))),
             const JudulBagian('Data'),
-            Text('NIK ${teks(data['nik'])} · ${teks(data['jk'])} · lahir ${teks(data['tempatLahir'])}, ${tglIndo(teks(data['tanggalLahir']))}\n'
+            Text(
+                'NIK ${teks(data['nik'])} · ${teks(data['jk'])} · lahir ${teks(data['tempatLahir'])}, ${tglIndo(teks(data['tanggalLahir']))}\n'
                 'HP ${teks(d['hp'])} · ${teks(d['email'])}\nAlamat: ${teks(data['alamat'])}\nIbu: ${teks(data['ibuNama'])} · sekolah asal: ${teks(data['sekolahAsal'], '-')}',
                 style: const TextStyle(fontSize: 13)),
             const JudulBagian('Berkas'),
@@ -815,6 +861,20 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
             if (teks(d['catatanPromotor']).isNotEmpty) Text('Catatan promotor: ${teks(d['catatanPromotor'])}', style: const TextStyle(fontSize: 12.5)),
             for (final t in daftar(d['tagihan']).map(peta))
               ListTile(dense: true, title: Text(teks(t['nama'])), subtitle: Text('${rpRef(t['jumlah'])} · dibayar ${rpRef(t['dibayar'])}'), trailing: Text(teks(t['status']))),
+            if (d['wbAda'] is Map) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: cs.tertiaryContainer,
+                child: ListTile(
+                  leading: Icon(Icons.link_rounded, color: cs.onTertiaryContainer),
+                  title: Text('Sudah ada di Data Induk', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onTertiaryContainer)),
+                  subtitle: Text(
+                      '${teks(peta(d['wbAda'])['nama'])} · ${teks(peta(d['wbAda'])['namaRombel'], '-')} · status ${teks(peta(d['wbAda'])['status'])}\n'
+                      'Saat disetujui, pendaftaran ini memakai data tersebut (tidak membuat data ganda).',
+                      style: TextStyle(color: cs.onTertiaryContainer)),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             if (d['bolehPutus'] == true)
               Row(children: [
@@ -831,15 +891,13 @@ class _DetailAdminLinkState extends State<_DetailAdminLink> {
                 icon: const Icon(Icons.cancel_outlined),
                 label: const Text('Batalkan pendaftaran (belum dibayar)'),
               ),
-            if (teks(d['tahap']) == 'Dibatalkan' && teks(d['catatanPutusan']).isNotEmpty)
-              Text('${teks(d['catatanPutusan'])} (${teks(d['putusanOleh'])})', style: TextStyle(color: cs.error)),
+            if (teks(d['tahap']) == 'Dibatalkan' && teks(d['catatanPutusan']).isNotEmpty) Text('${teks(d['catatanPutusan'])} (${teks(d['putusanOleh'])})', style: TextStyle(color: cs.error)),
           ]);
         },
       ),
     );
   }
 }
-
 
 String _persenRef(dynamic v) {
   final n = v is num ? v.toDouble() : double.tryParse('$v') ?? 10;

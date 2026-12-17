@@ -458,15 +458,25 @@ function rfSelesaikan_(x, oleh) {
   try { sim = absSim_(); } catch (e) {}
   var idWb = '';
   try {
-    var t = absBaca_('WARGA BELAJAR');
-    idWb = 'WB-' + absId_().toUpperCase();
     var alamat = [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.dusun, d.kelurahan, d.kecamatan, d.kodePos].filter(String).join(', ');
-    t.sh.appendRow(absBaris_(t, {
-      'ID WB': idWb, 'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
+    var isiWb = {
+      'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
       'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': d.email, 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
-      'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program, 'STATUS': 'Aktif', 'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ')'
-    }));
-    try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
+      'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program, 'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ')'
+    };
+    // sudah ada di Data Induk (mis. impor Dapodik) -> pakai ID WB itu (status jadi Aktif), jangan buat baris ganda
+    var adaWb = typeof rlWbAda_ === 'function' ? rlWbAda_(d) : null;
+    var t = absBaca_('WARGA BELAJAR');
+    if (adaWb) {
+      idWb = adaWb.id;
+      rlWbPakai_(t, adaWb, isiWb);
+      if (adaWb.status !== 'Aktif') rlWbStatus_(idWb, 'Aktif');
+    } else {
+      idWb = 'WB-' + absId_().toUpperCase();
+      isiWb['ID WB'] = idWb; isiWb['STATUS'] = 'Aktif';
+      t.sh.appendRow(absBaris_(t, isiWb));
+      try { if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e0) {}
+    }
   } catch (e1) { idWb = ''; }
   // v1.44.0: pemasukan dicatat saat lunas (rfCatatBayar_); di sini hanya cadangan untuk yang belum tercatat.
   if (x['ID TRANSAKSI']) kalTautWb_(x['ID TRANSAKSI'], idWb);
