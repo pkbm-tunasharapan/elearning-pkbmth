@@ -645,3 +645,8 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - `usiaKini` (usia saat ini): tahun lahir = tahun ini - usia; usia pada tahun daftar dihitung otomatis. Bila hasilnya tepat di batas,
   ada catatan bahwa usia bisa +1 bila ulang tahun tahun ini belum lewat (pastikan dengan tanggal lahir).
 - Aplikasi: pilihan "Tanggal lahir" / "Usia saat ini"; Hitung/Cetak meminta usia diisi dulu.
+
+## v1.156.2 — PDF simulasi biaya untuk calon siswa: tanpa catatan internal (Apps Script)
+
+- Dihapus dari PDF: teks pilihan pembayaran, daftar nominal yang disesuaikan, dan "Simulasi ini bukan tagihan" (nominal yang diubah tetap tampil di layar aplikasi untuk petugas).
+- Bila biaya pendidikan ditetapkan/dibebaskan petugas, PDF menulis "sesuai ketetapan lembaga" (`didik.alasanCalon`), dan saran usia/bulan daftar tidak dicetak agar tidak bertentangan.

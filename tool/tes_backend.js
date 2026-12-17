@@ -1581,6 +1581,9 @@ tes('simulasi biaya calon siswa: kriteria pendaftaran, nominal bisa disesuaikan,
     const b = g.sbSimulasi_({ kelas: 7, tglLahir: '2012-01-01', tglDaftar: '2027-01-10', jalur: 'standar', ubah: { wajibDidik: 'tidak' } });
     sama([b.calon.paket, b.calon.kelasAkhir, b.didik.wajib, b.item.some((t) => t.prioritas === 3)], ['B', 9, false, false]);
     galatSb(() => g.sbSimulasi_({ kelas: 13 }), /kelas tujuan/);
+    // v1.156.2: PDF untuk calon tanpa catatan internal; saran usia/bulan tidak muncul bila biaya pendidikan ditetapkan lembaga
+    const p = g.sbSimulasi_({ kelas: 10, tglLahir: '2006-05-01', tglDaftar: '2026-12-17', jalur: 'link', ubah: { wajibDidik: 'ya' } });
+    sama([p.didik.wajib, p.didik.alasanCalon, p.saran.some((t) => /tidak dikenakan/.test(t))], [true, 'sesuai ketetapan lembaga', false]);
     // v1.156.1: usia wajib; boleh angka usia tanpa tanggal lahir
     galatSb(() => g.sbSimulasi_({ kelas: 10, tglDaftar: '2026-12-17' }), /tanggal lahir atau usia/);
     // usia saat ini 22 (2026), daftar Maret 2027 -> usia 23 pada 2027 -> dikenakan

@@ -106,9 +106,9 @@ function sbSimulasi_(x) {
     { teks: 'Mendaftar paling lambat akhir ' + bln, ok: Number(tglD.slice(5, 7)) <= batas.bulanBatas, ket: 'Mendaftar ' + rlTglIndo_(tglD) }
   ];
   var saran = [];
-  if (!tglL && usia === batas.usia) saran.push('Perkiraan dari usia saat ini: bila ulang tahun calon tahun ini BELUM lewat, usianya pada ' + thD + ' menjadi ' + (usia + 1) +
+  if (!tglL && usia === batas.usia && ub.wajibDidik === 'otomatis') saran.push('Perkiraan dari usia saat ini: bila ulang tahun calon tahun ini BELUM lewat, usianya pada ' + thD + ' menjadi ' + (usia + 1) +
     ' tahun (lebih dari ' + batas.usia + ') dan biaya pendidikan dikenakan. Pastikan dengan tanggal lahir.');
-  if (wajib.wajib && usia <= batas.usia && Number(tglD.slice(5, 7)) > batas.bulanBatas) {
+  if (wajib.wajib && ub.wajibDidik === 'otomatis' && usia <= batas.usia && Number(tglD.slice(5, 7)) > batas.bulanBatas) {
     var thN = thD + 1, usiaN = usia + 1;
     saran.push(usiaN <= batas.usia
       ? 'Bila mendaftar antara Januari dan akhir ' + bln + ' ' + thN + ' (usia ' + usiaN + ' tahun), biaya pendidikan tidak dikenakan, tetapi mulai belajar lebih lambat.'
@@ -121,7 +121,7 @@ function sbSimulasi_(x) {
     calon: { nama: String(x.nama || '').trim().slice(0, 120), tglLahir: tglL, usiaKini: tglL ? null : uL, tglDaftar: tglD, usia: usia, kelas: kelas, paket: paket, kelasAkhir: akhir,
       lamaTahun: akhir ? akhir - kelas + 1 : 0 },
     jalur: link ? 'link' : 'standar', namaJalur: link ? 'Pendaftaran lewat link (referral)' : 'Pendaftaran langsung (Biaya Standar)',
-    didik: { wajib: !!wajib.wajib, alasan: wajib.alasan, jumlah: bDidik, potongan: potongan, menurutKriteria: !!wajibAuto.wajib, pilihan: ub.wajibDidik },
+    didik: { wajib: !!wajib.wajib, alasan: wajib.alasan, alasanCalon: ub.wajibDidik === 'otomatis' ? wajib.alasan : 'sesuai ketetapan lembaga', jumlah: bDidik, potongan: potongan, menurutKriteria: !!wajibAuto.wajib, pilihan: ub.wajibDidik },
     ubahan: ubahan.map(function(u) { var k = SB_UBAH.filter(function(z) { return z[0] === u.kunci; })[0]; u.label = k ? k[1] : u.kunci; return u; }), kriteria: kriteria, saran: saran,
     item: item, perTahun: perTahun, totalAwal: jml(awal), totalUjian: jml(ujian), total: jml(item),
     aturan: { usia: batas.usia, bulanBatas: batas.bulanBatas, namaBulan: bln, hariSebelum: a.hariSebelum, daftar: bDaftar, aqr: jAqr,
@@ -142,7 +142,7 @@ function waStafTagihanSimulasiBiayaCetak(token, x) {
   var tanda = function(ok) { return ok === null ? '–' : (ok ? 'Ya' : 'Tidak'); };
   var awal = r.item.filter(function(t) { return t.kelompok === 'awal'; }), uj = r.item.filter(function(t) { return t.kelompok === 'ujian'; });
   var baris = function(t, i) {
-    return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(t.uraian) + (t.alasan ? '<br><span class="kk">' + e(t.alasan) + '</span>' : '') + '</td><td>' + e(t.kapan) + '</td><td class="r">' + rp(t.jumlah) + '</td></tr>';
+    return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(t.uraian) + (t.alasan ? '<br><span class="kk">' + e(r.didik.alasanCalon) + '</span>' : '') + '</td><td>' + e(t.kapan) + '</td><td class="r">' + rp(t.jumlah) + '</td></tr>';
   };
   var h = '<div class="jd">SIMULASI BIAYA PENDIDIKAN</div><div class="sj">Gambaran biaya calon peserta didik sejak mendaftar sampai kelas akhir</div>' +
     '<table class="id">' + (s.nama ? '<tr><td>Nama calon</td><td>: <b>' + e(s.nama) + '</b></td></tr>' : '') +
@@ -153,7 +153,7 @@ function waStafTagihanSimulasiBiayaCetak(token, x) {
     '<p class="p"><b>Kriteria biaya pendidikan</b> (dikenakan bila salah satu kriteria tidak terpenuhi)</p>' +
     '<table class="g"><tr><th style="width:6%">No</th><th>Kriteria</th><th style="width:30%">Keadaan calon</th><th style="width:12%">Terpenuhi</th></tr>' +
     r.kriteria.map(function(k, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(k.teks) + '</td><td>' + e(k.ket) + '</td><td class="c">' + tanda(k.ok) + '</td></tr>'; }).join('') +
-    '<tr><td colspan="4"><b>Kesimpulan:</b> biaya pendidikan ' + (r.didik.wajib ? '<b>DIKENAKAN</b>' : '<b>TIDAK dikenakan</b>') + ' (' + e(r.didik.alasan) + ').</td></tr></table>' +
+    '<tr><td colspan="4"><b>Kesimpulan:</b> biaya pendidikan ' + (r.didik.wajib ? '<b>DIKENAKAN</b>' : '<b>TIDAK dikenakan</b>') + ' (' + e(r.didik.alasanCalon) + ').</td></tr></table>' +
     '<p class="p"><b>A. Biaya saat mendaftar</b></p>' +
     '<table class="g"><tr><th style="width:6%">No</th><th>Uraian</th><th style="width:38%">Waktu bayar</th><th style="width:16%">Jumlah</th></tr>' +
     awal.map(baris).join('') + '<tr><td colspan="3" class="r"><b>Jumlah A</b></td><td class="r"><b>' + rp(r.totalAwal) + '</b></td></tr></table>' +
@@ -165,9 +165,6 @@ function waStafTagihanSimulasiBiayaCetak(token, x) {
       r.perTahun.map(function(t) { return '<tr><td class="c">' + e(t.tahun) + '</td><td class="c">' + t.kelas + '</td><td>' + e(t.rincian.join(', ')) + '</td><td class="r">' + rp(t.jumlah) + '</td></tr>'; }).join('') + '</table>' : '') +
     '<p class="p" style="font-size:12pt"><b>Total perkiraan biaya (A + B): ' + rp(r.total) + '</b></p>' +
     (r.saran.length ? '<p class="p"><b>Catatan</b></p>' + kllButir_(r.saran.map(function(t, i) { return [(i + 1) + '.', e(t)]; })) : '') +
-    '<p class="kk">' + e(r.pilihan) + '</p>' +
-    (r.ubahan.length ? '<p class="kk">Nominal disesuaikan untuk simulasi ini: ' + r.ubahan.map(function(u) { return e(u.label) + ' ' + (u.kunci === 'potongan' ? rp(u.jadi) : rp(u.asli) + ' menjadi ' + rp(u.jadi)); }).join('; ') + '.</p>' : '') +
-    '<p class="kk">Simulasi ini bukan tagihan. Besaran mengikuti pengaturan lembaga pada tanggal cetak dan dapat berubah sesuai kebijakan lembaga.</p>' +
     kluTtdKs_(c, 'Bendahara', '', absHariIni_());
   return kluPdf_(kluDok_(c, [h]), 'Simulasi_Biaya_' + (s.nama ? kluNamaBerkas_(s.nama) + '_' : '') + 'Kelas' + s.kelas + '.pdf');
 }
