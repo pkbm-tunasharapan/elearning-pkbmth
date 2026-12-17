@@ -693,6 +693,8 @@ class _TagihanScreenState extends State<TagihanScreen> {
             RefreshIndicator(
               onRefresh: segarkan,
               child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 100), children: [
+                // v1.158.1: cek tunggakan dengan mengetik nama (selain pindai kartu)
+                CariTunggakan(siswa: daftar(widget.konteks['pihakSiswa']).map(peta).toList()),
                 Card(
                   color: angka(d['transferMenunggu']) > 0 ? const Color(0xFFFFF4DB) : null,
                   child: ListTile(
@@ -794,6 +796,104 @@ class _TagihanScreenState extends State<TagihanScreen> {
                   right: 16, bottom: 16, child: FloatingActionButton.extended(heroTag: 'tagBaru', onPressed: () => _form(d), icon: const Icon(Icons.add_rounded), label: const Text('Tagihan baru'))),
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// v1.158.1: kolom cari cek tunggakan. Pilihan siswa muncul sesudah 4 huruf diketik; cocok di bagian mana pun
+/// dari nama (mis. "putri" -> Adinda Saputri). Memilih siswa = sama dengan memindai kartunya (kode = ID WB).
+class CariTunggakan extends StatefulWidget {
+  const CariTunggakan({super.key, required this.siswa});
+  final List<Map<String, dynamic>> siswa;
+
+  @override
+  State<CariTunggakan> createState() => _CariTunggakanState();
+}
+
+class _CariTunggakanState extends State<CariTunggakan> {
+  static const _minHuruf = 4;
+  final _isi = TextEditingController();
+  final _fokus = FocusNode();
+
+  static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  @override
+  void dispose() {
+    _isi.dispose();
+    _fokus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pilih(Map<String, dynamic> x) async {
+    _isi.clear();
+    _fokus.unfocus();
+    setState(() {});
+    await tampilTunggakan(context, teks(x['id']));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _norm(_isi.text);
+    final cukup = q.replaceAll(' ', '').length >= _minHuruf;
+    final hasil = cukup ? widget.siswa.where((x) => _norm(teks(x['nama'])).contains(q)).take(10).toList() : const <Map<String, dynamic>>[];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Cek tunggakan', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _isi,
+            focusNode: _fokus,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (hasil.length == 1) _pilih(hasil.first);
+            },
+            decoration: InputDecoration(
+              isDense: true,
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search_rounded),
+              hintText: 'Ketik nama siswa (min. $_minHuruf huruf)',
+              suffixIcon: _isi.text.isEmpty
+                  ? IconButton(
+                      tooltip: 'Pindai kartu',
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      onPressed: () async {
+                        final k = await pindaiSekali(context, judul: 'Cek tunggakan warga belajar');
+                        if (k != null && context.mounted) await tampilTunggakan(context, k);
+                      },
+                    )
+                  : IconButton(
+                      tooltip: 'Hapus',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => setState(_isi.clear),
+                    ),
+            ),
+          ),
+          if (q.isNotEmpty && !cukup)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Ketik ${_minHuruf - q.replaceAll(' ', '').length} huruf lagi...', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.outline)),
+            ),
+          if (cukup && hasil.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(widget.siswa.isEmpty ? 'Daftar siswa belum termuat. Segarkan halaman Keuangan lalu coba lagi.' : 'Tidak ada siswa dengan nama "${_isi.text.trim()}".',
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.outline)),
+            ),
+          for (final x in hasil)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: const Icon(Icons.person_outline_rounded),
+              title: Text(teks(x['nama'])),
+              subtitle: teks(x['ket']).isEmpty ? null : Text(teks(x['ket'])),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _pilih(x),
+            ),
+        ]),
       ),
     );
   }
