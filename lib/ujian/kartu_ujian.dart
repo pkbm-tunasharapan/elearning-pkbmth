@@ -35,7 +35,7 @@ const _cssKartu = '.hal{page-break-after:always}.hal:last-child{page-break-after
     '.id{width:100%;border-collapse:collapse;margin-bottom:8px}.id td{border:none;padding:2px 4px;font-size:10pt;vertical-align:top}.id td.l{color:#555;width:16%}'
     '.kode{border:2px solid #111;border-radius:6px;padding:6px 10px;text-align:center}.kode b{font-size:20pt;letter-spacing:4px}'
     'table.j{width:100%;border-collapse:collapse;margin-top:6px}table.j th,table.j td{border:1px solid #444;padding:3px 5px;font-size:9.5pt}'
-    'table.j th{background:#eee}.hari td{background:#f3f3f3;font-weight:bold}.c{text-align:center}'
+    '.hari td{font-weight:bold}.c{text-align:center}'
     '.dis{display:inline-block;margin-top:4px;border:1.5px solid #b45309;color:#b45309;border-radius:4px;padding:1px 8px;font-size:9.5pt;letter-spacing:1px}'
     '.ket{font-size:8.8pt;margin-top:8px}.ket ol{margin:2px 0 0 16px;padding:0}.kaki{margin-top:12px;font-size:8.5pt;color:#444;display:flex;justify-content:space-between}';
 

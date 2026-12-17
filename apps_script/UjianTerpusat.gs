@@ -356,6 +356,6 @@ function ujtNaskahJadiPdf_(bagian, nama, jumlahSoal) {
   var h = '<html><head><meta charset="utf-8"><style>' + UJT_NASKAH_CSS_ + '</style></head><body>' +
     bagian.map(function(b, i) { return '<div' + (i ? ' class="pisah"' : '') + '>' + b.html + '</div>'; }).join('') + '</body></html>';
   nama = String(nama).replace(/[\\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
-  var blob = Utilities.newBlob(h, 'text/html', nama + '.html').getAs('application/pdf');
+  var blob = Utilities.newBlob(pdfBening_(h), 'text/html', nama + '.html').getAs('application/pdf');
   return { b64: Utilities.base64Encode(blob.getBytes()), nama: nama + '.pdf', jumlahSoal: jumlahSoal };
 }

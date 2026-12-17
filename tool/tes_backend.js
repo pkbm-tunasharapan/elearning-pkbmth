@@ -1514,6 +1514,25 @@ tes('mutasi tagihan siswa: debit tagihan, kredit bayar & keringanan, saldo berja
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('dokumen kelulusan: ruang cap & tanda tangan 32 mm, Ketua Yayasan sejajar Kepala, SK berbutir gantung & diktum KESATU', () => {
+  const d = { namaPaket: 'Paket C', kelasAkhir: 12, tahun: '2026/2027', ketuaYayasan: 'Bayu', tutor: [], mapel: [], siswa: [],
+    rekap: { total: 2, l: 1, p: 1, lulus: 0, lulusL: 0, lulusP: 0 } };
+  const c = { kop: { nama: 'PKBM X', kepala: 'Kepala Y', kota: 'Cirebon' }, draf: true };
+  const ba = g.kllHalaman_(d, 'ba', { tanggal: '2026-12-17' }, c).hal[0];
+  const baris = ba.slice(ba.lastIndexOf('<table style="width:100%;border-collapse:collapse;margin-top:16px'));
+  sama([/Ketua Yayasan,<\/td><td[^>]*>Kepala PKBM X,/.test(baris), /height:32mm/.test(baris), /Bayu<\/u><\/b><\/td><td[^>]*><b><u>Kepala Y/.test(baris)], [true, true, true], 'BA: jabatan & nama sebaris');
+  const sk = g.kllHalaman_(d, 'sk', { tanggal: '2026-12-17' }, c).hal[0];
+  sama([/KESATU/.test(sk), /PERTAMA/.test(sk), /width:6mm[^>]*>a\.<\/td>/.test(sk), /Ditetapkan di/.test(sk), /height:32mm/.test(sk)], [true, false, true, true, true], 'SK rapi');
+  sama(/height:32mm/.test(g.kllHalaman_(d, 'daftar', { tanggal: '2026-12-17' }, c).hal[0]), true, 'daftar lulusan: ruang cap lebar');
+});
+
+tes('cetak PDF: sel tabel selalu bening agar watermark tidak terpotong (sekali pasang, tanpa/dengan head)', () => {
+  const a = g.pdfBening_('<html><head><style>th{background:#fff}</style></head><body><table><tr><th>x</th></tr></table></body></html>');
+  sama([a.indexOf('data-bening') < a.indexOf('</head>'), /th,td\{background-color:transparent!important\}/.test(a), g.pdfBening_(a) === a], [true, true, true]);
+  sama(g.pdfBening_('<table></table>').indexOf('data-bening') > 0, true, 'tanpa head: disisipkan di depan');
+  sama(g.ttdKsSisip_('<p>x</p>').indexOf('data-bening') > 0, true, 'semua jalur ttdKsSisip_ ikut bening');
+});
+
 // v1.95.0: tanggal sesi mengikuti kalender akademik (kaldik Jawa Barat 2026/2027)
 tes('kaldik: minggu libur >= 3 hari dilewati, sesi tetap UAS bertanggal, jeda antarsemester, tanpa kaldik = rumus lama', () => {
   const kaldik = {"s1": {"mulai": "2026-07-27", "rapor": "2026-12-23", "libur": [{"dari": "2026-08-17", "sampai": "2026-08-17", "nama": "Proklamasi Kemerdekaan RI"}, {"dari": "2026-08-25", "sampai": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW"}, {"dari": "2026-12-24", "sampai": "2026-12-24", "nama": "Cuti bersama Natal"}, {"dari": "2026-12-25", "sampai": "2026-12-25", "nama": "Hari Natal"}, {"dari": "2026-12-28", "sampai": "2027-01-08", "nama": "Libur semester 1"}], "tetap": {"18": {"dari": "2026-11-23", "sampai": "2026-12-13", "ket": "Asesmen sumatif akhir semester"}}}, "s2": {"mulai": "2027-01-11", "rapor": "2027-06-25", "libur": [{"dari": "2027-02-06", "sampai": "2027-02-06", "nama": "Tahun Baru Imlek"}, {"dari": "2027-02-08", "sampai": "2027-02-12", "nama": "Libur awal Ramadan"}, {"dari": "2027-03-08", "sampai": "2027-03-19", "nama": "Libur Idul Fitri 1448 H"}, {"dari": "2027-03-09", "sampai": "2027-03-09", "nama": "Hari Raya Nyepi"}, {"dari": "2027-04-26", "sampai": "2027-04-26", "nama": "Wafat Isa Almasih"}, {"dari": "2027-05-01", "sampai": "2027-05-01", "nama": "Hari Buruh"}, {"dari": "2027-05-06", "sampai": "2027-05-06", "nama": "Kenaikan Isa Almasih"}, {"dari": "2027-05-16", "sampai": "2027-05-16", "nama": "Hari Raya Waisak"}, {"dari": "2027-05-17", "sampai": "2027-05-17", "nama": "Idul Adha 1448 H"}, {"dari": "2027-06-01", "sampai": "2027-06-01", "nama": "Hari Lahir Pancasila"}, {"dari": "2027-06-06", "sampai": "2027-06-06", "nama": "Tahun Baru Islam"}, {"dari": "2027-06-28", "sampai": "2027-07-09", "nama": "Libur akhir tahun ajaran"}], "tetap": {"18": {"dari": "2027-06-07", "sampai": "2027-06-20", "ket": "Asesmen sumatif akhir tahun"}}}};

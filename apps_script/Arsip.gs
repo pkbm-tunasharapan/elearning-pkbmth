@@ -369,7 +369,7 @@ function arsRaporRombel_(a, pr, per, kini, lampau, mulai) {
   r.periode = leger.rombel.nama; r.folder = fRb.getId();
   var fRapor = arsSub_(fRb, 'Rapor'), fLain = arsSub_(fRb, 'Lainnya'), akhiran = '_' + per.semester + '_' + arsTa_(per.tahun);
   if (!pr.wb) {
-    arsTulisBerkas_(fLain, Utilities.newBlob(arsLegerHtml_(leger), 'text/html', 'leger.html').getAs('application/pdf').setName('Leger_' + leger.rombel.nama + akhiran + '.pdf'));
+    arsTulisBerkas_(fLain, Utilities.newBlob(pdfBening_(arsLegerHtml_(leger)), 'text/html', 'leger.html').getAs('application/pdf').setName('Leger_' + leger.rombel.nama + akhiran + '.pdf'));
     try { arsTulisTab_(SpreadsheetApp.openById(a.data), 'LEGER ' + leger.rombel.nama, arsLegerBaris_(leger)); } catch (e1) {}
   }
   for (var j = pr.wb || 0; j < wbs.length; j++) {
@@ -465,7 +465,7 @@ function arsBersihTab_(ss, nama, per, a) {
 // ---------- HTML rapor & leger (sama dengan aplikasi) ----------
 var ARS_CSS = '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:15pt;font-weight:bold}' +
   'h2{text-align:center;font-size:12pt;margin:6px 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:4px 5px;font-size:9.5pt}' +
-  'th{background:#eee}.c{text-align:center}.id td{border:none;padding:1px 4px}.ttd{width:100%;margin-top:24px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}' +
+  '.c{text-align:center}.id td{border:none;padding:1px 4px}.ttd{width:100%;margin-top:24px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}' +
   '.hal{page-break-after:always}.hal:last-child{page-break-after:auto}.kecil{font-size:8.5pt;color:#444}';
 function arsEsc_(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function arsNilT_(v) { if (v === null || v === undefined || v === '' || isNaN(Number(v))) return '–'; var n = Number(v); return n === Math.round(n) ? String(n) : n.toFixed(1); }

@@ -602,3 +602,12 @@ jalankan `itsUji`, perbarui deployment yang sama.
 
 - Rencana Remedial → **Cetak daftar remedial**: PDF dari data `waStafRemedialData` (siswa di bawah KKM satu masa ujian, dalam wewenang pengguna) — tidak ada pembacaan data baru. `waStafRemedialData` kini menyertakan `lembaga` untuk kop.
 - Pengelompokan per mapel (untuk tutor pengampu) atau per rombel (untuk wali kelas); penyaring mapel, rombel, hanya yang belum selesai; ringkasan jumlah (belum ada rencana / sedang remedial / sudah dinilai); opsi satu halaman per kelompok dan kolom kosong "Nilai remedial" & "Paraf".
+
+## v1.155.1 — Rapikan dokumen kelulusan & tabel cetakan bening (Apps Script)
+
+- Kelulusan (Berita Acara, SK, Daftar lulusan): ruang cap & tanda tangan 32 mm; "Ketua Yayasan" sejajar "Kepala PKBM"
+  (jabatan & nama sebaris); SK memakai butir gantung (Menimbang/Mengingat), "MEMUTUSKAN:", Menetapkan berisi judul lengkap,
+  diktum KESATU/KEDUA/KETIGA, blok "Ditetapkan di / Pada tanggal" rata kiri.
+- Semua HTML -> PDF di server (`waStafHtmlPdf`, `kluPdf_`, arsip, laporan nilai, kisi-kisi, RPP, ujian terpusat, MoU) disisipi
+  `pdfBening_`: `table,thead,tbody,tfoot,tr,th,td{background-color:transparent!important}` sehingga watermark/tanda air (z-index:-1)
+  tidak terpotong header berwarna/putih. Berlaku juga untuk cetakan aplikasi tanpa APK baru; CSS header berwarna di sumber Flutter ikut dihapus.

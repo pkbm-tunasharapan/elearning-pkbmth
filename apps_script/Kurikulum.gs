@@ -1367,7 +1367,7 @@ function waStafRppPdf(token, idMapel, html) {
   html = String(html || '');
   if (html.length < 50) throw new Error('Dokumen RPP kosong.');
   if (html.length > 3000000) throw new Error('Dokumen RPP terlalu besar untuk dibuat PDF.');
-  var pdf = Utilities.newBlob(html, 'text/html', 'rpp.html').getAs('application/pdf');
+  var pdf = Utilities.newBlob(pdfBening_(html), 'text/html', 'rpp.html').getAs('application/pdf');
   return { b64: Utilities.base64Encode(pdf.getBytes()) };
 }
 

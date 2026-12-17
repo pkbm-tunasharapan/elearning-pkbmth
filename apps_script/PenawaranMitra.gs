@@ -75,7 +75,7 @@ function pmKonteks_(jenis) {
 }
 function pmCss_() {
   return '<style>body{font-family:"Times New Roman",Times,serif;font-size:11.5pt;color:#111;line-height:1.45}table{border-collapse:collapse;width:100%}table.ident td{vertical-align:top;padding:1px 0}table.ident td.lb{width:72px;white-space:nowrap}table.ident td.tt{width:12px;text-align:center}' +
-    'td,th{padding:3px 6px;vertical-align:top}.b td,.b th{border:1px solid #444}.b th{background:#eee}.r{text-align:right}.c{text-align:center}' +
+    'td,th{padding:3px 6px;vertical-align:top}.b td,.b th{border:1px solid #444}.r{text-align:right}.c{text-align:center}' +
     'h2{text-align:center;font-size:13pt;margin:6px 0 2px}h3{text-align:center;font-size:11.5pt;margin:12px 0 4px}.sub{text-align:center;font-size:10.5pt;margin-bottom:10px}' +
     '.hal{page-break-before:always}p{margin:5px 0;text-align:justify}ol,ul{margin:3px 0 3px 0;padding-left:22px}li{margin:2px 0;text-align:justify}' +
     '.mtr{border:1px dashed #777;width:70px;height:46px;margin:6px auto;font-size:8pt;color:#777;text-align:center;padding-top:12px}.kk{font-size:9.5pt;color:#333}' +

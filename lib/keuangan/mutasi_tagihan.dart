@@ -109,10 +109,10 @@ String mutasiSiswaHtml(Map<String, dynamic> d, Map<String, dynamic> l, String pe
 }
 
 const _cssMutasi = 'h2{text-align:center;font-size:13pt;margin:4px 0 8px}h3{font-size:10.5pt;margin:12px 0 4px}table{border-collapse:collapse;width:100%}'
-    'th,td{border:1px solid #555;padding:3px 5px;font-size:9pt}th{font-weight:bold;background:#eee}tr{page-break-inside:avoid}thead{display:table-header-group}'
-    '.r{text-align:right;white-space:nowrap}.c{text-align:center;white-space:nowrap}.ref{font-size:7.5pt;color:#444}.sub td{font-weight:bold;background:#f5f5f5}'
+    'th,td{border:1px solid #555;padding:3px 5px;font-size:9pt}th{font-weight:bold}tr{page-break-inside:avoid}thead{display:table-header-group}'
+    '.r{text-align:right;white-space:nowrap}.c{text-align:center;white-space:nowrap}.ref{font-size:7.5pt;color:#444}.sub td{font-weight:bold}'
     '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:14pt;font-weight:bold}.info{font-size:8.5pt;margin:6px 0}'
-    '.ring td{border:none;padding:2px 4px;font-size:10pt}.ttd{width:100%;margin-top:18px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}.hal{page-break-before:always}.ket{font-size:8pt;color:#444}.rinci{font-size:8.5pt}.status{border:1.5px solid #333;padding:6px 8px;margin:8px 0;font-size:10.5pt;font-weight:bold}.ok{background:#e8f5e9}.nok{background:#fdecea}h4{font-size:10pt;margin:10px 0 3px;page-break-after:avoid}.sd{margin-top:4px}.nokh{background:#fdecea}.okh{background:#e8f5e9}.ikh td{font-size:9.5pt}';
+    '.ring td{border:none;padding:2px 4px;font-size:10pt}.ttd{width:100%;margin-top:18px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}.hal{page-break-before:always}.ket{font-size:8pt;color:#444}.rinci{font-size:8.5pt}.status{border:1.5px solid #333;padding:6px 8px;margin:8px 0;font-size:10.5pt;font-weight:bold}h4{font-size:10pt;margin:10px 0 3px;page-break-after:avoid}.sd{margin-top:4px}.ikh td{font-size:9.5pt}';
 
 /// v1.154.1: mutasi tagihan siswa ala rekening koran: ringkasan tagihan, lalu mutasi (debit = tagihan terbit,
 /// kredit = pembayaran / keringanan) dengan saldo tunggakan berjalan; bisa dibatasi rentang tanggal & dicetak PDF.

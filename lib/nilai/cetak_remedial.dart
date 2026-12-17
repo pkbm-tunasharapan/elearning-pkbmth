@@ -162,9 +162,9 @@ class _CetakRemedialScreenState extends State<CetakRemedialScreen> {
       if (_perHalaman) b.write('$ttd</div>');
     }
     const css = 'h2{text-align:center;font-size:13pt;margin:4px 0 4px}h3{font-size:10.5pt;margin:12px 0 4px;page-break-after:avoid}.ket{font-weight:normal;font-size:8.5pt;color:#444}'
-        'table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;font-size:9pt}th{font-weight:bold;background:#eee}tr{page-break-inside:avoid}'
+        'table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;font-size:9pt}th{font-weight:bold}tr{page-break-inside:avoid}'
         'thead{display:table-header-group}.c{text-align:center;white-space:nowrap}.bawah{color:#b71c1c;font-weight:bold}.kecil{font-size:8.5pt}.isi{width:13%}'
-        '.sub td{font-weight:bold;background:#f5f5f5}tr.awal td{border-top:1.5px solid #222}'
+        '.sub td{font-weight:bold}tr.awal td{border-top:1.5px solid #222}'
         '.kop{text-align:center;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}.lb{font-size:14pt;font-weight:bold}.info{font-size:9pt;margin:2px 0 8px}'
         '.ttd{width:100%;margin-top:22px}.ttd td{border:none;text-align:center;vertical-align:top;font-size:10pt}.hal{page-break-before:always}';
     return dokumenA4(b.toString(), css);

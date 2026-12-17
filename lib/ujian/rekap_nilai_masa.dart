@@ -167,7 +167,7 @@ const _css = '.kopisi{text-align:center}.lb{font-size:14pt;font-weight:bold}.kec
     '.garis{border-top:2px solid #111;border-bottom:.5px solid #111;height:2px;margin:4px 0 8px}'
     'h2{text-align:center;font-size:12.5pt;margin:4px 0 2px}h3{font-size:10.5pt;margin:10px 0 4px}.sub{text-align:center;font-size:9pt;margin:0 0 6px}'
     'table.g{border-collapse:collapse;width:100%}.g th,.g td{border:1px solid #555;padding:3px 4px;font-size:8.5pt;text-align:center}'
-    '.g td.nm{text-align:left;white-space:nowrap}.g th{font-weight:bold;background:#eee}.g tr.ring td{font-weight:bold;background:#f3f3f3}'
+    '.g td.nm{text-align:left;white-space:nowrap}.g th{font-weight:bold}.g tr.ring td{font-weight:bold}'
     '.bawah{color:#b91c1c}.ket{font-size:8pt;color:#444;margin:4px 0}.kaki{font-size:8pt;color:#555;margin-top:8px;text-align:right}'
     '.pisah{page-break-before:always}';
 
