@@ -669,3 +669,33 @@ jalankan `itsUji`, perbarui deployment yang sama.
 - Email "Pendaftaran Anda DITERIMA" tidak lagi menuliskan rincian biaya/jadwal di badan email; cukup mengarahkan ke lampiran (Rincian Biaya, Surat Pernyataan Diterima, Surat Penyesuaian Kelas bila ada).
 - Pengaturan Lembaga punya kolom **NO WA** (label "NO WA SEKRETARIAT"; `IND.pengaturan.kolomTambah`, dibuat otomatis oleh `indPastikanKolom_` saat Pengaturan Lembaga dibuka/disimpan, format teks agar 0 di depan tidak hilang, divalidasi `indNoWa_` 9–15 angka). `kwKop_` kini juga mengembalikan `npsn`, `alamat`, `wa`.
 - Kaki email pendaftar: nama lembaga · NPSN / alamat sekretariat / email · WA (tautan wa.me).
+
+## v1.157.0 — Tahap 5 (tulis): simpan Data Induk & persetujuan pendaftaran mandiri
+
+Migrasi Supabase: `tahap5_tulis_induk_dan_pdm` (sudah diterapkan).
+
+| Aksi di aplikasi | RPC Supabase | Antrean `bl_antrean` | Diterapkan Apps Script oleh |
+|---|---|---|---|
+| Simpan Data Induk (semua tabel) | `ind_staf_simpan(p_tanda, p_tabel, p_d)` | `ind_simpan` | `itsIndSimpan_` → `indSimpanInti_` |
+| Nonaktifkan Data Induk | `ind_staf_nonaktif(p_tanda, p_tabel, p_id)` | `ind_nonaktif` | `itsIndNonaktif_` → `indNonaktifInti_` |
+| Setujui / tolak pendaftaran mandiri | `pdm_staf_putus(p_tanda, p_id, p_d)` | `pdm_putus` | `itsPdmPutus_` → `pdmPutusInti_` |
+
+Alur:
+- Supabase memeriksa hak dan isian dengan aturan yang sama seperti Apps Script.
+- Supabase lalu memperbarui salinan tampilan (`ind:*`, `pdm:*`) seketika dan menaruh antrean.
+- Trigger antrean membangunkan `waSbAntrean`, yang menulis ke Spreadsheet. Spreadsheet tetap sumber utama.
+
+Pengaman:
+- **Bendera aktivasi.**
+  - Salinan `ind:*` harus memuat kunci `manual`, dan salinan `pdm:*` harus memuat `tulisSb`.
+  - Keduanya hanya dikirim oleh Apps Script versi ini.
+  - Sebelum deploy Apps Script, RPC menjawab `{lama:true}` dan aplikasi memakai jalur Apps Script lama. Dengan begitu antrean jenis baru tidak pernah sampai ke kode lama, yang akan membuangnya.
+- **Jalur lama untuk kasus khusus.** Semua isian yang tidak lolos pemeriksaan dijawab `{lama:true}`, sehingga Apps Script yang menampilkan pesan galatnya. Ini juga berlaku untuk persetujuan yang punya kemiripan dengan "Data Induk".
+- **Id baris baru.** Id dibuat di Supabase dan dikirim sebagai `_idBaru`. Bila antrean terproses dua kali, `indSimpanInti_` mengenali id yang sudah ada dan tidak menambah baris ganda.
+- **Putusan pendaftaran yang terulang.** Bila status sudah bukan Menunggu, `pdmPutusInti_` dengan `antrean:true` menjawab `sudah` dan tidak galat.
+- **Pemicu tidak menimpa tulisan baru.** `private.ind_tulis` mencatat kunci yang baru ditulis. `ind_set(..., p_awal)` dari pemicu `itsPemicu_` tidak menyisipkan atau menghapus kunci yang ditulis sesudah pemicu mulai membaca Spreadsheet.
+- **Bila penerapan gagal.** Galat dicatat di Log Galat dan di log aktivitas (GAGAL), lalu salinan ditandai basi (`ind_kotor`). Setelah itu aplikasi kembali membaca isi Spreadsheet.
+
+Tetap di Apps Script:
+- **Persetujuan pendaftaran lewat link referral** (`waStafRefVerifLinkPutus`). Daftarnya belum disalin ke Supabase, dan satu langkah ini sekaligus membuat tagihan, PDF rincian biaya dan email berlampiran.
+- **Impor Dapodik, cetak dokumen dan simpan banyak.**

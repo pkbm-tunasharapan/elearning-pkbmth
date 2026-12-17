@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api.dart';
-import '../penanda.dart' show keuBaca;
+import '../penanda.dart' show keuBaca, rpcTulisStaf;
 import '../session.dart';
 import '../widgets.dart';
 
@@ -47,7 +47,8 @@ class _PendaftaranScreenState extends State<PendaftaranScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Pendaftaran Siswa Mandiri', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  const Text('Siswa mendaftar sendiri dengan nama, tanggal lahir, email (OTP sekali), dan memilih rombel. Hanya rombel yang DIBUKA yang muncul di pilihan siswa. Masuk berikutnya memakai nama + kata sandi TH-ddmmyyyy.'),
+                  const Text(
+                      'Siswa mendaftar sendiri dengan nama, tanggal lahir, email (OTP sekali), dan memilih rombel. Hanya rombel yang DIBUKA yang muncul di pilihan siswa. Masuk berikutnya memakai nama + kata sandi TH-ddmmyyyy.'),
                   const SizedBox(height: 10),
                   Text('Tautan pendaftaran', style: Theme.of(context).textTheme.labelLarge),
                   SelectableText(url.isEmpty ? '-' : url, style: const TextStyle(fontSize: 12.5)),
@@ -150,16 +151,18 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
     final isiCatatan = catatan.text.trim();
     catatan.dispose();
     if (ok != true || !mounted) return;
+    final isi = {'setuju': setuju, 'catatan': isiCatatan, if (setuju) 'idRombel': idRombel};
+    // v1.157.0: putusan lewat Supabase (akun & email diproses antrean); null -> Apps Script
     final r = await jalankan(
-        context,
-        () => Api.instance('waStafDaftarMandiriPutus', [
-              _t,
-              teks(x['id']),
-              {'setuju': setuju, 'catatan': isiCatatan, if (setuju) 'idRombel': idRombel}
-            ]),
+        context, () async => await rpcTulisStaf(_t, 'pdm_staf_putus', {'p_id': teks(x['id']), 'p_d': isi}) ?? peta(await Api.instance('waStafDaftarMandiriPutus', [_t, teks(x['id']), isi])),
         teksProses: setuju ? 'Mengaktifkan akun...' : 'Menolak...');
     if (r.ok && mounted) {
-      kabar(context, setuju ? 'Disetujui. Akun aktif; kode akses dikirim ke email pendaftar.' : 'Ditolak. Alasan dikirim ke email pendaftar.');
+      final viaSb = teks(peta(r.data)['sumber']) == 'supabase';
+      kabar(
+          context,
+          viaSb
+              ? (setuju ? 'Disetujui. Akun diaktifkan dan kode akses dikirim ke email pendaftar dalam beberapa saat.' : 'Ditolak. Alasan dikirim ke email pendaftar dalam beberapa saat.')
+              : (setuju ? 'Disetujui. Akun aktif; kode akses dikirim ke email pendaftar.' : 'Ditolak. Alasan dikirim ke email pendaftar.'));
       setState(() => _versi++);
     }
   }
@@ -180,7 +183,8 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
       ]),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_versi$_semua'),
-        muat: () async {   // Tahap 5
+        muat: () async {
+          // Tahap 5
           final q = {'status': _semua ? 'semua' : 'Menunggu'};
           return await keuBaca(_t, 'pdm_staf_daftar', {'p_q': q}) ?? peta(await Api.instance('waStafDaftarMandiri', [_t, q]));
         },
@@ -188,7 +192,8 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
           final data = daftar(d['data']).map(peta).toList();
           final rombel = daftar(d['rombel']).map(peta).toList();
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-            const Text('Siswa baru yang mendaftar sendiri belum aktif sampai disetujui. Selama menunggu, saat masuk aplikasi siswa hanya '
+            const Text(
+                'Siswa baru yang mendaftar sendiri belum aktif sampai disetujui. Selama menunggu, saat masuk aplikasi siswa hanya '
                 'melihat pemberitahuan bahwa akunnya belum aktif. Periksa kemungkinan data ganda sebelum menyetujui.',
                 style: TextStyle(fontSize: 12.5)),
             const SizedBox(height: 8),
@@ -200,14 +205,12 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(teks(x['nama']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                      Lencana(teks(x['status']),
-                          warna: teks(x['status']) == 'Disetujui' ? Colors.green : (teks(x['status']) == 'Ditolak' ? cs.error : const Color(0xFFD08A1E))),
+                      Lencana(teks(x['status']), warna: teks(x['status']) == 'Disetujui' ? Colors.green : (teks(x['status']) == 'Ditolak' ? cs.error : const Color(0xFFD08A1E))),
                     ]),
                     Text('Lahir ${teks(x['tanggalLahir'])} · ${teks(x['namaRombel'])} · ${teks(x['email'])}\nMendaftar ${teks(x['waktu'])}',
                         style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                     if (teks(x['diputusOleh']).isNotEmpty)
-                      Text('Diputus ${teks(x['diputusOleh'])} · ${teks(x['diputusPada'])}${teks(x['catatan']).isEmpty ? '' : ' · ${teks(x['catatan'])}'}',
-                          style: const TextStyle(fontSize: 12.5)),
+                      Text('Diputus ${teks(x['diputusOleh'])} · ${teks(x['diputusPada'])}${teks(x['catatan']).isEmpty ? '' : ' · ${teks(x['catatan'])}'}', style: const TextStyle(fontSize: 12.5)),
                     for (final m in daftar(x['mirip']).map(peta))
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -215,8 +218,7 @@ class _PersetujuanDaftarScreenState extends State<PersetujuanDaftarScreen> {
                           Icon(Icons.warning_amber_rounded, size: 18, color: cs.error),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text('Mungkin data ganda (${teks(m['sumber'])}): ${teks(m['nama'])} · ${teks(m['id'])} · ${teks(m['ket'])}',
-                                style: TextStyle(fontSize: 12.5, color: cs.error)),
+                            child: Text('Mungkin data ganda (${teks(m['sumber'])}): ${teks(m['nama'])} · ${teks(m['id'])} · ${teks(m['ket'])}', style: TextStyle(fontSize: 12.5, color: cs.error)),
                           ),
                         ]),
                       ),

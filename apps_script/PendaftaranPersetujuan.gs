@@ -123,11 +123,12 @@ function pdmDaftarData_(q) {
     if (i === 0 || !String(r[0]).trim() || sTeks_(r[3]).trim() !== 'Aktif') return;
     rombel.push({ idRombel: sTeks_(r[0]).trim(), nama: sTeks_(r[1]).trim() });
   });
-  return { data: data, rombel: rombel };
+  return { data: data, rombel: rombel, tulisSb: true };   // v1.157.0: tulisSb = antrean pdm_putus sudah dikenal Apps Script
 }
 // d: {setuju: bool, catatan, idRombel (opsional: pindahkan ke kelas lain)}
-function waStafDaftarMandiriPutus(token, id, d) {
-  var p = pdmPetugas_(token);
+function waStafDaftarMandiriPutus(token, id, d) { return pdmPutusInti_(pdmPetugas_(token), id, d); }
+// Inti putusan (dipakai juga antrean Supabase pdm_putus). d.antrean: sudah diputus -> selesai tanpa galat.
+function pdmPutusInti_(p, id, d) {
   d = d || {};
   var catatan = String(d.catatan || '').trim().slice(0, 300);
   var kunci = LockService.getScriptLock();
@@ -136,7 +137,7 @@ function waStafDaftarMandiriPutus(token, id, d) {
   try {
     x = pdmBaca_().filter(function(y) { return y['ID'] === String(id); })[0];
     if (!x) throw new Error('Pendaftaran tidak ditemukan.');
-    if (x['STATUS'] !== 'Menunggu') throw new Error('Pendaftaran ini sudah ' + x['STATUS'] + '.');
+    if (x['STATUS'] !== 'Menunggu') { if (d.antrean) return { sukses: true, sudah: true }; throw new Error('Pendaftaran ini sudah ' + x['STATUS'] + '.'); }
     if (!d.setuju) {
       if (catatan.length < 5) throw new Error('Tulis alasan penolakan (minimal 5 huruf).');
       pdmUbah_(x._baris, { 'STATUS': 'Ditolak', 'DIPUTUS OLEH': p.nama, 'DIPUTUS PADA': waktuSekarang_(), 'CATATAN': catatan });

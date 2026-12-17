@@ -527,6 +527,9 @@ function bljAntreanProses0_() {
         else if (x.jenis === 'km_tulis') iksKmTulis_(x.data);   // Tahap 1: materi & soal
         else if (x.jenis === 'nl_input') nsbInput_(x.data);   // Tahap 3: input nilai dari Supabase
         else if (x.jenis === 'ah_tulis') ahsTerapkan_(x.data);   // Tahap 4: absensi harian dari Supabase
+        else if (x.jenis === 'ind_simpan') itsIndSimpan_(x.data);   // v1.157.0: simpan Data Induk dari Supabase
+        else if (x.jenis === 'ind_nonaktif') itsIndNonaktif_(x.data);
+        else if (x.jenis === 'pdm_putus') itsPdmPutus_(x.data);   // v1.157.0: persetujuan pendaftaran mandiri
         else if (x.jenis === 'pelanggaran') pwCatat_(x.data.idUjian, x.data.idRombel, x.data.nama, x.data.jenis, x.data.detail, x.data.oleh);
         else if (x.jenis.indexOf('ujian_') === 0) {   // E3a: status di Supabase sudah benar -> jangan tandai basi
           try { if (x.data && x.data.idUjian && typeof ulTandai_ === 'function') ulTandai_(x.data.idUjian, x.data.idRombel, x.data.nama); } catch (eUl) {}   // UL1

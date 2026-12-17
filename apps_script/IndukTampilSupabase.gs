@@ -43,7 +43,8 @@ function itsKirim_() {
   var lama = r && r.kode === 200 && r.data && typeof r.data === 'object' ? r.data : {};
   var kirim = [], ukuran = 0, gagal = 0, terkirim = 0;
   var kirimKini = function(akhir) {
-    var h = bljRpc_('ind_set', { p_baris: kirim, p_kunci: akhir ? kunci : null, p_mulai: akhir ? mulai : 0 });
+    // p_awal: baris yang ditulis aplikasi lewat Supabase sesudah hitungan ini dimulai tidak ditimpa (v1.157.0)
+    var h = bljRpc_('ind_set', { p_baris: kirim, p_kunci: akhir ? kunci : null, p_mulai: akhir ? mulai : 0, p_awal: mulai });
     if (h && h.kode === 200) terkirim += kirim.length; else gagal++;
     kirim = []; ukuran = 0;
   };
