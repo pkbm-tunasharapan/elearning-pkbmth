@@ -251,6 +251,9 @@ function gwSelesai_(x, bayar, kanal) {
     } else {
       ids = gwCatatTagihan_(x, pokok, kanal, fee, bayar, adminBayar);
     }
+    // Rancangan 03a: transaksi keuangan (Supabase) tersimpan DULU, di dalam kunci, sebelum pesanan ditandai Lunas.
+    // Gagal -> pesanan tetap Menunggu dan bisa diproses ulang (tidak ada Lunas tanpa transaksi).
+    if (typeof in2KeuSimpanSekarang_ === 'function') in2KeuSimpanSekarang_();
     gwUbah_(x._baris, { 'STATUS': 'Lunas', 'DIBAYAR PADA': rfWaktu_(), 'KANAL': kanal, 'ID TRANSAKSI': ids, 'CATATAN': catatan, 'JUMLAH': bayar });
     try { catat_('Sistem', '', 'Gateway otomatis', nmG + ' lunas', x['INVOICE'] + ' ' + honRp_(bayar) + ' ' + kanal, 'OK'); } catch (e) {}
     return { status: 'Lunas', idTransaksi: ids };

@@ -2,7 +2,9 @@
 // Rancangan 02: rombel, tutor, mapel, enroll mapel, program di Supabase (public.rombel, tutor, mapel,
 // enroll_mapel, program). Rancangan 02b: unit belajar, ruang belajar, pengaturan lembaga (unit_belajar,
 // ruang_belajar, pengaturan). Rancangan 02d: Peran, Izin Peran, TUGAS TAMBAHAN (kunci turunan, in2IdTurunan_). Rancangan 02c: akun staf, tab Pengguna (public.pengguna; kode akses HANYA hash,
-// in2KodeHash_; kaitan di getSheetMentah_, sehingga getSheet/getSheetData('Pengguna') membaca tabel maya). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
+// in2KodeHash_; kaitan di getSheetMentah_, sehingga getSheet/getSheetData('Pengguna') membaca tabel maya).
+// Rancangan 03a: keuangan inti (KATEGORI KEUANGAN, TAGIHAN, KERINGANAN TAGIHAN, TAGIHAN TRANSFER, TRANSAKSI -> keu_kat/tag/ker/tf/trx);
+// dimuat terpisah dari data induk; tulisan satu fungsi aplikasi dikirim sekaligus (in2KeuAtomik_ dari doPost & antrean K3). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
 // 'induk2_sumber_tabel' = daftar jenis yang utama (RPC induk2_mode, cache 60 detik). Jenis lain tetap bayangan.
 //
 // Sakelar mati (BAYANGAN, Sheet utama):
@@ -56,16 +58,40 @@ var IN2 = {
     izin: { tab: 'Izin Peran', turunan: { kol: ['peran', 'fitur'], kecil: true },
       kol: [['PERAN', 'peran'], ['FITUR', 'fitur'], ['TINGKAT', 'tingkat'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] },
     tugas: { tab: 'TUGAS TAMBAHAN', turunan: { kol: ['id_pengguna', 'tugas'] }, bool: { aktif: 1 },
-      kol: [['ID PENGGUNA', 'id_pengguna'], ['NAMA', 'nama'], ['TUGAS', 'tugas'], ['AKTIF', 'aktif'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] }
+      kol: [['ID PENGGUNA', 'id_pengguna'], ['NAMA', 'nama'], ['TUGAS', 'tugas'], ['AKTIF', 'aktif'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] },
+    // Rancangan 03a: keuangan inti. jenis: desimal (numeric, boleh pecahan), tanggal (yyyy-MM-dd), waktu (yyyy-MM-dd HH:mm:ss).
+    // Penulisan keuangan dalam satu panggilan aplikasi dikirim sekaligus (in2KeuAtomik_). Transaksi tidak bisa dihapus (Supabase).
+    kat: { tab: 'KATEGORI KEUANGAN', kol: [['KODE KATEGORI', 'kode'], ['NAMA KATEGORI', 'nama'], ['JENIS', 'jenis']] },
+    tag: { tab: 'TAGIHAN', awalan: 'TAG-', bool: { aktif: 1 },
+      jenis: { jumlah: 'desimal', jatuh_tempo: 'tanggal', keterangan: 'panjang', dibuat_pada: 'waktu' },
+      kol: [['ID TAGIHAN', 'id'], ['NAMA', 'nama'], ['KATEGORI', 'kategori'], ['JUMLAH', 'jumlah'], ['SASARAN', 'sasaran'], ['NILAI SASARAN', 'nilai_sasaran'],
+        ['JATUH TEMPO', 'jatuh_tempo'], ['KETERANGAN', 'keterangan'], ['TAHUN PELAJARAN', 'tahun'], ['AKTIF', 'aktif'], ['DIBUAT OLEH', 'dibuat_oleh'], ['DIBUAT PADA', 'dibuat_pada']] },
+    ker: { tab: 'KERINGANAN TAGIHAN', awalan: '', jenis: { jumlah: 'desimal', alasan: 'panjang', dicatat_pada: 'waktu' },
+      kol: [['ID', 'id'], ['TAGIHAN', 'tagihan'], ['WARGA BELAJAR', 'wb'], ['JUMLAH', 'jumlah'], ['ALASAN', 'alasan'], ['DICATAT OLEH', 'dicatat_oleh'], ['DICATAT PADA', 'dicatat_pada']] },
+    tf: { tab: 'TAGIHAN TRANSFER', awalan: 'TF-', jenis: { waktu: 'waktu', jumlah: 'desimal', catatan_siswa: 'panjang', diproses_pada: 'waktu', catatan: 'panjang' },
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['TAGIHAN', 'tagihan'], ['ID WB', 'id_wb'], ['NAMA', 'nama'], ['JUMLAH', 'jumlah'], ['REKENING TUJUAN', 'rekening'],
+        ['BUKTI', 'bukti'], ['CATATAN SISWA', 'catatan_siswa'], ['STATUS', 'status'], ['DIPROSES OLEH', 'diproses_oleh'], ['DIPROSES PADA', 'diproses_pada'],
+        ['CATATAN', 'catatan'], ['ID TRANSAKSI', 'id_transaksi']] },
+    trx: { tab: 'TRANSAKSI', awalan: 'TRX-',
+      jenis: { tanggal: 'tanggal', uraian: 'panjang', jumlah: 'desimal', tgl_putus: 'waktu', catatan_putus: 'panjang', dicatat_pada: 'waktu',
+        dpp: 'desimal', ppn: 'desimal', tarif_ppn: 'desimal', tarif_pph: 'desimal', pph: 'desimal' },
+      kol: [['ID TRANSAKSI', 'id'], ['TANGGAL', 'tanggal'], ['JENIS', 'jenis'], ['KATEGORI KEUANGAN', 'kategori'], ['WARGA BELAJAR', 'wb'], ['URAIAN', 'uraian'],
+        ['JUMLAH', 'jumlah'], ['SUMBER DANA', 'sumber'], ['PIHAK TERKAIT', 'pihak'], ['BUKTI', 'bukti'], ['STATUS', 'status'], ['DIPUTUS OLEH', 'diputus_oleh'],
+        ['TANGGAL KEPUTUSAN', 'tgl_putus'], ['CATATAN KEPUTUSAN', 'catatan_putus'], ['TAHUN PELAJARAN', 'tahun'], ['DICATAT OLEH', 'dicatat_oleh'],
+        ['DICATAT PADA', 'dicatat_pada'], ['TAGIHAN', 'tagihan'], ['AKUN KAS', 'akun'], ['AKUN TUJUAN', 'akun_tujuan'], ['DPP', 'dpp'], ['PPN', 'ppn'],
+        ['TARIF PPN', 'tarif_ppn'], ['PPH JENIS', 'pph_jenis'], ['TARIF PPH', 'tarif_pph'], ['PPH', 'pph'], ['INDUK', 'induk'], ['DISETOR', 'disetor'],
+        ['NTPN', 'ntpn'], ['PENGGUNA', 'pengguna']] }
   },
-  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas'],
+  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx'],
+  KEU: ['kat', 'tag', 'ker', 'tf', 'trx'],   // Rancangan 03a: dimuat terpisah dari data induk (induk2_semua p_jenis)
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
   PROP_SALIN_SB: 'IN2_SALIN_SB', PROP_SALIN_SHEET: 'IN2_SALIN_SHEET', PROP_SALIN_CEK: 'IN2_SALIN_CEK', CACHE_KOTOR: 'in2_kotor', MENIT_CEK_SHEET: 15,
-  PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.'
+  PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
+  PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
-var IN2_MEMO_ = { mode: null, data: null, tunda: null, oleh: '' };
+var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '' };
 
 // Nama tab (seperti dipakai absBaca_/simTab_) -> jenis ('rombel', ...) atau ''.
 function in2Jenis_(nama) {
@@ -81,6 +107,8 @@ function in2IdTurunan_(j, o) {
   var id = bag.join('|');
   return tr.kecil ? id.toLowerCase() : id;
 }
+function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
+function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : IN2.PESAN_RO; }
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
@@ -136,7 +164,21 @@ function in2Nilai_(j, k, v) {
     return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : wbbTeks_(v);
   }
   if (jn === 'panjang') return String(v === null || v === undefined ? '' : (v instanceof Date ? sTeks_(v) : v)).replace(/\r\n?/g, '\n').trim();
+  if (jn === 'desimal') return in2Desimal_(v);
+  if (jn === 'tanggal' && v instanceof Date) return Utilities.formatDate(v, absTz_(), 'yyyy-MM-dd');
+  if (jn === 'waktu' && v instanceof Date) return Utilities.formatDate(v, absTz_(), 'yyyy-MM-dd HH:mm:ss');
   return wbbTeks_(v);
+}
+// Rancangan 03a: angka uang/tarif -> teks angka baku ("20000", "2.5"). Tulisan seperti "Rp 1.500.000" / "2,5" dibaca seperti keuAngka_;
+// isi yang bukan angka dibiarkan (Supabase menolaknya: "Isian angka tidak sah").
+function in2Desimal_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number') return isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : '';
+  var s = String(v).trim();
+  if (!s) return '';
+  if (/^-?\d+(\.\d+)?$/.test(s) && !/^-?\d{1,3}(\.\d{3})+$/.test(s)) return String(Number(s));
+  if (/^(rp\.?\s*)?-?[\d.,]+$/i.test(s) && /\d/.test(s)) return String(Math.round(keuAngka_(s) * 1e6) / 1e6);
+  return s;
 }
 // Rancangan 02c: kode akses staf -> hash sha256(pepper:staf:ID:KODE) (sama dengan iksData_ / staf_masuk).
 // Sel berisi hash (64 hex) dibiarkan; kosong tetap kosong. Teks biasa tidak pernah dikirim ke Supabase.
@@ -270,18 +312,21 @@ function in2Pemicu_() {
 
 // ---------- baca (sakelar hidup) ----------
 function in2Baca_(nama) {
-  if (!IN2_MEMO_.data) in2Muat_();
-  return IN2_MEMO_.data[in2Jenis_(nama)];
+  var j = in2Jenis_(nama);
+  if (!IN2_MEMO_.data || !IN2_MEMO_.data[j]) in2Muat_(j);
+  return IN2_MEMO_.data[j];
 }
-function in2Muat_() {
-  var r = bljRpc_('induk2_semua', {}), data = {}, js = in2Daftar_(true);
-  if (r && r.kode === 200 && r.data && Array.isArray(r.data.rombel)) {
+// Rancangan 03a: data induk dan keuangan dimuat terpisah (kelompok jenis j), agar baca rombel tidak ikut membawa transaksi.
+function in2Muat_(jenis) {
+  var keu = in2Keu_(jenis), js = in2Daftar_(true).filter(function(j) { return in2Keu_(j) === keu; });
+  var r = bljRpc_('induk2_semua', { p_jenis: js }), data = IN2_MEMO_.data || {};
+  if (r && r.kode === 200 && r.data && js.every(function(j) { return Array.isArray(r.data[j]); })) {
     var sb = in2Normal_(r.data, js);
     js.forEach(function(j) {
       data[j] = in2Tabel_(j, in2Hdr_(j), sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return x[k[1]]; }); }), false);
     });
   } else {
-    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): data induk (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
+    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : 'data induk') + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
   IN2_MEMO_.data = data;
@@ -405,8 +450,13 @@ function in2Operasi_(j, t, lama, row) {
   if (!Object.keys(isi).length) return null;
   return { tabel: j, aksi: 'simpan', id: idL, isi: isi };
 }
+// Antrean untuk jenis j: keuangan -> antrean keuangan (in2KeuAtomik_) bila aktif; selain itu antrean data induk (in2Tunda_).
+function in2AntreanUntuk_(j) {
+  if (IN2_MEMO_.tundaKeu && in2Keu_(j)) return IN2_MEMO_.tundaKeu;
+  return IN2_MEMO_.tunda || null;
+}
 function in2Tulis_(j, t, ro, r, c, vals) {
-  if (ro) throw new Error(IN2.PESAN_RO);
+  if (ro) throw new Error(in2PesanRo_(j));
   var kerja = [];
   (vals || []).forEach(function(nilai, i) {
     var b = r + i;
@@ -416,7 +466,7 @@ function in2Tulis_(j, t, ro, r, c, vals) {
       return;
     }
     var lama = b <= t.v.length ? t.v[b - 1] : null, row = lama ? lama.slice() : t.v[0].map(function() { return ''; });
-    (nilai || []).forEach(function(x, k) { if (c - 1 + k < row.length) row[c - 1 + k] = x instanceof Date ? sTeks_(x) : x; });
+    (nilai || []).forEach(function(x, k) { if (c - 1 + k < row.length) row[c - 1 + k] = x; });   // Date: in2Nilai_ (waktu = sampai detik)
     var op = in2Operasi_(j, t, lama, row);
     if (op) kerja.push({ b: b, row: row, ops: [].concat(op) });
   });
@@ -425,7 +475,8 @@ function in2Tulis_(j, t, ro, r, c, vals) {
     var rapi = k.row.map(function(x, i) { var kol = IN2.TABEL[j].kol.filter(function(q) { return t.h[q[0]] === i; })[0]; return kol ? in2Nilai_(j, kol[1], x) : x; });
     if (k.b <= t.v.length) t.v[k.b - 1] = rapi; else t.v.push(rapi);
   };
-  if (IN2_MEMO_.tunda) { kerja.forEach(function(k) { terapkan(k); k.ops.forEach(in2Antre_); }); return; }
+  var q = in2AntreanUntuk_(j);
+  if (q) { kerja.forEach(function(k) { terapkan(k); k.ops.forEach(function(op) { in2Antre_(op, q); }); }); return; }
   var semua = [];
   kerja.forEach(function(k) { k.ops.forEach(function(op) { semua.push(op); }); });
   var hasil = in2KirimOp_(semua), galat = [], n = 0, berhasil = 0;
@@ -438,7 +489,7 @@ function in2Tulis_(j, t, ro, r, c, vals) {
   if (galat.length) throw new Error(galat.join(' · '));
 }
 function in2Hapus_(j, t, ro, daftar) {
-  if (ro) throw new Error(IN2.PESAN_RO);
+  if (ro) throw new Error(in2PesanRo_(j));
   var iId = t.h[IN2.TABEL[j].kol[0][0]], ops = [], baris = [];
   daftar.forEach(function(b) {
     if (b < 2 || b > t.v.length) return;
@@ -446,15 +497,16 @@ function in2Hapus_(j, t, ro, daftar) {
     var id = IN2.TABEL[j].turunan ? in2Objek_(j, t, t.v[b - 1]).id : wbbTeks_(t.v[b - 1][iId]);
     if (id) ops.push({ tabel: j, aksi: 'hapus', id: id });
   });
+  var q = in2AntreanUntuk_(j);
   if (ops.length) {
-    if (IN2_MEMO_.tunda) ops.forEach(in2Antre_);
+    if (q) ops.forEach(function(op) { in2Antre_(op, q); });
     else {
       var galat = in2KirimOp_(ops).filter(function(h) { return !h.ok; }).map(function(h) { return h.galat || 'gagal'; });
       if (galat.length) throw new Error(galat.join(' · '));
     }
   }
   baris.sort(function(a, b) { return b - a; }).forEach(function(b) { t.v.splice(b - 1, 1); });
-  if (j === 'pengguna' && ops.length && !IN2_MEMO_.tunda) in2StafSegera_();
+  if (j === 'pengguna' && ops.length && !q) in2StafSegera_();
 }
 
 // ---------- kirim ----------
@@ -486,8 +538,15 @@ function in2BuangCacheIzin_(js) {
   } catch (e) {}
 }
 function in2Tunda_() { if (!IN2_MEMO_.tunda) IN2_MEMO_.tunda = []; }
-function in2Antre_(op) {
-  var q = IN2_MEMO_.tunda, akhir = null;
+// Buang tabel maya; tabel keuangan yang memuat tulisan belum terkirim (antrean keuangan aktif) dipertahankan.
+function in2BuangInduk_() {
+  var simpan = null;
+  if (IN2_MEMO_.tundaKeu && IN2_MEMO_.data) { simpan = {}; IN2.KEU.forEach(function(k) { if (IN2_MEMO_.data[k]) simpan[k] = IN2_MEMO_.data[k]; }); }
+  IN2_MEMO_.data = simpan;
+}
+function in2Antre_(op, q) {
+  q = q || IN2_MEMO_.tunda;
+  var akhir = null;
   for (var i = q.length - 1; i >= 0; i--) if (q[i].tabel === op.tabel && q[i].id === op.id) { akhir = q[i]; break; }
   if (akhir && akhir.aksi === 'simpan' && op.aksi === 'simpan') { Object.keys(op.isi).forEach(function(k) { akhir.isi[k] = op.isi[k]; }); return; }
   q.push(op);
@@ -501,12 +560,12 @@ function in2Kirim2_(lunak, utuh) {
   var ukuran = utuh ? q.length : 200;
   for (var i = 0; i < q.length; i += ukuran) {
     var bagian = q.slice(i, i + ukuran), hasil;
-    try { hasil = in2KirimOp_(bagian, utuh); } catch (e) { IN2_MEMO_.data = null; throw e; }
+    try { hasil = in2KirimOp_(bagian, utuh); } catch (e) { in2BuangInduk_(); throw e; }
     hasil.forEach(function(h, k) { if (!h.ok) galat.push(bagian[k].tabel + ' ' + (h.id || bagian[k].id) + ': ' + (h.galat || 'gagal')); });
   }
-  if (staf) { IN2_MEMO_.data = null; in2StafSegera_(); }
+  if (staf) { in2BuangInduk_(); in2StafSegera_(); }
   if (galat.length) {
-    IN2_MEMO_.data = null;
+    in2BuangInduk_();
     if (lunak) {
       try { pmlCatatGalat_('pemicu', 'in2Kirim2_', galat.length + ' perubahan rombel/tutor/mapel ditolak Supabase', galat.slice(0, 10).join('\n'), '', ''); } catch (eL) {}
       return q.length - galat.length;
@@ -515,25 +574,82 @@ function in2Kirim2_(lunak, utuh) {
   }
   return q.length;
 }
-function in2Batal_() { if (IN2_MEMO_.tunda) { IN2_MEMO_.tunda = null; IN2_MEMO_.data = null; } }
+function in2Batal_() { if (IN2_MEMO_.tunda) { IN2_MEMO_.tunda = null; in2BuangInduk_(); } }
 // absLupakan_: kirim antrean yang tertinggal lalu buang tabel maya (mode antrean tetap).
+// Rancangan 03a: selama antrean keuangan aktif, tabel maya keuangan memuat tulisan yang belum terkirim -> tidak dibuang.
 function in2Lupakan_(nama) {
-  if (nama && !in2Jenis_(nama)) return;
+  var j = nama ? in2Jenis_(nama) : '';
+  if (nama && !j) return;
+  var keu = !!IN2_MEMO_.tundaKeu;
+  if (keu && j && in2Keu_(j)) return;
   var antre = !!IN2_MEMO_.tunda;
-  try { in2Kirim2_(); } finally { IN2_MEMO_.data = null; if (antre) IN2_MEMO_.tunda = []; }
+  try { in2Kirim2_(); } finally {
+    in2BuangInduk_();
+    if (antre) IN2_MEMO_.tunda = [];
+  }
+}
+
+// ---------- Rancangan 03a: penulisan keuangan atomik ----------
+function in2KeuUtama_() { return IN2.KEU.some(function(j) { return in2Utama_(j); }); }
+function in2KeuBuang_() {
+  IN2_MEMO_.tundaKeu = null;
+  if (IN2_MEMO_.data) IN2.KEU.forEach(function(j) { delete IN2_MEMO_.data[j]; });
+}
+// Kirim antrean keuangan sekaligus (induk2_tulis_utuh). Gagal -> tidak ada yang tersimpan, tabel maya keuangan dibuang, galat dilempar.
+function in2KeuKirim_() {
+  var q = IN2_MEMO_.tundaKeu;
+  IN2_MEMO_.tundaKeu = null;
+  if (!q || !q.length) return 0;
+  try { in2KirimOp_(q, true); } catch (e) { in2KeuBuang_(); throw e; }
+  return q.length;
+}
+// Kirim antrean keuangan SEKARANG (mis. sebelum kunci dilepas / sebelum status di tab Sheet lain ditandai selesai); antrean tetap aktif.
+function in2KeuSimpanSekarang_() {
+  if (!IN2_MEMO_.tundaKeu) return 0;
+  var n = in2KeuKirim_();
+  IN2_MEMO_.tundaKeu = [];
+  return n;
+}
+// Jalankan kerja() dengan semua tulisan keuangannya dikumpulkan lalu dikirim sekaligus di akhir.
+// sendiri=true (butir antrean K3): antrean luar yang sedang berjalan dikirim dulu, lalu butir ini berdiri sendiri.
+// Sudah berada di dalam in2KeuAtomik_ lain (tanpa sendiri) -> ikut antrean luar.
+function in2KeuAtomik_(kerja, sendiri) {
+  if (!in2KeuUtama_()) return kerja();
+  var luar = !!IN2_MEMO_.tundaKeu;
+  if (luar && !sendiri) return kerja();
+  if (luar) in2KeuKirim_();
+  IN2_MEMO_.tundaKeu = [];
+  var hasil;
+  try {
+    hasil = kerja();
+    in2KeuKirim_();
+  } catch (e) {
+    in2KeuBuang_();
+    if (luar) IN2_MEMO_.tundaKeu = [];
+    throw e;
+  }
+  if (luar) IN2_MEMO_.tundaKeu = [];
+  return hasil;
 }
 
 // ---------- salinan Supabase -> Sheet (sakelar hidup) ----------
+// Rancangan 03a: sidik PER JENIS ({jenis: sidik}) -> hanya tab yang berubah yang ditulis ulang.
+function in2SidikPeta_(d, js) { var o = {}; js.forEach(function(j) { o[j] = aisSidik_(JSON.stringify(d[j] || [])); }); return o; }
 function in2SidikSheet_(js) {
   var tb = {};
   js.forEach(function(j) { tb[j] = in2DariSheet_(j, true); });
-  return aisSidik_(JSON.stringify(in2Data_(tb, js)));
+  return in2SidikPeta_(in2Data_(tb, js), js);
+}
+function in2PetaProp_(sp, kunci) {
+  var o = null;
+  try { o = JSON.parse(sp.getProperty(kunci) || 'null'); } catch (e) {}
+  return o && typeof o === 'object' && !Array.isArray(o) ? o : {};   // bentuk lama (teks "jenis,...|sidik") -> salin ulang tanpa laporan
 }
 // Nilai (bentuk in2Normal_) -> isi sel salinan Sheet
 function in2Sel_(j, k, v) {
   var s = IN2.TABEL[j];
   if ((s.bool || {})[k]) return (s.boolTeks || {})[k] ? s.boolTeks[k][v ? 0 : 1] : v === true;
-  if ((s.jenis || {})[k] === 'angka') return v === '' ? '' : Number(v);
+  if ((s.jenis || {})[k] === 'angka' || (s.jenis || {})[k] === 'desimal') return v === '' ? '' : Number(v);
   return v;
 }
 function in2TulisSheet_(j, rows) {
@@ -544,7 +660,8 @@ function in2TulisSheet_(j, rows) {
   sh.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold');
   if (rows.length) {
     IN2.TABEL[j].kol.forEach(function(k, i) {
-      if (!(IN2.TABEL[j].bool || {})[k[1]] && (IN2.TABEL[j].jenis || {})[k[1]] !== 'angka') sh.getRange(2, i + 1, rows.length, 1).setNumberFormat('@');
+      var jn = (IN2.TABEL[j].jenis || {})[k[1]];
+      if (!(IN2.TABEL[j].bool || {})[k[1]] && jn !== 'angka' && jn !== 'desimal') sh.getRange(2, i + 1, rows.length, 1).setNumberFormat('@');
     });
     sh.getRange(2, 1, rows.length, hdr.length).setValues(rows);
   }
@@ -553,40 +670,43 @@ function in2TulisSheet_(j, rows) {
 function in2Salin_(paksa) {
   var js = in2Daftar_(true);
   if (!js.length) return null;
-  var r = bljRpc_('induk2_semua', {});
-  if (!r || r.kode !== 200 || !r.data || !Array.isArray(r.data.rombel)) return 'gagal';
-  // sidik diawali daftar jenis: jenis baru beralih ke utama -> salinan pertama tanpa laporan "perubahan langsung"
-  var tanda = js.join(',') + '|';
-  var sp = PropertiesService.getScriptProperties(), sb = in2Normal_(r.data, js), sdSb = tanda + aisSidik_(JSON.stringify(sb));
-  var lamaSb = sp.getProperty(IN2.PROP_SALIN_SB), lamaSheet = sp.getProperty(IN2.PROP_SALIN_SHEET), cek = Number(sp.getProperty(IN2.PROP_SALIN_CEK) || 0), kini = Date.now();
+  var r = bljRpc_('induk2_semua', { p_jenis: js });
+  if (!r || r.kode !== 200 || !r.data || !js.every(function(j) { return Array.isArray(r.data[j]); })) return 'gagal';
+  var sp = PropertiesService.getScriptProperties(), sb = in2Normal_(r.data, js), sdSb = in2SidikPeta_(sb, js);
+  var lamaSb = in2PetaProp_(sp, IN2.PROP_SALIN_SB), lamaSheet = in2PetaProp_(sp, IN2.PROP_SALIN_SHEET), cek = Number(sp.getProperty(IN2.PROP_SALIN_CEK) || 0), kini = Date.now();
   var kotor = null;
   try { kotor = CacheService.getScriptCache().get(IN2.CACHE_KOTOR); } catch (eC) {}
-  if (!paksa && lamaSb === sdSb && !kotor && kini - cek < IN2.MENIT_CEK_SHEET * 60000) return 'sama';
+  var samaSb = js.every(function(j) { return lamaSb[j] === sdSb[j]; });
+  if (!paksa && samaSb && !kotor && kini - cek < IN2.MENIT_CEK_SHEET * 60000) return 'sama';
   var tb = {};
   js.forEach(function(j) { tb[j] = in2DariSheet_(j, true); });
-  var asli = in2Data_(tb, js), sdSheet = tanda + aisSidik_(JSON.stringify(asli));
+  var asli = in2Data_(tb, js), sdSheet = in2SidikPeta_(asli, js);
   sp.setProperty(IN2.PROP_SALIN_CEK, String(kini));
-  if (!paksa && lamaSb === sdSb && lamaSheet === sdSheet) { try { CacheService.getScriptCache().remove(IN2.CACHE_KOTOR); } catch (eR) {} return 'sama'; }
-  var edit = 0;
-  if (lamaSheet !== sdSheet) {
-    var beda = in2Banding_(asli, sb, js);
+  var ubah = js.filter(function(j) { return paksa || lamaSb[j] !== sdSb[j] || lamaSheet[j] !== sdSheet[j]; });
+  if (!ubah.length) { try { CacheService.getScriptCache().remove(IN2.CACHE_KOTOR); } catch (eR) {} return 'sama'; }
+  // ubahan langsung: Sheet berbeda dari salinan terakhir yang ditulis (jenis yang baru menjadi utama tidak dilaporkan)
+  var jsEdit = ubah.filter(function(j) { return lamaSheet[j] && lamaSheet[j] !== sdSheet[j]; }), edit = 0;
+  if (jsEdit.length) {
+    var beda = in2Banding_(asli, sb, jsEdit);
     edit = beda.selisih;
-    if (lamaSheet && lamaSheet.indexOf(tanda) === 0 && edit) {
+    if (edit) {
       try {
-        pmlCatatGalat_('pemicu', 'in2Salin_', edit + ' perubahan langsung di tab ' + js.map(function(j) { return IN2.TABEL[j].tab; }).join('/') + ' ditimpa dari Supabase. Ubah lewat aplikasi.',
+        pmlCatatGalat_('pemicu', 'in2Salin_', edit + ' perubahan langsung di tab ' + jsEdit.map(function(j) { return IN2.TABEL[j].tab; }).join('/') + ' ditimpa dari Supabase. Ubah lewat aplikasi.',
           beda.contoh.slice(0, 10).map(function(c) { return c.jenis + ' ' + c.id + ' ' + c.nama + ': ' + c.beda.join('; '); }).join('\n'), '', '');
       } catch (eL) {}
     }
   }
-  js.forEach(function(j) { in2TulisSheet_(j, sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return in2Sel_(j, k[1], x[k[1]]); }); })); });
+  ubah.forEach(function(j) { in2TulisSheet_(j, sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return in2Sel_(j, k[1], x[k[1]]); }); })); });
   try { SpreadsheetApp.flush(); } catch (eF) {}
   // Rancangan 02d: izin/peran/tugas tambahan di-cache 10 menit -> isi Supabase berubah (atau Sheet diubah langsung) = buang cache
-  if (lamaSb !== sdSb || edit) in2BuangCacheIzin_(js);
-  sp.setProperty(IN2.PROP_SALIN_SB, sdSb);
-  sp.setProperty(IN2.PROP_SALIN_SHEET, tanda + in2SidikSheet_(js));
+  in2BuangCacheIzin_(ubah);
+  var baru = in2SidikSheet_(ubah), petaSheet = {};
+  js.forEach(function(j) { petaSheet[j] = baru[j] !== undefined ? baru[j] : sdSheet[j]; });
+  sp.setProperty(IN2.PROP_SALIN_SB, JSON.stringify(sdSb));
+  sp.setProperty(IN2.PROP_SALIN_SHEET, JSON.stringify(petaSheet));
   try { CacheService.getScriptCache().remove(IN2.CACHE_KOTOR); } catch (eR2) {}
   var n = {};
-  js.forEach(function(j) { n[j] = sb[j].length; });
+  ubah.forEach(function(j) { n[j] = sb[j].length; });
   return { jumlah: n, editLangsung: edit };
 }
 

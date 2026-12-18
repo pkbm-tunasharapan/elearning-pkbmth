@@ -1,6 +1,6 @@
 # Rancangan 03: Keuangan ke Supabase
 
-Status: **usulan, menunggu persetujuan** (enam keputusan di §7). Belum ada kode yang diubah.
+Status: **disetujui 18 Des 2026** (keenam keputusan §7). Pelaksanaan 03a: §8.
 
 ## 1. Tujuan
 
@@ -136,3 +136,54 @@ Urutan pelaksanaan 03a:
    sampai lunas atau dinonaktifkan. Arsip hanya dibaca. Rinciannya dibuat sebagai rancangan tersendiri sebelum akhir
    semester.
 6. Seperti sebelumnya: **satu PR**, dan sakelar dihidupkan per jenis setelah selisih 0?
+
+## 8. Pelaksanaan 03a (catatan)
+
+**Supabase** (`supabase/rancangan/07_keu03a.sql`, migrasi `rancangan03a_keu`, diterapkan 18 Des 2026 setelah uji *begin … rollback*)
+
+- Tabel `keu_kat`, `keu_tag`, `keu_ker` (FK ke `keu_tag`), `keu_tf`, `keu_trx`. Kolom angka `numeric` (kosong = NULL).
+- Kolom `urut` (urutan baris Sheet, tetap saat baris diubah) dipakai `induk2_semua` agar salinan Sheet berurutan sama.
+- Penjaga:
+  - transaksi tidak bisa dihapus;
+  - status Dibatalkan/Ditolak (transaksi) dan Diterima/Ditolak (transfer) tidak bisa berubah lagi. Bila dua petugas
+    memutus pengajuan yang sama, kiriman kedua ditolak utuh, jadi transaksi gandanya juga tidak tersimpan.
+- Hanya boleh satu pengajuan transfer berstatus Menunggu per siswa per tagihan (indeks unik `keu_tf_menunggu`, migrasi
+  `rancangan03a_keu_tf_menunggu`). Pemeriksaan ulang di dalam kunci Apps Script membaca tabel maya yang sudah dimuat,
+  jadi penjaga yang sebenarnya ada di database.
+- Jenis transaksi ternyata juga **Mutasi** (pemindahan kas), jadi pemeriksaan `jenis` menerimanya.
+- `induk2_semua(p_rahasia, p_jenis)`: parameter kedua opsional. Panggilan lama tetap berjalan.
+- Jejak `induk2_riwayat` untuk kelima tabel.
+
+**Apps Script**
+
+- `IndukDua.gs`:
+  - jenis `kat`, `tag`, `ker`, `tf`, `trx`;
+  - normalisasi `desimal` (angka uang/tarif, membaca "Rp 1.500.000" / "2,5" seperti `keuAngka_`), `tanggal`, dan
+    `waktu` (sampai detik);
+  - data induk dan keuangan dimuat terpisah (`in2Muat_` per kelompok);
+  - salinan Sheet per tab: hanya tab yang berubah yang ditulis ulang;
+  - `in2KeuAtomik_`: antrean keuangan terpisah dari antrean data induk; tabel maya keuangan yang memuat tulisan belum
+    terkirim tidak dibuang oleh `absLupakan_`.
+- `ApiFlutter.gs` `doPost`: setiap fungsi tulis aplikasi, webhook Midtrans, dan notifikasi DOKU dibungkus
+  `in2KeuAtomik_`.
+- `KeuSupabase.gs` `ksbAntrean_`: setiap butir antrean K3 dikirim sendiri-sendiri. Butir yang gagal tidak ikut
+  tersimpan; butir lain tetap.
+- Di luar fungsi aplikasi (pemicu, editor), tulisan langsung terkirim per baris seperti data induk.
+- Sebelum sakelar dihidupkan tidak ada yang berubah: keuangan masih dibaca dan ditulis di Sheet, hanya disalin
+  (bayangan) ke Supabase oleh pemicu dan diuji kesamaannya.
+
+**Catatan risiko**
+
+- Tulisan dikirim di akhir fungsi, setelah kunci `LockService` dilepas. Celah singkat ini dijaga oleh:
+  - kunci idempoten (Fase 0) untuk catat/bayar;
+  - penjaga status di Supabase (putus ganda ditolak);
+  - pembayaran online (`gwSelesai_`): transaksi dikirim ke Supabase **di dalam kunci**, sebelum GATEWAY ORDER ditandai
+    Lunas (`in2KeuSimpanSekarang_`). Bila gagal, pesanan tetap Menunggu dan bisa diproses ulang.
+- Sampai 03b, tab yang belum pindah (GATEWAY ORDER, VA CUSTOM, AKTIVASI QR, honor, KWITANSI, REFERRAL) tetap ditulis
+  langsung ke Sheet. Bila kiriman keuangan di akhir fungsi gagal, tab itu bisa sudah berubah tanpa transaksinya.
+  Kejadian ini tercatat di Log Galat untuk diperiksa.
+- Bila kiriman ditolak setelah berkas bukti terunggah ke Drive, berkas itu tertinggal. Notifikasi yang sudah terkirim
+  juga tidak bisa ditarik. Keduanya tercatat di Log Galat (`in2KirimOp_`).
+
+**Sakelar** (setelah merge dan `in2Uji` dengan selisih 0): `private.konfig 'induk2_sumber_tabel'` ditambah
+`kat,tag,ker,tf,trx`.

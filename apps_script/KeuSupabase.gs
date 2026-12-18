@@ -341,7 +341,7 @@ function ksbAntrean_(kotor) {
     lock.waitLock(25000);
     try {
       r.data.forEach(function(x) {
-        try { ksbTerapkan_(x); hasil.push({ id: x.id, ok: true }); }
+        try { in2KeuJalanSendiri_(function() { ksbTerapkan_(x); }); hasil.push({ id: x.id, ok: true }); }   // Rancangan 03a: per butir, sekaligus
         catch (e) {
           var g = String(e && e.message || e);
           hasil.push({ id: x.id, ok: false, galat: g });
@@ -359,6 +359,7 @@ function ksbAntrean_(kotor) {
     return 0;
   }
 }
+function in2KeuJalanSendiri_(kerja) { return typeof in2KeuAtomik_ === 'function' ? in2KeuAtomik_(kerja, true) : kerja(); }
 function ksbTerapkan_(x) {
   var d = x.data || {}, p = { id: x.olehId, nama: d.olehNama || 'Petugas', peran: d.olehPeran || 'Bendahara' };
   if (x.jenis === 'bayar') {
