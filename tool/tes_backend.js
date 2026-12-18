@@ -3829,8 +3829,7 @@ tes('anti tagihan ujian dobel: tagihan umum ujian yang sama tidak mengenai siswa
     // salinan Supabase membawa daftar kecuali
     g.keuBayarPeta_ = () => ({ bayar: {}, ker: {} });
     tags = g.bpKecualiPasang_(mk());
-    const d = g.ksbData_({ wbs: [], tags, trx: [] });
-    sama(d.tagihan.find((t) => t.id === 'T-UMUM').kecuali, 'W1');
+    sama(g.ksbKecualiBaris_(tags), [['T-UMUM', 'W1']]);
   } finally { Object.assign(g, simpan); }
 });
 
@@ -5654,6 +5653,41 @@ tes('Rancangan 03b: keuangan lanjutan (kunci turunan biaya standar, gateway & di
     sama([!!lembar['SLIP HONOR'], lembar['SLIP HONOR'].v[1][0], lembar['SLIP HONOR'].v[1][5], lembar['BIAYA STANDAR'].v[0].length, h.editLangsung], [true, 'SH/2026/0001', 187000, 7, 0]);
   } finally {
     sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE2'); props.deleteProperty('IN2_SALIN_SB'); props.deleteProperty('IN2_SALIN_SHEET');
+  }
+});
+
+tes('Rancangan 03c: cermin K1 pensiun (tanpa keu_cermin_set), pengecualian tagihan dikirim bila berubah, kredit referral ditarik tiap putaran', () => {
+  const g = konteks, sv = ['bljRpc_', 'pmlCatatGalat_', 'ksbAntrean_', 'aqrTagihan_', 'ksKonteks_', 'keuWbSemua_', 'ksbTampilKirim_', 'ksbKerId_', 'rfSbSinkron_', 'ksbParitas_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const props = g.PropertiesService.getScriptProperties();
+  try {
+    const rpc = [], ref = [], kirim = [];
+    let tags = [{ id: 'T-UMUM', kecuali: { W2: true, W1: true } }, { id: 'T-LAIN' }];
+    g.bljRpc_ = (fn, isi) => { rpc.push([fn, isi]); return { kode: 200, data: { ok: true } }; };
+    g.pmlCatatGalat_ = () => {}; g.ksbAntrean_ = () => 0; g.aqrTagihan_ = () => {};
+    g.ksKonteks_ = () => ({ tags, trx: [], tf: [] }); g.keuWbSemua_ = () => [];
+    g.ksbKerId_ = () => ['k1'];
+    g.ksbTampilKirim_ = (c, mulai, paksa, ker) => { kirim.push(ker); return 5; };
+    g.rfSbSinkron_ = (b) => { ref.push(b); return {}; };
+    props.deleteProperty('KSB_KECUALI_SIDIK');
+    const h1 = g.ksbSinkron_(false);
+    const h2 = g.ksbSinkron_(false);
+    sama([h1.kecuali, h2.kecuali, h1.tampil, rpc.map((x) => x[0]), rpc[0][1].p_baris, kirim, ref],
+      [2, 'sama', 5, ['keu_kecuali_set'], [['T-UMUM', 'W1'], ['T-UMUM', 'W2']], [['k1'], ['k1']], [true, true]]);
+    // pengecualian berubah -> dikirim lagi (daftar lengkap, juga bila kosong)
+    tags = [{ id: 'T-UMUM' }];
+    const h3 = g.ksbSinkron_(false);
+    sama([h3.kecuali, rpc.length, rpc[1][1].p_baris], [0, 2, []]);
+    // pemicu harian: pengecualian gagal dikirim -> uji kesamaan ditunda ke putaran berikutnya
+    g.bljRpc_ = (fn) => { rpc.push([fn]); return { kode: 500, data: {} }; };
+    tags = [{ id: 'T-UMUM', kecuali: { W3: true } }];
+    let uji = 0; g.ksbParitas_ = () => { uji++; return { selisih: 0 }; };
+    props.setProperty('KSB_AKHIR_MS', '0'); props.deleteProperty('KSB_PARITAS_TGL');
+    const asliRahasia = g.pndRahasia_; g.pndRahasia_ = () => 'x';
+    try { g.ksbPemicu_(Date.now(), 10); } finally { g.pndRahasia_ = asliRahasia; }
+    sama([uji, props.getProperty('KSB_PARITAS_TGL')], [0, null]);
+  } finally {
+    sv.forEach((k2) => { g[k2] = simpan[k2]; }); props.deleteProperty('KSB_KECUALI_SIDIK'); props.deleteProperty('KSB_AKHIR_MS'); props.deleteProperty('KSB_PARITAS_TGL');
   }
 });
 

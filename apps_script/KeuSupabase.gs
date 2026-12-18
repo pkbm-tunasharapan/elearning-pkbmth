@@ -1,16 +1,14 @@
 // ============================================================================
-// K1 (v1.105.0): CERMIN KEUANGAN DI SUPABASE + UJI KESAMAAN HARIAN
-// - Empat tabel (WARGA BELAJAR, TAGIHAN, TRANSAKSI, KERINGANAN TAGIHAN) disalin utuh ke keu_* bila isinya berubah
-//   (sidik MD5 per tabel), dari bljPemicu: tiap putaran pukul 05-22 WIB, selain itu paling sering tiap jam.
-// - Sekali sehari: hasil keuRinci_ Apps Script untuk SEMUA tagihan dibandingkan dengan rumus SQL (private.keu_rinci)
-//   -> tabel keu_paritas. Aplikasi belum membaca data ini; K2 baru memakainya setelah selisih nol beberapa hari.
-// - Spreadsheet tetap sumber utama. Editor: keuSupabaseUji() = salin paksa + uji kesamaan sekarang.
+// K1 (v1.105.0, pensiun Rancangan 03c): cermin keuangan dihapus - data utama keuangan sudah di Supabase (03a/03b) dan
+//   rumus SQL (private.keu_rinci, rf_hitung) membaca tabel utama. Yang tetap: pengecualian tagihan ujian (keu_tag_kecuali)
+//   dan uji kesamaan harian keuRinci_ Apps Script vs private.keu_rinci (keu_paritas). Editor: keuSupabaseUji().
 // K2 (v1.105.0): TAMPILAN JADI di Supabase (keu_tampil) - Tagihan Saya per warga belajar, daftar & rincian tagihan staf -
 //   dihitung dengan fungsi yang SAMA dengan Apps Script (ksSayaInti_, keuDaftarInti_, keuRinci_) lalu disalin.
-//   Pengaman kesegaran: setiap penulisan keuangan menandai "kotor" (keu_kotor); Supabase hanya melayani bila salinan
-//   dibuat SETELAH penulisan terakhir dan umurnya < 75 menit. Selain itu aplikasi kembali ke Apps Script.
+//   Pengaman kesegaran: setiap perubahan tabel keuangan / siswa / rombel ditandai pemicu database ("kotor"; pengguna /
+//   peran / izin -> "kotor_staf"), ditambah penanda Apps Script (keu_kotor) untuk data di luar Supabase (akun kas,
+//   referral). Supabase hanya melayani bila salinan dibuat SETELAH perubahan terakhir dan umurnya < 75 menit.
 // ============================================================================
-var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 'KSB_PARITAS_TGL', PROP_TAMPIL: 'KSB_TAMPIL_SIDIK',
+var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_KECUALI: 'KSB_KECUALI_SIDIK', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 'KSB_PARITAS_TGL', PROP_TAMPIL: 'KSB_TAMPIL_SIDIK',
   // fungsi aplikasi yang menulis data keuangan / warga belajar / siswa (hanya yang juga cocok dengan SHEET_MEMO_TULIS)
   POLA_KOTOR: /Keu|Tagihan|Honor|Aqr|VaCustom|MasaBayar|SiswaBayar|SiswaCekBayar|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)|StafInduk|SamakanInduk|GandaInduk|AdminSiswaTerapkan|SinkronSiswaTerapkan|DapodikTerapkan|Pengguna/,   // v1.105.0: sempit - jangan login/profil siswa
   // penulis keuangan yang namanya tidak cocok dengan SHEET_MEMO_TULIS
@@ -21,45 +19,41 @@ var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_AKHIR: 'KSB_AKHIR_MS', PROP_PARITAS: 
   // Honor (v1.108.0): penulis yang mengubah kehadiran/jadwal/tutor/tunggakan -> salinan honor tidak dipakai sampai disalin ulang
   POLA_HON: /AbsenTutor|AbsenHarian|AbsenAtur|AbsenAcuan|AbsenIsi|Absensi|Pemetaan|Usulan|JadwalAturan|Induk|AjuTutor|TutorKeputusan|Nilai|Diskusi|Ujian|Libur|Pengguna/ };
 
-function ksbData_(c) {
-  c = c || {};
-  var wb = (c.wbs || keuWbSemua_()).map(function(w) { return { id: w.id, nisn: w.nisn, nama: w.nama, idRombel: w.idRombel, namaRombel: w.namaRombel, program: w.program, aktif: !!w.aktif, calon: !!w.calon }; });
-  var tag = (c.tags || keuTagSemua_().data).map(function(t) { return { id: t.id, nama: t.nama, kategori: t.kategori, jumlah: t.jumlah, sasaran: t.sasaran, nilaiSasaran: t.nilaiSasaran,
-    jatuhTempo: t.jatuhTempo, keterangan: t.keterangan, tahun: t.tahun, aktif: !!t.aktif, dibuatOleh: t.dibuatOleh,
-    kecuali: t.kecuali ? Object.keys(t.kecuali).sort().join(',') : '' }; });   // v1.142.0: kolom keu_tagihan.kecuali (private.keu_kena)
-  var trx = (c.trx || keuSemua_()).map(function(x) { var o = {}; Object.keys(x).forEach(function(k) { if (k !== 'baris') o[k] = x[k]; }); return o; });
-  var ker = [], t = absBaca_(KEU.TAB_KER, KEU.HDR_KER);
-  for (var i = 1; i < t.v.length; i++) {
-    var g = function(n) { return absNilai_(t, t.v[i], n); };
-    var idT = sTeks_(g('TAGIHAN')).trim(), idW = sTeks_(g('WARGA BELAJAR')).trim(), j = keuAngka_(g('JUMLAH'));
-    if (!idT && !idW && !j) continue;
-    ker.push({ urut: i, id: sTeks_(g('ID')).trim(), idTagihan: idT, idWb: idW, jumlah: j });
-  }
-  return { wb: wb, tagihan: tag, transaksi: trx, keringanan: ker };
+// Rancangan 03c: cermin K1 (keu_wb / keu_tagihan / keu_transaksi / keu_keringanan) pensiun - rumus SQL membaca tabel utama.
+// Satu-satunya data turunan yang masih dikirim: pengecualian tagihan ujian (bpKecualiPasang_) -> keu_tag_kecuali.
+function ksbKecualiBaris_(tags) {
+  var out = [];
+  (tags || []).forEach(function(t) { Object.keys(t.kecuali || {}).forEach(function(w) { out.push([t.id, w]); }); });
+  return out.sort(function(a, b) { return (a[0] + '|' + a[1]).localeCompare(b[0] + '|' + b[1]); });
+}
+function ksbKecuali_(tags, paksa) {
+  var sp = PropertiesService.getScriptProperties(), baris = ksbKecualiBaris_(tags), sd = aisSidik_(JSON.stringify(baris));
+  if (!paksa && sp.getProperty(KSB.PROP_KECUALI) === sd) return 'sama';
+  var r = bljRpc_('keu_kecuali_set', { p_baris: baris });
+  if (r && r.kode === 200) { sp.setProperty(KSB.PROP_KECUALI, sd); return baris.length; }
+  try { pmlCatatGalat_('pemicu', 'ksbKecuali_', 'HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
+  return 'gagal';
+}
+// ID keringanan (antrean K3 yang sudah termuat di salinan tampilan).
+function ksbKerId_() {
+  var t = absBaca_(KEU.TAB_KER, KEU.HDR_KER), out = [];
+  for (var i = 1; i < t.v.length; i++) { var id = sTeks_(absNilai_(t, t.v[i], 'ID')).trim(); if (id) out.push(id); }
+  return out;
 }
 
-// Salin tabel yang berubah. Hasil: {tabel: jumlah | 'sama' | 'gagal'}.
+// Salin tampilan jadi (K2) + pengecualian tagihan + referral. Hasil: {kecuali, tampil, referral}.
 function ksbSinkron_(paksa) {
-  ksbAntrean_(false);   // K3: penulisan dari Supabase masuk Spreadsheet dulu
+  ksbAntrean_(false);   // K3: penulisan dari Supabase masuk tabel utama dulu
   var mulai = Date.now();   // K2: salinan mencakup semua penulisan yang selesai sebelum saat ini
   try { aqrTagihan_(true); } catch (eQ) {}
   var c = ksKonteks_(true);
   c.wbs = keuWbSemua_();
-  var sp = PropertiesService.getScriptProperties(), d = ksbData_(c), hasil = {};
-  Object.keys(d).forEach(function(tb) {
-    var s = JSON.stringify(d[tb]), sd = aisSidik_(s);
-    if (!paksa && sp.getProperty(KSB.PROP_SIDIK + tb) === sd) { hasil[tb] = 'sama'; return; }
-    var r = bljRpc_('keu_cermin_set', { p_tabel: tb, p_baris: d[tb], p_sidik: sd });
-    if (r && r.kode === 200) { sp.setProperty(KSB.PROP_SIDIK + tb, sd); hasil[tb] = d[tb].length; }
-    else {
-      hasil[tb] = 'gagal';
-      try { pmlCatatGalat_('pemicu', 'ksbSinkron_', tb + ' HTTP ' + (r && r.kode) + ' ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
-    }
-  });
-  try { hasil.tampil = ksbTampilKirim_(c, mulai, paksa, d.keringanan); }
+  var sp = PropertiesService.getScriptProperties(), hasil = {};
+  hasil.kecuali = ksbKecuali_(c.tags, paksa);
+  try { hasil.tampil = ksbTampilKirim_(c, mulai, paksa, ksbKerId_()); }
   catch (eT) { hasil.tampil = 'gagal'; try { pmlCatatGalat_('pemicu', 'ksbTampil_', String(eT && eT.message || eT), eT && eT.stack, '', ''); } catch (eL) {} }
-  try {   // v1.122.0: kredit saldo promotor referral (dihitung Supabase dari salinan keuangan ini)
-    hasil.referral = rfSbSinkron_(['wb', 'tagihan', 'transaksi', 'keringanan'].some(function(k) { return typeof hasil[k] === 'number'; }));
+  try {   // v1.122.0: kredit saldo promotor referral (dihitung Supabase saat transaksi tersimpan; ditarik tiap putaran)
+    hasil.referral = rfSbSinkron_(true);
   } catch (eR) { try { pmlCatatGalat_('pemicu', 'rfSbSinkron_', String(eR && eR.message || eR).slice(0, 300), eR && eR.stack, '', ''); } catch (eL) {} }
   sp.setProperty(KSB.PROP_AKHIR, String(Date.now()));
   return hasil;
@@ -165,7 +159,7 @@ function ksbTampilKirim_(c, mulai, paksa, ker) {
   var x = ksbTampil_(c), sp = PropertiesService.getScriptProperties();
   var s = JSON.stringify(x), sd = aisSidik_(s);
   // K3: ID yang sudah ada di data salinan ini (transaksi, keringanan, transfer yang sudah diputus) -> antrean termuat
-  var termuat = c.trx.map(function(t) { return t.id; }).concat((ker || []).map(function(k) { return k.id; }).filter(String),
+  var termuat = c.trx.map(function(t) { return t.id; }).concat((ker || []).filter(String),
     c.tf.filter(function(t) { return t.status !== 'Menunggu'; }).map(function(t) { return t.id; }),
     c.trx.filter(function(t) { return t.status === 'Dibatalkan'; }).map(function(t) { return 'batal:' + t.id; }));   // Tahap 2
   var r = (!paksa && sp.getProperty(KSB.PROP_TAMPIL) === sd)
@@ -317,7 +311,7 @@ function ksbPemicu_(now, jam) {
   var hari = Utilities.formatDate(new Date(now), 'Asia/Jakarta', 'yyyy-MM-dd');
   var uji = sp.getProperty(KSB.PROP_PARITAS) !== hari;
   var h = ksbSinkron_(false);
-  if (uji && Object.keys(h).every(function(k) { return k === 'tampil' || h[k] !== 'gagal'; })) {
+  if (uji && h.kecuali !== 'gagal') {
     if (ksbParitas_()) sp.setProperty(KSB.PROP_PARITAS, hari);
   }
 }

@@ -41,7 +41,7 @@ Sakelar kembali ke cara lama per bagian (Script Properties) selama tahap 2–3.
 |---|---|---|
 | 01 | **Data Induk warga belajar** (+ biodata) | fondasi: semua data memakai ID WB. *Tahap 1 sedang berjalan* |
 | 02 | Rombel, tutor, mapel, enroll, ruang, pengaturan lembaga, pengguna & peran | sisa Data Induk; login staf |
-| 03 | Keuangan (tagihan, transaksi, keringanan, VA, bukti transfer, honor) | 03a (5 tab inti) dan 03b (honor, kwitansi, slip, VA, gateway, aktivasi QR, biaya standar, dispensasi bayar) dikerjakan 18 Des 2026; 03c pensiun K1–K3 |
+| 03 | Keuangan (tagihan, transaksi, keringanan, VA, bukti transfer, honor) | 03a (5 tab inti) dan 03b (honor, kwitansi, slip, VA, gateway, aktivasi QR, biaya standar, dispensasi bayar) dikerjakan 18 Des 2026; 03c (pensiun K1, penanda basi dari database, K3 memeriksa tabel utama) 18 Des 2026; 03d tulis langsung & tampilan SQL |
 | 04 | Referral & pendaftaran (link, mandiri, pemutakhiran) | bergantung 01 + 03 |
 | 05 | Absensi (harian, sesi, tutor) & kalender | absensi harian hari ini sudah di Supabase |
 | 06 | Nilai, ujian, rapor, kelulusan, kenaikan | bergantung 01, 02, 05 |
