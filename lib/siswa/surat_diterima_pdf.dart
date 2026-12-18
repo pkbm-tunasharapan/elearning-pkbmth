@@ -72,12 +72,33 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
   const mx = 62.0;
   var y = 36.0;
   final fJudulKop = f(13.5, b: true), fNamaKop = f(18, b: true), fBarisKop = f(8.6);
-  final baris = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
+  final barisAsli = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
+  // v1.159.1: baris kop yang terlalu panjang dipotong di batas koma (mis. "SK KEMENKUMHAM NOMOR AHU-…" turun utuh
+  // ke baris berikutnya), bukan terpotong di tengah frasa
+  List<String> pecahKoma(String b, double w) {
+    if (fBarisKop.measureString(b).width <= w) return [b];
+    final seg = b.split(RegExp(r',\s*'));
+    final hasil = <String>[];
+    var cur = '';
+    for (final sg in seg) {
+      final coba = cur.isEmpty ? sg : '$cur, $sg';
+      if (cur.isNotEmpty && fBarisKop.measureString(coba).width > w) {
+        hasil.add('$cur,');
+        cur = sg;
+      } else {
+        cur = coba;
+      }
+    }
+    if (cur.isNotEmpty) hasil.add(cur);
+    return hasil;
+  }
+
+  List<String> barisUntuk(double wT) => [for (final b in barisAsli) ...pecahKoma(b, wT - 4)];
   double ukur(String t, PdfFont ft, double w) => ft.measureString(t, layoutArea: Size(w, 0), format: kiriFmt).height;
   double tinggiTeks(double xT) {
     final wT = lebar - xT - 40;
     var h = ukur('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, wT) + ukur(namaPendek.toUpperCase(), fNamaKop, wT) - 1;
-    for (final b in baris) {
+    for (final b in barisUntuk(wT)) {
       h += ukur(b, fBarisKop, wT);
     }
     return h;
@@ -106,7 +127,7 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
   var yk = y - 2;
   yk += tulis('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, xT + 7, yk, wT, br: biru);
   yk += tulis(namaPendek.toUpperCase(), fNamaKop, xT + 7, yk - 1, wT, br: jingga) - 1;
-  for (final b in baris) {
+  for (final b in barisUntuk(wT)) {
     yk += tulis(b, fBarisKop, xT + 7, yk, wT, br: abu);
   }
   final yBawahKop = math.max(y - 1 + (bmLogo == null ? 0 : tLogo), yk + 2);
