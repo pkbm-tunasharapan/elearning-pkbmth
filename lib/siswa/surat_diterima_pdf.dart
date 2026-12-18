@@ -68,7 +68,7 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
       : namaLembaga;
 
   // ── kop: logo kiri, garis tegak biru, teks ──
-  // v1.159.1: logo berwarna; tingginya = tinggi blok tulisan kop di sebelahnya (proporsional, rasio asli dijaga)
+  // v1.159.1: logo berwarna, ukuran mengikuti blok tulisan kop di sebelahnya (rasio asli dijaga)
   const mx = 62.0;
   var y = 36.0;
   final fJudulKop = f(13.5, b: true), fNamaKop = f(18, b: true), fBarisKop = f(8.6);
@@ -112,14 +112,17 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
   }
   final rasioLogo = bmLogo == null || bmLogo.height == 0 ? 1.0 : bmLogo.width / bmLogo.height;
   // lebar teks bergantung lebar logo -> beberapa putaran sampai stabil
-  var tLogo = 80.0;
+  // v1.159.2: logo ~70% tinggi blok tulisan (setinggi penuh terlalu dominan), di tengah secara tegak
+  var tLogo = 70.0, hTeks = 0.0;
   for (var i = 0; i < 3; i++) {
-    tLogo = tinggiTeks(mx + tLogo * rasioLogo + 14).clamp(64.0, 118.0).toDouble();
+    hTeks = tinggiTeks(mx + tLogo * rasioLogo + 14);
+    tLogo = (hTeks * 0.7).clamp(56.0, 82.0).toDouble();
   }
   final lLogo = bmLogo == null ? 70.0 : tLogo * rasioLogo;
+  final yLogo = y - 1 + math.max(0.0, (hTeks - tLogo) / 2);
   if (bmLogo != null) {
     try {
-      g.drawImage(bmLogo, Rect.fromLTWH(mx, y - 1, lLogo, tLogo));
+      g.drawImage(bmLogo, Rect.fromLTWH(mx, yLogo, lLogo, tLogo));
     } catch (_) {}
   }
   final xT = mx + lLogo + 14;
@@ -130,7 +133,7 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
   for (final b in barisUntuk(wT)) {
     yk += tulis(b, fBarisKop, xT + 7, yk, wT, br: abu);
   }
-  final yBawahKop = math.max(y - 1 + (bmLogo == null ? 0 : tLogo), yk + 2);
+  final yBawahKop = math.max(yLogo + (bmLogo == null ? 0 : tLogo), yk + 2);
   g.drawRectangle(brush: biru, bounds: Rect.fromLTWH(xT, y - 1, 3, yBawahKop - y + 1));
   y = yBawahKop + 30;
 
