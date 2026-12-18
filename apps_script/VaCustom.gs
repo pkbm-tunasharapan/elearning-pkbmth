@@ -184,6 +184,7 @@ function waStafVaCustomBatal(token, id) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var c = vcCari_(id), x = c.x;
     if (x.idTagihan) {
       var r = keuTagSemua_(), tag = r.data.filter(function(t) { return t.id === x.idTagihan; })[0];
@@ -200,7 +201,7 @@ function waStafVaCustomBatal(token, id) {
     }
     vcUbah_(c.t, x.baris, { 'STATUS': 'Dibatalkan' });
     catat_(p.peran, '-', p.nama, 'VA custom dibatalkan', x.id + ' ' + x.keterangan, 'OK');
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   return { sukses: true };
 }
 

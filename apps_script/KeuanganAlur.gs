@@ -134,13 +134,14 @@ function waStafRefKembaliAjukan(token, id, jumlah, alasan, bukti) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var t = keuTrxTab_();
     t.sh.appendRow(absBaris_(t, {
       'ID TRANSAKSI': idTrx, 'TANGGAL': absHariIni_(), 'JENIS': 'Pengeluaran', 'KATEGORI KEUANGAN': KAL.KAT_KMB,
       'URAIAN': ('Pengembalian dana pendaftaran ' + x['NAMA'] + ' (' + id + '): ' + alasan).slice(0, 300), 'JUMLAH': jml, 'SUMBER DANA': 'Swadaya',
       'PIHAK TERKAIT': x['NAMA'], 'BUKTI': f, 'STATUS': 'Menunggu', 'AKUN KAS': kalAkunBawaan_('transfer'), 'TAHUN PELAJARAN': sim.tahun || '', 'DICATAT OLEH': r.p.nama, 'DICATAT PADA': absWaktu_()
     }));
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   rfUbah_('DAFTAR', x._baris, { 'STATUS BAYAR': 'Pengembalian Diajukan', 'ID TRX KEMBALI': idTrx,
     'CATATAN BAYAR': ('Pengembalian ' + honRp_(jml) + ' diajukan: ' + alasan).slice(0, 300), 'DIPERBARUI': rfWaktu_() });
   rfNotif_(x['PROMOTOR KUNCI'], 'Pengembalian dana diajukan: ' + x['NAMA'], 'Pengembalian ' + honRp_(jml) + ' menunggu persetujuan Ketua Yayasan.');
@@ -196,6 +197,7 @@ function waStafHonorBayarBatal(token, idBayar, alasan) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(25000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var tb = kalKolom_(HON.TAB_BAYAR, 'DIBATALKAN'), baris = -1;
     for (var i = 1; i < tb.v.length; i++) if (sTeks_(absNilai_(tb, tb.v[i], 'ID BAYAR')).trim() === String(idBayar)) { baris = i; break; }
     if (baris < 0) throw new Error('Pembayaran honor tidak ditemukan.');
@@ -230,7 +232,7 @@ function waStafHonorBayarBatal(token, idBayar, alasan) {
     }
     catat_(p.peran, '', p.nama, 'Batal bayar honor', idBayar + ' ' + honRp_(jumlah) + ': ' + alasan, 'OK');
     return { sukses: true };
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
 }
 
 // ============================================================================
@@ -337,6 +339,7 @@ function waStafKeuMutasi(token, d) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var t = keuTrxTab_(), id = 'TRX-' + absId_().toUpperCase();
     var isi = {
       'ID TRANSAKSI': id, 'TANGGAL': tgl, 'JENIS': 'Mutasi', 'KATEGORI KEUANGAN': 'MUT', 'URAIAN': uraian.slice(0, 300), 'JUMLAH': jumlah,
@@ -347,7 +350,7 @@ function waStafKeuMutasi(token, d) {
     t.sh.appendRow(absBaris_(t, isi));
     catat_(p.peran, '-', p.nama, 'Mutasi kas', id + ' ' + dari + '->' + ke + ' ' + jumlah, 'OK');
     return { sukses: true, id: id };
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }
 
 // Atur akun kas satu transaksi (untuk data lama / salah pilih). Jumlah & status tidak berubah.

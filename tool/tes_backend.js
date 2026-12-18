@@ -4998,7 +4998,7 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
     sama([s.editLangsung, galatLog.length - nG, lembar['SIM MAPEL'].v[1][1]], [1, 1, 'Matematika']);
     rpc.length = 0;   // 02b: tiga jenis lain masih bayangan -> hanya mereka yang dikirim
     const kb = g.in2Kirim_(false);
-    sama([typeof kb, rpc, Object.keys(db).length], ['object', ['induk2_bayangan_set'], 17]);
+    sama([typeof kb, rpc, Object.keys(db).length], ['object', ['induk2_bayangan_set'], 26]);
     // 8. Supabase tidak terjangkau: salinan Sheet, tulis ditolak
     ulang(); semuaGagal = true;
     const t2 = g.absBaca_('ROMBEL');
@@ -5076,16 +5076,16 @@ tes('Rancangan 02b: unit/ruang/pengaturan (sakelar per jenis, jam/angka/Ya-Tidak
   try {
     ulang();
     // 1. Rancangan 02 utama, 02b bayangan: hanya tiga jenis baru yang dikirim, dinormalkan
-    sama([g.in2Utama_('rombel'), g.in2Utama_('pengaturan'), g.in2Utama_(), g.in2Daftar_(false)], [true, false, true, ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx']]);
+    sama([g.in2Utama_('rombel'), g.in2Utama_('pengaturan'), g.in2Utama_(), g.in2Daftar_(false)], [true, false, true, ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis']]);
     g.in2Kirim_(false);
     const pg = kiriman.pengaturan[0];
-    sama(Object.keys(kiriman), ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx']);
+    sama(Object.keys(kiriman), ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis']);
     sama([pg.jam_buka, pg.jam_tutup, pg.honor_per_hadir, pg.absensi_aktif, pg.kop_kwitansi, pg.tahun_pelajaran], ['09:00', '18:00', '62500', true, 'Ijin Ops\nAkta Notaris', '2026/2027']);
     sama(kiriman.unit.map((u) => [u.id, u.aktif, u.utama]), [['UNIT-A', true, false], ['UNIT-B', true, true], ['UNIT-C', false, false]]);
     sama([kiriman.unit[1].alamat, kiriman.ruang.map((r) => [r.kapasitas, r.aktif])], ['Jl. Living\nNo 63', [['15', true], ['8', false]]]);
     // 2. paritas: Supabase mengembalikan integer -> tetap cocok
     const p = g.in2Paritas_();
-    sama([p.jenis, p.selisih, p.jumlahSheet, p.jumlahSb], [['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx'], 0, 6, 6]);
+    sama([p.jenis, p.selisih, p.jumlahSheet, p.jumlahSb], [['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'], 0, 6, 6]);
     // 3. sakelar per jenis dihidupkan: pembaca lama (getDisplayValues) mendapat nilai yang sama
     utama = g.IN2.URUT.slice(); ulang();
     const sim = g.absSimBaca_();
@@ -5200,7 +5200,7 @@ tes('Rancangan 02c: Pengguna di Supabase (kode hanya hash, login hash + st2, res
     sama([/abcd2345|QWER2345/i.test(JSON.stringify(kiriman)), kp[1].nama, kp[1].kontak], [false, 'Tutor Dua', '0812']);
     sama(g.iksStaf_().map((x) => x.h), [h('USR-A', 'ABCD2345'), h('USR-B', 'QWER2345'), '']);
     const p = g.in2Paritas_();
-    sama([p.jenis, p.selisih, p.cocok], [['pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx'], 0, 3]);
+    sama([p.jenis, p.selisih, p.cocok], [['pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'], 0, 3]);
     // 2. login cadangan saat Sheet masih teks biasa: tetap jalan, tanda st2 yang bisa diperiksa
     const r1 = login('admin satu', 'ABCD2345');
     sama([r1.sukses, String(r1.token).split('.')[0], g.iksTandaSt2_(r1.token)], [true, 'st2', 'USR-A']);
@@ -5446,7 +5446,7 @@ tes('Rancangan 03a: keuangan inti di Supabase (desimal/tanggal/waktu, kirim seka
     g.absBaca_('ROMBEL'); g.absBaca_('ROMBEL');
     const trx = g.keuSemua_();
     sama([semua.length, semua[0].indexOf('trx') < 0, semua[1], trx.length, trx[0].jumlah, trx[0].tarifPpn, g.ksTfBaca_().data[0].waktu],
-      [2, true, 'kat,tag,ker,tf,trx', 1, 1500000, 2.5, '2026-11-20 04:56:07']);
+      [2, true, 'kat,tag,ker,tf,trx,hon,hbyr,slip,kw,va,gw,aqr,bs,dis', 1, 1500000, 2.5, '2026-11-20 04:56:07']);
     // 3. satu fungsi = satu kiriman utuh; yang ditulis langsung terbaca di fungsi itu (juga setelah absLupakan_)
     panggil.length = 0; ulang();
     const n = g.in2KeuAtomik_(() => { const k = terimaTf('TF-1', 'TRX-2', 'Terima transfer'); g.absLupakan_('TRANSAKSI'); g.absLupakan_(); return [k, panggil.length, g.keuSemua_().length]; });
@@ -5487,6 +5487,171 @@ tes('Rancangan 03a: keuangan inti di Supabase (desimal/tanggal/waktu, kirim seka
     db.kat.push({ kode: 'ZZ', nama: 'Baru', jenis: '' }); cache.put('in2_kotor', '1');
     const h2 = g.in2Salin_(false);
     sama([Object.keys(h2.jumlah), h2.editLangsung, Object.keys(tulisTab)], [['kat'], 0, ['KATEGORI KEUANGAN']]);
+  } finally {
+    sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE2'); props.deleteProperty('IN2_SALIN_SB'); props.deleteProperty('IN2_SALIN_SHEET');
+  }
+});
+
+
+tes('Rancangan 03b: keuangan lanjutan (kunci turunan biaya standar, gateway & dispensasi lewat lembar tiruan, nomor kwitansi dari keu_nomor, kunci = baca segar + simpan sekaligus)', () => {
+  const g = konteks, sv = ['bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'simSs_', 'absId_', 'absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'simTab_', 'absHariIni_', 'absWaktu_',
+    'SpreadsheetApp', 'catat_', 'perfHapusCache_', 'SHEET_MEMO_', 'absSs_', 'absTab_', 'gwCatatTagihan_', 'gwCfgOrder_', 'gwNamaOrder_', 'gwNamaKanal_', 'gwBiaya_',
+    'rfWaktu_', 'honRp_', 'LockService', 'kwPenerbitBaru_', 'sswBacaMenu_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  [['ApiFlutter.gs', ['absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'absTab_']], ['SumberData.gs', ['simTab_']]].forEach(([f, fns]) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    fns.forEach((fn) => {
+      const i = src.indexOf('function ' + fn + '('), satuBaris = src.indexOf('\n', i);
+      vm.runInContext(src.slice(i, src.slice(i, satuBaris).trim().endsWith('}') ? satuBaris : src.indexOf('\n}', i) + 2), konteks);
+    });
+  });
+  const lembar = {};
+  const buatLembar = (nama, v) => {
+    const sh = { v: v, getName: () => nama, getLastRow: () => sh.v.length, getLastColumn: () => sh.v.reduce((m, r) => Math.max(m, r.length), 0),
+      getMaxRows: () => 1000, getDataRange: () => sh.getRange(1, 1, Math.max(1, sh.v.length), Math.max(1, sh.getLastColumn())), setFrozenRows: () => sh,
+      appendRow: (row) => { sh.v.push(row.slice()); return sh; },
+      getRange: (r, c, nr, nc) => { nr = nr || 1; nc = nc || 1; const rg = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((sh.v[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+        setValues: (vals) => { vals.forEach((row, i) => { while (sh.v.length < r + i) sh.v.push([]); row.forEach((x, j) => { sh.v[r - 1 + i][c - 1 + j] = x; }); }); return rg; },
+        setValue: (x) => rg.setValues([[x]]),
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.v[r - 1 + i]) sh.v[r - 1 + i][c - 1 + j] = ''; while (sh.v.length && sh.v[sh.v.length - 1].every((x) => x === '')) sh.v.pop(); return rg; },
+        setNumberFormat: () => rg, setFontWeight: () => rg, setDataValidation: () => rg }; return rg; } };
+    lembar[nama] = sh; return sh;
+  };
+  g.IN2.URUT.filter((j) => j !== 'pengguna' && j !== 'slip').forEach((j) => buatLembar(g.simNamaTab_(g.IN2.TABEL[j].tab), [g.in2Hdr_(j)]));   // SLIP HONOR belum ada
+  buatLembar('Pengguna', [g.PERAN.HEADERS_PENGGUNA.slice()]);
+  lembar['BIAYA STANDAR'].v.push(['', 'LAMA', 'WB-1', '', '', '2026-12-04 21:45:39', ''], ['', 'DAF', 'WB-2', '', '', '2026-12-08 06:31:06', 'sudah ada'],
+    ['', 'DIK', 'WB-2', '', '', '2026-12-08 06:31:06', 'sudah ada'], ['M1|WB-1', 'UJIAN', 'WB-1', 'TAG-U', 50000, '2026-12-09 10:00:00', ''], ['', 'LAMA', 'WB-1', '', '', '', 'ganda']);
+  lembar.KWITANSI.v.push(['KW-M/2026/0002', 'TRX-1', 'KODE1', 'Pemasukan', '20000', '2026-11-12 21:34:29', 'Eva', 'Administrasi', '2026-11-13 6:23:12', '2', 'Eva', 'Administrasi']);
+  lembar['GATEWAY ORDER'].v.push(g.GW.HDR.map((h) => ({ INVOICE: 'INV-1', WAKTU: '2026-12-18 09:00', JENIS: 'Tagihan', REF: 'TAG-1', 'ID WB': 'WB-1', NAMA: 'Ani', JUMLAH: '24000',
+    STATUS: 'Menunggu', POKOK: '20000', 'BIAYA ADMIN': '4000', KADALUARSA: '2026-12-19 09:00' })[h] || ''));
+  lembar['AKTIVASI QR'].v.push(['WB-9', 'Budi', true, 'Tunai', 'TRX-9', 'Admin', '2026-11-12 20:17:43']);
+  lembar['REKAP HONOR'].v.push(['beb6bd19', '2026-11', 'TT-1', '3', 'Bulanan Rp250.000, potong Rp63.000 x 1', '187000', 'Draft', 'catatan', 'Bayu', '2026-11-27 14:30:33']);
+  const ss = { getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []),
+    createTextFinder: () => ({ matchCase() { return this; }, findAll: () => [] }) };
+  g.simSs_ = () => ss; g.absSs_ = () => ss;
+  g.SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush() {} };
+  g.SHEET_MEMO_ = null;
+  let db = {}, nomor = {}, utama = [], kiriman = null, sebelumTulis = null;
+  const panggil = [], semua = [], jejak = [];
+  g.bljKunci_ = () => 'k'; g.absId_ = () => 'abcd1234'; g.absHariIni_ = () => '2026-12-18'; g.absWaktu_ = () => '2026-12-18 10:11:12'; g.pmlCatatGalat_ = () => {};
+  g.catat_ = () => {}; g.perfHapusCache_ = () => {}; g.rfWaktu_ = () => '2026-12-18 10:11'; g.honRp_ = (x) => 'Rp' + x;
+  g.LockService = { getScriptLock: () => ({ waitLock: () => jejak.push('kunci'), releaseLock: () => jejak.push('lepas') }) };
+  const terap = (op) => {
+    const arr = db[op.tabel] = db[op.tabel] || [], kunci = g.in2Kunci_(op.tabel), i = arr.findIndex((x) => x[kunci] === op.id);
+    if (op.aksi === 'hapus') { if (i >= 0) arr.splice(i, 1); return { ok: true, id: op.id }; }
+    const lama = i >= 0 ? arr[i] : null, baru = Object.assign({}, lama || {}, op.isi, { [kunci]: op.id });
+    if (op.tabel === 'kw' && lama && lama.id_transaksi && baru.id_transaksi !== lama.id_transaksi) return { ok: false, id: op.id, galat: 'Kwitansi nomor ' + op.id + ' sudah dipakai. Cetak lagi untuk mendapat nomor baru.' };
+    if (op.tabel === 'gw' && lama && lama.status === 'Lunas' && (baru.status !== 'Lunas' || baru.id_transaksi !== lama.id_transaksi)) return { ok: false, id: op.id, galat: 'Pesanan ' + op.id + ' sudah lunas.' };
+    if (lama) arr[i] = baru; else arr.push(baru);
+    const m = op.tabel === 'kw' && /^(.+)\/(\d+)$/.exec(op.id);
+    if (m) nomor[m[1]] = Math.max(nomor[m[1]] || 0, Number(m[2]));
+    return { ok: true, id: op.id };
+  };
+  g.bljRpc_ = (fn, isi) => {
+    if (fn === 'induk2_mode') return { kode: 200, data: { sumber: 'supabase', utama: utama.slice() } };
+    if (fn === 'induk2_bayangan_set') { kiriman = JSON.parse(JSON.stringify(isi.p_data)); Object.keys(kiriman).forEach((n) => { db[n] = kiriman[n]; }); return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } }; }
+    if (fn === 'induk2_semua') {
+      semua.push(isi.p_jenis ? isi.p_jenis.join(',') : '*');
+      const d = { sumber: 'supabase', utama: utama };
+      g.IN2.URUT.forEach((j) => { if (!isi.p_jenis || isi.p_jenis.includes(j)) d[j] = JSON.parse(JSON.stringify(db[j] || [])); });
+      if (!isi.p_jenis || isi.p_jenis.includes('kw')) d._nomor = Object.assign({}, nomor);
+      return { kode: 200, data: d };
+    }
+    if (fn === 'induk2_paritas_catat') return { kode: 200, data: 1 };
+    if (fn === 'induk2_tulis' || fn === 'induk2_tulis_utuh') {
+      panggil.push({ fn, ops: JSON.parse(JSON.stringify(isi.p_item)) }); jejak.push(fn);
+      if (sebelumTulis) { const f = sebelumTulis; sebelumTulis = null; f(); }
+      const cadangan = JSON.parse(JSON.stringify(db)), cadNo = Object.assign({}, nomor), hasil = isi.p_item.map(terap);
+      if (fn === 'induk2_tulis_utuh' && hasil.some((h) => !h.ok)) { db = cadangan; nomor = cadNo; return { kode: 400, data: { message: 'Tidak ada yang disimpan: ' + hasil.filter((h) => !h.ok).map((h) => h.galat).join(' · ') } }; }
+      return { kode: 200, data: hasil };
+    }
+    return { kode: 0 };
+  };
+  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.IN2_MEMO_.tundaKeu = null; g.IN2_MEMO_.nomor = null; g.ABS_MEMO_.tab = {}; g.ABS_MEMO_.ss = null; cache.remove('in2_mode2'); };
+  try {
+    ulang();
+    // 1. bayangan: kunci turunan BIAYA STANDAR (KUNCI kosong -> JENIS|ID WB), baris ganda dilewati; SLIP HONOR belum ada = kosong
+    g.in2Kirim_(true);
+    sama([kiriman.bs.map((x) => x.id), kiriman.bs[3].jumlah, kiriman.slip, kiriman.kw[0].nomor, kiriman.kw[0].jumlah_cetak, kiriman.aqr[0].qr_aktif, kiriman.hon[0].total, kiriman.gw[0].biaya_admin],
+      [['LAMA|WB-1', 'DAF|WB-2', 'DIK|WB-2', 'UJIAN|M1|WB-1'], '50000', [], 'KW-M/2026/0002', '2', true, '187000', '4000']);
+    sama(g.in2Paritas_().selisih, 0);
+    nomor = { 'KW-M/2026': 9 };   // kwitansi lama (0003-0009) sudah terarsip: hanya ada di keu_nomor
+    // 2. sakelar hidup: gwTab_ & muTab_ = lembar tiruan; pembaca lama tidak berubah
+    utama = g.IN2.URUT.slice(); ulang();
+    sama([g.gwCari_('INV-1').STATUS, g.gwBaca_().length, g.bsCatatan_().lama['WB-1'], g.bsCatatan_().ujian['M1|WB-1'].idTagihan], ['Menunggu', 1, true, 'TAG-U']);
+    // 3. dispensasi bayar ujian lewat muTab_ -> induk2_tulis (di luar fungsi aplikasi: langsung)
+    panggil.length = 0;
+    const shD = g.muTab_(g.SB.TAB_DIS, g.SB.HDR_DIS);
+    shD.getRange(shD.getLastRow() + 1, 1, 1, g.SB.HDR_DIS.length).setNumberFormat('@').setValues([['DSB-1', 'M1', 'WB-1', 'Ani', 'izin KS', 'KS', '2026-12-18 10:00:00', 'TRUE']]);
+    sama([panggil.length, db.dis[0].aktif, g.muBacaLangsung_(g.SB.TAB_DIS, g.SB.HDR_DIS)[0].AKTIF.toUpperCase()], [1, true, 'TRUE']);
+    // 4. kwitansi baru: nomor melanjutkan keu_nomor (0010), bukan isi tab (0002); tersimpan sebelum kunci dilepas
+    ulang(); jejak.length = 0;
+    g.kwPenerbitBaru_ = () => ({ nama: 'Eva', jabatan: 'Administrasi' });
+    const kw = g.in2KeuAtomik_(() => g.kwTerbitkanInti_([{ id: 'TRX-2', jenis: 'Pemasukan', jumlah: 20000 }], { nama: 'Eva', jabatan: 'Administrasi' }, null));
+    sama([kw[0].nomor, db.kw.map((x) => x.nomor), jejak], ['KW-M/2026/0010', ['KW-M/2026/0002', 'KW-M/2026/0010'], ['kunci', 'induk2_tulis_utuh', 'lepas']]);
+    // 5. dua petugas: tabel maya lama (sebelum kunci) tidak dipakai di dalam kunci -> nomor berikutnya 0011, bukan 0010 lagi
+    ulang(); g.absBaca_('KWITANSI');   // dimuat sebelum petugas lain mencetak
+    db.kw.push({ nomor: 'KW-M/2026/0011', id_transaksi: 'TRX-3', kode: 'K3' }); nomor['KW-M/2026'] = 11;
+    const kw2 = g.in2KeuAtomik_(() => g.kwTerbitkanInti_([{ id: 'TRX-4', jenis: 'Pemasukan', jumlah: 5000 }], null, null));
+    sama(kw2[0].nomor, 'KW-M/2026/0012');
+    // 6. petugas lain menyimpan nomor yang sama tepat sebelum kiriman ini -> ditolak Supabase, tidak ada yang tersimpan
+    let pesan = '';
+    ulang();
+    sebelumTulis = () => { db.kw.push({ nomor: 'KW-M/2026/0013', id_transaksi: 'TRX-Y', kode: 'KY' }); };
+    try { g.in2KeuAtomik_(() => g.kwTerbitkanInti_([{ id: 'TRX-6', jenis: 'Pemasukan', jumlah: 1 }], null, null)); } catch (e) { pesan = e.message; }
+    sama([/sudah dipakai/.test(pesan), db.kw.some((x) => x.id_transaksi === 'TRX-6'), g.IN2_MEMO_.tundaKeu, g.IN2_KUNCI_.length], [true, false, null, 0]);
+    ulang();
+    sama(g.in2KeuAtomik_(() => g.kwTerbitkanInti_([{ id: 'TRX-6', jenis: 'Pemasukan', jumlah: 1 }], null, null))[0].nomor, 'KW-M/2026/0014');   // cetak lagi
+    // 7. pembayaran online lunas: pesanan Lunas + transaksi + QR = SATU kiriman di dalam kunci
+    ulang(); panggil.length = 0; jejak.length = 0;
+    g.gwCfgOrder_ = () => ({}); g.gwNamaOrder_ = () => 'DOKU'; g.gwNamaKanal_ = () => 'QRIS'; g.gwBiaya_ = () => ({ biaya: 0 });
+    g.gwCatatTagihan_ = (x, bayar) => {
+      const t = g.keuTrxTab_(); t.sh.appendRow(g.absBaris_(t, { 'ID TRANSAKSI': 'TRX-GW', 'JENIS': 'Pemasukan', 'JUMLAH': bayar, 'URAIAN': 'invoice ' + x.INVOICE, 'STATUS': 'Disetujui' }));
+      g.aqrTulis_({ id: 'WB-1', nama: 'Ani' }, { 'QR AKTIF': true, 'CARA': 'Online', 'ID TRANSAKSI': 'TRX-GW' });
+      return 'TRX-GW';
+    };
+    const r1 = g.in2KeuAtomik_(() => g.gwSelesai_({ INVOICE: 'INV-1' }, 24000, 'QRIS'));
+    sama([r1.status, panggil.length, panggil[0].fn, panggil[0].ops.map((o) => o.tabel).sort(), db.gw[0].status, jejak], ['Lunas', 1, 'induk2_tulis_utuh', ['aqr', 'gw', 'trx'], 'Lunas', ['kunci', 'induk2_tulis_utuh', 'lepas']]);
+    // 8. notifikasi kedua (data lama sebelum kunci): di dalam kunci terbaca Lunas -> tidak dicatat ulang
+    ulang(); panggil.length = 0;
+    const kotor = g.absBaca_('GATEWAY ORDER'); kotor.v[1][g.GW.HDR.indexOf('STATUS')] = 'Menunggu';
+    const r2 = g.in2KeuAtomik_(() => g.gwSelesai_({ INVOICE: 'INV-1' }, 24000, 'QRIS'));
+    sama([r2.status, r2.idTransaksi, panggil.length, db.trx.filter((x) => x.id === 'TRX-GW').length], ['Lunas', 'TRX-GW', 0, 1]);
+    // 9. bagian berkunci (pemicu, di luar fungsi aplikasi): satu kiriman saat kunci dilepas; galat -> tidak ada yang tersimpan
+    ulang(); panggil.length = 0; jejak.length = 0;
+    const kunciUji = (gagal) => {
+      const kunci = g.LockService.getScriptLock(); kunci.waitLock(1000);
+      try {
+        g.in2KunciMulai_();
+        g.bsCatat_([{ jenis: 'LAMA', idWb: 'WB-7' }, { jenis: 'UJIAN', kunci: 'M2|WB-7', idWb: 'WB-7', idTagihan: 'TAG-V' }]);
+        if (gagal) throw new Error('gagal');
+      } catch (eKunci) { g.in2KunciGagal_(); throw eKunci; } finally { try { g.in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
+    };
+    kunciUji(false);
+    sama([jejak, panggil[0].ops.map((o) => o.id), g.IN2_MEMO_.tundaKeu, g.IN2_KUNCI_.length], [['kunci', 'induk2_tulis_utuh', 'lepas'], ['LAMA|WB-7', 'UJIAN|M2|WB-7'], null, 0]);
+    db.bs = db.bs.filter((x) => !/WB-7/.test(x.id)); ulang(); panggil.length = 0;
+    try { kunciUji(true); } catch (e) { pesan = e.message; }
+    sama([pesan, panggil.length, db.bs.some((x) => /WB-7/.test(x.id)), g.IN2_KUNCI_.length, g.IN2_MEMO_.tundaKeu], ['gagal', 0, false, 0, null]);
+    // 11. gabung Data Induk ganda: ID lama di tabel keuangan Supabase diganti lewat lembar tiruan (bukan sel salinan Sheet), sekaligus
+    db.trx.push({ id: 'TRX-W', wb: 'WB-OLD', jumlah: '1', status: 'Disetujui' });
+    db.aqr.push({ id_wb: 'WB-OLD', nama: 'Lama', qr_aktif: true, cara: 'Tunai' });
+    db.bs.push({ id: 'LAMA|WB-OLD', jenis: 'LAMA', id_wb: 'WB-OLD', kunci: '' });
+    db.tag.push({ id: 'TAG-S', sasaran: 'Siswa', nilai_sasaran: 'WB-OLD, WB-1' });
+    const H = ['ID WB', 'NISN', 'NIK', 'NAMA WB', 'TANGGAL LAHIR', 'ROMBEL', 'NO HP', 'STATUS', 'EMAIL', 'KETERANGAN'];
+    const induk = buatLembar('WARGA BELAJAR', [H, ['WB-NEW', '', '1', 'Ani', '', 'R1', '', 'Aktif', '', ''], ['WB-OLD', '', '1', 'ANI', '', 'R1', '08', 'Aktif', '', '']]);
+    induk.getParent = () => ss; induk.deleteRow = (n) => { induk.v.splice(n - 1, 1); return induk; };
+    g.sswBacaMenu_ = () => ({ sh: induk, head: H, K: { id: 0, nisn: 1, nik: 2, nama: 3, tgl: 4, rombel: 5, hp: 6, status: 7, email: 8 }, rombel: {},
+      wb: induk.v.slice(1).map((r, i) => ({ baris: i + 2, id: r[0], nik: r[2], nama: r[3], status: r[7] })) });
+    ulang(); panggil.length = 0;
+    const hg = g.in2KeuAtomik_(() => g.gdiGabung_('WB-NEW', ['WB-NEW', 'WB-OLD'], {}, 'Admin'));
+    sama([db.trx.find((x) => x.id === 'TRX-W').wb, db.aqr.map((x) => x.id_wb).sort(), db.aqr.find((x) => x.id_wb === 'WB-NEW').qr_aktif, db.bs.some((x) => x.id === 'LAMA|WB-NEW'),
+      db.bs.some((x) => /WB-OLD/.test(x.id)), db.tag.find((x) => x.id === 'TAG-S').nilai_sasaran, panggil.length, panggil[0].fn, hg.pindah.TRANSAKSI],
+      ['WB-NEW', ['WB-1', 'WB-9', 'WB-NEW'], true, true, false, 'WB-NEW, WB-1', 1, 'induk2_tulis_utuh', 1]);
+    // 10. salinan ke Sheet: tab SLIP HONOR dibuat; biaya standar tanpa kolom ID
+    db.slip = [{ nomor: 'SH/2026/0001', id_rekap: 'beb6bd19', kode: 'S1', bersih: 187000 }];
+    const h = g.in2Salin_(true);
+    sama([!!lembar['SLIP HONOR'], lembar['SLIP HONOR'].v[1][0], lembar['SLIP HONOR'].v[1][5], lembar['BIAYA STANDAR'].v[0].length, h.editLangsung], [true, 'SH/2026/0001', 187000, 7, 0]);
   } finally {
     sv.forEach((k2) => { g[k2] = simpan[k2]; }); ulang(); props.deleteProperty('IN2_MODE2'); props.deleteProperty('IN2_SALIN_SB'); props.deleteProperty('IN2_SALIN_SHEET');
   }

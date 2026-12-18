@@ -102,39 +102,46 @@ function kwTerbitkanInti_(trx, ttd, catatCetak) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(25000);
   try {
-    var k = kwBaca_(), kini = absWaktu_(), thn = Utilities.formatDate(new Date(), absTz_(), 'yyyy'), urut = {};
-    Object.keys(k.peta).forEach(function(id) {
-      var m = /^(KW-[MK])\/(\d{4})\/(\d+)$/.exec(k.peta[id].nomor);
-      if (m) { var key = m[1] + '/' + m[2]; urut[key] = Math.max(urut[key] || 0, Number(m[3])); }
-    });
-    return trx.map(function(x) {
-      var o = k.peta[x.id];
-      if (!o) {
-        var awal = (x.jenis === 'Pengeluaran' ? 'KW-K' : 'KW-M') + '/' + thn, no = (urut[awal] || 0) + 1;
-        urut[awal] = no;
-        var pb = kwPenerbitBaru_(x, ttd);
-        o = { nomor: awal + '/' + ('000' + no).slice(-4), id: x.id, kode: Utilities.getUuid().replace(/-/g, '').slice(0, 14).toUpperCase(), jenis: x.jenis, jumlah: x.jumlah, kali: 0,
-          penerbit: pb ? pb.nama : '', jabatanPenerbit: pb ? pb.jabatan : '' };
-        k.t.sh.appendRow(absBaris_(k.t, { 'NOMOR': o.nomor, 'ID TRANSAKSI': x.id, 'KODE': o.kode, 'JENIS': x.jenis, 'JUMLAH': x.jumlah, 'DIBUAT PADA': kini,
-          'PENERBIT': o.penerbit, 'JABATAN PENERBIT': o.jabatanPenerbit }));
-        o.baris = k.t.sh.getLastRow ? k.t.sh.getLastRow() : 0;
-      } else if ((!o.penerbit || o.penerbitLama) && o.baris) {
-        // kwitansi lama / diunduh siswa tanpa penerbit: tetapkan sekarang (sekali saja)
-        var pl = o.penerbit ? { nama: o.penerbit, jabatan: o.jabatanPenerbit } : kwPenerbitBaru_(x, ttd);
-        if (pl) {
-          o.penerbit = pl.nama; o.jabatanPenerbit = pl.jabatan; o.penerbitLama = false;
-          var isiP = { 'PENERBIT': pl.nama, 'JABATAN PENERBIT': pl.jabatan };
-          Object.keys(isiP).forEach(function(h) { var c = absCol_(k.t, h); if (c >= 0) k.t.sh.getRange(o.baris, c + 1).setValue(isiP[h]); });
-        }
-      }
-      o.ttd = o.penerbit ? { nama: o.penerbit, jabatan: o.jabatanPenerbit || 'Petugas' } : { nama: '', jabatan: '', otomatis: true };
-      if (catatCetak && o.baris) {
-        var isi = { 'CETAK TERAKHIR OLEH': catatCetak.nama, 'JABATAN': catatCetak.jabatan, 'CETAK TERAKHIR PADA': kini, 'JUMLAH CETAK': (o.kali || 0) + 1 };
-        Object.keys(isi).forEach(function(h) { var c = absCol_(k.t, h); if (c >= 0) k.t.sh.getRange(o.baris, c + 1).setValue(isi[h]); });
-      }
-      return o;
-    });
+    // Rancangan 03b: dibaca segar & tersimpan sebelum kunci dilepas (nomor kembar -> ditolak Supabase, cetak lagi)
+    return typeof in2KeuDalamKunci_ === 'function' ? in2KeuDalamKunci_(function() { return kwTerbitkanIsi_(trx, ttd, catatCetak); }) : kwTerbitkanIsi_(trx, ttd, catatCetak);
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+}
+function kwTerbitkanIsi_(trx, ttd, catatCetak) {
+  var k = kwBaca_(), kini = absWaktu_(), thn = Utilities.formatDate(new Date(), absTz_(), 'yyyy'), urut = {}, dicek = {};
+  Object.keys(k.peta).forEach(function(id) {
+    var m = /^(KW-[MK])\/(\d{4})\/(\d+)$/.exec(k.peta[id].nomor);
+    if (m) { var key = m[1] + '/' + m[2]; urut[key] = Math.max(urut[key] || 0, Number(m[3])); }
+  });
+  return trx.map(function(x) {
+    var o = k.peta[x.id];
+    if (!o) {
+      var awal = (x.jenis === 'Pengeluaran' ? 'KW-K' : 'KW-M') + '/' + thn;
+      // Rancangan 03b: nomor terakhir di Supabase (keu_nomor) tetap berlaku walau baris lama sudah terarsip
+      if (!dicek[awal] && typeof in2NomorTerakhir_ === 'function') { dicek[awal] = true; urut[awal] = Math.max(urut[awal] || 0, in2NomorTerakhir_(awal, 'kw')); }
+      var no = (urut[awal] || 0) + 1;
+      urut[awal] = no;
+      var pb = kwPenerbitBaru_(x, ttd);
+      o = { nomor: awal + '/' + ('000' + no).slice(-4), id: x.id, kode: Utilities.getUuid().replace(/-/g, '').slice(0, 14).toUpperCase(), jenis: x.jenis, jumlah: x.jumlah, kali: 0,
+        penerbit: pb ? pb.nama : '', jabatanPenerbit: pb ? pb.jabatan : '' };
+      k.t.sh.appendRow(absBaris_(k.t, { 'NOMOR': o.nomor, 'ID TRANSAKSI': x.id, 'KODE': o.kode, 'JENIS': x.jenis, 'JUMLAH': x.jumlah, 'DIBUAT PADA': kini,
+        'PENERBIT': o.penerbit, 'JABATAN PENERBIT': o.jabatanPenerbit }));
+      o.baris = k.t.sh.getLastRow ? k.t.sh.getLastRow() : 0;
+    } else if ((!o.penerbit || o.penerbitLama) && o.baris) {
+      // kwitansi lama / diunduh siswa tanpa penerbit: tetapkan sekarang (sekali saja)
+      var pl = o.penerbit ? { nama: o.penerbit, jabatan: o.jabatanPenerbit } : kwPenerbitBaru_(x, ttd);
+      if (pl) {
+        o.penerbit = pl.nama; o.jabatanPenerbit = pl.jabatan; o.penerbitLama = false;
+        var isiP = { 'PENERBIT': pl.nama, 'JABATAN PENERBIT': pl.jabatan };
+        Object.keys(isiP).forEach(function(h) { var c = absCol_(k.t, h); if (c >= 0) k.t.sh.getRange(o.baris, c + 1).setValue(isiP[h]); });
+      }
+    }
+    o.ttd = o.penerbit ? { nama: o.penerbit, jabatan: o.jabatanPenerbit || 'Petugas' } : { nama: '', jabatan: '', otomatis: true };
+    if (catatCetak && o.baris) {
+      var isi = { 'CETAK TERAKHIR OLEH': catatCetak.nama, 'JABATAN': catatCetak.jabatan, 'CETAK TERAKHIR PADA': kini, 'JUMLAH CETAK': (o.kali || 0) + 1 };
+      Object.keys(isi).forEach(function(h) { var c = absCol_(k.t, h); if (c >= 0) k.t.sh.getRange(o.baris, c + 1).setValue(isi[h]); });
+    }
+    return o;
+  });
 }
 
 function kwIsi_(x, o, ttd, kat, wb, akun, lembaga) {

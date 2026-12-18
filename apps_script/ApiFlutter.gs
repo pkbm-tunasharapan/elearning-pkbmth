@@ -1774,6 +1774,7 @@ function waStafHonorHitung(token, bulan) {
   kunci.waitLock(25000);
   var baru = 0, ubah = 0, tetap = 0;
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var t = absBaca_(HON.TAB_REKAP);
     var ada = {};
     for (var i = 1; i < t.v.length; i++) {
@@ -1800,7 +1801,7 @@ function waStafHonorHitung(token, bulan) {
         baru++;
       }
     });
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   catat_(p.peran, '', p.nama, 'Hitung honor', bulan + ': ' + baru + ' baru, ' + ubah + ' diperbarui, ' + tetap + ' terkunci', 'OK');
   if (baru + ubah > 0) npKirim_('honor_perlu_setuju', { judul: 'Rekap honor ' + bulan + ' perlu disetujui', isi: (baru + ubah) + ' rekap honor tutor menunggu persetujuan Ketua Yayasan.', aksi: 'honor', ref: 'hon|' + bulan + '|' + absHariIni_() });   // v1.50.0: notifikasi
   return { bulan: bulan, baru: baru, diperbarui: ubah, terkunci: tetap };
@@ -1914,6 +1915,7 @@ function waStafHonorBayar(token, id, d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(25000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var t = absBaca_(HON.TAB_REKAP), b = honCariRekap_(t, id);
     if (!b) throw new Error('Rekap tidak ditemukan.');
     var o = honBarisRekap_(t, t.v[b - 1]);
@@ -1965,7 +1967,7 @@ function waStafHonorBayar(token, id, d) {
     catat_(p.peran, '', p.nama, 'Bayar honor', tutor.nama + ' ' + o.bulan + ' ' + honRp_(jumlah), 'OK');
     npKirim_('honor_dibayar', { judul: 'Honor ' + o.bulan + ' dibayar', isi: honRp_(jumlah) + ' dibayar ke ' + (d.rekening || rek.bank || 'rekening Anda') + '.', aksi: 'honor', tutor: [o.tutor] });   // v1.50.0: notifikasi
     return { sukses: true, lunas: lunas, sisa: sisa - jumlah, idBayar: idBayar, idTransaksi: idTrx };
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
 }
 function waStafHonorBukti(token, idBayar) {
   var p = stafDariToken_(token), hp = honPeran_(p);

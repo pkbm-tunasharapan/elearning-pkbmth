@@ -32,6 +32,8 @@ var MU_BACA_ = false;
 function muTab_(nama, hdr) {
   // v1.110.0: tab diambil bukan untuk dibaca muBaca_ (mungkin ditulis) -> memo tab itu dimatikan sampai eksekusi selesai
   if (SHEET_MEMO_ && !MU_BACA_) { delete SHEET_MEMO_[nama + '|mu']; SHEET_MEMO_['mu-tulis|' + nama] = true; }
+  // Rancangan 03b: DISPENSASI BAYAR UJIAN di Supabase (lembar tiruan, IndukDua.gs)
+  if (typeof in2Jenis_ === 'function' && in2Jenis_(nama) && in2Utama_(in2Jenis_(nama))) return in2Baca_(nama).sh;
   var sh = bcSheet_(nama, hdr);
   if (sh.getLastColumn() < hdr.length) sh.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold');   // kolom baru (v1.53.0: TOKEN)
   return sh;

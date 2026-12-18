@@ -65,6 +65,7 @@ function aqrTagihan_(buat) {
   var kunci = LockService.getScriptLock(), baru = '';
   kunci.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     tag = cari();
     if (!tag) {
       rfKategori_(AQR.KAT, AQR.NAMA_KAT, 'Pemasukan');
@@ -78,7 +79,7 @@ function aqrTagihan_(buat) {
       }));
       sp.setProperty(AQR.PROP_TAG, baru);
     }
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   if (baru) {
     try { catat_('Sistem', '-', 'Sistem', 'Tagihan aktivasi QR dibuat', baru + ' ' + AQR.BIAYA, 'OK'); } catch (e1) {}
     try { npTagihanBaru_(baru); } catch (e2) {}
@@ -145,6 +146,7 @@ function waStafAqrAtur(token, d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     AQR_MEMO_ = null;
     if (!aktif) {
       if (!aqrAktif_(w.id)) return { sukses: true, aktif: false };
@@ -168,7 +170,7 @@ function waStafAqrAtur(token, d) {
       }
       aqrTulis_(w, { 'QR AKTIF': true, 'CARA': cara, 'ID TRANSAKSI': idTrx, 'DIAKTIFKAN OLEH': p.nama, 'DIAKTIFKAN PADA': absWaktu_() });
     }
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   catat_(p.peran, w.idRombel, p.nama, aktif ? 'Aktifkan QR siswa' : 'Nonaktifkan QR siswa', w.nama + (jumlah ? ' (tunai ' + jumlah + ', ' + idTrx + ')' : ''), 'OK');
   if (jumlah) { try { npBayarDiterima_(w.id, tag.nama, jumlah, 'tunai, QR diaktifkan'); } catch (e) {} }
   return { sukses: true, aktif: aktif, jumlah: jumlah, idTransaksi: idTrx, nama: w.nama };
@@ -194,6 +196,7 @@ function waStafAqrAturMassal(token, d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     AQR_MEMO_ = null;
     var t = aqrBaca_(), peta = aqrPeta_(), pb = keuBayarPeta_(), tx = keuTrxTab_(), sim = absSim_(), waktu = absWaktu_(), hari = absHariIni_();
     var akun = kalAkunSah_(d.akun) || kalAkunBawaan_('tunai'), barisTrx = [], barisBaru = [];
@@ -230,7 +233,7 @@ function waStafAqrAturMassal(token, d) {
       t.sh.getRange(r0, absCol_(t, 'QR AKTIF') + 1, barisBaru.length, 1).insertCheckboxes();
     }
     AQR_MEMO_ = null;
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   catat_(p.peran, '', p.nama, 'Aktifkan QR siswa (massal)', hasil.aktif + ' siswa diaktifkan' + (hasil.jumlah ? ', tunai ' + hasil.jumlah + ' (' + hasil.tunai + ' siswa)' : ''), 'OK');
   var perJml = {};   // satu notifikasi per nominal (biasanya sama untuk semua siswa)
   kirim.forEach(function(x) { (perJml[x.jml] = perJml[x.jml] || []).push(x.id); });
@@ -258,6 +261,7 @@ function waStafAqrLaporMassal(token, d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     AQR_MEMO_ = null;
     var t = aqrBaca_(), peta = aqrPeta_(), baru = [];
     ids.forEach(function(id) {
@@ -277,7 +281,7 @@ function waStafAqrLaporMassal(token, d) {
       t.sh.getRange(r0, absCol_(t, 'QR AKTIF') + 1, baru.length, 1).insertCheckboxes();
     }
     AQR_MEMO_ = null;
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   if (!nama.length) throw new Error('Semua siswa terpilih sudah aktif.');
   catat_(p.peran, '', p.nama, 'Lapor bayar aktivasi QR (massal)', nama.length + ' siswa' + (catatan ? ': ' + catatan : ''), 'OK');
   npKirim_('aqr_lapor', { judul: nama.length + ' aktivasi QR menunggu persetujuan',
@@ -299,8 +303,9 @@ function waStafAqrLapor(token, d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     aqrTulis_(w, { 'LAPORAN FO': 'Pembayaran diterima' + (catatan ? ': ' + catatan : ''), 'LAPORAN OLEH': p.nama, 'LAPORAN PADA': waktu });
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   catat_(p.peran, w.idRombel, p.nama, 'Lapor bayar aktivasi QR', w.nama + (catatan ? ': ' + catatan : ''), 'OK');
   npKirim_('aqr_lapor', { judul: 'Aktivasi QR menunggu: ' + w.nama, isi: p.nama + ' menerima pembayaran aktivasi QR dari ' + w.nama + ' (' + (w.namaRombel || '-') + ')'
     + (catatan ? '. Catatan: ' + catatan : '') + '. Ketuk untuk membuka daftar yang dilaporkan dan mengaktifkan.', aksi: 'aktivasi_qr', ref: 'aqr|' + w.id + '|' + waktu });
