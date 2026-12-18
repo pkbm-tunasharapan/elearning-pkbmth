@@ -5,6 +5,8 @@
 // - Nomor otomatis per tahun: NNN/SKet/PKBM-TH/<bulan romawi>/<tahun>; cetak ulang siswa+rombel+tahun ajaran yang
 //   sama memakai nomor yang sama. Semua surat tercatat di tab SURAT KETERANGAN.
 // - Cap & contoh tanda tangan (PNG latar transparan) disimpan di Google Drive (folder rahasia), diatur Admin / KS.
+// v1.159.0: SURAT KETERANGAN SEKOLAH (jenis 'Aktif'): siswa benar siswa PKBM dan saat ini duduk di rombel tertentu.
+//   Memakai nomor, kop, cap & tanda tangan KS yang sama; riwayat & nomor cetak ulang dipisah per jenis.
 // ============================================================================
 var SKD = {
   TAB: 'SURAT KETERANGAN',
@@ -78,22 +80,38 @@ function waAdminSuratGambarSimpan(token, q) {
 // ---------- daftar siswa, rombel, riwayat ----------
 function waStafSuratDiterimaDaftar(token) {
   stafDariToken_(token);
+  return skdDaftar_('Diterima');
+}
+function waStafSuratAktifDaftar(token) {
+  stafDariToken_(token);
+  return skdDaftar_('Aktif');
+}
+function waStafSuratAktif(token, q) {
+  var p = stafDariToken_(token);
+  q = q || {};
+  q.jenis = 'Aktif';
+  return skdTerbitkan_(q, p);
+}
+// jenis: 'Diterima' (siswa aktif + calon) | 'Aktif' (hanya siswa aktif yang sudah punya rombel)
+function skdJenis_(t, r) { return sTeks_(absNilai_(t, r, 'JENIS')).trim() || 'Diterima'; }
+function skdDaftar_(jenis) {
   var rb = honProgramRombel_(), rombel = [];
   Object.keys(rb).forEach(function(id) { if (id && rb[id].nama) rombel.push({ id: id, nama: rb[id].nama, program: rb[id].program }); });
   rombel.sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); });
-  var siswa = keuWbSemua_().filter(function(w) { return w.aktif || w.calon; }).map(function(w) {
+  var siswa = keuWbSemua_().filter(function(w) { return jenis === 'Aktif' ? (w.aktif && !w.calon && !!w.idRombel) : (w.aktif || w.calon); }).map(function(w) {
     return { id: w.id, nama: w.nama, nisn: w.nisn, idRombel: w.idRombel, namaRombel: w.namaRombel, calon: w.calon };
   }).sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   var t = skdBaca_(), riwayat = [];
   for (var i = t.v.length - 1; i >= 1 && riwayat.length < 60; i--) {
     var r = t.v[i];
+    if (skdJenis_(t, r) !== jenis) continue;
     riwayat.push({ nomor: sTeks_(absNilai_(t, r, 'NOMOR')).trim(), idWb: sTeks_(absNilai_(t, r, 'ID WB')).trim(), nama: sTeks_(absNilai_(t, r, 'NAMA')).trim(),
       idRombel: sTeks_(absNilai_(t, r, 'ID ROMBEL')).trim(), rombel: sTeks_(absNilai_(t, r, 'ROMBEL')).trim(), tahunAjaran: sTeks_(absNilai_(t, r, 'TAHUN AJARAN')).trim(),
       tanggal: absTgl_(absNilai_(t, r, 'TANGGAL SURAT')), oleh: sTeks_(absNilai_(t, r, 'DICETAK OLEH')).trim() });
   }
   var hari = absHariIni_(), pr = PropertiesService.getScriptProperties(), kop = kwKop_();
   return {
-    siswa: siswa, rombel: rombel, riwayat: riwayat, tahunAjaran: nilPeriode_().tahun, hariIni: hari,
+    jenis: jenis, siswa: siswa, rombel: rombel, riwayat: riwayat, tahunAjaran: nilPeriode_().tahun, hariIni: hari,
     nomorBerikut: skdNomor_(skdUrutBerikut_(t, hari.slice(0, 4)), hari),
     tempat: pr.getProperty(SKD.PROP_TEMPAT) || kop.kota || '',
     adaCap: !!pr.getProperty(SKD.PROP_CAP), adaTtd: !!pr.getProperty(SKD.PROP_TTD)
@@ -103,9 +121,12 @@ function waStafSuratDiterimaDaftar(token) {
 // q: {idWb, idRombel, tanggal (yyyy-MM-dd), tahunAjaran, tempat, nomor ('' = otomatis / nomor lama bila pernah dicetak)}
 function waStafSuratDiterima(token, q) {
   var p = stafDariToken_(token);
-  return skdTerbitkan_(q || {}, p);
+  q = q || {};
+  q.jenis = 'Diterima';
+  return skdTerbitkan_(q, p);
 }
 function skdTerbitkan_(q, p) {
+  var jenis = q.jenis === 'Aktif' ? 'Aktif' : 'Diterima';
   var idWb = String(q.idWb || '').trim(), idRombel = String(q.idRombel || '').trim();
   var tgl = /^\d{4}-\d{2}-\d{2}$/.test(String(q.tanggal || '')) ? String(q.tanggal) : absHariIni_();
   var ta = String(q.tahunAjaran || '').trim() || nilPeriode_().tahun, tempat = String(q.tempat || '').trim();
@@ -113,7 +134,7 @@ function skdTerbitkan_(q, p) {
   if (!tempat) tempat = PropertiesService.getScriptProperties().getProperty(SKD.PROP_TEMPAT) || '';
   if (!idWb) throw new Error('Pilih siswa.');
   var rb = honProgramRombel_(), r = rb[idRombel];
-  if (!r) throw new Error('Pilih rombel tujuan.');
+  if (!r) throw new Error(jenis === 'Aktif' ? 'Pilih rombel siswa.' : 'Pilih rombel tujuan.');
   // data siswa
   var w = absBaca_('WARGA BELAJAR'), s = null;
   for (var i = 1; i < w.v.length; i++) {
@@ -143,22 +164,22 @@ function skdTerbitkan_(q, p) {
     var t = skdBaca_(), lama = '';
     for (var k = t.v.length - 1; k >= 1; k--) {
       var rr = t.v[k];
-      if (sTeks_(absNilai_(t, rr, 'ID WB')).trim() === idWb && sTeks_(absNilai_(t, rr, 'ID ROMBEL')).trim() === idRombel &&
+      if (skdJenis_(t, rr) === jenis && sTeks_(absNilai_(t, rr, 'ID WB')).trim() === idWb && sTeks_(absNilai_(t, rr, 'ID ROMBEL')).trim() === idRombel &&
           sTeks_(absNilai_(t, rr, 'TAHUN AJARAN')).trim() === ta) { lama = sTeks_(absNilai_(t, rr, 'NOMOR')).trim(); break; }
     }
     var urut = '';
     if (!nomor && lama) nomor = lama;
     if (!nomor) { urut = skdUrutBerikut_(t, tgl.slice(0, 4)); nomor = skdNomor_(urut, tgl); }
     else { var mu = /^(\d{1,4})\//.exec(nomor); urut = mu ? Number(mu[1]) : ''; }
-    var baris = absBaris_(t, { 'NOMOR': nomor, 'URUT': urut, 'TAHUN': tgl.slice(0, 4), 'JENIS': 'Diterima', 'ID WB': idWb, 'NAMA': s.nama, 'ID ROMBEL': idRombel,
+    var baris = absBaris_(t, { 'NOMOR': nomor, 'URUT': urut, 'TAHUN': tgl.slice(0, 4), 'JENIS': jenis, 'ID WB': idWb, 'NAMA': s.nama, 'ID ROMBEL': idRombel,
       'ROMBEL': r.nama, 'PROGRAM': r.program, 'TAHUN AJARAN': ta, 'TANGGAL SURAT': tgl, 'DICETAK OLEH': p.nama, 'WAKTU': absWaktu_() });
     t.sh.getRange(t.sh.getLastRow() + 1, 1, 1, baris.length).setNumberFormat('@').setValues([baris]);
   } finally { lk.releaseLock(); }
   if (tempatSimpan) PropertiesService.getScriptProperties().setProperty(SKD.PROP_TEMPAT, tempatSimpan);
-  catat_(p.peran, idRombel, p.nama, 'Cetak surat keterangan diterima', s.nama + ' · ' + nomor, 'OK');
+  catat_(p.peran, idRombel, p.nama, jenis === 'Aktif' ? 'Cetak surat keterangan sekolah' : 'Cetak surat keterangan diterima', s.nama + ' · ' + nomor, 'OK');
   var kop = kwKop_();
   return {
-    nomor: nomor, tanggal: tgl, tempat: tempat || kop.kota, tahunAjaran: ta,
+    jenis: jenis, nomor: nomor, tanggal: tgl, tempat: tempat || kop.kota, tahunAjaran: ta,
     siswa: { nama: s.nama, nisn: s.nisn, jk: s.jk, tempatLahir: s.tempatLahir, tglLahir: s.tglLahir, alamat: s.alamat, ortu: s.ayah || s.ibu || s.wali || '' },
     rombel: { id: idRombel, nama: r.nama, program: skdNamaProgram_(r.program) },
     kop: kop, kepala: kop.kepala, cap: skdGambarB64_(SKD.PROP_CAP), ttd: skdGambarB64_(SKD.PROP_TTD)
@@ -175,7 +196,7 @@ function skdTerakhir_(idWb) {
   var t = skdBaca_();
   for (var i = t.v.length - 1; i >= 1; i--) {
     var r = t.v[i];
-    if (sTeks_(absNilai_(t, r, 'ID WB')).trim() !== idWb) continue;
+    if (sTeks_(absNilai_(t, r, 'ID WB')).trim() !== idWb || skdJenis_(t, r) !== 'Diterima') continue;
     return { nomor: sTeks_(absNilai_(t, r, 'NOMOR')).trim(), idRombel: sTeks_(absNilai_(t, r, 'ID ROMBEL')).trim(), tahunAjaran: sTeks_(absNilai_(t, r, 'TAHUN AJARAN')).trim(),
       tanggal: absTgl_(absNilai_(t, r, 'TANGGAL SURAT')) };
   }

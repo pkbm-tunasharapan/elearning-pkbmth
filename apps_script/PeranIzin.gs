@@ -84,6 +84,8 @@ var IZN = {
     ['imporDapodik', 'Impor Dapodik & data master', 'Warga Belajar', ['Admin'], /^waAdmin(Dapodik\w*|Impor\w*|Siswa(Pratinjau|Terapkan))$/],
     // v1.99.0: surat keterangan diterima (nomor otomatis) & pengaturan cap + tanda tangan surat
     ['suratDiterima', 'Surat Keterangan Diterima', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'], /^waStafSuratDiterima(Daftar)?$/],
+    // v1.159.0: surat keterangan sekolah (siswa aktif di rombel); nomor, kop, cap & ttd KS sama dengan surat diterima
+    ['suratAktif', 'Surat Keterangan Sekolah', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'], /^waStafSuratAktif(Daftar)?$/],
     ['aturSurat', 'Cap & Tanda Tangan Surat', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waAdminSuratGambar(Simpan)?$/],
     ['kartuQr', 'Kartu QR Siswa (ID Card)', 'Warga Belajar', ['Admin', 'Front Office'], /^waAdminKartuQr$/],
     // v1.67.0: centang QR Aktif hanya Admin & KS (diperiksa di fungsinya); Front Office melaporkan pembayaran diterima

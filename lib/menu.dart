@@ -242,6 +242,12 @@ final List<MenuApp> semuaMenu = [
       ikon: Icons.mark_email_read_outlined,
       peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'},
       native: () => const SuratDiterimaScreen()),
+  MenuApp(
+      id: 'suratAktif',
+      judul: 'Surat Keterangan Sekolah',
+      ikon: Icons.badge_outlined,
+      peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'},
+      native: () => const SuratDiterimaScreen(aktif: true)), // v1.159.0
   MenuApp(id: 'aturSurat', judul: 'Cap & Tanda Tangan Surat', ikon: Icons.approval_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const AturSuratScreen()),
   MenuApp(id: 'kartuQr', judul: 'Kartu QR Siswa (ID Card)', ikon: Icons.qr_code_2_rounded, peran: {'Admin', 'Front Office'}, native: () => const KartuQrMassalScreen()),
   MenuApp(id: 'aktivasiQr', judul: 'Aktivasi QR Siswa', ikon: Icons.qr_code_scanner_rounded, peran: {'Admin', 'Kepala Sekolah', 'Front Office'}, native: () => const AktivasiQrScreen()),
@@ -357,6 +363,7 @@ const _grupMenu = <String, String>{
   'laporanDapodik': 'Warga Belajar',
   'lengkapiPemutakhiran': 'Warga Belajar',
   'suratDiterima': 'Warga Belajar',
+  'suratAktif': 'Warga Belajar',
   'kartuQr': 'Warga Belajar',
   'ganda': 'Warga Belajar',
   'unitBelajar': 'Warga Belajar',
@@ -410,6 +417,7 @@ const _kataKunci = <String, String>{
   'lengkapiPemutakhiran': 'pemutakhiran lengkapi isi kosong nik nisn biodata orang tua alamat spreadsheet',
   'laporanDapodik': 'dapodik selisih beda cocok perbaiki laporan data induk belum terdaftar',
   'suratDiterima': 'surat keterangan diterima suket pendaftaran siswa baru cetak nomor',
+  'suratAktif': 'surat keterangan sekolah aktif siswa suket rombel kelas cetak nomor kop ttd kepala',
   'aturSurat': 'cap stempel tanda tangan ttd surat pengaturan transparan',
   'kartuQr': 'id card kartu siswa cetak',
   'aktivasiQr': 'aktivasi qr kunci id card bayar 20000 lapor fo',

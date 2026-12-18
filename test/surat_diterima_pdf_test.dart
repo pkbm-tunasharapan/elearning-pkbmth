@@ -69,5 +69,10 @@ void main() {
     final out = pdfSuratDiterima(d, logo: File('assets/logo_kop.png').readAsBytesSync(), cap: baca('cap'), ttd: baca('ttd'));
     expect(out.length > 1000, true);
     if (dir != null) File('$dir/surat.pdf').writeAsBytesSync(out);
+    // v1.159.0: surat keterangan sekolah (jenis Aktif) memakai kop, identitas, cap & ttd yang sama
+    final sekolah = pdfSuratDiterima({...d, 'jenis': 'Aktif', 'rombel': {'nama': 'Kelas 10', 'program': 'Paket C'}},
+        logo: File('assets/logo_kop.png').readAsBytesSync(), cap: baca('cap'), ttd: baca('ttd'));
+    expect(sekolah.length > 1000, true);
+    if (dir != null) File('$dir/surat_sekolah.pdf').writeAsBytesSync(sekolah);
   });
 }
