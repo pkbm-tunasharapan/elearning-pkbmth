@@ -18,6 +18,9 @@ var PM = {
 };
 
 function pmTab_() {
+  // Rancangan 04: data di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(PM.TAB) : null;
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(PM.TAB);
   if (!sh) {
     sh = ss.insertSheet(PM.TAB);
@@ -366,6 +369,7 @@ function waStafMouKirim(token, d) {
   if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
   var id = 'PKS-' + absId_().toUpperCase(), baris = 0;
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var semua = pmBaca_();
     x.nomor = pmNomor_(semua, x.tanggal);
     var sh = pmTab_();
@@ -373,7 +377,7 @@ function waStafMouKirim(token, d) {
     sh.getRange(baris, 1, 1, PM.HDR.length).setNumberFormat('@').setValues([[id, x.nomor, rfWaktu_(), x.jenis, x.lembaga, x.legalitas, x.alamat, x.pimpinan, x.jabatan,
       x.email, x.hp, String(x.masa), x.catatan, JSON.stringify(s), 'Diproses', '', p.nama, p.peran, ''].concat(PM.HDR.slice(19).map(function() { return ''; }))]);
     SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   var blob = pmPdf_(x, s, oleh), status = 'Terkirim', ket = '', idBerkas = '';
   try { idBerkas = rfFolder_().createFile(blob).getId(); } catch (eF) { ket = 'PDF tidak tersimpan: ' + String(eF && eF.message || eF).slice(0, 120); }
   try { pmEmail_(x, blob, oleh); } catch (eM) { status = 'Gagal kirim'; ket = (ket ? ket + ' · ' : '') + 'Email gagal: ' + String(eM && eM.message || eM).slice(0, 150); }
@@ -414,6 +418,7 @@ function waStafMouTetapkanMitra(token, id, d) {
   if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
   var r, idMitra, email, tanggal = absHariIni_();
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     r = pmBaca_().filter(function(z) { return z['ID'] === String(id); })[0];
     if (!r) throw new Error('Penawaran tidak ditemukan.');
     if (['Terkirim', 'Gagal kirim'].indexOf(r['STATUS']) < 0) throw new Error('Penawaran ini berstatus ' + (r['STATUS'] || '-') + '; hanya penawaran yang sudah dikirim yang bisa dijadikan mitra.');
@@ -442,7 +447,7 @@ function waStafMouTetapkanMitra(token, id, d) {
     SpreadsheetApp.flush();
     row._baris = b;
     mtrAktifkan_(row);
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   // v1.147.0: draft MoU otomatis menjadi Nota Kesepahaman SAH bertanggal hari ini
   var mou = null, galatMou = '';
   try { mou = pmSahkan_(r, { tanggal: tanggal, cara: cara, ket: ket, idMitra: idMitra }); } catch (eS) { galatMou = String(eS && eS.message || eS).slice(0, 150); }

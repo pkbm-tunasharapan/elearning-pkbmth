@@ -17,6 +17,9 @@ var PDM = {
 };
 
 function pdmTab_() {
+  // Rancangan 04: data di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(PDM.TAB) : null;
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(PDM.TAB);
   if (!sh) {
     sh = ss.insertSheet(PDM.TAB);
@@ -135,6 +138,7 @@ function pdmPutusInti_(p, id, d) {
   kunci.waitLock(25000);
   var x, kodeAkses = '', barisBaru = 0, idRombel = '';
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     x = pdmBaca_().filter(function(y) { return y['ID'] === String(id); })[0];
     if (!x) throw new Error('Pendaftaran tidak ditemukan.');
     if (x['STATUS'] !== 'Menunggu') { if (d.antrean) return { sukses: true, sudah: true }; throw new Error('Pendaftaran ini sudah ' + x['STATUS'] + '.'); }
@@ -159,7 +163,7 @@ function pdmPutusInti_(p, id, d) {
       }
       pdmUbah_(x._baris, { 'STATUS': 'Disetujui', 'DIPUTUS OLEH': p.nama, 'DIPUTUS PADA': waktuSekarang_(), 'CATATAN': catatan, 'ID ROMBEL': idRombel, 'NAMA ROMBEL': getNamaRombel_(idRombel) });
     }
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   if (!d.setuju) {
     pdmEmail_(x['EMAIL'], x['NAMA'], 'Pendaftaran tidak disetujui', 'Mohon maaf, pendaftaran Anda tidak disetujui.\nAlasan: ' + catatan + '\n\nSilakan hubungi admin sekolah bila ada pertanyaan.');
     catat_(p.peran, x['ID ROMBEL'], p.nama, 'Tolak pendaftaran mandiri', x['ID'] + ' ' + x['NAMA'] + ': ' + catatan, 'OK');

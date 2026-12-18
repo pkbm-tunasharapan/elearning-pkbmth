@@ -39,6 +39,9 @@ if (typeof API_FLUTTER !== 'undefined' && API_FLUTTER && API_FLUTTER.TAMBAHAN) {
 // ---------------- tabel ----------------
 function rfTab_(k) {
   var nama = 'REFERRAL ' + k, hdr = RF.TAB[k];
+  // Rancangan 04: data di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(nama) : null;
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(nama);
   if (!sh) {
     sh = ss.insertSheet(nama);
@@ -377,6 +380,7 @@ function waRefTarik(token, jumlah) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var saldo = rfSaldo_(a.kunci);
     if (jumlah > saldo) throw new Error('Saldo tidak cukup (saldo ' + honRp_(saldo) + ').');
     var id = rfId_('TRK-');
@@ -384,7 +388,7 @@ function waRefTarik(token, jumlah) {
       'REKENING': [rek.metode, rek.bank, rek.nomor, 'a.n. ' + rek.atasNama].join(' · '), 'STATUS': 'Menunggu' });
     rfTambah_('SALDO', { 'ID': absId_(), 'WAKTU': rfWaktu_(), 'PROMOTOR KUNCI': a.kunci, 'PROMOTOR NAMA': a.nama, 'JENIS': 'Penarikan', 'JUMLAH': -jumlah, 'REF': id, 'KETERANGAN': 'Pengajuan penarikan ' + id });
     npKirim_('tarik_menunggu', { judul: 'Penarikan cashback menunggu persetujuan', isi: honRp_(jumlah) + ' diajukan ' + a.nama + ' (' + a.peran + ').', aksi: 'referral_admin', ref: id });   // v1.50.0: notifikasi
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   try { catat_(a.peran, '', a.nama, 'Referral tarik', honRp_(jumlah), 'OK'); } catch (e) {}
   return { sukses: true };
 }
@@ -433,6 +437,7 @@ function refWebhook_(body) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var x = rfBaca_('DAFTAR').filter(function(y) { return y['ORDER GATEWAY'] === String(body.order_id); })[0];
     if (!x || ['Lunas', 'Pengembalian Diajukan', 'Dikembalikan'].indexOf(x['STATUS BAYAR']) >= 0) return { ok: true };
     rfUbah_('DAFTAR', x._baris, { 'STATUS BAYAR': 'Lunas', 'JUMLAH BAYAR': Math.round(Number(body.gross_amount) || 0), 'VERIF BAYAR OLEH': 'QRIS otomatis', 'VERIF BAYAR PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
@@ -440,9 +445,9 @@ function refWebhook_(body) {
     rfCatatBayarAman_(rfCari_(x['ID']), oto, true);   // v1.44.0: pemasukan sebesar yang dibayar + biaya layanan terpisah
     rfSelesaikan_(rfCari_(x['ID']), oto);
     return { ok: true };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally {
     try { SpreadsheetApp.flush(); } catch (eF) {}
-    lock.releaseLock();
+    try { in2KunciSelesai_(); } finally { lock.releaseLock(); }
   }
 }
 

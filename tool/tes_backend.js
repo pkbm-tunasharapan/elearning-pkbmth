@@ -4997,7 +4997,7 @@ tes('Rancangan 02: rombel/tutor/mapel/enroll/program (bayangan, tabel maya, lemb
     sama([s.editLangsung, galatLog.length - nG, lembar['SIM MAPEL'].v[1][1]], [1, 1, 'Matematika']);
     rpc.length = 0;   // 02b: tiga jenis lain masih bayangan -> hanya mereka yang dikirim
     const kb = g.in2Kirim_(false);
-    sama([typeof kb, rpc, Object.keys(db).length], ['object', ['induk2_bayangan_set'], 26]);
+    sama([typeof kb, rpc, Object.keys(db).length], ['object', ['induk2_bayangan_set'], 36]);
     // 8. Supabase tidak terjangkau: salinan Sheet, tulis ditolak
     ulang(); semuaGagal = true;
     const t2 = g.absBaca_('ROMBEL');
@@ -5075,16 +5075,16 @@ tes('Rancangan 02b: unit/ruang/pengaturan (sakelar per jenis, jam/angka/Ya-Tidak
   try {
     ulang();
     // 1. Rancangan 02 utama, 02b bayangan: hanya tiga jenis baru yang dikirim, dinormalkan
-    sama([g.in2Utama_('rombel'), g.in2Utama_('pengaturan'), g.in2Utama_(), g.in2Daftar_(false)], [true, false, true, ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis']]);
+    sama([g.in2Utama_('rombel'), g.in2Utama_('pengaturan'), g.in2Utama_(), g.in2Daftar_(false)], [true, false, true, ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw']]);
     g.in2Kirim_(false);
     const pg = kiriman.pengaturan[0];
-    sama(Object.keys(kiriman), ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis']);
+    sama(Object.keys(kiriman), ['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw']);
     sama([pg.jam_buka, pg.jam_tutup, pg.honor_per_hadir, pg.absensi_aktif, pg.kop_kwitansi, pg.tahun_pelajaran], ['09:00', '18:00', '62500', true, 'Ijin Ops\nAkta Notaris', '2026/2027']);
     sama(kiriman.unit.map((u) => [u.id, u.aktif, u.utama]), [['UNIT-A', true, false], ['UNIT-B', true, true], ['UNIT-C', false, false]]);
     sama([kiriman.unit[1].alamat, kiriman.ruang.map((r) => [r.kapasitas, r.aktif])], ['Jl. Living\nNo 63', [['15', true], ['8', false]]]);
     // 2. paritas: Supabase mengembalikan integer -> tetap cocok
     const p = g.in2Paritas_();
-    sama([p.jenis, p.selisih, p.jumlahSheet, p.jumlahSb], [['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'], 0, 6, 6]);
+    sama([p.jenis, p.selisih, p.jumlahSheet, p.jumlahSb], [['unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'], 0, 6, 6]);
     // 3. sakelar per jenis dihidupkan: pembaca lama (getDisplayValues) mendapat nilai yang sama
     utama = g.IN2.URUT.slice(); ulang();
     const sim = g.absSimBaca_();
@@ -5199,7 +5199,7 @@ tes('Rancangan 02c: Pengguna di Supabase (kode hanya hash, login hash + st2, res
     sama([/abcd2345|QWER2345/i.test(JSON.stringify(kiriman)), kp[1].nama, kp[1].kontak], [false, 'Tutor Dua', '0812']);
     sama(g.iksStaf_().map((x) => x.h), [h('USR-A', 'ABCD2345'), h('USR-B', 'QWER2345'), '']);
     const p = g.in2Paritas_();
-    sama([p.jenis, p.selisih, p.cocok], [['pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'], 0, 3]);
+    sama([p.jenis, p.selisih, p.cocok], [['pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'], 0, 3]);
     // 2. login cadangan saat Sheet masih teks biasa: tetap jalan, tanda st2 yang bisa diperiksa
     const r1 = login('admin satu', 'ABCD2345');
     sama([r1.sukses, String(r1.token).split('.')[0], g.iksTandaSt2_(r1.token)], [true, 'st2', 'USR-A']);
@@ -5688,6 +5688,131 @@ tes('Rancangan 03c: cermin K1 pensiun (tanpa keu_cermin_set), pengecualian tagih
     sama([uji, props.getProperty('KSB_PARITAS_TGL')], [0, null]);
   } finally {
     sv.forEach((k2) => { g[k2] = simpan[k2]; }); props.deleteProperty('KSB_KECUALI_SIDIK'); props.deleteProperty('KSB_AKHIR_MS'); props.deleteProperty('KSB_PARITAS_TGL');
+  }
+});
+
+tes('Rancangan 04: referral & pendaftaran di Supabase (kaitan enam pintu, teks dijaga apa adanya, kunci turunan notif, ikut kiriman atomik keuangan, kunci = baca segar + simpan sebelum dilepas, baca-saja)', () => {
+  const g = konteks, sv = ['bljRpc_', 'bljKunci_', 'pmlCatatGalat_', 'simSs_', 'absId_', 'absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'simTab_', 'absHariIni_', 'absWaktu_',
+    'SpreadsheetApp', 'catat_', 'perfHapusCache_', 'SHEET_MEMO_', 'absSs_', 'absTab_', 'rfWaktu_', 'LockService', 'sswBacaMenu_', 'pndKirim_', 'getSheet', 'getSheetMentah_', 'getSheetData'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  [['ApiFlutter.gs', ['absBaca_', 'absLupakan_', 'absBaris_', 'absCol_', 'absTab_']], ['SumberData.gs', ['simTab_']], ['SheetUtils.gs', ['getSheet', 'getSheetMentah_', 'getSheetData']]].forEach(([f, fns]) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    fns.forEach((fn) => {
+      const i = src.indexOf('function ' + fn + '('), satuBaris = src.indexOf('\n', i);
+      vm.runInContext(src.slice(i, src.slice(i, satuBaris).trim().endsWith('}') ? satuBaris : src.indexOf('\n}', i) + 2), konteks);
+    });
+  });
+  const lembar = {};
+  const buatLembar = (nama, v) => {
+    const sh = { v: v, getName: () => nama, getLastRow: () => sh.v.length, getLastColumn: () => sh.v.reduce((m, r) => Math.max(m, r.length), 0),
+      getMaxRows: () => 1000, getDataRange: () => sh.getRange(1, 1, Math.max(1, sh.v.length), Math.max(1, sh.getLastColumn())), setFrozenRows: () => sh,
+      appendRow: (row) => { sh.v.push(row.slice()); return sh; },
+      getRange: (r, c, nr, nc) => { nr = nr || 1; nc = nc || 1; const rg = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((sh.v[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+        setValues: (vals) => { vals.forEach((row, i) => { while (sh.v.length < r + i) sh.v.push([]); row.forEach((x, j) => { sh.v[r - 1 + i][c - 1 + j] = x; }); }); return rg; },
+        setValue: (x) => rg.setValues([[x]]),
+        clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.v[r - 1 + i]) sh.v[r - 1 + i][c - 1 + j] = ''; while (sh.v.length && sh.v[sh.v.length - 1].every((x) => x === '')) sh.v.pop(); return rg; },
+        setNumberFormat: () => rg, setFontWeight: () => rg, setDataValidation: () => rg }; return rg; } };
+    lembar[nama] = sh; return sh;
+  };
+  g.IN2.URUT.filter((j) => j !== 'pengguna' && j !== 'slip').forEach((j) => buatLembar(g.simNamaTab_(g.IN2.TABEL[j].tab), [g.in2Hdr_(j)]));
+  buatLembar('Pengguna', [g.PERAN.HEADERS_PENGGUNA.slice()]);
+  // isi Sheet sebelum pindah: urutan kolom sama dengan RF.TAB / PDM.HDR / MTR.HDR / PM.HDR / PEND.HEADERS_BUKA
+  sama([g.in2Hdr_('rfd'), g.in2Hdr_('rfs'), g.in2Hdr_('rft'), g.in2Hdr_('rfp'), g.in2Hdr_('rfn'), g.in2Hdr_('rfk'), g.in2Hdr_('pdm'), g.in2Hdr_('prb'), g.in2Hdr_('mtr'), g.in2Hdr_('pmw')],
+    [g.RF.TAB.DAFTAR, g.RF.TAB.SALDO, g.RF.TAB.TARIK, g.RF.TAB.PROMOTOR, g.RF.TAB.NOTIF, g.RL.HDR_KODE, g.PDM.HDR, g.PEND.HEADERS_BUKA, g.MTR.HDR, g.PM.HDR]);
+  const daf = (o) => g.RF.TAB.DAFTAR.map((h) => (o[h] === undefined ? '' : o[h]));
+  lembar['REFERRAL DAFTAR'].v.push(daf({ ID: 'DAF-1', NAMA: 'Dinda  Saputri', DATA: '{"nama": "Dinda",\n "nik": "0012"}', 'STATUS BAYAR': 'Menunggu', 'PROMOTOR KUNCI': 'staf|U1', 'JUMLAH BAYAR': 200000 }));
+  lembar['REFERRAL NOTIF'].v.push([1796270486543, 'staf|U1', 'Judul', 'Pesan']);
+  lembar['REFERRAL KODE'].v.push(['D4TE3A', 'staf|U1', 'Ani', 'Admin', '2026-12-01 10:00']);
+  lembar['REFERRAL SALDO'].v.push(['S1', '2026-12-01 10:00', 'staf|U1', 'Ani', 'Bonus', '50000', 'DAF-1', 'cashback']);
+  lembar['Pendaftaran Rombel'].v.push(['ROM-A', 'Kelas A', 'Dibuka', '2026-10-07 19:18']);
+  const ss = { getSheetByName: (n) => lembar[n] || null, insertSheet: (n) => buatLembar(n, []),
+    createTextFinder: () => ({ matchCase() { return this; }, findAll: () => [] }) };
+  g.simSs_ = () => ss; g.absSs_ = () => ss;
+  g.SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush() {} };
+  g.SHEET_MEMO_ = null;
+  let db = {}, utama = [], kiriman = null, sebelumTulis = null, mati = false;
+  const panggil = [], jejak = [];
+  g.bljKunci_ = () => 'k'; g.absId_ = () => 'abcd1234'; g.absHariIni_ = () => '2026-12-18'; g.absWaktu_ = () => '2026-12-18 10:11:12'; g.pmlCatatGalat_ = () => {};
+  g.catat_ = () => {}; g.perfHapusCache_ = () => {}; g.rfWaktu_ = () => '2026-12-18 10:11'; g.pndKirim_ = () => {};
+  g.LockService = { getScriptLock: () => ({ waitLock: () => jejak.push('kunci'), tryLock: () => { jejak.push('kunci'); return true; }, releaseLock: () => jejak.push('lepas') }) };
+  const terap = (op) => {
+    const arr = db[op.tabel] = db[op.tabel] || [], kunci = g.in2Kunci_(op.tabel), i = arr.findIndex((x) => x[kunci] === op.id);
+    if (op.aksi === 'hapus') { if (i >= 0) arr.splice(i, 1); return { ok: true, id: op.id }; }
+    if (i < 0 && op.tabel === 'rfk' && arr.some((x) => x.kode === op.id)) return { ok: false, id: op.id, galat: 'Kode/ID sudah dipakai.' };
+    const baru = Object.assign({}, i >= 0 ? arr[i] : {}, op.isi, { [kunci]: op.id });
+    if (i >= 0) arr[i] = baru; else arr.push(baru);
+    return { ok: true, id: op.id };
+  };
+  g.bljRpc_ = (fn, isi) => {
+    if (fn === 'induk2_mode') return { kode: 200, data: { sumber: 'supabase', utama: utama.slice() } };
+    if (fn === 'induk2_bayangan_set') { kiriman = JSON.parse(JSON.stringify(isi.p_data)); Object.keys(kiriman).forEach((n) => { db[n] = kiriman[n]; }); return { kode: 200, data: { jumlah: {}, galat: [], dilewati: [] } }; }
+    if (fn === 'induk2_semua') {
+      if (mati) return { kode: 0 };
+      jejak.push('semua:' + (isi.p_jenis ? isi.p_jenis.join(',') : '*'));
+      const d = { sumber: 'supabase', utama: utama };
+      g.IN2.URUT.forEach((j) => { if (!isi.p_jenis || isi.p_jenis.includes(j)) d[j] = JSON.parse(JSON.stringify(db[j] || [])); });
+      return { kode: 200, data: d };
+    }
+    if (fn === 'induk2_paritas_catat') return { kode: 200, data: 1 };
+    if (fn === 'induk2_tulis' || fn === 'induk2_tulis_utuh') {
+      panggil.push({ fn, ops: JSON.parse(JSON.stringify(isi.p_item)) }); jejak.push(fn);
+      if (sebelumTulis) { const f = sebelumTulis; sebelumTulis = null; f(); }
+      const cadangan = JSON.parse(JSON.stringify(db)), hasil = isi.p_item.map(terap);
+      if (fn === 'induk2_tulis_utuh' && hasil.some((h) => !h.ok)) { db = cadangan; return { kode: 400, data: { message: 'Tidak ada yang disimpan: ' + hasil.filter((h) => !h.ok).map((h) => h.galat).join(' · ') } }; }
+      return { kode: 200, data: hasil };
+    }
+    return { kode: 0 };
+  };
+  const ulang = () => { g.IN2_MEMO_.mode = null; g.IN2_MEMO_.data = null; g.IN2_MEMO_.tunda = null; g.IN2_MEMO_.tundaKeu = null; g.IN2_MEMO_.nomor = null; g.ABS_MEMO_.tab = {}; g.ABS_MEMO_.ss = null; cache.remove('in2_mode2'); };
+  try {
+    ulang();
+    // 1. bayangan: teks (JSON, baris baru, spasi ganda) dikirim apa adanya; notif berkunci WAKTU MS|KUNCI; Pendaftaran Rombel berjudul huruf biasa
+    g.in2Kirim_(true);
+    sama([kiriman.rfd[0].data, kiriman.rfd[0].nama, kiriman.rfd[0].jumlah_bayar, kiriman.rfn[0].id, kiriman.prb[0], kiriman.rfk[0].kode],
+      ['{"nama": "Dinda",\n "nik": "0012"}', 'Dinda  Saputri', '200000', '1796270486543|staf|U1', { id_rombel: 'ROM-A', nama_rombel: 'Kelas A', status: 'Dibuka', diperbarui: '2026-10-07 19:18' }, 'D4TE3A']);
+    sama(g.in2Paritas_().selisih, 0);
+    // 2. sakelar hidup: enam pintu = lembar tiruan; pembaca lama tidak berubah; referral dimuat per jenis (tanpa tabel keuangan)
+    utama = g.IN2.URUT.slice(); ulang(); jejak.length = 0;
+    const x = g.rfCari_('DAF-1');
+    sama([g.rfTab_('DAFTAR')._in2, x.DATA, x['STATUS BAYAR'], jejak], ['rfd', '{"nama": "Dinda",\n "nik": "0012"}', 'Menunggu', ['semua:rfd']]);
+    sama([g.rlTabKode_()._in2, g.pdmTab_()._in2, g.mtrTab_()._in2, g.pmTab_()._in2, g.getSheet('Pendaftaran Rombel')._in2, g.rombelTerbuka_ ? 'ada' : ''],
+      ['rfk', 'pdm', 'mtr', 'pmw', 'prb', 'ada']);
+    sama(g.bacaStatusDaftar_().map((k) => [k.idRombel, k.terbuka]), [['ROM-A', true]]);
+    sama(g.rlKodeSemua_().map((k) => k.kode), ['D4TE3A']);
+    // 3. di luar fungsi aplikasi: notif langsung tersimpan (induk2_tulis), kunci turunan
+    panggil.length = 0;
+    g.rfNotif_('staf|U1', 'Baru', 'isi');
+    sama([panggil.length, panggil[0].fn, panggil[0].ops[0].tabel, /\|staf\|U1$/.test(panggil[0].ops[0].id)], [1, 'induk2_tulis', 'rfn', true]);
+    // 4. satu fungsi aplikasi (doPost): REFERRAL DAFTAR + TAGIHAN dalam SATU kiriman utuh
+    ulang(); panggil.length = 0;
+    g.in2KeuAtomik_(() => {
+      const r = g.rfCari_('DAF-1');
+      g.rfUbah_('DAFTAR', r._baris, { 'STATUS BAYAR': 'Lunas', 'ID TAG DAFTAR': 'TAG-D1' });
+      const tt = g.absBaca_(g.KEU.TAB_TAG, g.KEU.HDR_TAG);
+      tt.sh.appendRow(g.absBaris_(tt, { 'ID TAGIHAN': 'TAG-D1', 'NAMA': 'Biaya Pendaftaran (DAF-1)', 'KATEGORI': 'DAF', 'JUMLAH': 200000, 'AKTIF': true }));
+    });
+    sama([panggil.length, panggil[0].fn, panggil[0].ops.map((o) => o.tabel).sort(), db.rfd[0].status_bayar], [1, 'induk2_tulis_utuh', ['rfd', 'tag'], 'Lunas']);
+    // gagal di tengah -> tidak ada yang tersimpan (referral ikut dibatalkan)
+    ulang(); panggil.length = 0;
+    let galat = '';
+    try { g.in2KeuAtomik_(() => { g.rfUbah_('DAFTAR', g.rfCari_('DAF-1')._baris, { 'CATATAN BAYAR': 'x' }); throw new Error('gagal tengah'); }); } catch (e) { galat = e.message; }
+    sama([galat, panggil.length, db.rfd[0].catatan_bayar || ''], ['gagal tengah', 0, '']);
+    // 5. bagian berkunci (kode promotor): dibaca segar SETELAH kunci didapat, tersimpan sebelum kunci dilepas
+    ulang(); jejak.length = 0;
+    g.rlKodeSemua_();   // dimuat sebelum kunci
+    db.rfk.push({ kode: 'ZZZZZZ', promotor_kunci: 'staf|U2', nama: 'Budi', peran: 'Tutor', dibuat: '' });   // petugas lain menyimpan kode U2 lebih dulu
+    sama(g.rlKodeUntuk_({ kunci: 'staf|U2', nama: 'Budi', peran: 'Tutor' }), 'ZZZZZZ');   // tidak membuat kode kedua
+    const kode = g.rlKodeUntuk_({ kunci: 'staf|U3', nama: 'Cici', peran: 'Tutor' });
+    sama([kode.length, jejak.filter((j) => !/^semua/.test(j)).slice(-3), db.rfk.length], [6, ['kunci', 'induk2_tulis_utuh', 'lepas'], 3]);
+    // 6. Supabase tidak terjangkau: baca salinan Sheet, tulis ditolak dengan pesan pendaftaran
+    ulang(); mati = true;
+    let ro = '';
+    try { g.rfUbah_('DAFTAR', 2, { 'CATATAN BAYAR': 'y' }); } catch (e) { ro = e.message; }
+    sama([g.rfBaca_('DAFTAR')[0].ID, ro], ['DAF-1', g.IN2.PESAN_RO_REF]);
+  } finally {
+    sv.forEach((k2) => { g[k2] = simpan[k2]; });
+    ulang();
   }
 });
 

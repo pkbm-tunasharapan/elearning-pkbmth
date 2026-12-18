@@ -72,6 +72,9 @@ function rlWajibDidik_(tglLahir, tglDaftar) {
 
 // ---------------- kode promotor ----------------
 function rlTabKode_() {
+  // Rancangan 04: data di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(RL.TAB_KODE) : null;
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(RL.TAB_KODE);
   if (!sh) {
     sh = ss.insertSheet(RL.TAB_KODE);
@@ -95,6 +98,7 @@ function rlKodeUntuk_(a) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var semua = rlKodeSemua_(), dipakai = {};
     semua.forEach(function(k) { dipakai[k.kode] = true; if (k.kunci === a.kunci) ada = k; });
     if (ada) return ada.kode;
@@ -105,7 +109,7 @@ function rlKodeUntuk_(a) {
     }
     rlTabKode_().appendRow([kode, a.kunci, a.nama, a.peran, rfWaktu_()]);
     return kode;
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }
 function rlPromotorDariKode_(kode) {
   kode = String(kode || '').trim().toUpperCase();
@@ -271,13 +275,14 @@ function waRlKonfirmasi(kodeStatus, d) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
   x = rlCariStatus_(kodeStatus); kon = rlJson_(x['KONFIRMASI'], []);
   if (kon.some(function(k) { return k.status === 'Menunggu Promotor'; })) throw new Error('Konfirmasi sebelumnya masih diperiksa promotor.');
   kon.push({ id: 'KB-' + absId_().toUpperCase(), waktu: rfWaktu_(), jumlah: jml, metode: metode, rekening: metode === 'Transfer' ? String(d.rekening || '').slice(0, 120) : '', bukti: f,
     catatan: String(d.catatan || '').slice(0, 200), status: 'Menunggu Promotor' });
   rfUbah_('DAFTAR', x._baris, { 'KONFIRMASI': JSON.stringify(kon), 'TAHAP': 'Konfirmasi Bayar', 'DIPERBARUI': rfWaktu_() });
   SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   rfNotif_(x['PROMOTOR KUNCI'], 'Konfirmasi pembayaran: ' + x['NAMA'], honRp_(jml) + ' (' + metode + '). Periksa dan teruskan ke bendahara di menu Referral.');
   return { sukses: true, pesan: 'Konfirmasi terkirim. Promotor Anda akan memeriksa dan meneruskannya ke bendahara.' };
 }
@@ -514,6 +519,7 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var x = rfCari_(id);
     if (x['SUMBER'] !== 'Link') throw new Error('Bukan pendaftaran lewat link.');
     if (rlTahap_(x) !== 'Menunggu Persetujuan') throw new Error('Pendaftaran ini sudah ' + rlTahap_(x) + '.');
@@ -587,6 +593,7 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
       rfUbah_('DAFTAR', x._baris, { 'DOKUMEN': JSON.stringify(dok) });
     } catch (eD) { try { catat_('Sistem', '-', 'Referral', 'Gagal membuat dokumen pendaftaran', x['ID'] + ': ' + eD.message, 'GAGAL'); } catch (e9) {} }
     // v1.156.3: rincian biaya, waktu & cara pembayaran ada di lampiran (Rincian Biaya) - email cukup mengarahkan ke lampiran
+    if (typeof in2KeuSimpanSekarang_ === 'function') in2KeuSimpanSekarang_();   // Rancangan 04: simpan dulu, baru kirim surel
     rlEmail_(x, 'Pendaftaran Anda DITERIMA', 'Pendaftaran Anda di ' + rlLembaga_() + ' telah disetujui.\n' +
       (rlKelasBeda_(x) ? 'Kelas Anda disesuaikan menjadi kelas ' + x['KELAS TUJUAN'] + '; alasannya dijelaskan pada Surat Keterangan Penyesuaian Kelas terlampir.\n' : '') +
       'Rincian biaya, waktu pembayaran, dan cara pembayaran tercantum pada dokumen terlampir. Mohon periksa lampiran dengan saksama, kemudian lakukan pembayaran dan konfirmasi melalui halaman status pendaftaran.',
@@ -594,7 +601,7 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran disetujui: ' + x['NAMA'], 'Pendaftar sudah menerima surat diterima dan rincian biaya. Pantau konfirmasi pembayarannya di menu Referral.');
     catat_(r.p.peran, '-', r.p.nama, 'Setujui pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' -> ' + idWb + (adaWb ? ' (data induk yang sudah ada)' : ''), 'OK');
     return { sukses: true, idWb: idWb, wbLama: !!adaWb };
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }
 
 // v1.135.0: Admin / KS membatalkan pendaftaran lewat link yang sudah disetujui tetapi belum dibayar
@@ -610,6 +617,7 @@ function waStafRefVerifLinkBatal(token, id, alasan) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var x = rfCari_(id);
     if (x['SUMBER'] !== 'Link') throw new Error('Bukan pendaftaran lewat link.');
     var tahap = rlTahap_(x);
@@ -640,11 +648,12 @@ function waStafRefVerifLinkBatal(token, id, alasan) {
     rfUbah_('DAFTAR', x._baris, { 'TAHAP': 'Dibatalkan', 'KONFIRMASI': JSON.stringify(kon), 'CATATAN PUTUSAN': ('Dibatalkan: ' + alasan).slice(0, 300),
       'PUTUSAN OLEH': r.p.nama, 'PUTUSAN PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
     rfNotif_(x['PROMOTOR KUNCI'], 'Pendaftaran dibatalkan: ' + x['NAMA'], alasan);
+    if (typeof in2KeuSimpanSekarang_ === 'function') in2KeuSimpanSekarang_();   // Rancangan 04: simpan dulu, baru kirim surel
     try { rlEmail_(x, 'Pendaftaran dibatalkan', 'Pendaftaran Anda di ' + rlLembaga_() + ' dibatalkan.\nAlasan: ' + alasan + '.\nTagihan atas pendaftaran ini tidak berlaku lagi.\n' +
       'Bila ada pertanyaan, hubungi promotor Anda atau sekolah.', []); } catch (eE) {}
     catat_(r.p.peran, '-', r.p.nama, 'Batalkan pendaftaran referral', x['ID'] + ' ' + x['NAMA'] + ' (' + tahap + ', ' + nonaktif + ' tagihan dinonaktifkan): ' + alasan.slice(0, 150), 'OK');
     return { sukses: true, tagihan: nonaktif };
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { SpreadsheetApp.flush(); } catch (eF) {} try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }
 
 // ---------------- setelah pembayaran tagihan (dipanggil dari verifikasi transfer / catat bayar / online) ----------------

@@ -6,6 +6,8 @@
 // Rancangan 03b: REKAP/PEMBAYARAN/SLIP HONOR, KWITANSI, VA CUSTOM, GATEWAY ORDER (kaitan gwTab_), AKTIVASI QR, BIAYA STANDAR,
 // DISPENSASI BAYAR UJIAN (kaitan muTab_) -> keu_hon/hon_bayar/slip/kw/va/gw/aqr/bs/dis; nomor kwitansi/slip dari keu_nomor
 // (in2NomorTerakhir_); pekerjaan berkunci membaca segar & menyimpan sebelum kunci dilepas (in2KeuDalamKunci_).
+// Rancangan 04: REFERRAL DAFTAR/SALDO/TARIK/PROMOTOR/NOTIF/KODE, PENDAFTARAN MANDIRI, Pendaftaran Rombel, MITRA PROMOTOR, PENAWARAN MITRA
+// -> ref_*/pdm/pend_rombel/mitra/mitra_tawar (IN2.REF; kaitan rfTab_, rlTabKode_, pdmTab_, mtrTab_, pmTab_, getSheetMentah_).
 // Rancangan 03a: keuangan inti (KATEGORI KEUANGAN, TAGIHAN, KERINGANAN TAGIHAN, TAGIHAN TRANSFER, TRANSAKSI -> keu_kat/tag/ker/tf/trx);
 // dimuat terpisah dari data induk; tulisan satu fungsi aplikasi dikirim sekaligus (in2KeuAtomik_ dari doPost & antrean K3). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
 // 'induk2_sumber_tabel' = daftar jenis yang utama (RPC induk2_mode, cache 60 detik). Jenis lain tetap bayangan.
@@ -118,20 +120,77 @@ var IN2 = {
       kol: [['KUNCI', 'kunci'], ['JENIS', 'jenis'], ['ID WB', 'id_wb'], ['ID TAGIHAN', 'id_tagihan'], ['JUMLAH', 'jumlah'], ['WAKTU', 'waktu'], ['KETERANGAN', 'keterangan']] },
     dis: { tab: 'DISPENSASI BAYAR UJIAN', awalan: 'DSB-', bool: { aktif: 1 }, jenis: { alasan: 'panjang', diberi_pada: 'waktu' },
       kol: [['ID', 'id'], ['MASA', 'masa'], ['WARGA BELAJAR', 'wb'], ['NAMA WB', 'nama_wb'], ['ALASAN', 'alasan'], ['DIBERI OLEH', 'diberi_oleh'],
-        ['DIBERI PADA', 'diberi_pada'], ['AKTIF', 'aktif']] }
+        ['DIBERI PADA', 'diberi_pada'], ['AKTIF', 'aktif']] },
+    // Rancangan 04: referral & pendaftaran. Semua kolom teks (jenisBawaan 'panjang': isi dijaga apa adanya, termasuk JSON & baris baru).
+    // Urutan kolom = urutan di Sheet (rfBaca_/pdmBaca_/mtrBaca_/pmBaca_ membaca menurut posisi). Kaitan: rfTab_, rlTabKode_, pdmTab_,
+    // mtrTab_, pmTab_, getSheetMentah_ ('Pendaftaran Rombel'). Tulisan ikut antrean atomik keuangan (in2Atom_).
+    rfd: { tab: 'REFERRAL DAFTAR', jenisBawaan: 'panjang',
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['PROMOTOR KUNCI', 'promotor_kunci'], ['PROMOTOR NAMA', 'promotor_nama'], ['PROMOTOR PERAN', 'promotor_peran'],
+        ['PROMOTOR INFO', 'promotor_info'], ['NAMA', 'nama'], ['NIK', 'nik'], ['PROGRAM', 'program'], ['HP', 'hp'], ['DATA', 'data'], ['BERKAS', 'berkas'],
+        ['STATUS BERKAS', 'status_berkas'], ['CATATAN BERKAS', 'catatan_berkas'], ['VERIF BERKAS OLEH', 'verif_berkas_oleh'], ['VERIF BERKAS PADA', 'verif_berkas_pada'],
+        ['METODE BAYAR', 'metode_bayar'], ['BUKTI BAYAR', 'bukti_bayar'], ['STATUS BAYAR', 'status_bayar'], ['CATATAN BAYAR', 'catatan_bayar'],
+        ['VERIF BAYAR OLEH', 'verif_bayar_oleh'], ['VERIF BAYAR PADA', 'verif_bayar_pada'], ['JUMLAH BAYAR', 'jumlah_bayar'], ['ID WB', 'id_wb'], ['CASHBACK', 'cashback'],
+        ['ORDER GATEWAY', 'order_gateway'], ['DIPERBARUI', 'diperbarui'], ['ID TRANSAKSI', 'id_transaksi'], ['ID TRX KEMBALI', 'id_trx_kembali'],
+        ['SUMBER', 'sumber'], ['KODE PROMOTOR', 'kode_promotor'], ['KODE STATUS', 'kode_status'], ['EMAIL', 'email'], ['KELAS TUJUAN', 'kelas_tujuan'], ['TAHAP', 'tahap'],
+        ['BIAYA DAFTAR', 'biaya_daftar'], ['BIAYA PENDIDIKAN', 'biaya_pendidikan'], ['WAJIB PENDIDIKAN', 'wajib_pendidikan'], ['JADWAL PENDIDIKAN', 'jadwal_pendidikan'],
+        ['CATATAN PROMOTOR', 'catatan_promotor'], ['TTD PROMOTOR', 'ttd_promotor'], ['DITINJAU PADA', 'ditinjau_pada'], ['PUTUSAN OLEH', 'putusan_oleh'],
+        ['PUTUSAN PADA', 'putusan_pada'], ['CATATAN PUTUSAN', 'catatan_putusan'], ['ID TAG DAFTAR', 'id_tag_daftar'], ['ID TAG PENDIDIKAN', 'id_tag_pendidikan'],
+        ['KONFIRMASI', 'konfirmasi'], ['DOKUMEN', 'dokumen'], ['SALDO DIKREDIT', 'saldo_dikredit'], ['KELAS AWAL', 'kelas_awal'], ['ALASAN KELAS', 'alasan_kelas']] },
+    rfs: { tab: 'REFERRAL SALDO', jenisBawaan: 'panjang',
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['PROMOTOR KUNCI', 'promotor_kunci'], ['PROMOTOR NAMA', 'promotor_nama'], ['JENIS', 'jenis'], ['JUMLAH', 'jumlah'],
+        ['REF', 'ref'], ['KETERANGAN', 'keterangan']] },
+    rft: { tab: 'REFERRAL TARIK', jenisBawaan: 'panjang',
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['PROMOTOR KUNCI', 'promotor_kunci'], ['PROMOTOR NAMA', 'promotor_nama'], ['PROMOTOR PERAN', 'promotor_peran'],
+        ['JUMLAH', 'jumlah'], ['REKENING', 'rekening'], ['STATUS', 'status'], ['DIPROSES OLEH', 'diproses_oleh'], ['DIPROSES PADA', 'diproses_pada'], ['BUKTI', 'bukti'],
+        ['CATATAN', 'catatan'], ['ID TRANSAKSI', 'id_transaksi'], ['DISETUJUI OLEH', 'disetujui_oleh'], ['DISETUJUI PADA', 'disetujui_pada']] },
+    rfp: { tab: 'REFERRAL PROMOTOR', jenisBawaan: 'panjang',
+      kol: [['KUNCI', 'kunci'], ['NAMA', 'nama'], ['PERAN', 'peran'], ['METODE', 'metode'], ['BANK', 'bank'], ['NOMOR', 'nomor'], ['ATAS NAMA', 'atas_nama'],
+        ['HP', 'hp'], ['DIPERBARUI', 'diperbarui']] },
+    // REFERRAL NOTIF tidak punya kolom ID: kunci = WAKTU MS|KUNCI
+    rfn: { tab: 'REFERRAL NOTIF', jenisBawaan: 'panjang', turunan: { kol: ['waktu_ms', 'kunci'] },
+      kol: [['WAKTU MS', 'waktu_ms'], ['KUNCI', 'kunci'], ['JUDUL', 'judul'], ['PESAN', 'pesan']] },
+    rfk: { tab: 'REFERRAL KODE', jenisBawaan: 'panjang',
+      kol: [['KODE', 'kode'], ['PROMOTOR KUNCI', 'promotor_kunci'], ['NAMA', 'nama'], ['PERAN', 'peran'], ['DIBUAT', 'dibuat']] },
+    pdm: { tab: 'PENDAFTARAN MANDIRI', jenisBawaan: 'panjang', jenis: { tanggal_lahir: 'tanggal' },
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['NAMA', 'nama'], ['TANGGAL LAHIR', 'tanggal_lahir'], ['EMAIL', 'email'], ['ID ROMBEL', 'id_rombel'],
+        ['NAMA ROMBEL', 'nama_rombel'], ['NISN', 'nisn'], ['STATUS', 'status'], ['DIPUTUS OLEH', 'diputus_oleh'], ['DIPUTUS PADA', 'diputus_pada'],
+        ['CATATAN', 'catatan'], ['ID WB', 'id_wb']] },
+    prb: { tab: 'Pendaftaran Rombel', jenisBawaan: 'panjang',
+      kol: [['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA ROMBEL', 'nama_rombel', 'Nama Rombel'], ['STATUS', 'status', 'Status'], ['DIPERBARUI', 'diperbarui', 'Diperbarui']] },
+    // MITRA PROMOTOR: SALT + PIN sudah berupa hash (mtrHashPin_); SANDI AWAL hanya penanda "Ya".
+    mtr: { tab: 'MITRA PROMOTOR', jenisBawaan: 'panjang',
+      kol: [['ID', 'id'], ['WAKTU', 'waktu'], ['NAMA', 'nama'], ['HP', 'hp'], ['EMAIL', 'email'], ['NIK', 'nik'], ['ALAMAT', 'alamat'], ['PEKERJAAN', 'pekerjaan'],
+        ['INFO', 'info'], ['KTP', 'ktp'], ['FOTO', 'foto'], ['TTD', 'ttd'], ['BANK', 'bank'], ['NOMOR', 'nomor'], ['ATAS NAMA', 'atas_nama'], ['STATUS', 'status'],
+        ['SALT', 'salt'], ['PIN', 'pin'], ['CATATAN', 'catatan'], ['DIPROSES OLEH', 'diproses_oleh'], ['DIPROSES PADA', 'diproses_pada'],
+        ['TERAKHIR MASUK', 'terakhir_masuk'], ['JENIS', 'jenis'], ['SANDI AWAL', 'sandi_awal'], ['ID PENAWARAN', 'id_penawaran']] },
+    pmw: { tab: 'PENAWARAN MITRA', jenisBawaan: 'panjang',
+      kol: [['ID', 'id'], ['NOMOR', 'nomor'], ['WAKTU', 'waktu'], ['JENIS LEMBAGA', 'jenis_lembaga'], ['NAMA LEMBAGA', 'nama_lembaga'], ['LEGALITAS', 'legalitas'],
+        ['ALAMAT', 'alamat'], ['PIMPINAN', 'pimpinan'], ['JABATAN', 'jabatan'], ['EMAIL', 'email'], ['HP', 'hp'], ['MASA (BULAN)', 'masa'], ['CATATAN', 'catatan'],
+        ['SKEMA', 'skema'], ['STATUS', 'status'], ['BERKAS', 'berkas'], ['DIBUAT OLEH', 'dibuat_oleh'], ['PERAN', 'peran'], ['KETERANGAN', 'keterangan'],
+        ['MOU SAH', 'mou_sah'], ['TANGGAL SAH', 'tanggal_sah'], ['CARA SETUJU', 'cara_setuju']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
-    'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
+    'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
+  // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
+  // sehingga mis. tagihan + REFERRAL DAFTAR pada putusan link pendaftaran tersimpan dalam satu kiriman.
+  REF: ['rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'],
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
   PROP_SALIN_SB: 'IN2_SALIN_SB', PROP_SALIN_SHEET: 'IN2_SALIN_SHEET', PROP_SALIN_CEK: 'IN2_SALIN_CEK', CACHE_KOTOR: 'in2_kotor', MENIT_CEK_SHEET: 15,
   PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
-  PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.'
+  PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
+  PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
 var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
+
+// Rancangan 04: kaitan untuk tab yang dibuka langsung (getSheetByName). Jenis utama -> lembar tiruan; selain itu null (pakai Sheet).
+function in2LembarUntuk_(nama) {
+  var j = in2Jenis_(nama);
+  return j && in2Utama_(j) ? in2Baca_(nama).sh : null;
+}
 
 // Nama tab (seperti dipakai absBaca_/simTab_) -> jenis ('rombel', ...) atau ''.
 function in2Jenis_(nama) {
@@ -150,7 +209,11 @@ function in2IdTurunan_(j, o) {
   return tr.kecil ? id.toLowerCase() : id;
 }
 function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
-function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : IN2.PESAN_RO; }
+function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0; }
+// Rancangan 04: jenis yang tulisannya ikut antrean atomik (keuangan + referral/pendaftaran)
+function in2Atom_(j) { return in2Keu_(j) || in2Ref_(j); }
+function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF); }
+function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO); }
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
@@ -195,7 +258,7 @@ function in2Nilai_(j, k, v) {
     if ((v === '' || v === null || v === undefined) && (s.boolKosong || {})[k] !== undefined) return s.boolKosong[k];
     return absBenar_(v);
   }
-  var jn = (s.jenis || {})[k];
+  var jn = (s.jenis || {})[k] || s.jenisBawaan;
   if (jn === 'angka') {
     if (typeof v === 'number') return isFinite(v) ? String(Math.round(v)) : '';
     return String(v === null || v === undefined ? '' : v).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
@@ -369,8 +432,9 @@ function in2Baca_(nama) {
   return IN2_MEMO_.data[j];
 }
 // Rancangan 03a: data induk dan keuangan dimuat terpisah (kelompok jenis j), agar baca rombel tidak ikut membawa transaksi.
+// Rancangan 04: referral/pendaftaran dimuat per jenis.
 function in2Muat_(jenis) {
-  var keu = in2Keu_(jenis), js = in2Daftar_(true).filter(function(j) { return in2Keu_(j) === keu; });
+  var keu = in2Keu_(jenis), js = in2Ref_(jenis) ? [jenis] : in2Daftar_(true).filter(function(j) { return in2Keu_(j) === keu && !in2Ref_(j); });
   var r = bljRpc_('induk2_semua', { p_jenis: js }), data = IN2_MEMO_.data || {};
   if (r && r.kode === 200 && r.data && js.every(function(j) { return Array.isArray(r.data[j]); })) {
     var sb = in2Normal_(r.data, js);
@@ -379,7 +443,7 @@ function in2Muat_(jenis) {
     });
     if (r.data._nomor && typeof r.data._nomor === 'object') IN2_MEMO_.nomor = r.data._nomor;
   } else {
-    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : 'data induk') + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
+    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk')) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
   IN2_MEMO_.data = data;
@@ -505,7 +569,7 @@ function in2Operasi_(j, t, lama, row) {
 }
 // Antrean untuk jenis j: keuangan -> antrean keuangan (in2KeuAtomik_) bila aktif; selain itu antrean data induk (in2Tunda_).
 function in2AntreanUntuk_(j) {
-  if (IN2_MEMO_.tundaKeu && in2Keu_(j)) return IN2_MEMO_.tundaKeu;
+  if (IN2_MEMO_.tundaKeu && in2Atom_(j)) return IN2_MEMO_.tundaKeu;
   return IN2_MEMO_.tunda || null;
 }
 function in2Tulis_(j, t, ro, r, c, vals) {
@@ -594,7 +658,7 @@ function in2Tunda_() { if (!IN2_MEMO_.tunda) IN2_MEMO_.tunda = []; }
 // Buang tabel maya; tabel keuangan yang memuat tulisan belum terkirim (antrean keuangan aktif) dipertahankan.
 function in2BuangInduk_() {
   var simpan = null;
-  if (IN2_MEMO_.tundaKeu && IN2_MEMO_.data) { simpan = {}; IN2.KEU.forEach(function(k) { if (IN2_MEMO_.data[k]) simpan[k] = IN2_MEMO_.data[k]; }); }
+  if (IN2_MEMO_.tundaKeu && IN2_MEMO_.data) { simpan = {}; in2AtomSemua_().forEach(function(k) { if (IN2_MEMO_.data[k]) simpan[k] = IN2_MEMO_.data[k]; }); }
   IN2_MEMO_.data = simpan;
 }
 function in2Antre_(op, q) {
@@ -634,7 +698,7 @@ function in2Lupakan_(nama) {
   var j = nama ? in2Jenis_(nama) : '';
   if (nama && !j) return;
   var keu = !!IN2_MEMO_.tundaKeu;
-  if (keu && j && in2Keu_(j)) return;
+  if (keu && j && in2Atom_(j)) return;
   var antre = !!IN2_MEMO_.tunda;
   try { in2Kirim2_(); } finally {
     in2BuangInduk_();
@@ -643,10 +707,10 @@ function in2Lupakan_(nama) {
 }
 
 // ---------- Rancangan 03a: penulisan keuangan atomik ----------
-function in2KeuUtama_() { return IN2.KEU.some(function(j) { return in2Utama_(j); }); }
+function in2KeuUtama_() { return in2AtomSemua_().some(function(j) { return in2Utama_(j); }); }
 function in2KeuBuang_() {
   IN2_MEMO_.tundaKeu = null;
-  if (IN2_MEMO_.data) IN2.KEU.forEach(function(j) { delete IN2_MEMO_.data[j]; });
+  if (IN2_MEMO_.data) in2AtomSemua_().forEach(function(j) { delete IN2_MEMO_.data[j]; });
 }
 // Kirim antrean keuangan sekaligus (induk2_tulis_utuh). Gagal -> tidak ada yang tersimpan, tabel maya keuangan dibuang, galat dilempar.
 function in2KeuKirim_() {
@@ -691,7 +755,7 @@ function in2KeuAtomik_(kerja, sendiri) {
 function in2KeuSegarkan_() {
   if (!in2KeuUtama_()) return;
   if (IN2_MEMO_.tundaKeu && IN2_MEMO_.tundaKeu.length) in2KeuSimpanSekarang_();
-  if (IN2_MEMO_.data) IN2.KEU.forEach(function(j) { delete IN2_MEMO_.data[j]; });
+  if (IN2_MEMO_.data) in2AtomSemua_().forEach(function(j) { delete IN2_MEMO_.data[j]; });
   IN2_MEMO_.nomor = null;
 }
 // Pekerjaan keuangan di dalam kunci: baca segar, lalu semua tulisannya tersimpan sekaligus SEBELUM kunci dilepas.

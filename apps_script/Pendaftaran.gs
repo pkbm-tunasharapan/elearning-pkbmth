@@ -215,6 +215,7 @@ function waAdminAturDaftar(token, idRombel, aksi) {
   kunci.waitLock(15000);
   var ringkas = '';
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var sheet = getSheet(PEND.SHEET_BUKA);
     var ada = bacaStatusDaftar_();
     var namaRombel = {}, urut = [];
@@ -246,8 +247,8 @@ function waAdminAturDaftar(token, idRombel, aksi) {
       tulis(idRombel, aksi === 'buka');
       ringkas = (aksi === 'buka' ? 'dibuka: ' : 'ditutup: ') + namaRombel[idRombel];
     }
-  } finally {
-    kunci.releaseLock();
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally {
+    try { in2KunciSelesai_(); } finally { kunci.releaseLock(); }
   }
   catat_('Admin', adm.id, adm.nama, 'Pendaftaran rombel', ringkas, 'OK');
   return true;
@@ -409,6 +410,7 @@ function waDaftarVerifikasi(sesi, kodeOtp) {
   kunci.waitLock(15000);
   var kodeAkses = '', barisBaru = 0;
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var adaV = cariSiswa_(o.d.nama, o.d.tgl); if (adaV && adaV.email) {
       cache.remove('otpdaftar_' + sesi);
       return { sukses: false, pesan: 'Nama dan tanggal lahir ini sudah terdaftar. Silakan langsung masuk.', ulang: true };
@@ -425,8 +427,8 @@ function waDaftarVerifikasi(sesi, kodeOtp) {
     if (!adaV) barisBaru = b;
     if (adaV) { sheet.getRange(b, 4, 1, 3).setNumberFormat('@'); sheet.getRange(b, 4, 1, 3).setValues([[kodeAkses, o.d.email, waktuSekarang_()]]); o.d.nama = adaV.nama; o.d.idRombel = adaV.idRombel; } else { sheet.getRange(b, 1, 1, 7).setValues([[o.d.idRombel, o.d.nama, o.d.tgl, kodeAkses, o.d.email, waktuSekarang_(), o.d.nisn || '']]); }
     if (adaV && o.d.nisn && !String(sheet.getRange(b, 7).getValue()).trim()) sheet.getRange(b, 7).setNumberFormat('@').setValue(o.d.nisn);
-  } finally {
-    kunci.releaseLock();
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally {
+    try { in2KunciSelesai_(); } finally { kunci.releaseLock(); }
   }
   cache.remove('otpdaftar_' + sesi);
   // v1.78.0: siswa baru langsung tercatat di Data Induk (WARGA BELAJAR); tidak perlu "Kirim ke MENU"
