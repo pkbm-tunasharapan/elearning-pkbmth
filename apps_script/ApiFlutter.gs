@@ -32,6 +32,7 @@ var API_FLUTTER = {
   }
 };
 
+function in2KeuJalan_(kerja) { return typeof in2KeuAtomik_ === 'function' ? in2KeuAtomik_(kerja) : kerja(); }
 function doPost(e) {
   var out, t0 = Date.now(), fn = '';
   try {
@@ -40,12 +41,12 @@ function doPost(e) {
     var args = Array.isArray(body.args) ? body.args : [];
     if (!fn && body && body.signature_key && typeof refWebhook_ === 'function') {
       if (typeof ksbAntrean_ === 'function') ksbAntrean_(true);   // v1.105.0 (K3)
-      out = { ok: true, data: refWebhook_(body) };
+      out = { ok: true, data: in2KeuJalan_(function() { return refWebhook_(body); }) };   // Rancangan 03a: tulisan keuangan sekaligus
       if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: data berubah -> cache beranda dll. basi
     } else if (!fn && body && body.order && body.order.invoice_number && typeof dokuNotif_ === 'function') {   // v1.48.0: notifikasi DOKU
       if (typeof ksbAntrean_ === 'function') ksbAntrean_(true);   // v1.105.0 (K3)
-      out = { ok: true, data: dokuNotif_(body) };
+      out = { ok: true, data: in2KeuJalan_(function() { return dokuNotif_(body); }) };
       if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: pembayaran masuk -> tagihan di beranda segar
     } else if (fn === 'ping') {
@@ -58,7 +59,8 @@ function doPost(e) {
       SHEET_MEMO_ = memoBolehFn_(fn) ? {} : null;   // v1.88.4: fungsi baca -> tiap sheet cukup dibaca sekali
       globalThis.__API_FN = fn; globalThis.__API_ARGS = args; globalThis.__API_V = String(body.v || ""); globalThis.__DINAS = false; globalThis.__INTIP = false; globalThis.__STAF_P = null; globalThis.__AI_PAKSA = '';
       if (body.intip && typeof intipJaga_ === 'function') intipJaga_(fn, String(body.intip));   // v1.81.0: Lihat sebagai (hanya baca)
-      var hasilFn = globalThis[fn].apply(null, args);
+      // Rancangan 03a: fungsi tulis -> semua tulisan keuangannya dikirim ke Supabase sekaligus di akhir (gagal satu = tidak ada yang tersimpan)
+      var hasilFn = !memoBolehFn_(fn) && !body.intip ? in2KeuJalan_(function() { return globalThis[fn].apply(null, args); }) : globalThis[fn].apply(null, args);
       SHEET_MEMO_ = null;
       if (globalThis.__DINAS && typeof dinasRapikan_ === 'function') hasilFn = dinasRapikan_(hasilFn);
       if (typeof updLama_ === 'function') hasilFn = updLama_(fn, args, hasilFn, body);
