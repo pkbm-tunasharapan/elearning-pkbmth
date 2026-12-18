@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 /// v1.99.0: PDF "Surat Keterangan Diterima" (A4) + pengolah latar transparan cap / tanda tangan.
+/// v1.159.0: d['jenis'] == 'Aktif' -> "Surat Keterangan Sekolah" (benar siswa PKBM, saat ini duduk di rombel ...).
 /// Murni Dart (tanpa widget) agar bisa diuji.
 
 const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -91,9 +92,10 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
   y = yBawahKop + 30;
 
   // ── judul ──
+  final aktif = _s(d['jenis']) == 'Aktif';
   const kiri = 72.0;
   final wIsi = lebar - kiri - 66;
-  y += tulis('SURAT KETERANGAN DITERIMA', f(12.5, b: true), kiri, y, wIsi, fmt: tengah);
+  y += tulis(aktif ? 'SURAT KETERANGAN SEKOLAH' : 'SURAT KETERANGAN DITERIMA', f(12.5, b: true), kiri, y, wIsi, fmt: tengah);
   y += tulis('Nomor : ${_s(d['nomor'])}', f(10.5), kiri, y + 1, wIsi, fmt: tengah) + 22;
 
   y += tulis('Yang bertanda tangan di bawah ini, Kepala $namaRapi menerangkan bahwa:', f(10.5), kiri, y, wIsi) + 14;
@@ -116,29 +118,42 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
     y += math.max(tulis(r[1].isEmpty ? '-' : r[1], f(10.5), xV, y, wV), 13.0) + 3;
   }
   y += 14;
-  y += tulis('Berdasarkan informasi, hasil seleksi administrasi dan verifikasi berkas pendaftaran, siswa tersebut di atas dinyatakan:',
-          f(10.5), kiri, y, wIsi, fmt: rata) +
-      18;
-  y += tulis('-----------------DITERIMA-----------------', f(10.5, b: true), kiri, y, wIsi, fmt: tengah) + 22;
+  // baris berhuruf tebal sebagian: [[teks, tebal], ...]
+  void campur(List<List<Object>> seg) {
+    var x = kiri;
+    for (final s in seg) {
+      final ft = f(10.5, b: s[1] as bool);
+      final t = s[0] as String;
+      final w = ft.measureString(t).width;
+      g.drawString(t, ft, brush: hitam, bounds: Rect.fromLTWH(x, y, w + 4, 16));
+      x += w;
+    }
+  }
 
-  // "Sebagai siswa baru di **PKBM Tunas Harapan** pada program pendidikan:"
-  final seg = [
-    ['Sebagai siswa baru di ', false],
-    [namaRapi, true],
-    [' pada program pendidikan:', false]
-  ];
-  var x = kiri;
-  for (final s in seg) {
-    final ft = f(10.5, b: s[1] as bool);
-    final t = s[0] as String;
-    final w = ft.measureString(t).width;
-    g.drawString(t, ft, brush: hitam, bounds: Rect.fromLTWH(x, y, w + 4, 16));
-    x += w;
+  if (aktif) {
+    // "adalah benar siswa **PKBM Tunas Harapan** dan saat ini duduk di:"
+    campur([
+      ['adalah benar siswa ', false],
+      [namaRapi, true],
+      [' dan saat ini duduk di:', false]
+    ]);
+  } else {
+    y += tulis('Berdasarkan informasi, hasil seleksi administrasi dan verifikasi berkas pendaftaran, siswa tersebut di atas dinyatakan:',
+            f(10.5), kiri, y, wIsi, fmt: rata) +
+        18;
+    y += tulis('-----------------DITERIMA-----------------', f(10.5, b: true), kiri, y, wIsi, fmt: tengah) + 22;
+
+    // "Sebagai siswa baru di **PKBM Tunas Harapan** pada program pendidikan:"
+    campur([
+      ['Sebagai siswa baru di ', false],
+      [namaRapi, true],
+      [' pada program pendidikan:', false]
+    ]);
   }
   y += 24;
   final poin = [
     ['Program', _s(rombel['program'])],
-    ['Kelas', _s(rombel['nama'])],
+    [aktif ? 'Rombel' : 'Kelas', _s(rombel['nama'])],
     ['Tahun Ajaran', _s(d['tahunAjaran'])],
   ];
   for (final p in poin) {
@@ -149,7 +164,10 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
     y += 17;
   }
   y += 14;
-  y += tulis('Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerjasamanya, kami ucapkan terima kasih.',
+  y += tulis(
+          aktif
+              ? 'Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.'
+              : 'Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerjasamanya, kami ucapkan terima kasih.',
           f(10.5), kiri, y, wIsi, fmt: PdfStringFormat(alignment: PdfTextAlignment.justify, wordWrap: PdfWordWrapType.word, lineSpacing: 9)) +
       26;
 

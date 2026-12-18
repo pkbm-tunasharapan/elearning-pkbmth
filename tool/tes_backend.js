@@ -5928,5 +5928,45 @@ tes('Rancangan 04b: akun siswa di Supabase (kaitan Siswa/PIN/Profil/Nonaktif, ku
   }
 });
 
+tes('v1.159.0 Surat Keterangan Sekolah: jenis Aktif (hanya siswa aktif berombel, nomor & riwayat & cetak ulang terpisah dari surat diterima)', () => {
+  const g = konteks, sv = ['stafDariToken_', 'honProgramRombel_', 'keuWbSemua_', 'absBaca_', 'bioBaca_', 'LockService', 'catat_', 'kwKop_', 'skdGambarB64_', 'nilPeriode_',
+    'absHariIni_', 'absWaktu_', 'PropertiesService'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  const mkTab = (v) => { const t = { v, h: {} }; v[0].forEach((x, i) => { t.h[String(x).trim().toUpperCase()] = i; });
+    t.sh = { getLastRow: () => t.v.length, getRange: (r) => { const rg = { setNumberFormat: () => rg, setValues: (vals) => { t.v[r - 1] = vals[0].slice(); } }; return rg; } }; return t; };
+  const skd = mkTab([g.SKD.HDR.slice()]);
+  const wb = mkTab([['ID WB', 'NAMA WB', 'NISN', 'JENIS KELAMIN', 'TEMPAT LAHIR', 'TANGGAL LAHIR', 'ALAMAT', 'NAMA AYAH', 'NAMA IBU'],
+    ['WB-1', 'Dinda Saputri', '0091', 'P', 'Cirebon', '2009-06-12', 'Talun', 'Ayah', 'Ibu'], ['WB-2', 'Calon Baru', '', 'L', '', '', '', '', '']]);
+  const prop = {};
+  try {
+    g.stafDariToken_ = () => ({ nama: 'Admin', peran: 'Admin' });
+    g.honProgramRombel_ = () => ({ 'ROM-C10': { nama: 'Kelas 10', program: 'PKT-C' } });
+    g.keuWbSemua_ = () => [{ id: 'WB-1', nama: 'Dinda Saputri', idRombel: 'ROM-C10', namaRombel: 'Kelas 10', aktif: true, calon: false },
+      { id: 'WB-2', nama: 'Calon Baru', idRombel: '', aktif: false, calon: true }, { id: 'WB-3', nama: 'Tanpa Rombel', idRombel: '', aktif: true, calon: false }];
+    g.absBaca_ = (n) => (n === g.SKD.TAB ? skd : wb);
+    g.bioBaca_ = () => mkTab([['ID WB']]);
+    g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+    g.catat_ = () => {}; g.kwKop_ = () => ({ nama: 'PKBM Tunas Harapan', kota: 'Cirebon', kepala: 'Kepala' }); g.skdGambarB64_ = () => '';
+    g.nilPeriode_ = () => ({ tahun: '2026/2027' }); g.absHariIni_ = () => '2026-12-18'; g.absWaktu_ = () => '2026-12-18 10:00:00';
+    g.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => prop[k] || null, setProperty: (k, v) => { prop[k] = v; } }) };
+    const d = g.waStafSuratAktifDaftar('t');
+    sama([d.jenis, d.siswa.map((x) => x.id), d.nomorBerikut], ['Aktif', ['WB-1'], '001/SKet/PKBM-TH/XII/2026']);
+    sama(g.waStafSuratDiterimaDaftar('t').siswa.map((x) => x.id).sort(), ['WB-1', 'WB-2', 'WB-3']);
+    const a = g.waStafSuratAktif('t', { idWb: 'WB-1', idRombel: 'ROM-C10', jenis: 'Diterima' });
+    sama([a.jenis, a.nomor, a.rombel, a.siswa.nama], ['Aktif', '001/SKet/PKBM-TH/XII/2026', { id: 'ROM-C10', nama: 'Kelas 10', program: 'Paket C' }, 'Dinda Saputri']);
+    const b = g.waStafSuratDiterima('t', { idWb: 'WB-1', idRombel: 'ROM-C10' });
+    const a2 = g.waStafSuratAktif('t', { idWb: 'WB-1', idRombel: 'ROM-C10' });
+    sama([b.jenis, b.nomor, a2.nomor, skd.v.slice(1).map((r) => r[g.SKD.HDR.indexOf('JENIS')])],
+      ['Diterima', '002/SKet/PKBM-TH/XII/2026', '001/SKet/PKBM-TH/XII/2026', ['Aktif', 'Diterima', 'Aktif']]);
+    sama([g.waStafSuratAktifDaftar('t').riwayat.length, g.waStafSuratDiterimaDaftar('t').riwayat.map((x) => x.nomor)], [2, ['002/SKet/PKBM-TH/XII/2026']]);
+    sama(g.skdTerakhir_('WB-1').nomor, '002/SKet/PKBM-TH/XII/2026');   // unduh mandiri surat diterima tidak memakai surat sekolah
+    let galat = '';
+    try { g.waStafSuratAktif('t', { idWb: 'WB-1', idRombel: 'X' }); } catch (e) { galat = e.message; }
+    sama(galat, 'Pilih rombel siswa.');
+  } finally {
+    sv.forEach((k2) => { g[k2] = simpan[k2]; });
+  }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

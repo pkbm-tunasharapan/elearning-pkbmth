@@ -38,8 +38,9 @@ Uint8List? _b64(Object? v) {
 }
 
 /// Cetak surat dari server (nomor diterbitkan / dipakai ulang) lalu buka PDF.
-Future<void> cetakSuratDiterima(BuildContext context, Map<String, dynamic> q) =>
-    unduhSuratDiterima(context, () => Api.instance('waStafSuratDiterima', [_t, q], const Duration(minutes: 2)));
+/// v1.159.0: [aktif] = Surat Keterangan Sekolah (siswa aktif di rombel), selain itu Surat Keterangan Diterima.
+Future<void> cetakSuratDiterima(BuildContext context, Map<String, dynamic> q, {bool aktif = false}) =>
+    unduhSuratDiterima(context, () => Api.instance(aktif ? 'waStafSuratAktif' : 'waStafSuratDiterima', [_t, q], const Duration(minutes: 2)));
 
 /// v1.99.1: [ambil] memanggil server (staf / siswa / halaman status pendaftaran) dan mengembalikan isi surat.
 Future<void> unduhSuratDiterima(BuildContext context, Future<dynamic> Function() ambil) async {
@@ -50,12 +51,15 @@ Future<void> unduhSuratDiterima(BuildContext context, Future<dynamic> Function()
   }, teksProses: 'Menyusun surat...');
   if (!r.ok || r.data == null || !context.mounted) return;
   final nama = teks(peta(r.data!.d['siswa'])['nama']).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
-  await bukaPdfBytes(context, r.data!.pdf, 'Suket_Diterima_$nama.pdf');
+  await bukaPdfBytes(context, r.data!.pdf, '${teks(r.data!.d['jenis']) == 'Aktif' ? 'Suket_Sekolah' : 'Suket_Diterima'}_$nama.pdf');
 }
 
 /// v1.99.0: Surat Keterangan Diterima. Pilih siswa -> rombel (bawaan = rombel saat ini, bisa diganti) -> cetak.
+/// v1.159.0: [aktif] = Surat Keterangan Sekolah: siswa aktif -> rombel saat ini -> cetak (nomor, kop, cap & TTD KS sama).
 class SuratDiterimaScreen extends StatefulWidget {
-  const SuratDiterimaScreen({super.key});
+  const SuratDiterimaScreen({super.key, this.aktif = false});
+
+  final bool aktif;
 
   @override
   State<SuratDiterimaScreen> createState() => _SuratDiterimaScreenState();
@@ -81,7 +85,10 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
     super.dispose();
   }
 
-  Future<Map<String, dynamic>> _muat() async => peta(await Api.instance('waStafSuratDiterimaDaftar', [_t], const Duration(minutes: 2)));
+  bool get _aktif => widget.aktif;
+
+  Future<Map<String, dynamic>> _muat() async =>
+      peta(await Api.instance(_aktif ? 'waStafSuratAktifDaftar' : 'waStafSuratDiterimaDaftar', [_t], const Duration(minutes: 2)));
 
   String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -89,12 +96,12 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
     final s = _siswa;
     if (s == null) return;
     if ((_idRombel ?? '').isEmpty) {
-      kabar(context, 'Pilih rombel tujuan.', galat: true);
+      kabar(context, _aktif ? 'Pilih rombel siswa.' : 'Pilih rombel tujuan.', galat: true);
       return;
     }
     await cetakSuratDiterima(context, {
       'idWb': teks(s['id']), 'idRombel': _idRombel, 'tanggal': _iso(_tgl), 'tahunAjaran': _ta.text.trim(), 'tempat': _tempat.text.trim(), 'nomor': _nomor.text.trim(),
-    });
+    }, aktif: _aktif);
     if (mounted) setState(() => _v++);
   }
 
@@ -104,7 +111,7 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Surat Keterangan Diterima'),
+          title: Text(_aktif ? 'Surat Keterangan Sekolah' : 'Surat Keterangan Diterima'),
           actions: [
             if (_bolehAturGambar())
               IconButton(
@@ -198,7 +205,7 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
         key: ValueKey('rb-${teks(s['id'])}'),
         initialValue: _idRombel,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Diterima di rombel', isDense: true),
+        decoration: InputDecoration(labelText: _aktif ? 'Duduk di rombel' : 'Diterima di rombel', isDense: true),
         items: [for (final r in rombel) DropdownMenuItem(value: teks(r['id']), child: Text('${teks(r['nama'])}  ·  ${teks(r['program'])}'))],
         onChanged: (v) => setState(() => _idRombel = v),
       ),
@@ -229,7 +236,8 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      FilledButton.icon(onPressed: _cetak, icon: const Icon(Icons.picture_as_pdf_rounded), label: const Text('Cetak surat')),
+      FilledButton.icon(
+          onPressed: _cetak, icon: const Icon(Icons.picture_as_pdf_rounded), label: Text(_aktif ? 'Cetak surat keterangan sekolah' : 'Cetak surat')),
     ]);
   }
 
@@ -248,10 +256,13 @@ class _SuratDiterimaScreenState extends State<SuratDiterimaScreen> {
             trailing: IconButton(
               tooltip: 'Cetak ulang',
               icon: const Icon(Icons.print_rounded),
-              onPressed: () => cetakSuratDiterima(context, {
-                'idWb': teks(x['idWb']), 'idRombel': teks(x['idRombel']), 'tanggal': teks(x['tanggal']), 'tahunAjaran': teks(x['tahunAjaran']),
-                'tempat': _tempat.text.trim(), 'nomor': teks(x['nomor']),
-              }),
+              onPressed: () => cetakSuratDiterima(
+                  context,
+                  {
+                    'idWb': teks(x['idWb']), 'idRombel': teks(x['idRombel']), 'tanggal': teks(x['tanggal']), 'tahunAjaran': teks(x['tahunAjaran']),
+                    'tempat': _tempat.text.trim(), 'nomor': teks(x['nomor']),
+                  },
+                  aktif: _aktif),
             ),
           ),
         ),
