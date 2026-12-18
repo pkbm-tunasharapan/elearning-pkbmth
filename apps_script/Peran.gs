@@ -269,7 +269,9 @@ function waStafLogin(nama, kode) {
   var cocok = null;
   var kodeInput = String(kode || '').trim().toUpperCase();
   bacaPengguna_().forEach(function(p) {
-    if (normNama_(p.nama) === normNama_(nama) && p.kode && p.kode.toUpperCase() === kodeInput && p.peran && p.status === 'Aktif') cocok = p;
+    if (normNama_(p.nama) !== normNama_(nama) || !p.kode || !kodeInput || !p.peran || p.status !== 'Aktif') return;
+    // Rancangan 02c: kode tersimpan sebagai hash (in2KodeHash_); teks biasa lama tetap diterima sampai dibersihkan
+    if (in2HashKah_(p.kode) ? in2KodeHash_(p.id, kodeInput) === p.kode : p.kode.toUpperCase() === kodeInput) cocok = p;
   });
   if (!cocok) {
     cache.put(kunciGagal, String(gagal + 1), PERAN.KUNCI_GAGAL_DETIK);
@@ -278,10 +280,22 @@ function waStafLogin(nama, kode) {
   }
   cache.remove(kunciGagal);
   if (cocok.peran !== 'Admin' && mtAktif_()) return { sukses: false, maintenance: true, pesan: mtPesan_() };
-  var token = Utilities.getUuid() + Utilities.getUuid();
-  cache.put('staf_' + token, cocok.id, PERAN.DURASI_SESI_DETIK);
+  var token = stafTandaBaru_(cocok.id);
   catat_(cocok.peran, cocok.id, cocok.nama, 'Masuk', '', 'OK');
   return { sukses: true, token: token, nama: cocok.nama, peran: cocok.peran };
+}
+
+// Rancangan 02c: tanda sesi staf = st2.<exp>.<hex id>.<hmac> (sama dengan staf_masuk di Supabase; 12 jam; bisa dicabut
+// lewat waStafKeluar/iksCabut_). Tanpa kunci tanda tangan: tanda cache lama (6 jam, diperpanjang tiap aktivitas).
+function stafTandaBaru_(id) {
+  var k = bljKunci_();
+  if (k) {
+    var pesan = 'st2.' + (Date.now() + 12 * 3600000) + '.' + bljHex_(Utilities.newBlob(String(id)).getBytes());
+    return pesan + '.' + bljHex_(Utilities.computeHmacSha256Signature(pesan, k, Utilities.Charset.UTF_8));
+  }
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put('staf_' + token, String(id), PERAN.DURASI_SESI_DETIK);
+  return token;
 }
 
 function waStafKeluar(token) {
@@ -484,7 +498,7 @@ function waAdminDaftar(token) {
   enr.forEach(function(e) { jumlah[e.idPengguna] = (jumlah[e.idPengguna] || 0) + 1; });
   return {
     pengguna: bacaPengguna_().map(function(p) {
-      return { id: p.id, nama: p.nama, peran: p.peranKustom || p.peran, peranDasar: p.peran, kode: p.kode, hp: p.hp, status: p.status, jumlahMapel: jumlah[p.id] || 0,
+      return { id: p.id, nama: p.nama, peran: p.peranKustom || p.peran, peranDasar: p.peran, kode: '', hp: p.hp,   // Rancangan 02c: kode tidak pernah dikirim status: p.status, jumlahMapel: jumlah[p.id] || 0,
         tambahanTutor: typeof tgTambahanTutor_ === 'function' && tgTambahanTutor_(p) };
     }),
     peranTersedia: (function() { try { return izRingkasPeran_().filter(function(r) { return r.status !== 'Nonaktif'; }).map(function(r) { return { nama: r.nama, dasar: r.dasar, bawaan: r.bawaan }; }); } catch (e) { return []; } })(),
@@ -512,7 +526,7 @@ function waAdminSimpanPengguna(token, data) {
   var status = data.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
   if (!nama) throw new Error('Nama wajib diisi.');
   if (!peran) throw new Error('Peran tidak dikenal. Pilih peran bawaan atau peran yang dibuat di menu Peran & Izin.');
-  var kunci = LockService.getScriptLock(), idBaru = '';
+  var kunci = LockService.getScriptLock(), idBaru = '', kodeBaru = '';
   kunci.waitLock(15000);
   try {
     var daftar = bacaPengguna_();
@@ -538,14 +552,15 @@ function waAdminSimpanPengguna(token, data) {
       sheet.getRange(ada.baris, 3).setValue(peran);
       sheet.getRange(ada.baris, 5).setValue(String(data.hp || ''));
       sheet.getRange(ada.baris, 6).setValue(status);
-      if (!ada.kode) sheet.getRange(ada.baris, 4).setValue(buatKodeStaf_());
+      if (!ada.kode) { kodeBaru = buatKodeStaf_(); sheet.getRange(ada.baris, 4).setValue(kodeBaru); }
       if (dasarP !== 'Tutor' || status !== 'Aktif') hapusEnrollmentPengguna_(ada.id);
       else segarkanNamaEnrollment_(ada.id, nama);
     } else {
       var baris = sheet.getLastRow() + 1;
       idBaru = buatIdPengguna_();
       sheet.getRange(baris, 1, 1, 7).setNumberFormat('@');
-      sheet.getRange(baris, 1, 1, 7).setValues([[idBaru, nama, peran, buatKodeStaf_(), String(data.hp || ''), status, waktuSekarang_()]]);
+      kodeBaru = buatKodeStaf_();
+      sheet.getRange(baris, 1, 1, 7).setValues([[idBaru, nama, peran, kodeBaru, String(data.hp || ''), status, waktuSekarang_()]]);
     }
   } finally {
     kunci.releaseLock();
@@ -553,7 +568,8 @@ function waAdminSimpanPengguna(token, data) {
   catat_('Admin', me.id, me.nama, data.id ? 'Ubah pengguna' : 'Tambah pengguna', nama + ' (' + peran + ', ' + status + ')', 'OK');
   // v1.38.5: tutor yang dibuat/diubah di e-learning langsung tercatat di Data Induk (IndukTutor.gs)
   if (dasarP === 'Tutor') indukSelarasTutor_(data.id || idBaru);
-  return true;
+  // Rancangan 02c: kode hanya tersimpan sebagai hash -> kode baru ditampilkan SEKALI ke Admin (aplikasi lama: cukup sukses)
+  return kodeBaru ? { sukses: true, kode: kodeBaru } : true;
 }
 
 function waAdminResetKode(token, idPengguna) {
@@ -1030,8 +1046,7 @@ function waStafMasukSso(tiket) {
   }
   if (u.peran !== 'Admin' && mtAktif_()) return { sukses: false, maintenance: true, pesan: mtPesan_() };
   try { ssoSelarasEnroll_(email, u); } catch (errEnroll) { catat_('Staf', u.id, u.nama, 'Sinkron enroll', String(errEnroll && errEnroll.message || errEnroll).slice(0, 150), 'GAGAL'); }
-  var token = Utilities.getUuid() + Utilities.getUuid();
-  cache.put('staf_' + token, u.id, PERAN.DURASI_SESI_DETIK);
+  var token = stafTandaBaru_(u.id);   // Rancangan 02c
   catat_(u.peran, u.id, u.nama, 'Masuk', 'Google', 'OK');
   return { sukses: true, token: token, nama: u.nama, peran: u.peran };
 }
