@@ -57,6 +57,7 @@ function rfSbCermin_(list) {
   if (!lock.tryLock(20000)) return 0;   // dicoba lagi pada putaran berikutnya
   var ids = [], per = {}, n = 0;
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var ada = {};
     rfBaca_('SALDO').forEach(function(s) { ada[s['ID']] = true; });
     list.forEach(function(k) {
@@ -72,7 +73,7 @@ function rfSbCermin_(list) {
       ids.push(k.id);
     });
     try { SpreadsheetApp.flush(); } catch (eF) {}
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   Object.keys(per).forEach(function(kunci) {
     try { rfNotif_(kunci, 'Saldo bertambah ' + honRp_(per[kunci].total), per[kunci].isi.join('\n').slice(0, 500)); } catch (eN) {}
   });

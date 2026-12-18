@@ -1,6 +1,6 @@
 # Rancangan 04: Referral & pendaftaran ke Supabase
 
-Status: **usulan, menunggu persetujuan** (keputusan §7). Belum ada perubahan kode atau data.
+Status: **disetujui 18 Des 2026** (keenam keputusan §7). Pelaksanaan: §8.
 
 ## 1. Tujuan
 
@@ -130,3 +130,29 @@ Semua lewat `induk2_tulis`/`induk2_tulis_utuh` yang sudah ada (riwayat di `induk
 5. **Putusan link pendaftaran**: di 04 cukup TAGIHAN + REFERRAL DAFTAR dalam satu kiriman; menyatukan pembuatan WB ke
    kiriman yang sama ditunda ke 04b. *Usulan: setuju.*
 6. **Sakelar** dihidupkan sekaligus untuk sepuluh jenis setelah selisih 0 (data kecil), bukan bertahap. *Usulan: setuju.*
+
+## 8. Catatan pelaksanaan (18 Des 2026)
+
+- **SQL** `supabase/rancangan/10_ref04.sql`, diterapkan sebagai migrasi `rancangan04_ref`: sepuluh tabel (`ref_daftar`,
+  `ref_saldo`, `ref_tarik`, `ref_promotor`, `ref_notif`, `ref_kode`, `pdm`, `pend_rombel`, `mitra`, `mitra_tawar`), semua
+  kolom teks, kolom `urut` (urutan baris sama dengan Sheet), riwayat `induk2_riwayat`, RLS hidup + tertutup untuk
+  anon/authenticated. `induk2_tabel`/`induk2_urut`/`induk2_semua` mengenal jenis `rfd rfs rft rfp rfn rfk pdm prb mtr pmw`.
+  Ubahan `ref_daftar` menandai tampilan K2 basi (`keu_tandai`). Uji bergulir-balik: urutan terjaga, JSON/spasi dijaga,
+  kunci notif salah ditolak, anon tanpa akses.
+- **Apps Script** (`IndukDua.gs`): sepuluh jenis di `IN2.TABEL` (`jenisBawaan: 'panjang'` = teks dijaga apa adanya,
+  termasuk JSON dan baris baru; `TANGGAL LAHIR` pendaftaran mandiri = tanggal). Kelompok baru `IN2.REF`:
+  - dimuat **per jenis** (membaca notifikasi tidak ikut memuat REFERRAL DAFTAR atau keuangan);
+  - tulisannya **ikut antrean atomik keuangan** (`in2Atom_`): di dalam satu fungsi aplikasi, tagihan + REFERRAL DAFTAR
+    tersimpan dalam satu `induk2_tulis_utuh` (keputusan 5); gagal di tengah = tidak ada yang tersimpan;
+  - Supabase tidak terjangkau: baca salinan Sheet, tulis ditolak dengan pesan "Data pendaftaran sedang tidak bisa diubah".
+- **Kaitan enam pintu**: `rfTab_`, `rlTabKode_`, `pdmTab_`, `mtrTab_`, `pmTab_` (lewat `in2LembarUntuk_`) dan
+  `getSheetMentah_('Pendaftaran Rombel')`.
+- **Bagian berkunci** (13 tempat: penarikan saldo, webhook referral, kode promotor, konfirmasi bayar, putusan/batal link
+  pendaftaran, kredit saldo dari Supabase, buka/tutup pendaftaran, verifikasi OTP pendaftaran, putusan pendaftaran mandiri,
+  daftar mitra, penawaran mitra, jadikan mitra) memakai pola 03b: `in2KunciMulai_` (baca segar setelah kunci didapat),
+  `in2KunciGagal_`, `in2KunciSelesai_` (tersimpan sebelum kunci dilepas). Putusan/batal link pendaftaran menyimpan data
+  **sebelum** surel dikirim.
+- Penggabungan data ganda WB (`GandaInduk.gs` 4b) otomatis ikut mengganti ID WB di tabel 04 (semua jenis utama).
+- **Belum**: tab Siswa (akun login siswa) dan pensiun cermin `rf_daftar` / `ind_tampil 'pdm:*'` (rancangan berikutnya).
+- **Langkah setelah gabung**: jalankan `in2Uji` (bayangan) → `induk2_paritas` selisih 0 → tambahkan sepuluh jenis ke
+  `private.konfig 'induk2_sumber_tabel'` sekaligus (keputusan 6) → `in2Uji` lagi untuk salinan Sheet.

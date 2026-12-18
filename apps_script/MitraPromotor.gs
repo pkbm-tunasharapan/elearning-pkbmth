@@ -28,6 +28,9 @@ if (typeof API_FLUTTER !== 'undefined' && API_FLUTTER && API_FLUTTER.TAMBAHAN) {
 
 // ---------------- tabel ----------------
 function mtrTab_() {
+  // Rancangan 04: data di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(MTR.TAB) : null;
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(MTR.TAB);
   if (!sh) {
     sh = ss.insertSheet(MTR.TAB);
@@ -120,6 +123,7 @@ function waMitraDaftar(d, berkas) {
   kunci.waitLock(20000);
   var id;
   try {
+    in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var ada = mtrBaca_().filter(function(x) { return (x['HP'] === hp || x['NIK'] === nik) && x['STATUS'] !== 'Ditolak'; })[0];
     if (ada) throw new Error('Nomor HP atau NIK ini sudah terdaftar sebagai mitra (status: ' + ada['STATUS'] + '). ' + (ada['STATUS'] === 'Aktif' ? 'Silakan masuk.' : 'Hubungi admin bila perlu bantuan.'));
     id = rfId_('MTR-');
@@ -133,7 +137,7 @@ function waMitraDaftar(d, berkas) {
     };
     var sh = mtrTab_(), r = sh.getLastRow() + 1;
     sh.getRange(r, 1, 1, MTR.HDR.length).setNumberFormat('@').setValues([MTR.HDR.map(function(h) { return row[h] === undefined ? '' : row[h]; })]);
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   try { catat_('Mitra', '', nama, 'Daftar mitra promotor', id, 'OK'); } catch (e) {}
   npKirim_('mitra_baru', { judul: 'Pendaftaran mitra promotor: ' + nama, isi: (pekerjaan ? pekerjaan + ' · ' : '') + 'HP ' + hp + '. Periksa KTP & data, lalu setujui atau tolak di Kelola Referral → Mitra.', aksi: 'referral_admin', ref: id });
   return { sukses: true, id: id, pesan: 'Pendaftaran terkirim. Admin akan memeriksa data Anda. Setelah disetujui, masuk dengan nomor HP dan PIN yang Anda buat.' };
