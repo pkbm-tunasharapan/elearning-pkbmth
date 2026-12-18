@@ -68,26 +68,48 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
       : namaLembaga;
 
   // ── kop: logo kiri, garis tegak biru, teks ──
+  // v1.159.1: logo berwarna; tingginya = tinggi blok tulisan kop di sebelahnya (proporsional, rasio asli dijaga)
   const mx = 62.0;
   var y = 36.0;
-  const sisiLogo = 70.0;
+  final fJudulKop = f(13.5, b: true), fNamaKop = f(18, b: true), fBarisKop = f(8.6);
+  final baris = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
+  double ukur(String t, PdfFont ft, double w) => ft.measureString(t, layoutArea: Size(w, 0), format: kiriFmt).height;
+  double tinggiTeks(double xT) {
+    final wT = lebar - xT - 40;
+    var h = ukur('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, wT) + ukur(namaPendek.toUpperCase(), fNamaKop, wT) - 1;
+    for (final b in baris) {
+      h += ukur(b, fBarisKop, wT);
+    }
+    return h;
+  }
+
+  PdfBitmap? bmLogo;
   if (logo != null) {
     try {
-      final bm = PdfBitmap(logo);
-      final lw = bm.width >= bm.height ? sisiLogo : sisiLogo * bm.width / bm.height, lh = bm.width >= bm.height ? sisiLogo * bm.height / bm.width : sisiLogo;
-      g.drawImage(bm, Rect.fromLTWH(mx + (sisiLogo - lw) / 2, y + (sisiLogo - lh) / 2, lw, lh));
+      bmLogo = PdfBitmap(logo);
     } catch (_) {}
   }
-  const xT = mx + sisiLogo + 12;
+  final rasioLogo = bmLogo == null || bmLogo.height == 0 ? 1.0 : bmLogo.width / bmLogo.height;
+  // lebar teks bergantung lebar logo -> beberapa putaran sampai stabil
+  var tLogo = 80.0;
+  for (var i = 0; i < 3; i++) {
+    tLogo = tinggiTeks(mx + tLogo * rasioLogo + 14).clamp(64.0, 118.0).toDouble();
+  }
+  final lLogo = bmLogo == null ? 70.0 : tLogo * rasioLogo;
+  if (bmLogo != null) {
+    try {
+      g.drawImage(bmLogo, Rect.fromLTWH(mx, y - 1, lLogo, tLogo));
+    } catch (_) {}
+  }
+  final xT = mx + lLogo + 14;
   final wT = lebar - xT - 40;
   var yk = y - 2;
-  yk += tulis('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', f(13.5, b: true), xT + 7, yk, wT, br: biru);
-  yk += tulis(namaPendek.toUpperCase(), f(18, b: true), xT + 7, yk - 1, wT, br: jingga) - 1;
-  final baris = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
+  yk += tulis('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, xT + 7, yk, wT, br: biru);
+  yk += tulis(namaPendek.toUpperCase(), fNamaKop, xT + 7, yk - 1, wT, br: jingga) - 1;
   for (final b in baris) {
-    yk += tulis(b, f(8.6), xT + 7, yk, wT, br: abu);
+    yk += tulis(b, fBarisKop, xT + 7, yk, wT, br: abu);
   }
-  final yBawahKop = math.max(y + sisiLogo, yk + 2);
+  final yBawahKop = math.max(y - 1 + (bmLogo == null ? 0 : tLogo), yk + 2);
   g.drawRectangle(brush: biru, bounds: Rect.fromLTWH(xT, y - 1, 3, yBawahKop - y + 1));
   y = yBawahKop + 30;
 
@@ -124,9 +146,14 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
     for (final s in seg) {
       final ft = f(10.5, b: s[1] as bool);
       final t = s[0] as String;
-      final w = ft.measureString(t).width;
-      g.drawString(t, ft, brush: hitam, bounds: Rect.fromLTWH(x, y, w + 4, 16));
-      x += w;
+      // v1.159.1: measureString membuang spasi di tepi -> "siswaPKBM"; hitung lebar spasi sendiri
+      final spasi = ft.measureString('a a').width - ft.measureString('aa').width;
+      final awal = t.length - t.trimLeft().length, akhir = t.length - t.trimRight().length;
+      final inti = t.trim();
+      x += awal * spasi;
+      final w = inti.isEmpty ? 0.0 : ft.measureString(inti).width;
+      if (inti.isNotEmpty) g.drawString(inti, ft, brush: hitam, bounds: Rect.fromLTWH(x, y, w + 4, 16));
+      x += w + akhir * spasi;
     }
   }
 
