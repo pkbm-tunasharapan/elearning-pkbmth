@@ -1,6 +1,6 @@
 # Rancangan 03c: Pensiun K1/K2/K3 keuangan
 
-Status: **usulan 18 Des 2026**, menunggu persetujuan (keputusan di §7).
+Status: **disetujui 18 Des 2026** (kelima keputusan §7). Pelaksanaan: §8.
 
 ## 1. Tujuan
 
@@ -111,8 +111,9 @@ bentuk RPC tetap sama.
 
   Dengan begitu semua penulis tertangkap, termasuk webhook, pemicu, dan fungsi yang namanya tidak cocok pola.
 - `keu_segar` memeriksa kedua penanda.
-- Apps Script tidak lagi memanggil `keu_kotor` untuk penulisan keuangan, sehingga hemat satu panggilan jaringan per
-  fungsi tulis.
+- Penanda dari Apps Script (`keu_kotor`) **tetap dipakai** sebagai pengaman tambahan. Alasannya, tampilan K2 juga
+  bergantung pada data di luar Supabase: daftar akun kas (Script Properties) dan referral (Sheet, sampai Rancangan 04).
+  Ini berbeda dari usulan awal (lihat §8).
 - `ksbKotorHon_` tetap dipakai, karena honor juga bergantung pada absensi dan jadwal yang masih tersimpan di Sheet.
 
 ### 3c. K3 memeriksa dari tabel utama
@@ -171,7 +172,7 @@ Juga tidak termasuk:
 2. **Apps Script:**
    - cermin tidak dikirim lagi;
    - "kecuali" dikirim bila berubah;
-   - panggilan `ksbKotor_` keuangan dihapus;
+   - penanda `ksbKotor_` tetap (lihat §3b);
    - `rfSbSinkron_` disesuaikan.
 3. **Tes** `tool/tes_backend.js`:
    - bayar dua kali berturut-turut lewat Supabase tanpa jatuh ke "lama";
@@ -204,3 +205,44 @@ Juga tidak termasuk:
 4. **Waktu:** dikerjakan sekarang, tetapi migrasi penghapusan tabel cermin (langkah 4) baru dijalankan setelah
    transaksi nyata pertama sejak 03a/03b terverifikasi?
 5. Seperti sebelumnya: **satu PR**, dan uji 0 beda sebelum diterapkan?
+
+## 8. Pelaksanaan (catatan)
+
+**Supabase** (`supabase/rancangan/09_keu03c.sql`, langkah 1)
+
+- `keu_tag_kecuali` dan `keu_kecuali_set(p_baris)`. `p_baris` adalah daftar lengkap; hanya baris yang berubah yang
+  ditulis.
+- `private.keu_rinci` membaca `wb` + `rombel`, `keu_tag`, `keu_trx`, `keu_ker`, dan `keu_tag_kecuali`. Kolomnya tetap,
+  jadi `keu_paritas_cek` tidak berubah. `private.keu_kena` (bergantung pada tipe baris tabel cermin) dihapus.
+- `private.rf_hitung` membaca `keu_trx`/`keu_ker`. Pemicu kredit referral pindah dari `keu_sinkron` ke `keu_trx` dan
+  `keu_ker` (per pernyataan).
+- `keu_cermin_set` tetap ada tetapi tidak berbuat apa-apa sampai langkah 2.
+- Pemicu `keu_tandai` per baris (hanya bila ada baris yang benar-benar berubah):
+  - 14 tabel keuangan, `keu_tag_kecuali`, `wb`, dan `rombel` → `kotor`;
+  - `pengguna`, `peran`, dan `izin_peran` → `kotor_staf`.
+- `keu_segar` memeriksa kedua penanda. `keu_staf_segar` (baru) hanya memeriksa `kotor_staf`; dipakai `keu_tulis0` dan
+  `keu_trx_tulis0` untuk hak staf, akun kas, dan pihak staf.
+- `keu_tertunda`: butir antrean yang belum gagal, 30 hari terakhir, dan ID-nya belum ada di `keu_trx`/`keu_ker`.
+- `keu_tulis0`:
+  - sisa dari `keu_rinci`;
+  - transfer dari `keu_tf` (Menunggu);
+  - nama siswa, NISN, rombel, dan nama tagihan untuk kwitansi dari `wb`/`rombel`/`keu_tag`.
+- `keu_trx_tulis0`:
+  - kategori dari `keu_kat`;
+  - siswa dari `wb`;
+  - transaksi yang dibatalkan dari `keu_trx`, sehingga transaksi bulan apa pun bisa dibatalkan lewat Supabase, tidak
+    hanya bulan ini dan bulan lalu.
+
+**Apps Script** (`KeuSupabase.gs`)
+
+- `ksbSinkron_` tidak lagi mengirim cermin. Ia mengirim pengecualian (`ksbKecuali_`, dengan sidik di
+  `KSB_KECUALI_SIDIK`), tampilan K2, dan menarik kredit referral setiap putaran (`rfSbSinkron_(true)`, satu panggilan
+  ringan).
+- `ksbData_` diganti `ksbKecualiBaris_`. ID keringanan untuk penanda antrean termuat diambil dari `ksbKerId_`.
+- Uji kesamaan harian ditunda bila pengecualian gagal terkirim.
+- Penanda `ksbKotor_`/`ksbSetelahFn_` tetap (lihat §3b).
+
+**Tes:** 195 lulus; tes baru "Rancangan 03c".
+
+**Langkah 2** (setelah Apps Script baru terunggah dan transaksi nyata pertama terverifikasi): hapus `keu_cermin_set`,
+`keu_sidik`, keempat tabel cermin, dan baris `keu_sinkron` untuk wb/tagihan/transaksi/keringanan.
