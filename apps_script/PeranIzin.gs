@@ -318,6 +318,7 @@ function waAdminPeranSimpan(token, d) {
   if (String(d.namaLama || d.nama) === 'Admin') throw new Error('Peran Admin selalu penuh dan tidak dapat diubah.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  izTunda_();
   try {
     var dataLama = izData_(), nama, dasar, sebelum = '';
     if (bawaan) { nama = String(d.namaLama || d.nama); dasar = nama; }
@@ -359,11 +360,17 @@ function waAdminPeranSimpan(token, d) {
       ringkas.push(f[0] + '=' + t);
     });
     if (baru.length) ti.sh.getRange(ti.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
+    izKirim_();
     izHapusCache_();
     catat_(p.peran, '', p.nama, d.namaLama ? 'Ubah peran & izin' : 'Tambah peran', nama + ' (dasar ' + dasar + ') · izin diubah: ' + (ringkas.join(', ') || 'tidak ada') + (sebelum ? ' · sebelum: ' + sebelum.slice(0, 150) : ''), 'OK');
     return { sukses: true, nama: nama };
-  } finally { lock.releaseLock(); }
+  } catch (e) { izBatal_(); throw e; } finally { lock.releaseLock(); }
 }
+// Rancangan 02d: perubahan satu peran (baris peran, seluruh izinnya, ganti nama di Pengguna) dikirim ke Supabase
+// dalam SATU induk2_tulis (mode antrean). Saat Sheet masih utama, ketiganya tidak berpengaruh.
+function izTunda_() { if (typeof in2Tunda_ === 'function') in2Tunda_(); }
+function izKirim_() { if (typeof in2Kirim2_ === 'function') in2Kirim2_(false, true); }
+function izBatal_() { if (typeof in2Batal_ === 'function') in2Batal_(); izHapusCache_(); }
 function izPastikanKolom_(sh, hdr) {
   var ada = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(function(x) { return String(x).trim().toUpperCase(); });
   hdr.forEach(function(h) { if (ada.indexOf(h) < 0) { ada.push(h); sh.getRange(1, ada.length).setValue(h).setFontWeight('bold'); } });
@@ -381,13 +388,15 @@ function waAdminPeranHapus(token, nama) {
   if (dipakai.length) throw new Error('Peran "' + nama + '" masih dipakai ' + dipakai.length + ' pengguna (' + dipakai.slice(0, 3).map(function(u) { return u.nama; }).join(', ') + '). Pindahkan dulu ke peran lain.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  izTunda_();
   try {
     var tp = absBaca_(IZN.TAB_PERAN, IZN.HDR_PERAN);
     for (var i = tp.v.length - 1; i >= 1; i--) if (sTeks_(absNilai_(tp, tp.v[i], 'NAMA')).trim() === nama) tp.sh.deleteRow(i + 1);
     var ti = absBaca_(IZN.TAB_IZIN, IZN.HDR_IZIN);
     for (var j = ti.v.length - 1; j >= 1; j--) if (sTeks_(absNilai_(ti, ti.v[j], 'PERAN')).trim() === nama) ti.sh.deleteRow(j + 1);
+    izKirim_();
     izHapusCache_();
-  } finally { lock.releaseLock(); }
+  } catch (e) { izBatal_(); throw e; } finally { lock.releaseLock(); }
   catat_(p.peran, '', p.nama, 'Hapus peran', nama, 'OK');
   return { sukses: true };
 }

@@ -1,7 +1,7 @@
 // ============================================================================
 // Rancangan 02: rombel, tutor, mapel, enroll mapel, program di Supabase (public.rombel, tutor, mapel,
 // enroll_mapel, program). Rancangan 02b: unit belajar, ruang belajar, pengaturan lembaga (unit_belajar,
-// ruang_belajar, pengaturan). Rancangan 02c: akun staf, tab Pengguna (public.pengguna; kode akses HANYA hash,
+// ruang_belajar, pengaturan). Rancangan 02d: Peran, Izin Peran, TUGAS TAMBAHAN (kunci turunan, in2IdTurunan_). Rancangan 02c: akun staf, tab Pengguna (public.pengguna; kode akses HANYA hash,
 // in2KodeHash_; kaitan di getSheetMentah_, sehingga getSheet/getSheetData('Pengguna') membaca tabel maya). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
 // 'induk2_sumber_tabel' = daftar jenis yang utama (RPC induk2_mode, cache 60 detik). Jenis lain tetap bayangan.
 //
@@ -47,9 +47,18 @@ var IN2 = {
     pengguna: { tab: 'Pengguna', awalan: 'USR-', hash: { kode_hash: 1 },
       kol: [['ID PENGGUNA', 'id', 'ID Pengguna'], ['NAMA', 'nama', 'Nama'], ['PERAN (ADMIN/TUTOR)', 'peran', 'Peran (Admin/Tutor)'],
         ['KODE AKSES', 'kode_hash', 'Kode Akses'], ['EMAIL/NO. HP (OPSIONAL)', 'kontak', 'Email/No. HP (opsional)'], ['STATUS', 'status', 'Status'],
-        ['DIBUAT PADA', 'dibuat', 'Dibuat Pada']] }
+        ['DIBUAT PADA', 'dibuat', 'Dibuat Pada']] },
+    // Rancangan 02d. turunan: kunci 'id' dihitung dari kolom (tidak ada kolom ID di Sheet); kecil = huruf kecil.
+    // Isi kolom kunci berubah (mis. ganti nama peran) -> hapus lama + simpan baru dalam satu kiriman.
+    peran: { tab: 'Peran', turunan: { kol: ['nama'], kecil: true }, jenis: { deskripsi: 'panjang' },
+      kol: [['NAMA', 'nama'], ['PERAN DASAR', 'dasar'], ['DESKRIPSI', 'deskripsi'], ['STATUS', 'status'], ['DIUBAH OLEH', 'diubah_oleh'],
+        ['DIUBAH PADA', 'diubah_pada'], ['CAKUPAN', 'cakupan']] },
+    izin: { tab: 'Izin Peran', turunan: { kol: ['peran', 'fitur'], kecil: true },
+      kol: [['PERAN', 'peran'], ['FITUR', 'fitur'], ['TINGKAT', 'tingkat'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] },
+    tugas: { tab: 'TUGAS TAMBAHAN', turunan: { kol: ['id_pengguna', 'tugas'] }, bool: { aktif: 1 },
+      kol: [['ID PENGGUNA', 'id_pengguna'], ['NAMA', 'nama'], ['TUGAS', 'tugas'], ['AKTIF', 'aktif'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] }
   },
-  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna'],
+  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas'],
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
@@ -64,7 +73,15 @@ function in2Jenis_(nama) {
   return '';
 }
 function in2Hdr_(j) { return IN2.TABEL[j].kol.map(function(k) { return k[2] || k[0]; }); }
-function in2Kunci_(j) { return IN2.TABEL[j].kol[0][1]; }
+function in2Kunci_(j) { return IN2.TABEL[j].turunan ? 'id' : IN2.TABEL[j].kol[0][1]; }
+// Rancangan 02d: kunci turunan dari objek (bentuk in2Objek_); '' bila salah satu bagiannya kosong.
+function in2IdTurunan_(j, o) {
+  var tr = IN2.TABEL[j].turunan, bag = tr.kol.map(function(k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); });
+  if (bag.some(function(x) { return x === ''; })) return '';
+  var id = bag.join('|');
+  return tr.kecil ? id.toLowerCase() : id;
+}
+function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
 function in2Mode_() {
@@ -134,6 +151,7 @@ function in2Objek_(j, t, row) {
   var o = {}, s = IN2.TABEL[j];
   s.kol.forEach(function(k) { var i = t.h[k[0]]; if (i !== undefined) o[k[1]] = in2Nilai_(j, k[1], row[i]); });
   if (s.hash) Object.keys(s.hash).forEach(function(k) { if (o[k] !== undefined) o[k] = in2KodeHash_(o[in2Kunci_(j)], o[k]); });
+  if (s.turunan) o.id = in2IdTurunan_(j, o);
   return o;
 }
 // Sel kode di baris (lembar tiruan) diganti hash-nya: tabel maya tidak pernah menyimpan kode teks biasa.
@@ -168,6 +186,7 @@ function in2Normal_(d, js) {
     out[j] = (d[j] || []).map(function(x) {
       var o = {};
       IN2.TABEL[j].kol.forEach(function(k) { var v = x[k[1]]; o[k[1]] = (IN2.TABEL[j].bool || {})[k[1]] ? v === true : in2Nilai_(j, k[1], wbuIsi_(v)); });
+      if (IN2.TABEL[j].turunan) o.id = in2IdTurunan_(j, o);
       return o;
     });
   });
@@ -337,8 +356,32 @@ function in2Lembar_(j, t, ro) {
   return sh;
 }
 
-// Satu baris (lama -> baru) menjadi satu operasi induk2_tulis. null = tidak berubah.
+// Isi baris BARU: sel kosong (termasuk boolean) tidak dikirim -> nilai bawaan Supabase
+function in2IsiBaru_(j, t, row, o) {
+  var sel = {}, isi = {};
+  IN2.TABEL[j].kol.forEach(function(kv) { var i = t.h[kv[0]]; sel[kv[1]] = i === undefined ? '' : row[i]; });
+  Object.keys(o).forEach(function(k) { if (o[k] !== '' && !(sel[k] === '' || sel[k] === null || sel[k] === undefined)) isi[k] = o[k]; });
+  return isi;
+}
+// Rancangan 02d: tabel berkunci turunan. Kunci berubah -> [hapus lama, simpan baru]; baris dikosongkan -> hapus.
+function in2OperasiTurunan_(j, t, lama, row) {
+  var o = in2Objek_(j, t, row), idB = o.id, idL = lama ? in2Objek_(j, t, lama).id : '';
+  delete o.id;
+  if (lama && idL && idB === idL) {
+    var a = in2Objek_(j, t, lama), isi = {};
+    Object.keys(o).forEach(function(k) { if (a[k] !== o[k]) isi[k] = o[k]; });
+    return Object.keys(isi).length ? { tabel: j, aksi: 'simpan', id: idL, isi: isi } : null;
+  }
+  var adaIsi = Object.keys(o).some(function(k) { return o[k] !== '' && o[k] !== false; });
+  var hapus = lama && idL ? { tabel: j, aksi: 'hapus', id: idL } : null;
+  if (!adaIsi) return hapus;
+  if (!idB) throw new Error(IN2.TABEL[j].turunan.kol.map(function(k) { return in2Judul_(j, k); }).join(' dan ') + ' wajib diisi.');
+  var baru = { tabel: j, aksi: 'simpan', id: idB, isi: in2IsiBaru_(j, t, row, o) };
+  return hapus ? [hapus, baru] : baru;
+}
+// Satu baris (lama -> baru) menjadi satu operasi induk2_tulis (atau daftar operasi). null = tidak berubah.
 function in2Operasi_(j, t, lama, row) {
+  if (IN2.TABEL[j].turunan) return in2OperasiTurunan_(j, t, lama, row);
   var kunci = in2Kunci_(j), iId = t.h[IN2.TABEL[j].kol[0][0]], o = in2Objek_(j, t, row), isi = {};
   delete o[kunci];
   if (!lama) {
@@ -352,12 +395,7 @@ function in2Operasi_(j, t, lama, row) {
       if (IN2.TABEL[j].hash) { o = in2Objek_(j, t, row); delete o[kunci]; }   // hash kode memakai ID
     }
     in2HashSel_(j, t, row, o);
-    var sel = {};
-    IN2.TABEL[j].kol.forEach(function(kv) { var i = t.h[kv[0]]; sel[kv[1]] = i === undefined ? '' : row[i]; });
-    Object.keys(o).forEach(function(k) {   // sel kosong (termasuk boolean) -> nilai bawaan Supabase
-      if (o[k] !== '' && !(sel[k] === '' || sel[k] === null || sel[k] === undefined)) isi[k] = o[k];
-    });
-    return { tabel: j, aksi: 'simpan', id: id, isi: isi };
+    return { tabel: j, aksi: 'simpan', id: id, isi: in2IsiBaru_(j, t, row, o) };
   }
   var idL = wbbTeks_(lama[iId]);
   if (wbbTeks_(row[iId]) !== idL) throw new Error(IN2.TABEL[j].kol[0][0] + ' tidak bisa diubah.');
@@ -380,17 +418,23 @@ function in2Tulis_(j, t, ro, r, c, vals) {
     var lama = b <= t.v.length ? t.v[b - 1] : null, row = lama ? lama.slice() : t.v[0].map(function() { return ''; });
     (nilai || []).forEach(function(x, k) { if (c - 1 + k < row.length) row[c - 1 + k] = x instanceof Date ? sTeks_(x) : x; });
     var op = in2Operasi_(j, t, lama, row);
-    if (op) kerja.push({ b: b, row: row, op: op });
+    if (op) kerja.push({ b: b, row: row, ops: [].concat(op) });
   });
   if (!kerja.length) return;
   var terapkan = function(k) {
     var rapi = k.row.map(function(x, i) { var kol = IN2.TABEL[j].kol.filter(function(q) { return t.h[q[0]] === i; })[0]; return kol ? in2Nilai_(j, kol[1], x) : x; });
     if (k.b <= t.v.length) t.v[k.b - 1] = rapi; else t.v.push(rapi);
   };
-  if (IN2_MEMO_.tunda) { kerja.forEach(function(k) { terapkan(k); in2Antre_(k.op); }); return; }
-  var hasil = in2KirimOp_(kerja.map(function(k) { return k.op; })), galat = [];
-  kerja.forEach(function(k, i) { var h = hasil[i] || {}; if (h.ok) terapkan(k); else galat.push(h.galat || 'gagal'); });
-  if (j === 'pengguna' && galat.length < kerja.length) in2StafSegera_();
+  if (IN2_MEMO_.tunda) { kerja.forEach(function(k) { terapkan(k); k.ops.forEach(in2Antre_); }); return; }
+  var semua = [];
+  kerja.forEach(function(k) { k.ops.forEach(function(op) { semua.push(op); }); });
+  var hasil = in2KirimOp_(semua), galat = [], n = 0, berhasil = 0;
+  kerja.forEach(function(k) {
+    var ok = true;
+    k.ops.forEach(function() { var h = hasil[n++] || {}; if (!h.ok) { ok = false; galat.push(h.galat || 'gagal'); } });
+    if (ok) { terapkan(k); berhasil++; }
+  });
+  if (j === 'pengguna' && berhasil) in2StafSegera_();
   if (galat.length) throw new Error(galat.join(' · '));
 }
 function in2Hapus_(j, t, ro, daftar) {
@@ -399,7 +443,7 @@ function in2Hapus_(j, t, ro, daftar) {
   daftar.forEach(function(b) {
     if (b < 2 || b > t.v.length) return;
     baris.push(b);
-    var id = wbbTeks_(t.v[b - 1][iId]);
+    var id = IN2.TABEL[j].turunan ? in2Objek_(j, t, t.v[b - 1]).id : wbbTeks_(t.v[b - 1][iId]);
     if (id) ops.push({ tabel: j, aksi: 'hapus', id: id });
   });
   if (ops.length) {
@@ -414,8 +458,9 @@ function in2Hapus_(j, t, ro, daftar) {
 }
 
 // ---------- kirim ----------
-function in2KirimOp_(ops) {
-  var r = bljRpc_('induk2_tulis', { p_oleh: IN2_MEMO_.oleh || 'Apps Script', p_item: ops });
+// utuh = true: induk2_tulis_utuh (satu operasi gagal -> tidak ada yang tersimpan; galat dilempar)
+function in2KirimOp_(ops, utuh) {
+  var r = bljRpc_(utuh ? 'induk2_tulis_utuh' : 'induk2_tulis', { p_oleh: IN2_MEMO_.oleh || 'Apps Script', p_item: ops });
   if (!r || r.kode !== 200 || !Array.isArray(r.data)) {
     var pesan = r && r.data && (r.data.message || r.data.hint) ? String(r.data.message || r.data.hint) : 'HTTP ' + (r && r.kode);
     try { pmlCatatGalat_('server', 'in2KirimOp_', 'induk2_tulis gagal: ' + pesan, JSON.stringify(ops).slice(0, 500), '', ''); } catch (eL) {}
@@ -432,6 +477,14 @@ function in2StafSegera_() {
     if (typeof iksStaf_ === 'function' && bljKunci_()) iksKirimInduk_(PropertiesService.getScriptProperties(), 'staf', iksStaf_(), false);
   } catch (e) { try { pmlCatatGalat_('server', 'in2StafSegera_', String(e && e.message || e), e && e.stack, '', ''); } catch (eL) {} }
 }
+function in2BuangCacheIzin_(js) {
+  try {
+    if (!js.some(function(j) { return j === 'peran' || j === 'izin' || j === 'tugas' || j === 'pengguna'; })) return;
+    if (typeof izHapusCache_ === 'function') izHapusCache_();
+    if (typeof TG_MEMO_ !== 'undefined') TG_MEMO_ = null;
+    CacheService.getScriptCache().remove('tg_peta');
+  } catch (e) {}
+}
 function in2Tunda_() { if (!IN2_MEMO_.tunda) IN2_MEMO_.tunda = []; }
 function in2Antre_(op) {
   var q = IN2_MEMO_.tunda, akhir = null;
@@ -439,15 +492,16 @@ function in2Antre_(op) {
   if (akhir && akhir.aksi === 'simpan' && op.aksi === 'simpan') { Object.keys(op.isi).forEach(function(k) { akhir.isi[k] = op.isi[k]; }); return; }
   q.push(op);
 }
-// Kirim antrean. lunak=true: penolakan dicatat ke Log Galat, tidak dilempar.
-function in2Kirim2_(lunak) {
+// Kirim antrean. lunak=true: penolakan dicatat ke Log Galat, tidak dilempar. utuh=true: satu kiriman, semua atau tidak sama sekali.
+function in2Kirim2_(lunak, utuh) {
   var q = IN2_MEMO_.tunda;
   IN2_MEMO_.tunda = null;
   if (!q || !q.length) return 0;
   var galat = [], staf = q.some(function(op) { return op.tabel === 'pengguna'; });
-  for (var i = 0; i < q.length; i += 200) {
-    var bagian = q.slice(i, i + 200), hasil;
-    try { hasil = in2KirimOp_(bagian); } catch (e) { IN2_MEMO_.data = null; throw e; }
+  var ukuran = utuh ? q.length : 200;
+  for (var i = 0; i < q.length; i += ukuran) {
+    var bagian = q.slice(i, i + ukuran), hasil;
+    try { hasil = in2KirimOp_(bagian, utuh); } catch (e) { IN2_MEMO_.data = null; throw e; }
     hasil.forEach(function(h, k) { if (!h.ok) galat.push(bagian[k].tabel + ' ' + (h.id || bagian[k].id) + ': ' + (h.galat || 'gagal')); });
   }
   if (staf) { IN2_MEMO_.data = null; in2StafSegera_(); }
@@ -526,6 +580,8 @@ function in2Salin_(paksa) {
   }
   js.forEach(function(j) { in2TulisSheet_(j, sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return in2Sel_(j, k[1], x[k[1]]); }); })); });
   try { SpreadsheetApp.flush(); } catch (eF) {}
+  // Rancangan 02d: izin/peran/tugas tambahan di-cache 10 menit -> isi Supabase berubah (atau Sheet diubah langsung) = buang cache
+  if (lamaSb !== sdSb || edit) in2BuangCacheIzin_(js);
   sp.setProperty(IN2.PROP_SALIN_SB, sdSb);
   sp.setProperty(IN2.PROP_SALIN_SHEET, tanda + in2SidikSheet_(js));
   try { CacheService.getScriptCache().remove(IN2.CACHE_KOTOR); } catch (eR2) {}

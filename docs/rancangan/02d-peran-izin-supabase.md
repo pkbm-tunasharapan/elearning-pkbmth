@@ -1,6 +1,6 @@
 # Rancangan 02d: Peran & Izin dan Tugas Tambahan ke Supabase
 
-Status: **usulan, menunggu persetujuan**. Belum ada yang diubah.
+Status: **disetujui 18 Des 2026** (keempat keputusan §7). Pelaksanaan: §8.
 
 ## 1. Tujuan
 
@@ -103,3 +103,40 @@ Aturan yang dijaga database:
    mesin, tetapi mengubah struktur Sheet.
 3. Simpan Peran & Izin dikirim sebagai satu paket (atomik)?
 4. Seperti sebelumnya: satu PR, sakelar dihidupkan setelah selisih 0?
+
+## 8. Pelaksanaan (catatan)
+
+**Supabase** (`supabase/rancangan/06_induk2d.sql`, migrasi `rancangan02d_induk2d` + `rancangan02d_tulis_utuh`)
+
+- Tabel `peran`, `izin_peran`, `tugas_tambahan`.
+  - Kunci turunan dijaga check (`peran_kunci`, `izin_peran_kunci`, `tugas_tambahan_kunci`).
+  - Peran dasar harus salah satu peran bawaan (`private.peran_bawaan()`); nama peran kustom tidak boleh sama dengan
+    peran bawaan.
+  - Tingkat izin hanya tidak / lihat / ubah. Peran Admin tidak bisa diberi baris izin.
+  - Tugas tambahan terkait ke `pengguna`.
+- **Penyesuaian:** `induk2_tulis` menangani setiap operasi sendiri-sendiri, sehingga satu operasi yang gagal tidak
+  membatalkan yang lain. Karena itu ditambah RPC `induk2_tulis_utuh`: satu galat membatalkan seluruh kiriman ("Tidak
+  ada yang disimpan: …").
+- Uji rollback lulus:
+  - peran bawaan, peran dasar salah, kunci tidak sesuai, izin Admin, tingkat salah, dan pengguna tak dikenal semuanya
+    ditolak;
+  - ganti nama (hapus + simpan) berhasil;
+  - kiriman utuh dengan satu galat tidak menyimpan apa pun.
+
+**Apps Script**
+
+- `IndukDua.gs`:
+  - jenis `peran`, `izin`, `tugas` dengan `turunan` (`in2IdTurunan_`);
+  - `in2OperasiTurunan_`: kunci berubah → `[hapus lama, simpan baru]`, baris dikosongkan → hapus;
+  - `in2Kirim2_(lunak, utuh)` / `in2KirimOp_(ops, utuh)`;
+  - salinan Supabase → Sheet membuang cache izin/peran/tugas bila isinya berubah (`in2BuangCacheIzin_`).
+- `PeranIzin.gs`: `waAdminPeranSimpan` dan `waAdminPeranHapus` memakai mode antrean dan kiriman utuh (`izTunda_`,
+  `izKirim_`, `izBatal_`). Ganti nama di tab Pengguna ikut dalam kiriman yang sama.
+- Tes `tool/tes_backend.js`: 192 lulus. Tes baru "Rancangan 02d" mencakup:
+  - kunci turunan pada bayangan dan paritas;
+  - pembaca lama lewat tabel maya;
+  - ganti nama peran + izin + Pengguna dalam satu kiriman utuh;
+  - penolakan satu operasi = tidak ada yang tersimpan;
+  - hapus peran;
+  - cabut tugas tambahan;
+  - salinan Sheet tanpa kolom ID.
