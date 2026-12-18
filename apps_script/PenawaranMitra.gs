@@ -97,8 +97,10 @@ function pmBarisPihak_(no, label, isiHtml) {
 // Identitas PKBM dari baris kop (PENGATURAN > KOP KWITANSI), dipisah: Alamat, Izin operasional, Akta notaris, SK Kemenkumham.
 // Contoh kop: "Ijin Ops. 400.3.3.1/ 1990/Opr.PKBM/BPNF, Akta Notaris Saleh Bafadal, SH. No 37 ..., SK KEMENKUMHAM NOMOR AHU-..., Sekretariat : Jl. ..., eMail : ..."
 function pmIdentitasPkbm_(k) {
-  var t = (k.baris || []).join(', ').replace(/\s+/g, ' ').trim();
-  var batas = '(?=,\\s*(?:I[jz]in\\b|Akta\\b|SK\\b|Sekretariat\\b|Alamat\\b|e-?mail\\b|Telp\\b|Tlp\\b|HP\\b|NPSN\\b|Website\\b)|$)';
+  // v1.159.2: tiap baris kop & tiap bagian yang dipisah "•" = batas tegas (" | "), agar keterangan tanpa label
+  // (mis. alamat di baris terakhir) tidak ikut terambil ke keterangan sebelumnya
+  var t = (k.baris || []).map(function(b) { return String(b).split(/\s*•\s*/).join(' | '); }).join(' | ').replace(/\s+/g, ' ').trim();
+  var batas = '(?=\\s*\\||,\\s*(?:I[jz]in\\b|Akta\\b|SK\\b|Sekretariat\\b|Alamat\\b|e-?mail\\b|Telp\\b|Tlp\\b|HP\\b|NPSN\\b|Website\\b)|$)';
   var ambil = function(pola) { var m = new RegExp(pola + '\\s*:?\\s*(.+?)' + batas, 'i').exec(t); return m ? m[1].replace(/[\s,]+$/, '').trim() : ''; };
   var izin = ambil('\\bI[jz]in\\s+Op(?:s|erasional)?\\.?');
   var akta = ambil('\\bAkta\\s+(?:Pendirian\\s+)?(?:Notaris)?');
@@ -109,7 +111,7 @@ function pmIdentitasPkbm_(k) {
   if (izin) out.push(['Izin operasional', izin]);
   if (akta) out.push(['Akta notaris', akta]);
   if (sk) out.push(['SK Kemenkumham', /^AHU/i.test(sk) ? 'Nomor ' + sk : sk]);
-  if (!out.length) out.push(['Alamat', t || '-']);
+  if (!out.length) out.push(['Alamat', t.replace(/ \| /g, ', ') || '-']);
   return out;
 }
 // v1.148.0: watermark logo lembaga samar di tengah SETIAP halaman (PDF dibuat Chromium: position:fixed diulang per halaman).

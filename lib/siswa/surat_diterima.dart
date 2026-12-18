@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../api.dart';
 import '../berkas.dart';
+import '../kop_berwarna_pdf.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'surat_diterima_pdf.dart';
@@ -21,7 +22,7 @@ bool _bolehAturGambar() => const {'Admin', 'Superadmin', 'Kepala Sekolah'}.conta
 Future<Uint8List?> _logoKop(Map<String, dynamic> kop) async {
   try {
     if (teks(kop['logo']).isNotEmpty) return base64Decode(teks(kop['logo']));
-    return (await rootBundle.load('assets/logo_kop_warna.png')).buffer.asUint8List();   // v1.159.1: logo berwarna
+    return (await rootBundle.load(kAsetLogoKopWarna)).buffer.asUint8List();   // v1.159.1: logo berwarna
   } catch (_) {
     return null;
   }

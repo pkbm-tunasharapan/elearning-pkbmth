@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
+import '../kop_berwarna_pdf.dart';
+
 /// v1.99.0: PDF "Surat Keterangan Diterima" (A4) + pengolah latar transparan cap / tanda tangan.
 /// v1.159.0: d['jenis'] == 'Aktif' -> "Surat Keterangan Sekolah" (benar siswa PKBM, saat ini duduk di rombel ...).
 /// Murni Dart (tanpa widget) agar bisa diuji.
@@ -43,9 +45,6 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
 
   PdfFont f(double s, {bool b = false}) => PdfStandardFont(PdfFontFamily.helvetica, s, multiStyle: [b ? PdfFontStyle.bold : PdfFontStyle.regular]);
   final hitam = PdfSolidBrush(PdfColor(25, 25, 25));
-  final biru = PdfSolidBrush(PdfColor(31, 84, 166));
-  final jingga = PdfSolidBrush(PdfColor(232, 128, 36));
-  final abu = PdfSolidBrush(PdfColor(60, 60, 60));
   final kiriFmt = PdfStringFormat(alignment: PdfTextAlignment.left, lineAlignment: PdfVerticalAlignment.top, wordWrap: PdfWordWrapType.word, lineSpacing: 2.5);
   final rata = PdfStringFormat(alignment: PdfTextAlignment.justify, lineAlignment: PdfVerticalAlignment.top, wordWrap: PdfWordWrapType.word, lineSpacing: 3.5);
   final tengah = PdfStringFormat(alignment: PdfTextAlignment.center, lineAlignment: PdfVerticalAlignment.top);
@@ -67,75 +66,9 @@ List<int> pdfSuratDiterima(Map<String, dynamic> d, {Uint8List? logo, Uint8List? 
       ? 'PKBM ${namaPendek.split(RegExp(r'\s+')).map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase()).join(' ')}'
       : namaLembaga;
 
-  // ── kop: logo kiri, garis tegak biru, teks ──
-  // v1.159.1: logo berwarna, ukuran mengikuti blok tulisan kop di sebelahnya (rasio asli dijaga)
-  const mx = 62.0;
-  var y = 36.0;
-  final fJudulKop = f(13.5, b: true), fNamaKop = f(18, b: true), fBarisKop = f(8.6);
-  final barisAsli = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
-  // v1.159.1: baris kop yang terlalu panjang dipotong di batas koma (mis. "SK KEMENKUMHAM NOMOR AHU-…" turun utuh
-  // ke baris berikutnya), bukan terpotong di tengah frasa
-  List<String> pecahKoma(String b, double w) {
-    if (fBarisKop.measureString(b).width <= w) return [b];
-    final seg = b.split(RegExp(r',\s*'));
-    final hasil = <String>[];
-    var cur = '';
-    for (final sg in seg) {
-      final coba = cur.isEmpty ? sg : '$cur, $sg';
-      if (cur.isNotEmpty && fBarisKop.measureString(coba).width > w) {
-        hasil.add('$cur,');
-        cur = sg;
-      } else {
-        cur = coba;
-      }
-    }
-    if (cur.isNotEmpty) hasil.add(cur);
-    return hasil;
-  }
-
-  List<String> barisUntuk(double wT) => [for (final b in barisAsli) ...pecahKoma(b, wT - 4)];
-  double ukur(String t, PdfFont ft, double w) => ft.measureString(t, layoutArea: Size(w, 0), format: kiriFmt).height;
-  double tinggiTeks(double xT) {
-    final wT = lebar - xT - 40;
-    var h = ukur('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, wT) + ukur(namaPendek.toUpperCase(), fNamaKop, wT) - 1;
-    for (final b in barisUntuk(wT)) {
-      h += ukur(b, fBarisKop, wT);
-    }
-    return h;
-  }
-
-  PdfBitmap? bmLogo;
-  if (logo != null) {
-    try {
-      bmLogo = PdfBitmap(logo);
-    } catch (_) {}
-  }
-  final rasioLogo = bmLogo == null || bmLogo.height == 0 ? 1.0 : bmLogo.width / bmLogo.height;
-  // lebar teks bergantung lebar logo -> beberapa putaran sampai stabil
-  // v1.159.2: logo ~70% tinggi blok tulisan (setinggi penuh terlalu dominan), di tengah secara tegak
-  var tLogo = 70.0, hTeks = 0.0;
-  for (var i = 0; i < 3; i++) {
-    hTeks = tinggiTeks(mx + tLogo * rasioLogo + 14);
-    tLogo = (hTeks * 0.7).clamp(56.0, 82.0).toDouble();
-  }
-  final lLogo = bmLogo == null ? 70.0 : tLogo * rasioLogo;
-  final yLogo = y - 1 + math.max(0.0, (hTeks - tLogo) / 2);
-  if (bmLogo != null) {
-    try {
-      g.drawImage(bmLogo, Rect.fromLTWH(mx, yLogo, lLogo, tLogo));
-    } catch (_) {}
-  }
-  final xT = mx + lLogo + 14;
-  final wT = lebar - xT - 40;
-  var yk = y - 2;
-  yk += tulis('PUSAT KEGIATAN BELAJAR MASYARAKAT (PKBM)', fJudulKop, xT + 7, yk, wT, br: biru);
-  yk += tulis(namaPendek.toUpperCase(), fNamaKop, xT + 7, yk - 1, wT, br: jingga) - 1;
-  for (final b in barisUntuk(wT)) {
-    yk += tulis(b, fBarisKop, xT + 7, yk, wT, br: abu);
-  }
-  final yBawahKop = math.max(yLogo + (bmLogo == null ? 0 : tLogo), yk + 2);
-  g.drawRectangle(brush: biru, bounds: Rect.fromLTWH(xT, y - 1, 3, yBawahKop - y + 1));
-  y = yBawahKop + 30;
+  // ── kop berwarna (pola bersama, lib/kop_berwarna_pdf.dart) ──
+  final barisKop = ((kop['baris'] as List?) ?? const []).map(_s).where((e) => e.isNotEmpty).toList();
+  var y = gambarKopBerwarna(g, lebar: lebar, namaPendek: namaPendek, baris: barisKop, logo: logo) + 30;
 
   // ── judul ──
   final aktif = _s(d['jenis']) == 'Aktif';
