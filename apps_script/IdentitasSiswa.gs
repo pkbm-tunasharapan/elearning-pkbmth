@@ -107,7 +107,7 @@ function idsPindahJejak_(dari, ke) {
   });
   // Profil Akun (kunci S|rombel|nama)
   try {
-    var shP = ss.getSheetByName('Profil Akun');
+    var shP = profilSheet_();   // Rancangan 04b: Supabase bila utama
     if (shP) {
       var vp = shP.getDataRange().getValues(), kLama = 'S|' + String(dari.rombel).trim() + '|' + nnD;
       for (var j = 1; j < vp.length; j++) if (String(vp[j][0]) === kLama) {
@@ -169,7 +169,7 @@ function waAdminSamakanInduk(token, kunciBaris) {
   var adm = wajibAdmin_(token);
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var menu = sswBacaMenu_(), bm = sswBacaBm_();
     sswCocokkan_(bm, menu);
     var r = bm.rows.filter(function(x) { return x.kunci === kunciBaris; })[0];
@@ -189,5 +189,5 @@ function waAdminSamakanInduk(token, kunciBaris) {
     sswRiwayat_([[waktuSekarang_(), 'Samakan dengan Data Induk', ke.nama, 'Nama/Rombel', [dari.nama, dari.rombel].join(' · '), [ke.nama, ke.rombel].join(' · '), adm.nama]]);
     catat_('Admin', adm.id, adm.nama, 'Samakan siswa dengan Data Induk', ket + ' · jejak: ' + JSON.stringify(jejak), 'OK');
     return { ok: true, ket: ket, jejak: jejak };
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }

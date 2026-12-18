@@ -35,6 +35,8 @@ function getSheetMentah_(name) {
   if (name === 'Pengguna' && typeof in2Utama_ === 'function' && in2Utama_('pengguna')) return in2Baca_(name).sh;
   // Rancangan 04: buka/tutup pendaftaran per rombel di Supabase
   if (name === 'Pendaftaran Rombel' && typeof in2Utama_ === 'function' && in2Utama_('prb')) return in2Baca_(name).sh;
+  // Rancangan 04b: akun siswa (tab Siswa) dan arsip nonaktif di Supabase
+  if ((name === 'Siswa' || name === 'Siswa Nonaktif') && typeof in2LembarUntuk_ === 'function') { var tiruan = in2LembarUntuk_(name); if (tiruan) return tiruan; }
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(name);
   if (!sheet) {

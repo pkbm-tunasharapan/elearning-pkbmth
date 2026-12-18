@@ -312,7 +312,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, biodata: 0 };
-  try {
+  try { in2KunciMulai_();
     wbuTunda_(); wbuOleh_(p.nama);   // Tahap 2: perubahan Data Induk dikirim ke Supabase sekaligus
     var d = dpkDataSim_();
     // 0. pengaman: file tidak lengkap tidak boleh menonaktifkan banyak warga belajar (dicek sebelum menulis apa pun)
@@ -392,10 +392,10 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
       catat_(p.peran, '', p.nama, 'Impor Dapodik', simpan.namaFile + ': +' + hasil.ditambah + ' baru, ' + hasil.diperbarui + ' diperbarui, ' +
         hasil.dinonaktifkan + ' nonaktif, ' + hasil.rombelDibuat + ' rombel baru, ' + hasil.elearning + ' siswa e-learning, ' + hasil.biodata + ' biodata', 'OK');
     } catch (e) {}
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     wbuBatal_();
     kunci.releaseLock();
-  }
+  } }
   // siswa/rombel baru langsung tersalin ke Supabase (sesudah kunci dilepas; galat tidak menggagalkan impor)
   if (hasil.ditambah || hasil.diperbarui || hasil.dinonaktifkan || hasil.rombelDibuat) {
     var sb = typeof iksIndukSegera_ === 'function' ? iksIndukSegera_() : null;

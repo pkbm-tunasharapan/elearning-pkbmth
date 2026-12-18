@@ -100,6 +100,8 @@ function doPost(e) {
 var PROFIL = { SHEET: 'Profil Akun', HEADERS: ['Kunci', 'Jenis', 'Nama', 'Email', 'No HP', 'Foto', 'Diperbarui'], MAKS_FOTO: 48000 };
 
 function profilSheet_() {
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(PROFIL.SHEET) : null;   // Rancangan 04b: Supabase
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(PROFIL.SHEET);
   if (!sh) {

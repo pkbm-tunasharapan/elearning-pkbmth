@@ -681,7 +681,7 @@ function tbArsipkan_(ss, nama, label) {
 }
 
 function tbPindahSiswa_(ss, peta, labelLama, cap, rom) {
-  var sh = ss.getSheetByName(CONFIG.SHEETS.SISWA);
+  var sh = getSheet(CONFIG.SHEETS.SISWA);   // Rancangan 04b: Supabase bila utama
   var lr = sh.getLastRow();
   var lebar = CONFIG.HEADERS.SISWA.length;
   var lc = Math.max(sh.getLastColumn(), lebar);
@@ -758,7 +758,7 @@ function waStafTahunBaruJalankan(token, rencana) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(60000);
   var langkah = 'cadangan', lapor = {};
-  try {
+  try { in2KunciMulai_();
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var cap = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     var labelLama = cfg.label;
@@ -781,10 +781,10 @@ function waStafTahunBaruJalankan(token, rencana) {
       kaldik: kaldikBaru });   // v1.95.0: kaldik tahun lama tidak terbawa
     try { catat_(p.peran, '', p.nama, 'Tahun ajaran baru', label + ': naik ' + lapor.siswa.naik + ', lulus ' + lapor.siswa.lulus + ', tetap ' + lapor.siswa.tetap, 'OK'); } catch (e) {}
     return { sukses: true, laporan: lapor };
-  } catch (err) {
+  } catch (err) { in2KunciGagal_();
     throw new Error('Proses berhenti pada langkah "' + langkah + '": ' + (err && err.message ? err.message : err) +
       (lapor.cadanganUrl ? ' Salinan cadangan sudah dibuat: ' + lapor.cadanganUrl : ''));
-  } finally {
+  } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }

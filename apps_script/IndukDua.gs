@@ -8,6 +8,8 @@
 // (in2NomorTerakhir_); pekerjaan berkunci membaca segar & menyimpan sebelum kunci dilepas (in2KeuDalamKunci_).
 // Rancangan 04: REFERRAL DAFTAR/SALDO/TARIK/PROMOTOR/NOTIF/KODE, PENDAFTARAN MANDIRI, Pendaftaran Rombel, MITRA PROMOTOR, PENAWARAN MITRA
 // -> ref_*/pdm/pend_rombel/mitra/mitra_tawar (IN2.REF; kaitan rfTab_, rlTabKode_, pdmTab_, mtrTab_, pmTab_, getSheetMentah_).
+// Rancangan 04b: Siswa, PIN Siswa, Profil Akun, Siswa Nonaktif -> siswa/siswa_pin/profil_akun/siswa_nonaktif (IN2.SIS; kaitan
+// getSheetMentah_, pinSheet_, profilSheet_).
 // Rancangan 03a: keuangan inti (KATEGORI KEUANGAN, TAGIHAN, KERINGANAN TAGIHAN, TAGIHAN TRANSFER, TRANSAKSI -> keu_kat/tag/ker/tf/trx);
 // dimuat terpisah dari data induk; tulisan satu fungsi aplikasi dikirim sekaligus (in2KeuAtomik_ dari doPost & antrean K3). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
 // 'induk2_sumber_tabel' = daftar jenis yang utama (RPC induk2_mode, cache 60 detik). Jenis lain tetap bayangan.
@@ -167,22 +169,47 @@ var IN2 = {
       kol: [['ID', 'id'], ['NOMOR', 'nomor'], ['WAKTU', 'waktu'], ['JENIS LEMBAGA', 'jenis_lembaga'], ['NAMA LEMBAGA', 'nama_lembaga'], ['LEGALITAS', 'legalitas'],
         ['ALAMAT', 'alamat'], ['PIMPINAN', 'pimpinan'], ['JABATAN', 'jabatan'], ['EMAIL', 'email'], ['HP', 'hp'], ['MASA (BULAN)', 'masa'], ['CATATAN', 'catatan'],
         ['SKEMA', 'skema'], ['STATUS', 'status'], ['BERKAS', 'berkas'], ['DIBUAT OLEH', 'dibuat_oleh'], ['PERAN', 'peran'], ['KETERANGAN', 'keterangan'],
-        ['MOU SAH', 'mou_sah'], ['TANGGAL SAH', 'tanggal_sah'], ['CARA SETUJU', 'cara_setuju']] }
+        ['MOU SAH', 'mou_sah'], ['TANGGAL SAH', 'tanggal_sah'], ['CARA SETUJU', 'cara_setuju']] },
+    // Rancangan 04b: akun siswa. Kolom ketiga = judul di salinan Sheet. Kode Akses polos (keputusan 04b-A; tabel tertutup seperti uj_kode).
+    // Siswa tidak punya kolom ID: kunci = huruf kecil "ID Rombel|Nama Siswa" (ganti nama/pindah rombel -> hapus lama + simpan baru).
+    // Kaitan: getSheetMentah_ ('Siswa', 'Siswa Nonaktif'), pinSheet_, profilSheet_. Tulisan ikut antrean atomik (IN2.SIS).
+    sis: { tab: 'Siswa', jenisBawaan: 'panjang', jenis: { tanggal_lahir: 'tanggal' }, turunan: { kol: ['id_rombel', 'nama'], kecil: true },
+      kol: [['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA SISWA', 'nama', 'Nama Siswa'], ['TANGGAL LAHIR', 'tanggal_lahir', 'Tanggal Lahir'],
+        ['KODE AKSES', 'kode_akses', 'Kode Akses'], ['EMAIL/NO. HP (OPSIONAL)', 'kontak', 'Email/No. HP (opsional)'], ['TERDAFTAR PADA', 'terdaftar', 'Terdaftar Pada'],
+        ['NISN', 'nisn', 'NISN']] },
+    // PIN Siswa: HASH + GARAM sudah hash (pinHash_). Kunci = nama ternormalisasi|tgl lahir (pinKunci_).
+    spin: { tab: 'PIN Siswa', jenisBawaan: 'panjang',
+      kol: [['KUNCI', 'kunci', 'Kunci'], ['NAMA', 'nama', 'Nama'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['TANGGAL LAHIR', 'tanggal_lahir', 'Tanggal Lahir'],
+        ['HASH', 'hash', 'Hash'], ['GARAM', 'garam', 'Garam'], ['STATUS', 'status', 'Status'], ['TENGGAT', 'tenggat', 'Tenggat'], ['DIBUAT', 'dibuat', 'Dibuat'],
+        ['DIUBAH', 'diubah', 'Diubah'], ['RESET OLEH', 'reset_oleh', 'Reset Oleh'], ['RESET WAKTU', 'reset_waktu', 'Reset Waktu']] },
+    prof: { tab: 'Profil Akun', jenisBawaan: 'panjang',
+      kol: [['KUNCI', 'kunci', 'Kunci'], ['JENIS', 'jenis', 'Jenis'], ['NAMA', 'nama', 'Nama'], ['EMAIL', 'email', 'Email'], ['NO HP', 'hp', 'No HP'],
+        ['FOTO', 'foto', 'Foto'], ['DIPERBARUI', 'diperbarui', 'Diperbarui'], ['TENGGAT EMAIL', 'tenggat_email', 'Tenggat Email']] },
+    // Siswa Nonaktif: kunci = "Dinonaktifkan pada|ID Rombel|Nama Siswa"
+    snon: { tab: 'Siswa Nonaktif', jenisBawaan: 'panjang', turunan: { kol: ['dinonaktifkan', 'id_rombel', 'nama'] },
+      kol: [['DINONAKTIFKAN PADA', 'dinonaktifkan', 'Dinonaktifkan pada'], ['OLEH', 'oleh', 'Oleh'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'],
+        ['NAMA SISWA', 'nama', 'Nama Siswa'], ['TANGGAL LAHIR', 'tanggal_lahir', 'Tanggal Lahir'], ['KODE AKSES', 'kode_akses', 'Kode Akses'],
+        ['EMAIL/NO. HP (OPSIONAL)', 'kontak', 'Email/No. HP (opsional)'], ['TERDAFTAR PADA', 'terdaftar', 'Terdaftar Pada'], ['NISN', 'nisn', 'NISN']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
-    'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'],
+    'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw',
+    'sis', 'spin', 'prof', 'snon'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
   // sehingga mis. tagihan + REFERRAL DAFTAR pada putusan link pendaftaran tersimpan dalam satu kiriman.
   REF: ['rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw'],
+  // Rancangan 04b: akun siswa. Diperlakukan seperti REF (dimuat per jenis, antrean atomik), sehingga mis. persetujuan pendaftaran
+  // (PENDAFTARAN MANDIRI + Siswa) atau nonaktifkan akun (Siswa -> Siswa Nonaktif) tersimpan dalam satu kiriman.
+  SIS: ['sis', 'spin', 'prof', 'snon'],
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
   PROP_SALIN_SB: 'IN2_SALIN_SB', PROP_SALIN_SHEET: 'IN2_SALIN_SHEET', PROP_SALIN_CEK: 'IN2_SALIN_CEK', CACHE_KOTOR: 'in2_kotor', MENIT_CEK_SHEET: 15,
   PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
-  PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
+  PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
+  PESAN_RO_SIS: 'Data akun siswa sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
 var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
 
@@ -209,11 +236,11 @@ function in2IdTurunan_(j, o) {
   return tr.kecil ? id.toLowerCase() : id;
 }
 function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
-function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0; }
+function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0; }   // 04b: akun siswa diperlakukan sama
 // Rancangan 04: jenis yang tulisannya ikut antrean atomik (keuangan + referral/pendaftaran)
 function in2Atom_(j) { return in2Keu_(j) || in2Ref_(j); }
-function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF); }
-function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO); }
+function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF, IN2.SIS); }
+function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
@@ -443,7 +470,7 @@ function in2Muat_(jenis) {
     });
     if (r.data._nomor && typeof r.data._nomor === 'object') IN2_MEMO_.nomor = r.data._nomor;
   } else {
-    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk')) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
+    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
   IN2_MEMO_.data = data;

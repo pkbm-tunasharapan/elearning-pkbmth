@@ -167,7 +167,7 @@ function waAdminSusulanMulai(token, d) {
   var alasan = String(d.alasan || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var lama = ssmBaca_();
     if (lama && !lama.diakhiri && now <= lama.sampaiMs) ssmCabutAkses_(lama.id);
     var s = {
@@ -184,9 +184,9 @@ function waAdminSusulanMulai(token, d) {
         (rombel.length ? s.namaRombel.join(', ') : 'Semua rombel') + ' · sampai ' + taWaktuTeks_(sampaiMs) + ' · ' + s.aksesUjian + ' akses ujian' + (alasan ? ' · ' + alasan : ''), 'OK');
     } catch (e) {}
     return waAdminSusulanBaca(token);
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 function waAdminSusulanAkhiri(token) {

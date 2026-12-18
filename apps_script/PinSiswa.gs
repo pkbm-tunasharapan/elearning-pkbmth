@@ -23,6 +23,8 @@ var PIN = {
 };
 
 function pinSheet_() {
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(PIN.SHEET) : null;   // Rancangan 04b: Supabase
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(PIN.SHEET);
   if (!sh) {
     sh = ss.insertSheet(PIN.SHEET);
@@ -60,7 +62,7 @@ function pinCacheId_(kunci) { return Utilities.base64EncodeWebSafe(String(kunci)
 function pinTulis_(kunci, d) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try {
+  try { in2KunciMulai_();
     pinHapusCache_(kunci);
     var peta = pinPeta_(), ada = peta[kunci], sh = pinSheet_();
     var r = ada ? { nama: ada.nama, idRombel: ada.idRombel, tgl: ada.tgl, hash: ada.hash, garam: ada.garam, status: ada.status, tenggat: ada.tenggat } : {};
@@ -75,7 +77,7 @@ function pinTulis_(kunci, d) {
     else { var n = sh.getLastRow() + 1; sh.getRange(n, 1, 1, baris.length).setNumberFormat('@').setValues([baris]); }
     pinHapusCache_(kunci);
     try { CacheService.getScriptCache().remove(PIN.CK_STATUS + pinCacheId_(normNama_(r.nama) + '|' + r.idRombel)); } catch (eC) {}
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   if (typeof brsKotor_ === 'function' && r && r.nama) brsKotor_(r.idRombel, r.nama);   // pembuka aplikasi di Supabase: status PIN
 }
 
