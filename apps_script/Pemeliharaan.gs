@@ -348,7 +348,7 @@ function waAdminCekDataTindak(token, kunci, aksi, d) {
   if (aksi === 'hapusEl' || aksi === 'nonaktifEl') {
     var kunciL = LockService.getScriptLock();
     kunciL.waitLock(30000);
-    try {
+    try { in2KunciMulai_();
       var f = pmlSiswaCari_(u.idR, u.nama);
       if (!f) throw new Error('Akun e-learning ini sudah tidak ada.');
       var lebar = f.hdr.length, nilai = f.r.slice(0, lebar).map(function(x) { return x instanceof Date ? sTeks_(x) : String(x); }), ss = f.sh.getParent();
@@ -358,14 +358,14 @@ function waAdminCekDataTindak(token, kunci, aksi, d) {
         cad.getRange(cad.getLastRow() + 1, 1, 1, lebar + 2).setNumberFormat('@').setValues([[waktuSekarang_(), 'Dihapus dari Pemeliharaan oleh ' + p.nama].concat(nilai)]);
         pesan = 'Akun e-learning ' + u.nama + ' dihapus (salinan di tab ' + SSW.TAB_CADANGAN + ').';
       } else {
-        var na = ss.getSheetByName(PML.SHEET_NONAKTIF) || ss.insertSheet(PML.SHEET_NONAKTIF);
+        var na = getSheet(PML.SHEET_NONAKTIF);   // Rancangan 04b: Supabase bila utama
         if (na.getLastRow() === 0) na.getRange(1, 1, 1, lebar + 2).setValues([['Dinonaktifkan pada', 'Oleh'].concat(f.hdr.map(String))]).setFontWeight('bold');
         na.getRange(na.getLastRow() + 1, 1, 1, lebar + 2).setNumberFormat('@').setValues([[waktuSekarang_(), p.nama].concat(nilai)]);
         pesan = 'Akun e-learning ' + u.nama + ' dinonaktifkan (tidak bisa masuk; data dipindah ke tab ' + PML.SHEET_NONAKTIF + ').';
       }
       f.sh.deleteRow(f.baris);
       catat_(p.peran, u.idR, p.nama, aksi === 'hapusEl' ? 'Hapus akun siswa (pemeliharaan)' : 'Nonaktifkan akun siswa (pemeliharaan)', u.nama + ' · ' + nilai.join(' | ').slice(0, 220), 'OK');
-    } finally { kunciL.releaseLock(); }
+    } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunciL.releaseLock(); } }
   } else if (aksi === 'tambahInduk') {
     var fe = pmlSiswaCari_(u.idR, u.nama);
     if (!fe) throw new Error('Akun e-learning ini sudah tidak ada.');

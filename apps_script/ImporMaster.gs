@@ -181,7 +181,7 @@ function waAdminImporTerapkan(token) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
   var r;
-  try {
+  try { in2KunciMulai_();
     r = rencanaImpor_();
     if (r.kelasBaru.length) {
       var shR = getSheet(CONFIG.SHEETS.ROMBEL);
@@ -197,9 +197,9 @@ function waAdminImporTerapkan(token) {
       shM.getRange(awalM, 1, barisM.length, 5).setNumberFormat('@');
       shM.getRange(awalM, 1, barisM.length, 5).setValues(barisM);
     }
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
   catat_('Admin', adm.id, adm.nama, 'Impor dari Data Induk',
     r.kelasBaru.length + ' kelas baru, ' + r.mapelBaru.length + ' mapel baru (sudah ada: ' + r.kelasAda.length + ' kelas, ' + r.mapelAda + ' mapel)', 'OK');
   return { kelasBaru: r.kelasBaru.length, mapelBaru: r.mapelBaru.length, kelasAda: r.kelasAda.length, mapelAda: r.mapelAda };
@@ -309,7 +309,7 @@ function waAdminSiswaTerapkan(token) {
   wajibAdmin_(token);
   var kunci = LockService.getScriptLock();
   kunci.waitLock(15000);
-  try {
+  try { in2KunciMulai_();
     var r = siswaRencana_();
     if (!r.baru.length) return { ditambah: 0 };
     var sheet = getSheet(CONFIG.SHEETS.SISWA);
@@ -320,9 +320,9 @@ function waAdminSiswaTerapkan(token) {
     rg.setValues(baris);
     catat_('Admin', '', 'Impor siswa', 'Impor siswa dari Data Induk', baris.length + ' siswa ditambahkan', 'OK');
     return { ditambah: baris.length };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 
@@ -394,7 +394,7 @@ function tglDekat_(tglMap, nama, tgl) {
 function satukanSiswaGanda() {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var sh = getSheet(CONFIG.SHEETS.SISWA), ss = sh.getParent();
     var v = sh.getDataRange().getValues(), hapus = [], ubah = [];
     var dipakai = {};
@@ -419,9 +419,9 @@ function satukanSiswaGanda() {
     hapus.sort(function(x, y) { return y - x; }).forEach(function(b) { sh.deleteRow(b); });
     catat_('Sistem', '', 'Sistem', 'Satukan siswa ganda', hapus.length + ' baris ganda disatukan', 'OK');
     return hapus.length;
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 

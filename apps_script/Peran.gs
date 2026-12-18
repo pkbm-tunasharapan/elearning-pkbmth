@@ -906,7 +906,7 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
   if (mode === 'satu' && !target) throw new Error('Pilih satu siswa, atau buat kode untuk seluruh kelas.');
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
-  try {
+  try { in2KunciMulai_();
     var sheet = getSheet(CONFIG.SHEETS.SISWA);
     var v = sheet.getDataRange().getValues();
     var dipakai = {};
@@ -930,9 +930,9 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
     kmCatat_(ctx.p, idMapel, 'Generate kode akses', (mode === 'satu' ? 'satu siswa' : (mode === 'kosong' ? 'siswa tanpa kode' : 'seluruh kelas')) + ' · ' + diubah + ' kode baru', 'OK');
     try { if (typeof ulKodeKirim_ === 'function') ulKodeKirim_(); } catch (eU) {}   // UL8
     return { diubah: diubah, siswa: kaDaftar_(ctx.m.idRombel) };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 // ---------- Masuk dengan Google (SSO staf) ----------
@@ -1158,7 +1158,7 @@ function jalankanSinkron_(manual) {
     return null;
   }
   var ringkas = [];
-  try {
+  try { in2KunciMulai_();
     pastikanSheetPeran_();
     var r = rencanaImpor_();
     if (r.kelasBaru.length) {
@@ -1198,12 +1198,12 @@ function jalankanSinkron_(manual) {
     if (ringkas.length) catat_('Sistem', '', 'Sistem', 'Sinkron Data Induk', ringkas.join(', '), 'OK');
     PropertiesService.getScriptProperties().setProperty('SINKRON_TERAKHIR', waktuSekarang_());
     return { perubahan: ringkas, waktu: waktuSekarang_() };
-  } catch (err) {
+  } catch (err) { in2KunciGagal_();
     try { catat_('Sistem', '', 'Sistem', 'Sinkron Data Induk', String(err && err.message || err).slice(0, 200), 'GAGAL'); } catch (x) {}
     if (manual) throw err;
-  } finally {
+  } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 function sinkronTutorSemua_() {
@@ -1396,7 +1396,7 @@ function rapikanSesuaiSim() { return rapikanSimCore_(true); }
 function rapikanSimCore_(terapkan) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     pastikanSheetPeran_();
     var m = bacaMaster_();
     var kelasSah = {}, topikSah = {};
@@ -1484,9 +1484,9 @@ function rapikanSimCore_(terapkan) {
       catat_('Sistem', '', 'Sistem', 'Rapikan sesuai Data Induk', hapusMapel.length + ' mapel dan ' + hapusRombel.length + ' kelas dihapus; ' + (nonaktifMapel.length + nonaktifRombel.length) + ' dinonaktifkan; ' + nonaktifTutor.length + ' tutor dinonaktifkan', 'OK');
     }
     return { hapusMapel: hapusMapel.length, nonaktifMapel: nonaktifMapel.length, hapusRombel: hapusRombel.length, nonaktifRombel: nonaktifRombel.length, nonaktifTutor: nonaktifTutor.length, hapusEnroll: hapusEnroll.length };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 

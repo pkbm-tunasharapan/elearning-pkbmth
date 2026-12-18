@@ -410,8 +410,7 @@ function arsFoto_(a, r) {
     var peta = nilPetaBm_(), elRombel = Object.keys((peta.rombel || {})[r.kini] || {});
     if (!elRombel.length) return;
     var fFoto = arsSub_(DriveApp.getFolderById(r.folder), 'Foto');
-    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Profil Akun');
-    if (!sh) return;
+    var sh = profilSheet_();   // Rancangan 04b: Supabase bila utama
     var v = sh.getDataRange().getValues(), n = 0;
     for (var i = 1; i < v.length; i++) {
       var kunci = String(v[i][0] || ''), foto = String(v[i][5] || '');

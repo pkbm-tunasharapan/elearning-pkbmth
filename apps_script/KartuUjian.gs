@@ -212,7 +212,7 @@ function waStafMasaKodeAkses(token) {
   muWajib_(p);
   var kunci = kmKunciUnik_();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var sheet = getSheet(CONFIG.SHEETS.SISWA), n = sheet.getLastRow();
     if (n < 2) return { dibuat: 0, sudahAda: 0, total: 0 };
     var v = sheet.getRange(1, 1, n, 4).getValues(), dipakai = {}, kol = [], dibuat = 0, sudah = 0, total = 0;
@@ -234,5 +234,5 @@ function waStafMasaKodeAkses(token) {
     try { if (dibuat && typeof ulKodeKirim_ === 'function') ulKodeKirim_(); } catch (eU) {}   // UL8
     catat_(p.peran, '-', p.nama, 'Generate kode akses massal', dibuat + ' kode baru (' + sudah + ' sudah punya)', 'OK');
     return { dibuat: dibuat, sudahAda: sudah, total: total };
-  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); } }
 }

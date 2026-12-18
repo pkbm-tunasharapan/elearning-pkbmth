@@ -328,13 +328,13 @@ function ulCerminKode_(d) {
   (d.kode || []).forEach(function(x) { peta[x.r + '|' + x.nama] = String(x.kode || ''); });
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
-  try {
+  try { in2KunciMulai_();
     var sheet = getSheet(CONFIG.SHEETS.SISWA), v = sheet.getDataRange().getValues();
     for (var i = 1; i < v.length; i++) {
       var k = sTeks_(v[i][0]).trim() + '|' + sTeks_(v[i][1]).trim();
       if (peta.hasOwnProperty(k) && String(v[i][3] || '').trim().toUpperCase() !== peta[k]) sheet.getRange(i + 1, 4).setValue(peta[k]);
     }
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   if (typeof bljKotor_ === 'function') { try { bljKotor_(); } catch (eK) {} }
   if (d.catat) { try { catat_(d.catat.peran, d.catat.id, d.catat.nama, d.catat.aksi, (d.catat.detail || '') + ' (Supabase)', 'OK'); } catch (e2) {} }
 }

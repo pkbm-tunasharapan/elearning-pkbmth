@@ -199,7 +199,7 @@ function sswRiwayat_(baris) {
 function sswTerapkan_(oleh) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var x = sswRencana_(), r = x.rencana, menu = x.menu;
     var waktu = waktuSekarang_(), log = [];
     wbuTunda_(); wbuOleh_(oleh);   // Tahap 2: isian BM -> Data Induk dikirim ke Supabase sekaligus
@@ -241,10 +241,10 @@ function sswTerapkan_(oleh) {
     sswRiwayat_(log);
     PropertiesService.getScriptProperties().setProperty('SINKRON_SISWA_TERAKHIR', waktu);
     return { dilengkapiBm: r.keBm.length, tglDibetulkan: r.tglDibetulkan.length, dilengkapiMenu: r.keMenu.length, perluCek: r.perluCek.length, calonKeMenu: r.calonKeMenu.length, tercatat: log.length, waktu: waktu };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     wbuBatal_();
     kunci.releaseLock();
-  }
+  } }
 }
 
 // dipanggil dari jalankanSinkron_ (trigger 15 menit)
@@ -274,7 +274,7 @@ function waAdminKirimKeMenu(token, kunciBaris) {
   var adm = wajibAdmin_(token);
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var x = sswRencana_();
     var r = x.bm.rows.filter(function (b) { return b.kunci === kunciBaris; })[0];
     if (!r) throw new Error('Data siswa sudah berubah. Muat ulang daftar lalu coba lagi.');
@@ -287,9 +287,9 @@ function waAdminKirimKeMenu(token, kunciBaris) {
     sswTulisInduk_(x, r, adm.nama || 'Admin');
     catat_('Admin', adm.id, adm.nama, 'Kirim siswa ke Data Induk', r.nama + ' (' + r.namaRombel + ')', 'OK');
     return { ok: true, nama: r.nama };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }
 
 // v1.78.0: siswa baru yang lolos verifikasi pendaftaran langsung tercatat di Data Induk (WARGA BELAJAR).
@@ -422,7 +422,7 @@ function waAdminGandaGabung(token, pilihan) {
   var adm = wajibAdmin_(token);
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  try {
+  try { in2KunciMulai_();
     var bm = sswBacaBm_();
     var simpan = bm.rows.filter(function (r) { return r.kunci === pilihan.simpan; })[0];
     var hapus = bm.rows.filter(function (r) { return r.kunci === pilihan.hapus; })[0];
@@ -459,7 +459,7 @@ function waAdminGandaGabung(token, pilihan) {
     sswRiwayat_([[waktuSekarang_(), 'Gabung data ganda', pilihan.nama || simpan.nama, 'Nama/Tgl/Rombel', [lama.nama, lama.tgl, lama.rombel].join(' · '), [pilihan.nama || lama.nama, pilihan.tgl || lama.tgl, pilihan.idRombel || lama.rombel].join(' · '), adm.nama || 'Admin']]);
     catat_('Admin', adm.id, adm.nama, 'Gabung data siswa ganda', ket, 'OK');
     return { ok: true, ket: ket };
-  } finally {
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
-  }
+  } }
 }

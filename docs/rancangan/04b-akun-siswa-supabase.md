@@ -1,6 +1,6 @@
 # Rancangan 04b: Akun siswa ke Supabase
 
-Status: **usulan, menunggu persetujuan** (18 Des 2026). Belum ada kode yang diubah.
+Status: **disetujui 18 Des 2026** (keputusan: 1 = A polos-terkunci, 2 = PIN ganda diarsipkan, 3 = cakupan empat tab). Catatan pelaksanaan di §8.
 
 ## 1. Tujuan
 
@@ -139,3 +139,52 @@ PIN siswa sudah hash + garam; tidak ada yang berubah.
 1. **Kode Akses siswa:** A (polos, akses dikunci; disarankan) atau B (hash, rancangan terpisah)?
 2. **PIN ganda:** setuju memindahkan 2 baris yang sudah tidak terbaca ke tab arsip `PIN Siswa Ganda (arsip)` (baris 8 `ari setiawan` "Belum" dan baris 29 `didin` "Belum")? Baris yang berlaku tidak disentuh.
 3. **Cakupan:** Siswa, PIN Siswa, Profil Akun dan Siswa Nonaktif pindah; `Sinkron Siswa` (log) tetap di Sheet. Setuju?
+
+## 8. Catatan pelaksanaan (18 Des 2026)
+
+- **SQL:** `supabase/rancangan/11_siswa04b.sql`, diterapkan sebagai migrasi `rancangan04b_siswa`.
+  - Tabel: `siswa`, `siswa_pin`, `profil_akun`, `siswa_nonaktif`.
+  - Pengaman:
+    - kunci turunan dijaga `check` (`siswa_kunci`, `siswa_nonaktif_kunci`);
+    - RLS menyala, `anon`/`authenticated` dicabut haknya;
+    - pemicu `_urut` dan `_jejak`.
+  - `induk2_tabel`, `induk2_urut` dan `induk2_semua` diperbarui.
+  - Uji rollback lulus:
+    - kunci salah ditolak;
+    - simpan dua kali pada kunci PIN yang sama tetap satu baris;
+    - foto dan baris baru tersimpan utuh;
+    - anon tidak bisa membaca;
+    - riwayat tercatat.
+- **Apps Script:**
+  - 4 entri `IN2.TABEL` (`sis`, `spin`, `prof`, `snon`) dan daftar `IN2.SIS`. Daftar ini diperlakukan seperti `IN2.REF`: dimuat per jenis dan ikut antrean atomik. Pesan baca-saja: `PESAN_RO_SIS`.
+  - **Kaitan:**
+    - `getSheetMentah_` (`Siswa`, `Siswa Nonaktif`);
+    - `pinSheet_`;
+    - `profilSheet_`.
+  - **Akses langsung diganti:**
+    - `Arsip.gs` dan `IdentitasSiswa.gs` (Profil Akun) → `profilSheet_`;
+    - `TahunAjaran.gs` `tbPindahSiswa_` → `getSheet`;
+    - `Pemeliharaan.gs` (Siswa Nonaktif) → `getSheet`.
+  - **Bagian berkunci yang mendapat pola `in2KunciMulai_` / `in2KunciGagal_` / `in2KunciSelesai_` (17):**
+
+    | Berkas | Bagian |
+    |---|---|
+    | PinSiswa | `pinTulis_` |
+    | Pemeliharaan | nonaktif/hapus |
+    | SinkronSiswa | terapkan, kirim ke menu, gabung ganda |
+    | ImporMaster | impor, siswa terapkan, satukan ganda |
+    | IdentitasSiswa | samakan induk |
+    | Dapodik | terapkan |
+    | Peran | kode akses, sinkron, rapikan SIM |
+    | UjianSumber | `ulCerminKode_` |
+    | TahunAjaran | tahun baru |
+    | SusulanMassal | mulai |
+    | KartuUjian | kode akses masa |
+
+- **Data (keputusan 2):** 2 baris PIN yang sudah tidak terbaca dipindah ke tab `PIN Siswa Ganda (arsip)`:
+  - `ari setiawan` "Belum" 10:11:20;
+  - `didin` "Belum" 17:32:45.
+
+  Baris yang berlaku tidak berubah. Kini `PIN Siswa` berisi 63 baris tanpa kunci ganda.
+- **Catatan perilaku:** menambah baris Siswa/PIN dengan kunci yang sudah ada akan menggabungkannya ke baris lama di Supabase (simpan = upsert), bukan membuat baris kedua. Inilah yang mencegah ganda PIN terulang.
+- **Tes:** `tes_backend.js` 197 lulus (tes baru "Rancangan 04b"), `tes_referral_link.js` 35 lulus.
