@@ -3,6 +3,9 @@
 // enroll_mapel, program). Rancangan 02b: unit belajar, ruang belajar, pengaturan lembaga (unit_belajar,
 // ruang_belajar, pengaturan). Rancangan 02d: Peran, Izin Peran, TUGAS TAMBAHAN (kunci turunan, in2IdTurunan_). Rancangan 02c: akun staf, tab Pengguna (public.pengguna; kode akses HANYA hash,
 // in2KodeHash_; kaitan di getSheetMentah_, sehingga getSheet/getSheetData('Pengguna') membaca tabel maya).
+// Rancangan 03b: REKAP/PEMBAYARAN/SLIP HONOR, KWITANSI, VA CUSTOM, GATEWAY ORDER (kaitan gwTab_), AKTIVASI QR, BIAYA STANDAR,
+// DISPENSASI BAYAR UJIAN (kaitan muTab_) -> keu_hon/hon_bayar/slip/kw/va/gw/aqr/bs/dis; nomor kwitansi/slip dari keu_nomor
+// (in2NomorTerakhir_); pekerjaan berkunci membaca segar & menyimpan sebelum kunci dilepas (in2KeuDalamKunci_).
 // Rancangan 03a: keuangan inti (KATEGORI KEUANGAN, TAGIHAN, KERINGANAN TAGIHAN, TAGIHAN TRANSFER, TRANSAKSI -> keu_kat/tag/ker/tf/trx);
 // dimuat terpisah dari data induk; tulisan satu fungsi aplikasi dikirim sekaligus (in2KeuAtomik_ dari doPost & antrean K3). Sakelar PER JENIS: private.konfig 'induk2_sumber' = 'supabase' dan
 // 'induk2_sumber_tabel' = daftar jenis yang utama (RPC induk2_mode, cache 60 detik). Jenis lain tetap bayangan.
@@ -80,10 +83,47 @@ var IN2 = {
         ['TANGGAL KEPUTUSAN', 'tgl_putus'], ['CATATAN KEPUTUSAN', 'catatan_putus'], ['TAHUN PELAJARAN', 'tahun'], ['DICATAT OLEH', 'dicatat_oleh'],
         ['DICATAT PADA', 'dicatat_pada'], ['TAGIHAN', 'tagihan'], ['AKUN KAS', 'akun'], ['AKUN TUJUAN', 'akun_tujuan'], ['DPP', 'dpp'], ['PPN', 'ppn'],
         ['TARIF PPN', 'tarif_ppn'], ['PPH JENIS', 'pph_jenis'], ['TARIF PPH', 'tarif_pph'], ['PPH', 'pph'], ['INDUK', 'induk'], ['DISETOR', 'disetor'],
-        ['NTPN', 'ntpn'], ['PENGGUNA', 'pengguna']] }
+        ['NTPN', 'ntpn'], ['PENGGUNA', 'pengguna']] },
+    // Rancangan 03b: keuangan lanjutan. bulan = yyyy-MM. Nomor kwitansi/slip: lihat in2NomorTerakhir_.
+    hon: { tab: 'REKAP HONOR', awalan: '', jenis: { bulan: 'bulan', jumlah_hadir: 'desimal', total: 'desimal', catatan: 'panjang', dibuat_pada: 'waktu' },
+      kol: [['ID REKAP', 'id'], ['BULAN', 'bulan'], ['TUTOR', 'tutor'], ['JUMLAH HADIR', 'jumlah_hadir'], ['HONOR PER HADIR', 'honor_per_hadir'],
+        ['TOTAL HONOR', 'total'], ['STATUS', 'status'], ['CATATAN', 'catatan'], ['DIBUAT OLEH', 'dibuat_oleh'], ['DIBUAT PADA', 'dibuat_pada']] },
+    hbyr: { tab: 'PEMBAYARAN HONOR', awalan: '', jenis: { tanggal: 'tanggal', jumlah: 'desimal', catatan: 'panjang', dicatat_pada: 'waktu' },
+      kol: [['ID BAYAR', 'id'], ['REKAP HONOR', 'rekap'], ['TANGGAL', 'tanggal'], ['JUMLAH', 'jumlah'], ['METODE', 'metode'], ['REKENING TUJUAN', 'rekening'],
+        ['BUKTI', 'bukti'], ['CATATAN', 'catatan'], ['ID TRANSAKSI', 'id_transaksi'], ['DIBAYAR OLEH', 'dibayar_oleh'], ['DICATAT PADA', 'dicatat_pada'],
+        ['SUMBER DANA', 'sumber'], ['DIBATALKAN', 'dibatalkan']] },
+    slip: { tab: 'SLIP HONOR', jenis: { bulan: 'bulan', bersih: 'desimal', diterbitkan_pada: 'waktu', cetak_pada: 'waktu', keperluan: 'panjang', jumlah_cetak: 'desimal' },
+      kol: [['NOMOR', 'nomor'], ['ID REKAP', 'id_rekap'], ['KODE', 'kode'], ['TUTOR', 'tutor'], ['BULAN', 'bulan'], ['BERSIH', 'bersih'], ['BENDAHARA', 'bendahara'],
+        ['DITERBITKAN PADA', 'diterbitkan_pada'], ['CETAK TERAKHIR OLEH', 'cetak_oleh'], ['CETAK TERAKHIR PADA', 'cetak_pada'], ['KEPERLUAN TERAKHIR', 'keperluan'],
+        ['JUMLAH CETAK', 'jumlah_cetak']] },
+    kw: { tab: 'KWITANSI', jenis: { jumlah: 'desimal', dibuat_pada: 'waktu', cetak_pada: 'waktu', jumlah_cetak: 'desimal' },
+      kol: [['NOMOR', 'nomor'], ['ID TRANSAKSI', 'id_transaksi'], ['KODE', 'kode'], ['JENIS', 'jenis'], ['JUMLAH', 'jumlah'], ['DIBUAT PADA', 'dibuat_pada'],
+        ['CETAK TERAKHIR OLEH', 'cetak_oleh'], ['JABATAN', 'jabatan'], ['CETAK TERAKHIR PADA', 'cetak_pada'], ['JUMLAH CETAK', 'jumlah_cetak'],
+        ['PENERBIT', 'penerbit'], ['JABATAN PENERBIT', 'jabatan_penerbit']] },
+    va: { tab: 'VA CUSTOM', awalan: 'VA-', jenis: { dibuat_pada: 'waktu', pokok: 'desimal', keterangan: 'panjang', catatan: 'panjang' },
+      kol: [['ID VA', 'id'], ['DIBUAT PADA', 'dibuat_pada'], ['KATEGORI', 'kategori'], ['PEMBAYAR', 'pembayar'], ['ID WB', 'id_wb'], ['HP', 'hp'], ['POKOK', 'pokok'],
+        ['KETERANGAN', 'keterangan'], ['CATATAN', 'catatan'], ['ID TAGIHAN', 'id_tagihan'], ['INVOICE', 'invoice'], ['STATUS', 'status'],
+        ['ID TRANSAKSI', 'id_transaksi'], ['DIBAYAR PADA', 'dibayar_pada'], ['DIBUAT OLEH', 'dibuat_oleh']] },
+    // GATEWAY ORDER: waktu ditulis 'yyyy-MM-dd HH:mm' (teks, dibaca gwBaca_) -> dibiarkan teks.
+    gw: { tab: 'GATEWAY ORDER', jenis: { uraian: 'panjang', jumlah: 'desimal', catatan: 'panjang', pokok: 'desimal', biaya_admin: 'desimal', info_bayar: 'panjang' },
+      kol: [['INVOICE', 'invoice'], ['WAKTU', 'waktu'], ['JENIS', 'jenis'], ['REF', 'ref'], ['ID WB', 'id_wb'], ['NAMA', 'nama'], ['URAIAN', 'uraian'], ['JUMLAH', 'jumlah'],
+        ['STATUS', 'status'], ['URL', 'url'], ['KADALUARSA', 'kadaluarsa'], ['KANAL', 'kanal'], ['DIBAYAR PADA', 'dibayar_pada'], ['ID TRANSAKSI', 'id_transaksi'],
+        ['CATATAN', 'catatan'], ['PENYEDIA', 'penyedia'], ['DIBUAT OLEH', 'dibuat_oleh'], ['POKOK', 'pokok'], ['BIAYA ADMIN', 'biaya_admin'], ['METODE', 'metode'],
+        ['INFO BAYAR', 'info_bayar']] },
+    aqr: { tab: 'AKTIVASI QR', bool: { qr_aktif: 1 }, jenis: { diaktifkan_pada: 'waktu', laporan_fo: 'panjang', laporan_pada: 'waktu' },
+      kol: [['ID WB', 'id_wb'], ['NAMA', 'nama'], ['QR AKTIF', 'qr_aktif'], ['CARA', 'cara'], ['ID TRANSAKSI', 'id_transaksi'], ['DIAKTIFKAN OLEH', 'diaktifkan_oleh'],
+        ['DIAKTIFKAN PADA', 'diaktifkan_pada'], ['LAPORAN FO', 'laporan_fo'], ['LAPORAN OLEH', 'laporan_oleh'], ['LAPORAN PADA', 'laporan_pada']] },
+    // BIAYA STANDAR tidak punya kolom ID: kunci = JENIS|KUNCI (UJIAN) atau JENIS|ID WB (KUNCI kosong; lihat in2IdTurunan_).
+    bs: { tab: 'BIAYA STANDAR', turunan: { kol: ['jenis', 'kunci'], cadangan: { kunci: 'id_wb' } }, jenis: { jumlah: 'desimal', waktu: 'waktu', keterangan: 'panjang' },
+      kol: [['KUNCI', 'kunci'], ['JENIS', 'jenis'], ['ID WB', 'id_wb'], ['ID TAGIHAN', 'id_tagihan'], ['JUMLAH', 'jumlah'], ['WAKTU', 'waktu'], ['KETERANGAN', 'keterangan']] },
+    dis: { tab: 'DISPENSASI BAYAR UJIAN', awalan: 'DSB-', bool: { aktif: 1 }, jenis: { alasan: 'panjang', diberi_pada: 'waktu' },
+      kol: [['ID', 'id'], ['MASA', 'masa'], ['WARGA BELAJAR', 'wb'], ['NAMA WB', 'nama_wb'], ['ALASAN', 'alasan'], ['DIBERI OLEH', 'diberi_oleh'],
+        ['DIBERI PADA', 'diberi_pada'], ['AKTIF', 'aktif']] }
   },
-  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx'],
-  KEU: ['kat', 'tag', 'ker', 'tf', 'trx'],   // Rancangan 03a: dimuat terpisah dari data induk (induk2_semua p_jenis)
+  URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
+    'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
+  // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
+  KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
@@ -91,7 +131,7 @@ var IN2 = {
   PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
-var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '' };
+var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
 
 // Nama tab (seperti dipakai absBaca_/simTab_) -> jenis ('rombel', ...) atau ''.
 function in2Jenis_(nama) {
@@ -102,7 +142,9 @@ function in2Hdr_(j) { return IN2.TABEL[j].kol.map(function(k) { return k[2] || k
 function in2Kunci_(j) { return IN2.TABEL[j].turunan ? 'id' : IN2.TABEL[j].kol[0][1]; }
 // Rancangan 02d: kunci turunan dari objek (bentuk in2Objek_); '' bila salah satu bagiannya kosong.
 function in2IdTurunan_(j, o) {
-  var tr = IN2.TABEL[j].turunan, bag = tr.kol.map(function(k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); });
+  var tr = IN2.TABEL[j].turunan, teks = function(k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); };
+  // Rancangan 03b: cadangan {kolom: kolom pengganti} dipakai bila kolom itu kosong (BIAYA STANDAR: KUNCI kosong -> ID WB)
+  var bag = tr.kol.map(function(k) { var v = teks(k); return v === '' && tr.cadangan && tr.cadangan[k] ? teks(tr.cadangan[k]) : v; });
   if (bag.some(function(x) { return x === ''; })) return '';
   var id = bag.join('|');
   return tr.kecil ? id.toLowerCase() : id;
@@ -166,6 +208,7 @@ function in2Nilai_(j, k, v) {
   if (jn === 'panjang') return String(v === null || v === undefined ? '' : (v instanceof Date ? sTeks_(v) : v)).replace(/\r\n?/g, '\n').trim();
   if (jn === 'desimal') return in2Desimal_(v);
   if (jn === 'tanggal' && v instanceof Date) return Utilities.formatDate(v, absTz_(), 'yyyy-MM-dd');
+  if (jn === 'bulan' && v instanceof Date) return Utilities.formatDate(v, absTz_(), 'yyyy-MM');
   if (jn === 'waktu' && v instanceof Date) return Utilities.formatDate(v, absTz_(), 'yyyy-MM-dd HH:mm:ss');
   return wbbTeks_(v);
 }
@@ -206,7 +249,7 @@ function in2HashSel_(j, t, row, o) {
 function in2Data_(tabel, js) {
   var out = {};
   (js || IN2.URUT).forEach(function(j) {
-    var t = (tabel && tabel[j]) || absBaca_(IN2.TABEL[j].tab), kunci = in2Kunci_(j), ada = {}, baris = [];
+    var t = (tabel && tabel[j]) || in2BacaSheet_(j), kunci = in2Kunci_(j), ada = {}, baris = [];
     var kolJam = IN2.TABEL[j].kol.filter(function(k) { return (IN2.TABEL[j].jenis || {})[k[1]] === 'jam' && t.h[k[0]] !== undefined; });
     var tampil = kolJam.length && t.v.length > 1 ? t.sh.getRange(1, 1, t.v.length, t.v[0].length).getDisplayValues() : null;
     for (var i = 1; i < t.v.length; i++) {
@@ -220,6 +263,15 @@ function in2Data_(tabel, js) {
     out[j] = baris;
   });
   return out;
+}
+// Tab Sheet (absBaca_); Rancangan 03b: tab yang belum pernah dibuat (mis. SLIP HONOR) = tabel kosong.
+function in2BacaSheet_(j) {
+  try { return absBaca_(IN2.TABEL[j].tab); } catch (e) {
+    if (simSs_().getSheetByName(simNamaTab_(IN2.TABEL[j].tab))) throw e;
+    var hdr = in2Hdr_(j), t = { v: [hdr], h: {}, sh: null };
+    hdr.forEach(function(x, i) { t.h[String(x).trim().toUpperCase()] = i; });
+    return t;
+  }
 }
 // Isi induk2_semua -> bentuk yang sama dengan in2Data_.
 function in2Normal_(d, js) {
@@ -325,6 +377,7 @@ function in2Muat_(jenis) {
     js.forEach(function(j) {
       data[j] = in2Tabel_(j, in2Hdr_(j), sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return x[k[1]]; }); }), false);
     });
+    if (r.data._nomor && typeof r.data._nomor === 'object') IN2_MEMO_.nomor = r.data._nomor;
   } else {
     try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : 'data induk') + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
@@ -630,6 +683,58 @@ function in2KeuAtomik_(kerja, sendiri) {
   }
   if (luar) IN2_MEMO_.tundaKeu = [];
   return hasil;
+}
+
+// ---------- Rancangan 03b: kunci (LockService) & nomor urut ----------
+// Di dalam kunci: tulisan keuangan yang masih antre dikirim, lalu tabel maya keuangan dibuang agar pemeriksaan ulang
+// di dalam kunci membaca Supabase (bukan salinan yang dimuat sebelum kunci didapat).
+function in2KeuSegarkan_() {
+  if (!in2KeuUtama_()) return;
+  if (IN2_MEMO_.tundaKeu && IN2_MEMO_.tundaKeu.length) in2KeuSimpanSekarang_();
+  if (IN2_MEMO_.data) IN2.KEU.forEach(function(j) { delete IN2_MEMO_.data[j]; });
+  IN2_MEMO_.nomor = null;
+}
+// Pekerjaan keuangan di dalam kunci: baca segar, lalu semua tulisannya tersimpan sekaligus SEBELUM kunci dilepas.
+// Gagal -> tidak ada yang tersimpan, galat dilempar.
+function in2KeuDalamKunci_(kerja) {
+  if (IN2_KUNCI_.some(Boolean) || !in2KeuUtama_()) return kerja();   // sudah di dalam bagian berkunci
+  IN2_KUNCI_.push({ dalam: true });
+  try {
+    in2KeuSegarkan_();
+    var hasil = in2KeuAtomik_(kerja);
+    in2KeuSimpanSekarang_();   // sedang di dalam antrean luar (doPost): kirim sekarang, antrean luar tetap aktif
+    return hasil;
+  } finally { IN2_KUNCI_.pop(); }
+}
+// Bagian berkunci yang tersusun try/catch/finally (tanpa membungkus isinya):
+//   kunci.waitLock(..); try { in2KunciMulai_(); ... } catch (e) { in2KunciGagal_(); throw e; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
+// Mulai = baca segar (+ antrean sendiri bila tidak di dalam antrean doPost); Selesai = simpan sekaligus sebelum kunci dilepas;
+// Gagal = tulisan bagian itu dibuang (tidak ada yang tersimpan).
+// Bagian berkunci di dalam bagian berkunci lain (kunci yang sama sudah dipegang): ikut bagian luar.
+var IN2_KUNCI_ = [];
+function in2KunciMulai_() {
+  if (IN2_KUNCI_.some(Boolean) || !in2KeuUtama_()) { IN2_KUNCI_.push(null); return; }
+  var k = { sendiri: !IN2_MEMO_.tundaKeu, gagal: false };
+  IN2_KUNCI_.push(k);
+  in2KeuSegarkan_();
+  if (k.sendiri) IN2_MEMO_.tundaKeu = [];
+}
+function in2KunciGagal_() { var k = IN2_KUNCI_[IN2_KUNCI_.length - 1]; if (k) k.gagal = true; }
+function in2KunciSelesai_() {
+  var k = IN2_KUNCI_.pop();
+  if (!k || k.dalam) return;
+  if (k.gagal) {
+    in2KeuBuang_();   // antrean bagian ini (sudah kosong saat Mulai) + tabel maya keuangan yang memuat tulisannya dibuang
+    if (!k.sendiri) IN2_MEMO_.tundaKeu = [];
+    return;
+  }
+  if (k.sendiri) in2KeuKirim_(); else in2KeuSimpanSekarang_();
+}
+// Nomor terakhir per awalan ('KW-M/2026', 'SH/2026') dari Supabase (keu_nomor; tidak ikut terarsip). 0 = belum ada / jenis belum utama.
+function in2NomorTerakhir_(awalan, jenis) {
+  if (!in2Utama_(jenis)) return 0;
+  if (!IN2_MEMO_.nomor) in2Baca_(IN2.TABEL[jenis].tab);
+  return Number((IN2_MEMO_.nomor || {})[awalan]) || 0;
 }
 
 // ---------- salinan Supabase -> Sheet (sakelar hidup) ----------

@@ -171,6 +171,7 @@ function bsProses_(a, oleh) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var catat = [], tt = absBaca_(KEU.TAB_TAG, KEU.HDR_TAG);
     r.ujian.forEach(function(g) {
       if (g.status !== 'Waktunya ditagih' || !g.akanDitagih.length || !g.jumlah) return;
@@ -218,7 +219,7 @@ function bsProses_(a, oleh) {
       } else if (s.didik && s.didik !== 'tunggu paket') catat.push({ jenis: 'DIK', idWb: s.idWb, ket: s.didik });
     });
     bsCatat_(catat);
-  } finally { lock.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   try { absLupakan_(KEU.TAB_TAG); } catch (eL) {}
   if (hasil.ujian || hasil.siswaUjian || hasil.daftar || hasil.didik) {
     try { catat_('Sistem', '-', oleh || 'Sistem', 'Biaya standar', JSON.stringify(hasil), 'OK'); } catch (eC) {}

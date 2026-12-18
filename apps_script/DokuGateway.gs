@@ -29,6 +29,8 @@ function gwInfo_(x) {
 
 // ---------- tabel order ----------
 function gwTab_() {
+  // Rancangan 03b: pesanan di Supabase (lembar tiruan, IndukDua.gs). Pembaca & penulis di bawah tidak berubah.
+  if (typeof in2Utama_ === 'function' && in2Utama_('gw')) return in2Baca_(GW.TAB).sh;
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(GW.TAB);
   if (!sh) {
     sh = ss.insertSheet(GW.TAB);
@@ -221,48 +223,53 @@ function gwSelesai_(x, bayar, kanal) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
-    x = gwCari_(x['INVOICE']);
-    if (x['STATUS'] === 'Lunas') return { status: 'Lunas', idTransaksi: x['ID TRANSAKSI'] };
-    // v1.70.6: pengaman catat ganda - bila transaksi dengan invoice ini sudah ada di Arus Keuangan, cukup tandai Lunas
-    var sudah = gwTrxAda_(x['INVOICE']);
-    if (sudah) {
-      gwUbah_(x._baris, { 'STATUS': 'Lunas', 'DIBAYAR PADA': x['DIBAYAR PADA'] || rfWaktu_(), 'KANAL': kanal || x['KANAL'], 'ID TRANSAKSI': sudah, 'CATATAN': 'Sudah tercatat sebelumnya (tidak dicatat ulang)' });
-      return { status: 'Lunas', idTransaksi: sudah };
-    }
-    var g = gwCfgOrder_(x), nmG = gwNamaOrder_(x), nmK = gwNamaKanal_(x, kanal), fee = gwBiaya_(bayar, kanal || x['METODE'], g), ids = '', catatan = '';   // v1.89.0
-    var pokok = Math.round(Number(x['POKOK']) || bayar), adminBayar = Math.max(0, bayar - pokok);   // v1.49.0
-    if (x['JENIS'] === 'Pendaftaran') {
-      var rf = rfCari_(x['REF']);
-      if (['Lunas', 'Pengembalian Diajukan', 'Dikembalikan'].indexOf(rf['STATUS BAYAR']) >= 0) {
-        catatan = 'Pendaftaran sudah berstatus ' + rf['STATUS BAYAR'] + ' saat pembayaran ' + nmG + ' masuk; periksa kemungkinan bayar ganda.';
-        ids = gwCatatLain_(x, bayar, kanal, fee, catatan);
-      } else {
-        rfUbah_('DAFTAR', rf._baris, { 'STATUS BAYAR': 'Lunas', 'JUMLAH BAYAR': pokok, 'METODE BAYAR': 'Online ' + nmK, 'ORDER GATEWAY': x['INVOICE'],
-          'VERIF BAYAR OLEH': 'Gateway otomatis', 'VERIF BAYAR PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
-        var oto = { nama: 'Gateway otomatis', peran: 'Sistem', biayaGw: fee };
-        ids = rfCatatBayarAman_(rfCari_(x['REF']), oto, true);
-        if (adminBayar > 0) ids = [ids, gwCatatAdminBayar_(x, adminBayar, kanal, 'Swadaya')].filter(String).join(',');
-        rfSelesaikan_(rfCari_(x['REF']), oto);
-        rfNotif_(rf['PROMOTOR KUNCI'], 'Pembayaran lunas: ' + rf['NAMA'], 'Dibayar online (' + nmK + ').');
-        npKirim_('bayar_online_masuk', { judul: 'Biaya pendaftaran dibayar online ' + honRp_(pokok), isi: rf['NAMA'] + ' (' + nmK + ').', aksi: 'referral_admin', ref: 'gw|' + x['INVOICE'] });   // v1.50.0: notifikasi
-      }
-    } else if (x['JENIS'] === 'Custom') {
-      ids = vcCatat_(x, pokok, kanal, fee, bayar, adminBayar);   // v1.68.0: VA custom pembayar umum
-    } else {
-      ids = gwCatatTagihan_(x, pokok, kanal, fee, bayar, adminBayar);
-    }
-    // Rancangan 03a: transaksi keuangan (Supabase) tersimpan DULU, di dalam kunci, sebelum pesanan ditandai Lunas.
-    // Gagal -> pesanan tetap Menunggu dan bisa diproses ulang (tidak ada Lunas tanpa transaksi).
-    if (typeof in2KeuSimpanSekarang_ === 'function') in2KeuSimpanSekarang_();
-    gwUbah_(x._baris, { 'STATUS': 'Lunas', 'DIBAYAR PADA': rfWaktu_(), 'KANAL': kanal, 'ID TRANSAKSI': ids, 'CATATAN': catatan, 'JUMLAH': bayar });
-    try { catat_('Sistem', '', 'Gateway otomatis', nmG + ' lunas', x['INVOICE'] + ' ' + honRp_(bayar) + ' ' + kanal, 'OK'); } catch (e) {}
-    return { status: 'Lunas', idTransaksi: ids };
+    // Rancangan 03b: di dalam kunci pesanan & transaksi dibaca segar dari Supabase, dan pesanan Lunas + transaksi + VA + QR
+    // tersimpan SEKALIGUS sebelum kunci dilepas (gagal -> tidak ada yang tersimpan, pesanan tetap Menunggu).
+    return typeof in2KeuDalamKunci_ === 'function' ? in2KeuDalamKunci_(function() { return gwSelesaiInti_(x, bayar, kanal); }) : gwSelesaiInti_(x, bayar, kanal);
   } finally {
     // v1.70.6: tulisan wajib tersimpan sebelum kunci dilepas; tanpa ini panggilan berikutnya (notifikasi DOKU / cek status
     // dari aplikasi) bisa membaca status lama 'Menunggu' lalu mencatat pembayaran yang sama dua kali.
     try { SpreadsheetApp.flush(); } catch (eF) {}
     lock.releaseLock();
   }
+}
+function gwSelesaiInti_(x, bayar, kanal) {
+  x = gwCari_(x['INVOICE']);
+  if (x['STATUS'] === 'Lunas') return { status: 'Lunas', idTransaksi: x['ID TRANSAKSI'] };
+  // v1.70.6: pengaman catat ganda - bila transaksi dengan invoice ini sudah ada di Arus Keuangan, cukup tandai Lunas
+  var sudah = gwTrxAda_(x['INVOICE']);
+  if (sudah) {
+    gwUbah_(x._baris, { 'STATUS': 'Lunas', 'DIBAYAR PADA': x['DIBAYAR PADA'] || rfWaktu_(), 'KANAL': kanal || x['KANAL'], 'ID TRANSAKSI': sudah, 'CATATAN': 'Sudah tercatat sebelumnya (tidak dicatat ulang)' });
+    return { status: 'Lunas', idTransaksi: sudah };
+  }
+  var g = gwCfgOrder_(x), nmG = gwNamaOrder_(x), nmK = gwNamaKanal_(x, kanal), fee = gwBiaya_(bayar, kanal || x['METODE'], g), ids = '', catatan = '';   // v1.89.0
+  var pokok = Math.round(Number(x['POKOK']) || bayar), adminBayar = Math.max(0, bayar - pokok);   // v1.49.0
+  if (x['JENIS'] === 'Pendaftaran') {
+    var rf = rfCari_(x['REF']);
+    if (['Lunas', 'Pengembalian Diajukan', 'Dikembalikan'].indexOf(rf['STATUS BAYAR']) >= 0) {
+      catatan = 'Pendaftaran sudah berstatus ' + rf['STATUS BAYAR'] + ' saat pembayaran ' + nmG + ' masuk; periksa kemungkinan bayar ganda.';
+      ids = gwCatatLain_(x, bayar, kanal, fee, catatan);
+    } else {
+      rfUbah_('DAFTAR', rf._baris, { 'STATUS BAYAR': 'Lunas', 'JUMLAH BAYAR': pokok, 'METODE BAYAR': 'Online ' + nmK, 'ORDER GATEWAY': x['INVOICE'],
+        'VERIF BAYAR OLEH': 'Gateway otomatis', 'VERIF BAYAR PADA': rfWaktu_(), 'DIPERBARUI': rfWaktu_() });
+      var oto = { nama: 'Gateway otomatis', peran: 'Sistem', biayaGw: fee };
+      ids = rfCatatBayarAman_(rfCari_(x['REF']), oto, true);
+      if (adminBayar > 0) ids = [ids, gwCatatAdminBayar_(x, adminBayar, kanal, 'Swadaya')].filter(String).join(',');
+      rfSelesaikan_(rfCari_(x['REF']), oto);
+      rfNotif_(rf['PROMOTOR KUNCI'], 'Pembayaran lunas: ' + rf['NAMA'], 'Dibayar online (' + nmK + ').');
+      npKirim_('bayar_online_masuk', { judul: 'Biaya pendaftaran dibayar online ' + honRp_(pokok), isi: rf['NAMA'] + ' (' + nmK + ').', aksi: 'referral_admin', ref: 'gw|' + x['INVOICE'] });   // v1.50.0: notifikasi
+    }
+  } else if (x['JENIS'] === 'Custom') {
+    ids = vcCatat_(x, pokok, kanal, fee, bayar, adminBayar);   // v1.68.0: VA custom pembayar umum
+  } else {
+    ids = gwCatatTagihan_(x, pokok, kanal, fee, bayar, adminBayar);
+  }
+  // Rancangan 03a: GATEWAY ORDER masih di Sheet -> transaksi (Supabase) disimpan DULU, baru pesanan ditandai Lunas
+  // (tidak ada Lunas tanpa transaksi). Rancangan 03b: pesanan sudah di Supabase -> keduanya satu kiriman (in2KeuDalamKunci_).
+  if (typeof in2KeuSimpanSekarang_ === 'function' && !(typeof in2Utama_ === 'function' && in2Utama_('gw'))) in2KeuSimpanSekarang_();
+  gwUbah_(x._baris, { 'STATUS': 'Lunas', 'DIBAYAR PADA': rfWaktu_(), 'KANAL': kanal, 'ID TRANSAKSI': ids, 'CATATAN': catatan, 'JUMLAH': bayar });
+  try { catat_('Sistem', '', 'Gateway otomatis', nmG + ' lunas', x['INVOICE'] + ' ' + honRp_(bayar) + ' ' + kanal, 'OK'); } catch (e) {}
+  return { status: 'Lunas', idTransaksi: ids };
 }
 // ID transaksi Arus Keuangan yang sudah memuat invoice ini ('' = belum ada).
 function gwTrxAda_(invoice) {

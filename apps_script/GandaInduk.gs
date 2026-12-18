@@ -7,7 +7,7 @@
 //   dipindah ke ID yang dipertahankan, lalu baris lain dicadangkan utuh ke tab CADANGAN GABUNG INDUK dan dihapus.
 // - Pencegahan: Kirim ke Data Induk / pendaftaran online / form pemutakhiran tidak membuat baris baru bila warga belajar
 //   yang sama sudah ada (gdiCariSama_). Persetujuan referral & impor Dapodik sudah mencocokkan NIK -> NISN -> nama+tgl.
-// Spreadsheet tetap sumber utama; Supabase (m_wb, keu_*) disalin ulang sesudah gabung.
+// Tab yang utama di Supabase (Data Induk, keuangan Rancangan 03a/03b) diubah lewat lembar tiruan (gdiIn2_), bukan sel Sheet.
 // ============================================================================
 var GDI = {
   PROP_ABAIKAN: 'GDI_ABAIKAN',
@@ -122,6 +122,21 @@ function gdiGantiId_(teks, lama, baru) {
   return t === s ? null : t;
 }
 
+// Rancangan 03a/03b: jenis IndukDua yang utama di Supabase untuk nama tab ini ('' = tab Sheet biasa).
+function gdiIn2_(tab) {
+  if (typeof in2Jenis_ !== 'function') return '';
+  for (var j in IN2.TABEL) if (simNamaTab_(IN2.TABEL[j].tab) === tab || IN2.TABEL[j].tab === tab) return in2Utama_(j) ? j : '';
+  return '';
+}
+// Jenis utama yang bisa memuat ID WB (Pengguna & tab satu-baris-per-WB tidak ikut; LEWATI tetap dilewati).
+function gdiIn2Daftar_() {
+  if (typeof in2Daftar_ !== 'function') return [];
+  return in2Daftar_(true).filter(function(j) {
+    var tab = simNamaTab_(IN2.TABEL[j].tab);
+    return j !== 'pengguna' && !GDI.LEWATI[tab] && GDI.UNIK.indexOf(tab) < 0;
+  });
+}
+
 // ---------- akses spreadsheet ----------
 function gdiTeksSel_(v) { return v instanceof Date ? sTeks_(v) : String(v == null ? '' : v); }
 
@@ -193,8 +208,9 @@ function waAdminGandaIndukGabung(token, pilihan) {
   kunci.waitLock(30000);
   var hasil;
   try {
+    in2KunciMulai_();   // Rancangan 03b: baca segar; perpindahan ID di tabel keuangan Supabase tersimpan sekaligus sebelum kunci dilepas
     hasil = gdiGabung_(simpan, ids, pilihan.nilai || {}, adm.nama || 'Admin');
-  } finally { kunci.releaseLock(); }
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   try { absLupakan_(); if (typeof indSegarkan_ === 'function') indSegarkan_(); } catch (e1) {}
   try { if (typeof iksIndukSegera_ === 'function') iksIndukSegera_(); } catch (e2) {}
   var ket = hasil.lain.join(', ') + ' digabung ke ' + simpan + ' (' + hasil.nama + ')' + (hasil.diisi.length ? ' · dilengkapi: ' + hasil.diisi.join(', ') : '') +
@@ -242,7 +258,7 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
   var pindah = {};
   GDI.UNIK.forEach(function(tab) {
     if (sb && tab === 'BIODATA WB') return;   // sudah digabung di Supabase
-    var t = ss.getSheetByName(tab);
+    var j = gdiIn2_(tab), t = j ? in2Baca_(IN2.TABEL[j].tab).sh : ss.getSheetByName(tab), ganti = false;   // Rancangan 03b: AKTIVASI QR di Supabase
     if (!t || t.getLastRow() < 2) return;
     var v = t.getDataRange().getValues(), kId = v[0].map(function(x) { return String(x).trim().toUpperCase(); }).indexOf('ID WB');
     if (kId < 0) return;
@@ -252,10 +268,12 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
       if (id === simpan && iS < 0) iS = i; else if (ids.indexOf(id) >= 0) iL.push(i);
     }
     if (!iL.length) return;
-    if (iS < 0) { iS = iL.shift(); v[iS][kId] = simpan; }
+    if (iS < 0) { iS = iL.shift(); v[iS][kId] = simpan; ganti = true; }
     var r = v[iS];
     iL.forEach(function(j) { r.forEach(function(x, c) { if (c !== kId && gdiKosong_(r[c]) && !gdiKosong_(v[j][c])) r[c] = v[j][c]; }); });
-    t.getRange(iS + 1, 1, 1, r.length).setValues([r]);
+    // tabel Supabase berkunci ID WB: kunci tidak bisa diubah -> baris baru dengan ID yang dipertahankan, baris lama dihapus
+    if (j && ganti && IN2.TABEL[j].kol[0][0] === 'ID WB') { t.appendRow(r); iL.push(iS); }
+    else t.getRange(iS + 1, 1, 1, r.length).setValues([r]);
     iL.sort(function(a, b) { return b - a; }).forEach(function(j) { t.deleteRow(j + 1); });
     pindah[tab] = iL.length + 1;
   });
@@ -263,12 +281,25 @@ function gdiGabung_(simpan, ids, nilaiPilih, oleh) {
   lain.forEach(function(w) {
     ss.createTextFinder(w.id).matchCase(true).findAll().forEach(function(rg) {
       var tab = rg.getSheet().getName();
-      if (GDI.LEWATI[tab] || (sb && tab === 'BIODATA WB') || rg.getFormula()) return;
+      if (GDI.LEWATI[tab] || (sb && tab === 'BIODATA WB') || gdiIn2_(tab) || rg.getFormula()) return;
       var baru = gdiGantiId_(gdiTeksSel_(rg.getValue()), w.id, simpan);
       if (baru === null) return;
       rg.setValue(baru);
       pindah[tab] = (pindah[tab] || 0) + 1;
     });
+  });
+  // 4b. Rancangan 03a/03b: tab yang utama di Supabase (salinannya di Sheet ditimpa) -> ganti lewat lembar tiruan
+  gdiIn2Daftar_().forEach(function(j) {
+    var tab = IN2.TABEL[j].tab, t = in2Baca_(tab);
+    for (var i = 1; i < t.v.length; i++) {
+      for (var c = 0; c < t.v[i].length; c++) {
+        var teks = gdiTeksSel_(t.v[i][c]), baru = teks;
+        lain.forEach(function(w) { var x = gdiGantiId_(baru, w.id, simpan); if (x !== null) baru = x; });
+        if (baru === teks) continue;
+        t.sh.getRange(i + 1, c + 1).setValue(baru);
+        pindah[tab] = (pindah[tab] || 0) + 1;
+      }
+    }
   });
   // 5. hapus baris lain dari Data Induk (dari bawah supaya nomor baris tidak bergeser)
   if (!sb) lain.map(function(w) { return w.baris; }).sort(function(a, b) { return b - a; }).forEach(function(b) { sh.deleteRow(b); });

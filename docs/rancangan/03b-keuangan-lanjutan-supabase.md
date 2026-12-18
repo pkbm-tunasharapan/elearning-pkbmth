@@ -1,6 +1,6 @@
 # Rancangan 03b: Keuangan lanjutan ke Supabase
 
-Status: **usulan, menunggu persetujuan** (enam keputusan di §7). Belum ada kode yang diubah.
+Status: **disetujui 18 Des 2026** (keenam keputusan §7). Pelaksanaan: §8.
 
 ## 1. Tujuan
 
@@ -54,7 +54,7 @@ kolom `urut` menjaga urutan baris di Sheet.
 | Tabel | Kunci | Penjaga |
 |---|---|---|
 | `keu_hon` (REKAP HONOR) | id | status ∈ status honor yang dipakai sekarang |
-| `keu_hon_bayar` | id | FK ke `keu_hon`; jumlah ≥ 0 |
+| `keu_hon_bayar` | id | jumlah ≥ 0 (tanpa FK ke rekap, lihat §8) |
 | `keu_kw` (KWITANSI) | nomor | **unik `id_transaksi`**; nomor berbentuk `KW-[MK]/tttt/nnnn` |
 | `keu_slip` (SLIP HONOR) | nomor | unik (id_rekap, kode) |
 | `keu_va` (VA CUSTOM) | id | status ∈ status VA |
@@ -108,3 +108,66 @@ utuh dan cukup mencetak ulang.
 5. **DISPENSASI BAYAR UJIAN** (0 baris, dibaca lewat jalur Masa Ujian) ikut 03b, atau ditunda ke rancangan masa ujian?
 6. **Waktu:** pelaksanaan mulai sekarang, tetapi sakelar 03b baru dihidupkan setelah 03a terbukti dengan transaksi
    nyata (minimal satu bayar/verifikasi transfer tanpa galat).
+
+## 8. Pelaksanaan (18 Des 2026)
+
+**Supabase** (migrasi `rancangan03b_keu`, berkas `supabase/rancangan/08_keu03b.sql`)
+
+- Sembilan tabel `keu_hon`, `keu_hon_bayar`, `keu_slip`, `keu_kw`, `keu_va`, `keu_gw`, `keu_aqr`, `keu_bs`, `keu_dis`. Semuanya:
+  - RLS hidup dan tertutup untuk anon/authenticated;
+  - kolom `urut` dan jejak `induk2_riwayat`;
+  - didaftarkan di `induk2_tabel` dan `induk2_urut` (26 jenis).
+- `keu_nomor(awalan, terakhir)` dinaikkan pemicu setiap kwitansi/slip tersimpan. Nilainya tidak turun walau barisnya dihapus
+  (arsip). `induk2_semua` mengirimnya sebagai `_nomor` bila kwitansi/slip ikut diminta.
+- Penjaga yang ditolak Supabase, termasuk pesannya:
+  - Nomor kwitansi/slip yang sudah dipakai transaksi/rekap lain: "Kwitansi nomor … sudah dipakai. Cetak lagi untuk mendapat
+    nomor baru."
+  - Satu kwitansi per transaksi dan satu slip per rekap (indeks unik).
+  - Pesanan gateway yang sudah Lunas tidak bisa berubah status atau ID transaksinya.
+- `keu_bs` memakai kunci turunan dengan pemeriksaan `keu_bs_kunci`: `id = JENIS|KUNCI`, atau `JENIS|ID WB` bila KUNCI kosong.
+- `keu_hon_bayar.rekap` **tanpa FK** ke `keu_hon`. Pembayaran selalu dibuat dari rekap yang ada, dan FK akan menghalangi
+  pengarsipan rekap per semester.
+- Uji *begin … rollback* lolos untuk: kwitansi timpa/ganda, nomor tetap setelah baris dihapus, slip, gateway Lunas ganda dalam
+  kiriman utuh (transaksinya ikut batal), dan kunci biaya standar.
+
+**Apps Script**
+
+- `IndukDua.gs`: sembilan jenis baru masuk kelompok keuangan (`IN2.KEU`), dengan jenis kolom berikut:
+  - `bulan` (yyyy-MM);
+  - `waktu` untuk kolom yang ditulis `absWaktu_`;
+  - kolom waktu GATEWAY ORDER tetap teks karena formatnya `yyyy-MM-dd HH:mm`.
+  
+  Perubahan lain di `IndukDua.gs`:
+  - Kunci turunan sekarang mendukung `cadangan` (KUNCI kosong → ID WB).
+  - `in2Data_` menganggap tab yang belum pernah dibuat (SLIP HONOR) sebagai tabel kosong.
+- Kaitan lembar tiruan:
+  - `gwTab_` (GATEWAY ORDER);
+  - `muTab_` (DISPENSASI BAYAR UJIAN);
+  - tab lain sudah lewat `absBaca_`.
+- **Kunci = baca segar + simpan sekaligus.** Ini menutup risiko 03a "pemeriksaan ulang di dalam kunci membaca tabel maya lama,
+  dan tulisan baru terkirim setelah kunci dilepas":
+  - `in2KeuDalamKunci_` (dipakai `gwSelesai_`, `kwTerbitkanInti_`, slip honor):
+    1. mengirim tulisan yang masih antre;
+    2. membuang tabel maya keuangan sehingga data dibaca ulang dari Supabase;
+    3. mengirim semua tulisan bagian itu dalam satu kiriman sebelum kunci dilepas.
+  - `in2KunciMulai_` / `in2KunciGagal_` / `in2KunciSelesai_` melakukan hal yang sama untuk bagian berkunci lain, tanpa mengubah
+    isinya: hitung, bayar, dan batal honor; mutasi kas; pengajuan pengembalian referral; batal VA Custom; aktivasi QR (5 bagian);
+    biaya standar; gabung Data Induk ganda.
+  - Bagian berkunci di dalam bagian berkunci lain ikut bagian luar.
+- **Pembayaran online** (`gwSelesai_` → `gwSelesaiInti_`): pesanan Lunas, transaksi, VA, dan aktivasi QR tersimpan dalam satu
+  kiriman. Selama GATEWAY ORDER belum utama, urutan 03a tetap dipakai (transaksi dulu, baru tanda Lunas di Sheet).
+- **Nomor kwitansi/slip** = nilai terbesar dari tab (tabel maya) dan `keu_nomor`.
+- **Gabung Data Induk ganda** (`GandaInduk.gs`; temuan saat pelaksanaan, juga berlaku untuk tab 03a):
+  - Tab yang utama di Supabase tidak lagi diubah lewat sel salinan Sheet, karena perubahan itu akan ditimpa salinan berikutnya.
+    ID lama diganti lewat lembar tiruan (`gdiIn2Daftar_`).
+  - AKTIVASI QR yang berkunci ID WB ditulis sebagai baris baru lalu baris lama dihapus.
+- Tes: `tool/tes_backend.js` "Rancangan 03b" mencakup bayangan, lembar tiruan, nomor dari `keu_nomor`, nomor bertabrakan ditolak
+  utuh, gateway satu kiriman dan notifikasi kedua, bagian berkunci, salinan SLIP HONOR, dan gabung Data Induk. Hasil: 194 lulus.
+
+**Catatan**
+
+- Di dalam fungsi aplikasi (doPost), bagian berkunci mengirim tulisannya saat kunci dilepas. Tulisan sebelum kunci dikirim saat
+  kunci didapat. Jadi satu fungsi bisa menjadi dua atau tiga kiriman, dan setiap kiriman tetap utuh. Ini disengaja: kebenaran di
+  dalam kunci lebih penting daripada satu kiriman per fungsi.
+- Tab yang belum pindah (REFERRAL *, pendaftaran) tetap ditulis langsung ke Sheet (Rancangan 04).
+- Sakelar 03b per jenis baru dihidupkan setelah paritas `in2Uji` = 0 **dan** 03a terbukti dengan transaksi nyata (keputusan 6).

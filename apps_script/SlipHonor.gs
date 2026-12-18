@@ -103,13 +103,16 @@ function waStafHonorSlip(token, ids, keperluan) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(25000);
   var hasil;
-  try {
+  // Rancangan 03b: di dalam kunci slip dibaca segar dari Supabase dan tersimpan sebelum kunci dilepas;
+  // nomor terakhir (keu_nomor) tetap berlaku walau slip lama sudah terarsip.
+  var terbit = function() {
     var k = shBaca_(), kini = absWaktu_(), thn = Utilities.formatDate(new Date(), absTz_(), 'yyyy'), urut = 0;
     Object.keys(k.peta).forEach(function(id) {
       var m = /^SH\/(\d{4})\/(\d+)$/.exec(k.peta[id].nomor);
       if (m && m[1] === thn) urut = Math.max(urut, Number(m[2]));
     });
-    hasil = data.map(function(d) {
+    if (typeof in2NomorTerakhir_ === 'function') urut = Math.max(urut, in2NomorTerakhir_('SH/' + thn, 'slip'));
+    return data.map(function(d) {
       var o = d.o, s = k.peta[o.id];
       var dibayar = d.bayar.reduce(function(a, b) { return a + b.jumlah; }, 0), pph = d.bayar.reduce(function(a, b) { return a + b.pph; }, 0);
       if (!s) {
@@ -134,6 +137,9 @@ function waStafHonorSlip(token, ids, keperluan) {
         bendahara: { nama: s.bendahara, jabatan: 'Bendahara' }, keperluan: keperluan
       };
     });
+  };
+  try {
+    hasil = typeof in2KeuDalamKunci_ === 'function' ? in2KeuDalamKunci_(terbit) : terbit();
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} kunci.releaseLock(); }
   catat_(p.peran, '-', p.nama, 'Unduh slip honor', (hasil.map(function(x) { return x.nomor; }).join(', ') + ' · keperluan: ' + keperluan).slice(0, 400), 'OK');
   return { slip: hasil, kop: kwKop_() };
