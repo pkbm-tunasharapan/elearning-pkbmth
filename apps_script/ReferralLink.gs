@@ -746,9 +746,12 @@ function rlSurelHtml_(o, k, adaLogo) {
   var g = rlSurelGaya_(o.judul), nama = esc(k.nama || 'PKBM Tunas Harapan');
   // kaki: nama · NPSN / alamat sekretariat / email · WA (dari Pengaturan Lembaga & KOP KWITANSI)
   var buang = function(b) { return String(b).replace(/^[^:]{2,20}:\s*/, '').trim(); };
-  var brs = k.baris || [];
+  // v1.159.2: satu baris kop bisa memuat beberapa keterangan dipisah "•" (mis. "alamat • email")
+  var brs = [];
+  (k.baris || []).forEach(function(b) { String(b).split(/\s*•\s*/).forEach(function(x) { if (x.trim()) brs.push(x.trim()); }); });
   var alamat = brs.filter(function(b) { return /sekretariat|alamat/i.test(b); }).map(buang)[0] || k.alamat || '';
-  var surel = brs.filter(function(b) { return /e-?mail/i.test(b); }).map(buang)[0] || '';
+  var surel = brs.filter(function(b) { return /e-?mail/i.test(b); }).map(buang)[0] ||
+    ((brs.join(' ').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [''])[0]);
   var waAngka = String(k.wa || '').replace(/\D/g, '').replace(/^0/, '62');
   var kontak = [surel ? esc(surel) : '', k.wa ? 'WA <a href="https://wa.me/' + waAngka + '" style="color:#1E3A5F;text-decoration:none;font-weight:700">' + esc(k.wa) + '</a>' : ''].filter(String).join(' &nbsp;·&nbsp; ');
   var kaki = ['<b style="color:#4B5563">' + nama + '</b>' + (k.npsn ? ' &nbsp;·&nbsp; NPSN ' + esc(k.npsn) : ''), alamat ? esc(alamat) : '', kontak].filter(String);

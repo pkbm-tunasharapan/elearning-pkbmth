@@ -2,11 +2,21 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:elearning_staf/kop_berwarna_pdf.dart';
 import 'package:elearning_staf/siswa/surat_diterima_pdf.dart';
 
 /// v1.99.0: uji latar transparan & PDF surat keterangan diterima.
 /// Berkas contoh cap/ttd (RGBA mentah) dibaca dari env SKD_DIR bila ada; tanpa itu hanya PDF tanpa gambar.
 void main() {
+  test('pecahBarisKop memotong di batas koma / bulatan, bukan di tengah frasa', () {
+    bool muat60(String t) => t.length <= 64;
+    expect(pecahBarisKop('NPSN P9908207  •  Izin Operasional 400', muat60), ['NPSN P9908207  •  Izin Operasional 400']);
+    expect(pecahBarisKop('Akta Notaris Saleh Bafadal, SH. No 37 Tanggal 30 Januari 2026, SK KEMENKUMHAM NOMOR AHU-0006604', muat60),
+        ['Akta Notaris Saleh Bafadal, SH. No 37 Tanggal 30 Januari 2026,', 'SK KEMENKUMHAM NOMOR AHU-0006604']);
+    expect(pecahBarisKop('Jl. Living Raya No 63, Sampiran, Talun, Kab. Cirebon 45171  •  akademik.pkbmtunasharapan@gmail.com', muat60),
+        ['Jl. Living Raya No 63, Sampiran, Talun, Kab. Cirebon 45171', 'akademik.pkbmtunasharapan@gmail.com']);
+  });
+
   test('latarTransparan membuat latar putih transparan & memangkas', () {
     const w = 40, h = 20;
     final px = Uint8List(w * h * 4);

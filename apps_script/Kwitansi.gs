@@ -157,6 +157,7 @@ function kwIsi_(x, o, ttd, kat, wb, akun, lembaga) {
 // v1.71.0: kop kwitansi diatur dari tab PENGATURAN (tanpa perlu APK baru):
 //   NAMA YAYASAN  : baris pertama kop (mis. YAYASAN SEKAR ARUM)
 //   KOP KWITANSI  : baris keterangan kop (izin, akta, sekretariat, email), dipisah baris baru atau tanda |
+//                   (v1.159.2: dalam satu baris boleh beberapa keterangan dipisah " • ", mis. "NPSN ... • Izin Operasional ...")
 //   LOGO KOP      : (opsional) ID atau tautan berkas gambar di Google Drive; kosong = logo bawaan aplikasi
 //   KOTA TTD      : (opsional) kota di atas tanda tangan; kosong = diambil dari alamat (Kab./Kota ...)
 function kwKop_() {
