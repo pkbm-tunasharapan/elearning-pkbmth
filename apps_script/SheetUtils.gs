@@ -31,6 +31,8 @@ function getSheet(name) {
 }
 
 function getSheetMentah_(name) {
+  // Rancangan 02c: akun staf di Supabase -> lembar tiruan (IndukDua.gs). Penulis & pembaca lama tidak berubah.
+  if (name === 'Pengguna' && typeof in2Utama_ === 'function' && in2Utama_('pengguna')) return in2Baca_(name).sh;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(name);
   if (!sheet) {

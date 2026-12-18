@@ -18,7 +18,6 @@ class PenggunaScreen extends StatefulWidget {
 class _PenggunaScreenState extends State<PenggunaScreen> {
   int _versi = 0;
   String _cari = '';
-  final Set<String> _kodeTampil = {};
   // v1.41.0: peran bawaan + peran kustom dari menu Peran & Izin
   List<String> _peranTersedia = _daftarPeran;
 
@@ -29,9 +28,35 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
     if (hasil == null || !mounted) return;
     final ok = await jalankan(context, () => Api.instance('waAdminSimpanPengguna', [Sesi.instance.token, hasil]), teksProses: 'Menyimpan pengguna...');
     if (ok.ok) {
-      if (mounted) kabar(context, 'Pengguna disimpan.');
+      // v1.158.3: kode akses hanya tersimpan sebagai hash -> kode akun baru ditampilkan sekali di sini
+      final d = ok.data;
+      final kode = d is Map ? teks(d['kode'], '') : '';
+      if (mounted) {
+        if (kode.isNotEmpty) {
+          await _tampilKode(teks(hasil['nama']), kode);
+        } else {
+          kabar(context, 'Pengguna disimpan.');
+        }
+      }
       _muatUlang();
     }
+  }
+
+  Future<void> _tampilKode(String nama, String kode) {
+    return showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Kode akses'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Kode akses $nama:'),
+          const SizedBox(height: 8),
+          SelectableText(kode, style: const TextStyle(fontFamily: 'monospace', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 2)),
+          const SizedBox(height: 8),
+          const Text('Catat dan berikan sekarang. Kode tidak bisa dilihat lagi; bila lupa, gunakan Reset Kode.'),
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Selesai'))],
+      ),
+    );
   }
 
   Future<void> _resetKode(Map<String, dynamic> p) async {
@@ -41,7 +66,11 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
     if (r.ok && mounted) {
       final d = r.data;
       final kode = d is Map ? teks(d['kode'], '') : teks(d);
-      kabar(context, kode.isNotEmpty ? 'Kode baru ${teks(p['nama'])}: $kode' : 'Kode akses direset.');
+      if (kode.isNotEmpty) {
+        await _tampilKode(teks(p['nama']), kode);
+      } else {
+        kabar(context, 'Kode akses direset.');
+      }
       _muatUlang();
     }
   }
@@ -125,17 +154,6 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
                             : (teks(p['peran']) == 'Admin' ? 'Akses penuh' : 'Pemantauan'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Row(children: [
-                        Text('Kode akses: ', style: Theme.of(context).textTheme.bodySmall),
-                        Text(_kodeTampil.contains(teks(p['id'])) ? teks(p['kode'], '-') : '••••••••', style: const TextStyle(fontFamily: 'monospace')),
-                        TextButton(
-                          onPressed: () => setState(() {
-                            final id = teks(p['id']);
-                            _kodeTampil.contains(id) ? _kodeTampil.remove(id) : _kodeTampil.add(id);
-                          }),
-                          child: Text(_kodeTampil.contains(teks(p['id'])) ? 'sembunyikan' : 'tampilkan'),
-                        ),
-                      ]),
                       Wrap(spacing: 4, children: [
                         TextButton.icon(onPressed: () => _ubah(p), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Ubah')),
                         TextButton.icon(onPressed: () => _resetKode(p), icon: const Icon(Icons.key_outlined, size: 18), label: const Text('Reset Kode')),

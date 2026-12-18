@@ -18,14 +18,18 @@ function iksData_rombel_() {
   });
   return rombel;
 }
+// Salinan login staf (m_staf + staf_kred). Rancangan 02c: kode di tab Pengguna boleh sudah berupa hash (in2KodeHash_).
+function iksStaf_() {
+  return bacaPengguna_().map(function(p) {
+    var aktif = p.status === 'Aktif' && !!p.peran;
+    return { id: p.id, nama: p.nama, peran: p.peran, peranKustom: p.peranKustom || '', aktif: aktif,
+      h: aktif && p.kode ? in2KodeHash_(p.id, p.kode) : '' };
+  });
+}
 function iksData_() {
   var rombel = iksData_rombel_();
   var wb = keuWbSemua_();
-  var pep = pepper_(), staf = bacaPengguna_().map(function(p) {
-    var aktif = p.status === 'Aktif' && !!p.peran;
-    return { id: p.id, nama: p.nama, peran: p.peran, peranKustom: p.peranKustom || '', aktif: aktif,
-      h: aktif && p.kode ? sha256_(pep + ':staf:' + p.id + ':' + String(p.kode).trim().toUpperCase()) : '' };
-  });
+  var staf = iksStaf_();
   // Tahap 1: jadwal sesi tahun ajaran (status dihitung Supabase dari mulaiMs/selesaiMs)
   TA_MEMO_ = null; TA_JADWAL_MEMO_ = null;
   var cfg = taBaca_(), paket = taPaket_(cfg, 0);

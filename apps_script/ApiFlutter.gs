@@ -360,8 +360,7 @@ function waStafMasukGoogle(idToken) {
   try { ssoSelarasEnroll_(email, u); } catch (errEnroll) {
     catat_('Staf', u.id, u.nama, 'Sinkron enroll', String(errEnroll && errEnroll.message || errEnroll).slice(0, 150), 'GAGAL');
   }
-  var token = Utilities.getUuid() + Utilities.getUuid();
-  cache.put('staf_' + token, u.id, PERAN.DURASI_SESI_DETIK);
+  var token = stafTandaBaru_(u.id);   // Rancangan 02c
   catat_(u.peran, u.id, u.nama, 'Masuk', 'Google (aplikasi)', 'OK');
   return { sukses: true, token: token, nama: u.nama, peran: u.peran, email: email };
 }

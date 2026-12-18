@@ -126,7 +126,7 @@ function rlsCatatPakai_(fn, args, body) {
     if (uv === null) { uv = rlsProp_('RILIS_UJI_VERSI'); c.put('rls_uji_v', uv, 300); }
     if (!uv || String(body.v) !== uv) return;
     var token = Array.isArray(args) && typeof args[0] === 'string' ? args[0] : '';
-    var id = token ? CacheService.getScriptCache().get('staf_' + token) : null;
+    var id = !token ? null : (token.indexOf('st2.') === 0 ? iksTandaSt2_(token) : CacheService.getScriptCache().get('staf_' + token));
     if (!id) return;
     var pakai = rlsJson_('RILIS_UJI_PAKAI', []);
     if (pakai.indexOf(String(id)) >= 0) return;
