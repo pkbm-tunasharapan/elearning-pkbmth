@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../penanda.dart';
 import '../session.dart';
+import '../simpan_lokal.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'antrean_absen_wb.dart';
 import 'umum.dart';
 
 String? get _t => Sesi.instance.token;
@@ -42,7 +44,81 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
 
   String _kunci(Map<String, dynamic> k) => '${teks(k['idRombel'])}|${teks(k['kodeMapel'])}';
 
+  // v1.160.0: daftar & konteks terakhir disimpan di HP; saat jaringan bermasalah layar tetap terbuka dari simpanan.
+  String get _kunciSimpan => 'absWbDaftar|${teks(_kelas!['idRombel'])}|${teks(_kelas!['kodeMapel'])}|${_unit ?? '~'}';
+
+  Future<Map<String, dynamic>> _muatKonteks() async {
+    const kunci = 'absWbKonteks';
+    final simpan = SimpanLokal.baca(kunci);
+    final cocok = simpan != null && teks(simpan['nama']) == Sesi.instance.nama;
+    if (cocok && AntreanAbsenWb.i.jaringanPutus) return simpan;
+    try {
+      final k = await muatKonteksAbsen();
+      SimpanLokal.tulis(kunci, k);
+      return k;
+    } on ApiException catch (e) {
+      if (!cocok || !AntreanAbsenWb.jaringan(e)) rethrow;
+      AntreanAbsenWb.i.tandaiLuring();
+      return simpan;
+    }
+  }
+
+  Map<String, dynamic>? _dariSimpanan() {
+    final c = SimpanLokal.baca(_kunciSimpan);
+    if (c == null) return null;
+    final d = peta(c['d']);
+    final siswa = daftar(d['siswa']).map(peta).toList();
+    if (teks(c['tanggal']) != _tanggal) {
+      // simpanan hari lain: pakai daftar siswanya saja, status absen dikosongkan
+      for (final x in siswa) {
+        x['status'] = '';
+        x['jam'] = '';
+        x['oleh'] = '';
+      }
+      d['sesi'] = <String, dynamic>{};
+    }
+    return {...d, 'siswa': siswa, 'luring': true, 'galatSb': const []};
+  }
+
   Future<Map<String, dynamic>> _muatDaftar() async {
+    if (_hariIni && AntreanAbsenWb.i.jaringanPutus) {
+      final c = _dariSimpanan();
+      if (c != null) return c;
+    }
+    try {
+      final d = await _muatDaftarServer();
+      SimpanLokal.tulis(_kunciSimpan, {'tanggal': _tanggal, 'd': d});
+      return d;
+    } on ApiException catch (e) {
+      final c = _hariIni && AntreanAbsenWb.jaringan(e) ? _dariSimpanan() : null;
+      if (c == null) rethrow;
+      AntreanAbsenWb.i.tandaiLuring();
+      return c;
+    }
+  }
+
+  /// Timpa status di daftar dengan absen yang masih tersimpan di HP / baru terkirim dari antrean.
+  Map<String, dynamic> _tumpuk(Map<String, dynamic> d) {
+    final antre = AntreanAbsenWb.i.untuk(_tanggal, teks(_kelas!['idRombel']), teks(_kelas!['kodeMapel']));
+    if (antre.isEmpty) return d;
+    final siswa = daftar(d['siswa']).map(peta).toList();
+    for (final p in antre) {
+      if (p.keadaan == 'gagal') continue;
+      final kode = p.kode.toLowerCase();
+      final i = siswa.indexWhere((x) => p.idWb.isNotEmpty ? teks(x['id']) == p.idWb : (teks(x['id']).toLowerCase() == kode || (teks(x['nisn']).isNotEmpty && teks(x['nisn']) == p.kode)));
+      if (i < 0) continue;
+      final x = siswa[i];
+      if (p.keadaan == 'ok' && teks(x['status']).isNotEmpty) continue;
+      x['status'] = p.status;
+      x['jam'] = p.jam;
+      x['oleh'] = p.keadaan == 'menunggu' ? 'tersimpan di HP' : teks(x['oleh']);
+    }
+    return {...d, 'siswa': siswa};
+  }
+
+  List<Map<String, dynamic>> _siswaTampil = const [];
+
+  Future<Map<String, dynamic>> _muatDaftarServer() async {
     if (_hariIni && !_pakaiAps) {
       final tanda = await TandaStaf.ambil(_t);
       if (tanda.isNotEmpty) {
@@ -57,7 +133,47 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
     ]));
   }
 
+  /// v1.160.0: jaringan lancar -> realtime seperti biasa; jaringan bermasalah -> disimpan di HP tanpa pesan galat,
+  /// lalu dikirim otomatis di latar belakang (AntreanAbsenWb).
   Future<Map<String, dynamic>> _catat(Map<String, dynamic> d) async {
+    final q = AntreanAbsenWb.i;
+    Map<String, dynamic> simpanHp() {
+      var nama = teks(d['nama']);
+      final kode = teks(d['kode']);
+      if (nama.isEmpty) {
+        final k = kode.toLowerCase();
+        for (final x in _siswaTampil) {
+          if ((kode.isEmpty && teks(x['id']) == teks(d['idWb'])) || (kode.isNotEmpty && (teks(x['id']).toLowerCase() == k || (teks(x['nisn']).isNotEmpty && teks(x['nisn']) == kode)))) {
+            nama = teks(x['nama']);
+            break;
+          }
+        }
+      }
+      final p = q.tambah(
+        tanggal: _tanggal,
+        idRombel: teks(_kelas!['idRombel']),
+        kodeMapel: teks(_kelas!['kodeMapel']),
+        unit: _unitAktif.isNotEmpty ? _unitAktif : _unit,
+        idWb: teks(d['idWb']),
+        kode: kode,
+        nama: nama,
+        status: teks(d['status'], 'Hadir'),
+        ket: teks(d['keterangan']),
+      );
+      return {'sukses': true, 'antre': true, 'nama': p.nama.isEmpty ? 'Kartu $kode' : p.nama, 'status': p.status};
+    }
+
+    if (_hariIni && q.luring) return simpanHp();
+    try {
+      return await _catatLangsung(d);
+    } on ApiException catch (e) {
+      if (!_hariIni || !AntreanAbsenWb.jaringan(e)) rethrow;
+      q.tandaiLuring();
+      return simpanHp();
+    }
+  }
+
+  Future<Map<String, dynamic>> _catatLangsung(Map<String, dynamic> d) async {
     if (_hariIni) {
       final tanda = await TandaStaf.ambil(_t);
       if (tanda.isNotEmpty) {
@@ -76,7 +192,8 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
     _pakaiAps = true;
     while (true) {
       try {
-        return peta(await Api.instance('waStafAbsenWbCatat', [_t, {...d, 'tanggal': _tanggal, 'idRombel': teks(_kelas!['idRombel']), 'kodeMapel': teks(_kelas!['kodeMapel']), 'kodeBuka': _kodeBuka, 'unit': _unitAktif}]));
+        return peta(await Api.instance('waStafAbsenWbCatat', [_t, {...d, 'tanggal': _tanggal, 'idRombel': teks(_kelas!['idRombel']), 'kodeMapel': teks(_kelas!['kodeMapel']), 'kodeBuka': _kodeBuka, 'unit': _unitAktif}],
+            const Duration(seconds: 30)));
       } on ApiException catch (e) {
         if (!e.pesan.contains('Kode Buka') || !mounted) rethrow;
         final k = await mintaTeks(context, 'Di luar jam absensi', label: 'Kode Buka dari admin', huruf: true);
@@ -87,7 +204,7 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
   }
 
   Future<void> _ubahStatus(Map<String, dynamic> s, String status) async {
-    final r = await jalankan(context, () => _catat({'idWb': teks(s['id']), 'status': status}), teksProses: 'Mencatat...');
+    final r = await jalankan(context, () => _catat({'idWb': teks(s['id']), 'nama': teks(s['nama']), 'status': status}), teksProses: 'Mencatat...');
     if (r.ok && mounted) setState(() => _v++);
   }
 
@@ -98,6 +215,7 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
         petunjuk: 'Pindai QR kartu warga belajar satu per satu. Hasil langsung tercatat Hadir.',
         onKode: (kode) async {
           final d = await _catat({'kode': kode, 'status': 'Hadir'});
+          if (d['antre'] == true) return '${teks(d['nama'])} — ${teks(d['status'])} (tersimpan di HP, dikirim otomatis)';
           return d['sudah'] == true ? teks(d['pesan']) : '${teks(d['nama'])} — ${teks(d['status'])}';
         },
       ),
@@ -112,7 +230,7 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
     if (!mounted) return;
     final r = await jalankan(context, () async {
       for (final s in belum) {
-        await _catat({'idWb': teks(s['id']), 'status': 'Hadir'});
+        await _catat({'idWb': teks(s['id']), 'nama': teks(s['nama']), 'status': 'Hadir'});
       }
       return true;
     }, teksProses: 'Mencatat ${belum.length} warga belajar...');
@@ -123,7 +241,7 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
-      muat: muatKonteksAbsen,
+      muat: _muatKonteks,
       bangun: (context, ks, _) {
         if (ks['tutorTerhubung'] == false) {
           return const Kosong(pesan: 'Akun Anda belum terhubung dengan data tutor di Data Induk (email/nomor HP/nama tidak cocok). Hubungi admin.', ikon: Icons.link_off_rounded);
@@ -178,8 +296,15 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
             child: Muatan<Map<String, dynamic>>(
               key: ValueKey('${_kunci(_kelas!)}|$_tanggal|$_v|${_unit ?? '~'}'),
               muat: _muatDaftar,
-              bangun: (context, d, segarkan) {
+              bangun: (context, d0, segarkan) => ListenableBuilder(
+                listenable: AntreanAbsenWb.i,
+                builder: (context, _) {
+                final d = _tumpuk(d0);
                 final siswa = daftar(d['siswa']).map(peta).toList();
+                _siswaTampil = siswa;
+                final antreKelas = AntreanAbsenWb.i.untuk(_tanggal, teks(_kelas!['idRombel']), teks(_kelas!['kodeMapel']));
+                final nAntre = antreKelas.where((p) => p.keadaan == 'menunggu').length;
+                final gagalAntre = antreKelas.where((p) => p.keadaan == 'gagal').toList();
                 _unitAktif = teks(d['unit']);
                 final pilihanUnit = ks['peran'] == 'Tutor' ? const <Map<String, dynamic>>[] : daftar(d['pilihanUnit']).map(peta).toList();
                 final jml = <String, int>{'Hadir': 0, 'Izin': 0, 'Sakit': 0, 'Alpa': 0, 'Belum': 0};
@@ -223,6 +348,37 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
                               child: Text('Gagal disimpan: ${teks(g['nama'])} (${teks(g['status'])}) — ${teks(g['pesan'])}. Catat ulang.',
                                   style: TextStyle(fontSize: 12.5, color: cs.error, fontWeight: FontWeight.w600)),
                             ),
+                          if (d['luring'] == true)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text('Jaringan bermasalah: daftar ditampilkan dari simpanan di HP. Absen tetap bisa dicatat.',
+                                  style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                            ),
+                          if (nAntre > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(children: [
+                                Icon(Icons.cloud_upload_outlined, size: 16, color: cs.primary),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text('$nAntre absen tersimpan di HP, dikirim otomatis saat jaringan normal.',
+                                      style: TextStyle(fontSize: 12.5, color: cs.primary, fontWeight: FontWeight.w600)),
+                                ),
+                              ]),
+                            ),
+                          for (final g in gagalAntre)
+                            Row(children: [
+                              Expanded(
+                                child: Text('Tidak tersimpan: ${g.nama.isEmpty ? 'Kartu ${g.kode}' : g.nama} (${g.status}, ${g.jam}) — ${g.pesan}',
+                                    style: TextStyle(fontSize: 12.5, color: cs.error, fontWeight: FontWeight.w600)),
+                              ),
+                              IconButton(
+                                tooltip: 'Tutup',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () => AntreanAbsenWb.i.hapus(g.uid),
+                              ),
+                            ]),
                           const SizedBox(height: 6),
                           Text(
                             sesi.isEmpty
@@ -293,7 +449,8 @@ class _AbsensiWbScreenState extends State<AbsensiWbScreen> {
                     ),
                   ),
                 ]);
-              },
+                },
+              ),
             ),
           ),
         ]);
