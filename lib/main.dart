@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'absensi/antrean_absen_wb.dart';
 import 'absensi/antrean_pindai.dart';
 import 'api.dart';
 import 'config.dart';
@@ -89,6 +90,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
       await cekVersiAplikasi(Notif.instance.kunciNavigator);
       // pindaian absensi yang belum terkirim (mis. aplikasi ditutup saat sinyal putus) dikirim ulang
       if (Sesi.instance.token != null) AntreanPindai.harian.muat();
+      if (Sesi.instance.token != null) AntreanAbsenWb.i.muat();   // v1.160.0: absen WB luring yang belum terkirim
     });
     if (!kIsWeb) {
       // Login Google: halaman web mengembalikan tiket lewat bmstaf://sso?tiket=...

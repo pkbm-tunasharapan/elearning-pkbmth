@@ -580,9 +580,10 @@ function absSimBaca_() {
   return out;
 }
 // Absensi hanya di jam buka-tutup; di luar jam itu wajib KODE BUKA (bila diisi di Pengaturan).
-function absJendela_(sim, kodeBuka) {
+function absJendela_(sim, kodeBuka, waktu) {
   if (!sim.aktif) throw new Error('Absensi sedang dinonaktifkan oleh admin.');
-  var kini = Utilities.formatDate(new Date(), absTz_(), 'HH:mm');
+  // v1.160.0: waktu = saat absen dicatat di HP (absen luring yang dikirim belakangan); kosong = sekarang
+  var kini = Utilities.formatDate(waktu instanceof Date ? waktu : new Date(), absTz_(), 'HH:mm');
   var dalam = (!sim.jamBuka || kini >= sim.jamBuka) && (!sim.jamTutup || kini <= sim.jamTutup);
   if (dalam) return;
   if (sim.kodeBuka && String(kodeBuka || '').trim() === sim.kodeBuka) return;
@@ -909,7 +910,12 @@ function waStafAbsenWbCatat(token, d) {
   if (tanggal > absHariIni_()) throw new Error('Tidak dapat mengabsen untuk tanggal yang akan datang.');
   var kelas = absWajibWb_(p, d.idRombel, d.kodeMapel);
   var sim = absSim_();
-  if (tanggal === absHariIni_()) absJendela_(sim, d.kodeBuka);
+  // v1.160.0: absen luring (disimpan di HP saat jaringan bermasalah, dikirim otomatis belakangan). umur = detik sejak
+  // dicatat di HP (maks. 12 jam); jam absen & jendela jam dihitung dari waktu server dikurangi umur (jam HP tidak dipakai).
+  var umur = Math.max(0, Math.min(Math.floor(Number(d.umur) || 0), 12 * 3600));
+  var waktuCatat = umur > 0 ? new Date(Date.now() - umur * 1000) : null;
+  var luring = !!waktuCatat && tanggal === Utilities.formatDate(waktuCatat, absTz_(), 'yyyy-MM-dd');
+  if (tanggal === absHariIni_() || luring) absJendela_(sim, d.kodeBuka, luring ? waktuCatat : null);
   else if (!absPeran_(p).admin && !absPeran_(p).ks) throw new Error('Absensi tanggal lampau hanya dapat dicatat oleh Kepala Sekolah atau admin.');
   var status = String(d.status || 'Hadir');
   if (ABS.STATUS_WB.indexOf(status) < 0) throw new Error('Status tidak dikenal.');
@@ -940,6 +946,10 @@ function waStafAbsenWbCatat(token, d) {
       var r = tp.v[i];
       if (sTeks_(absNilai_(tp, r, 'JADWAL')).trim() === ps.s.id && sTeks_(absNilai_(tp, r, 'WARGA BELAJAR')).trim() === wb.id) {
         var lama = sTeks_(absNilai_(tp, r, 'STATUS')).trim();
+        // v1.160.0: absen luring tidak menimpa catatan yang dibuat SETELAH absen itu dicatat di HP
+        if (luring && absJam_(absNilai_(tp, r, 'JAM')) > Utilities.formatDate(waktuCatat, absTz_(), 'HH:mm')) {
+          return { sukses: true, sudah: true, nama: wb.nama, status: lama, pesan: wb.nama + ' sudah punya catatan lebih baru (' + lama + ').' };
+        }
         if (d.kode && lama === status) return { sukses: true, sudah: true, nama: wb.nama, status: lama, pesan: wb.nama + ' sudah tercatat ' + lama + '.' };
         var cS = absCol_(tp, 'STATUS'), cK = absCol_(tp, 'KETERANGAN'), cO = absCol_(tp, 'DICATAT OLEH');
         if (cS >= 0) tp.sh.getRange(i + 1, cS + 1).setValue(status);
@@ -951,7 +961,7 @@ function waStafAbsenWbCatat(token, d) {
     }
     tp.sh.appendRow(absBaris_(tp, {
       'ID PRESENSI': absId_(), 'JADWAL': ps.s.id, 'WARGA BELAJAR': wb.id, 'STATUS': status,
-      'KETERANGAN': String(d.keterangan || '').slice(0, 200), 'JAM': absJamKini_(), 'DICATAT OLEH': p.nama
+      'KETERANGAN': String(d.keterangan || '').slice(0, 200), 'JAM': luring ? Utilities.formatDate(waktuCatat, absTz_(), 'HH:mm:ss') : absJamKini_(), 'DICATAT OLEH': p.nama
     }));
     return { sukses: true, nama: wb.nama, status: status };
   } finally { kunci.releaseLock(); }
