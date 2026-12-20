@@ -81,7 +81,63 @@ class MenuApp {
 
   bool get isNative => native != null;
 
-  Widget halaman() => native != null ? native!() : WebMenu(judul: judul, tab: tabWeb);
+  Widget halamanSaja() => native != null ? native!() : WebMenu(judul: judul, tab: tabWeb);
+
+  /// Satu fungsi satu tempat: menu utama membawa pintasan ke submenunya (lihat [indukMenu]).
+  Widget halaman() {
+    final sub = subMenu(Sesi.instance, id);
+    return sub.isEmpty ? halamanSaja() : MenuDenganSub(utama: halamanSaja(), sub: sub);
+  }
+}
+
+/// Menu yang fungsinya sama dengan menu lain dijadikan submenu: tidak tampil di daftar menu bila menu utamanya
+/// bisa dibuka pengguna itu, dan dibuka dari baris "Terkait" di bawah layar menu utama.
+const Map<String, String> indukMenu = {
+  'usulanJadwal': 'jadwal', 'aturJadwal': 'jadwal',
+  'nilaiUnit': 'nilaiRapor', 'templatDiskusi': 'nilaiRapor',
+  'rencanaRemedial': 'masaUjian', 'susulan': 'masaUjian',
+  'imporDapodik': 'dataInduk', 'laporanDapodik': 'dataInduk', 'lengkapiPemutakhiran': 'dataInduk',
+  'kwitansi': 'keuangan', 'vaCustom': 'keuangan',
+  'daftarSetuju': 'daftar',
+  'referral': 'referralAdmin', 'promosi': 'referralAdmin',
+};
+
+List<MenuApp> subMenu(Sesi s, String idInduk) =>
+    menuSemuaPeran(s).where((m) => indukMenu[m.id] == idInduk).toList();
+
+class MenuDenganSub extends StatelessWidget {
+  const MenuDenganSub({super.key, required this.utama, required this.sub});
+  final Widget utama;
+  final List<MenuApp> sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    return Column(children: [
+      Expanded(child: utama),
+      Material(
+        color: w.surfaceContainerHigh,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 52,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8), children: [
+              Padding(padding: const EdgeInsets.only(right: 6, top: 8), child: Text('Terkait:', style: TextStyle(fontSize: 12, color: w.onSurfaceVariant))),
+              for (final m in sub)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    avatar: Icon(m.ikon, size: 16),
+                    label: Text(m.judul, style: const TextStyle(fontSize: 12)),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => m.halamanSaja())),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
 }
 
 const _admin = {'Admin'};
@@ -296,6 +352,11 @@ bool izinkanMenu(Sesi s, String id) {
 bool fiturTambahan(Sesi s, String id) => s.peranKustom.isNotEmpty || s.peran != 'Admin' ? const {'lihat', 'ubah'}.contains(teks(s.izin[_fiturIzin(id)])) : false;
 
 List<MenuApp> menuUntuk(Sesi s) {
+  final semua = menuSemuaPeran(s), ada = {for (final m in semua) m.id};
+  return semua.where((m) => !ada.contains(indukMenu[m.id])).toList();
+}
+
+List<MenuApp> menuSemuaPeran(Sesi s) {
   final hasil = semuaMenu.where((m) => m.peran.contains(s.peran) ? izinkanMenu(s, m.id) : (m.id != 'peranIzin' && fiturTambahan(s, m.id))).toList();
   // v1.92.11: satu fitur cukup satu menu (mis. Tutor punya 'rppSemua' bawaan + izin tambahan 'rpp' -> "Dokumen RPP" ganda).
   // Menu bawaan peran diutamakan; menu dari izin tambahan dengan fitur sama dibuang.
