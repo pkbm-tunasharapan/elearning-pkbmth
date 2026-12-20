@@ -5968,5 +5968,34 @@ tes('v1.159.0 Surat Keterangan Sekolah: jenis Aktif (hanya siswa aktif berombel,
   }
 });
 
+tes('v1.161.0 satu nilai acuan: kejadian terakhir (sitting online / nilai tercatat) menggantikan untuk status, remedial & susulan', () => {
+  const sv = ['ujBaca_', 'NA_MEMO_', 'ujJadwalPeta_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.ujBaca_ = (n) => (n === 'HASIL' ? [{ 'ID Ujian': 'U1', 'ID Rombel': 'R1', 'Nama Siswa': 'Ani', Persen: '40', Nilai: '4', Maks: '10', Ronde: '0', Jenis: 'Utama' }] : []);
+    g.ujSamaSiswa_ = g.ujSamaSiswa_ || ((h, u, r, n) => h['ID Ujian'] === u && h['ID Rombel'] === r && g.normNama_(h['Nama Siswa']) === g.normNama_(n));
+    g.NA_MEMO_ = {};
+    sama(g.ujHasilSiswa_('U1', 'R1', 'Ani').terbaik.persen, 40);   // tanpa nilai tercatat: hasil online
+    const bar = (p) => ({ 'ID Ujian': 'U3', 'ID Rombel': 'R1', 'Nama Siswa': 'Ani', Persen: String(p), Nilai: String(p), Maks: '100', Ronde: '0', Jenis: 'Remedial' });
+    const baca0 = g.ujBaca_;
+    g.ujBaca_ = (n) => (n === 'HASIL' ? [bar(90), bar(60)] : []);
+    sama(g.ujHasilSiswa_('U3', 'R1', 'Ani').terbaik.persen, 60);   // sitting terakhir menggantikan, bukan tertinggi
+    g.ujBaca_ = baca0;
+    sama([g.naManualMenang_('2026-12-02', '2026-12-01'), g.naManualMenang_('2026-12-01', '2026-12-01'), g.naManualMenang_('2026-11-30', '2026-12-01'), g.naManualMenang_('', '')],
+      [true, true, false, true]);
+    g.NA_MEMO_ = { ['U1|R1|' + g.normNama_('Ani')]: 85, ['U2|R1|' + g.normNama_('Ani')]: 60 };
+    const h = g.ujHasilSiswa_('U1', 'R1', 'Ani');
+    sama([h.ada, h.terbaik.persen, h.terbaik.manual], [true, 85, true]);
+    sama(g.ujHasilSiswa_('U2', 'R1', 'Ani').ada, true);   // belum ikut ujian online tetapi sudah ada nilai -> bukan susulan
+    sama(g.naSiswa_('R1', 'Ani'), { U1: 85, U2: 60 });
+    const jp = { U1: { kkm: 75 }, U2: { kkm: 75 } };
+    sama([g.naAjuTuntas_({ Jenis: 'Remedial', 'ID Ujian': 'U1', 'ID Rombel': 'R1', 'Nama Siswa': 'Ani' }, jp),
+      g.naAjuTuntas_({ Jenis: 'Remedial', 'ID Ujian': 'U2', 'ID Rombel': 'R1', 'Nama Siswa': 'Ani' }, jp),
+      g.naAjuTuntas_({ Jenis: 'Susulan', 'ID Ujian': 'U1', 'ID Rombel': 'R1', 'Nama Siswa': 'Ani' }, jp)], [true, false, false]);
+  } finally {
+    sv.forEach((k) => { g[k] = simpan[k]; });
+  }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

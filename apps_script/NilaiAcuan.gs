@@ -1,0 +1,80 @@
+// ============================================================================
+// v1.161.0: SATU NILAI ACUAN UTS / UAS / UPK per siswa per mapel (semester berjalan)
+// Aturan: kejadian TERAKHIR yang sah menggantikan nilai sebelumnya. Ujian serentak -> susulan / remedial (sitting online,
+// baris Hasil Ujian ditambahkan berurutan waktu, jadi baris terakhir = nilai terbaru) -> input manual tutor / unggahan
+// format (tab NILAI, kolom TANGGAL). Unggahan tidak menimpa nilai yang terkunci (>= KKM, sel tidak kuning; nxlSaringKosong_).
+// Nilai manual dipakai bila tanggal catatnya sama atau lebih baru dari sitting online terakhir; sebaliknya sitting online
+// yang lebih baru (mis. remedial setelah unggahan) yang dipakai. Dipakai: status ujian siswa (lulus / remedial / susulan),
+// Jadwal Ujian tutor, pengajuan & pengingat remedial, susulan massal, beranda & Rekap Nilai siswa, rapor / leger
+// (nilRekapKelas_, nxlTercatat_), Rekap Nilai Masa, dan status ujian di Supabase.
+// Kunci: idUjian|idRombel(sisi bimbel)|normNama  ->  nilai (angka 0-100).
+// ============================================================================
+var NA_MEMO_ = null;
+
+// Nilai manual menang bila dicatat pada hari yang sama / setelah sitting online terakhir (tanggal yyyy-MM-dd).
+function naManualMenang_(tglManual, tglOnline) { return !tglOnline || String(tglManual || '') >= String(tglOnline); }
+
+// Hanya nilai manual yang MENANG (tidak didahului sitting online yang lebih baru).
+function naPeta_() {
+  if (NA_MEMO_) return NA_MEMO_;
+  NA_MEMO_ = {};
+  try {
+    var per = nilPeriode_(), tgl = {};
+    var jad = ujJadwalSemua_().filter(function(j) { return j.idUjian && j.smt === per.smt; });
+    var man = jad.length ? (rnmManual_({ smt: per.smt }, jad, tgl) || {}) : {};
+    if (!Object.keys(man).length) return NA_MEMO_;
+    var on = {};
+    ujBaca_('HASIL').forEach(function(h) {
+      var k = String(h['ID Ujian']) + '|' + String(h['ID Rombel']).trim() + '|' + normNama_(h['Nama Siswa']);
+      if (man[k] !== undefined) on[k] = absTgl_(h['Waktu']);
+    });
+    Object.keys(man).forEach(function(k) { if (naManualMenang_(tgl[k], on[k])) NA_MEMO_[k] = man[k]; });
+  } catch (e) { console.warn('naPeta_: ' + e); }
+  return NA_MEMO_;
+}
+
+// Nilai manual untuk satu ujian x siswa, atau null.
+function naManual_(idUjian, idRombel, nama) {
+  var v = naPeta_()[String(idUjian) + '|' + String(idRombel) + '|' + normNama_(nama)];
+  return v === undefined ? null : v;
+}
+
+// {idUjian: nilai manual} untuk satu siswa.
+function naSiswa_(idRombel, nama) {
+  var akhir = '|' + String(idRombel) + '|' + normNama_(nama), out = {}, p = naPeta_();
+  Object.keys(p).forEach(function(k) {
+    if (k.slice(-akhir.length) === akhir) out[k.slice(0, k.length - akhir.length)] = p[k];
+  });
+  return out;
+}
+
+// Nilai manual >= KKM -> sudah tuntas (pengajuan remedial / rencana remedial tidak berlaku lagi).
+function naTuntas_(idUjian, idRombel, nama, kkm) {
+  var v = naManual_(idUjian, idRombel, nama);
+  return v !== null && v >= (Number(kkm) || 0);
+}
+
+// Setelah nilai manual disimpan: status ujian (uj_status Supabase) rombel itu dihitung ulang.
+function naBasiRombel_(idRombel) {
+  try {
+    NA_MEMO_ = null;
+    var peta = nilPetaBm_(), ujian = {}, per = nilPeriode_();
+    Object.keys(peta.kelas).forEach(function(key) {
+      if (key.split('|')[0] !== String(idRombel)) return;
+      (peta.kelas[key] || []).forEach(function(b) { ujian[String(b.idMapel)] = String(b.idRombel); });
+    });
+    var daftar = [];
+    ujJadwalSemua_().forEach(function(j) { if (j.idUjian && j.smt === per.smt && ujian[String(j.idMapel)]) daftar.push([j.idUjian, ujian[String(j.idMapel)], null]); });
+    if (daftar.length && typeof ujsBasiBanyak_ === 'function') ujsBasiBanyak_(daftar);
+  } catch (e) { console.warn('naBasiRombel_: ' + e); }
+}
+
+// Pengajuan remedial yang siswanya sudah tuntas lewat nilai acuan (tidak perlu diputuskan lagi).
+function naAjuTuntas_(a, jpeta) {
+  if (!a || a['Jenis'] !== 'Remedial') return false;
+  try {
+    var j = (jpeta || ujJadwalPeta_())[String(a['ID Ujian'])];
+    var kkm = j && j.kkm !== undefined ? j.kkm : (Number(nilAturan_().kkm) || 0);
+    return naTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], kkm);
+  } catch (e) { return false; }
+}

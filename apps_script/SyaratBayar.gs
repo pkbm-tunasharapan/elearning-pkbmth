@@ -268,8 +268,10 @@ function sbNotifRemedialPutus_(a, setuju, teks) {
 }
 // Pengingat harian (dipanggil pemicuNotifHarian): remedial menunggu tutor lebih dari 2 hari.
 function sbPengingatRemedial_() {
+  var jpR = ujJadwalPeta_();
   ujBaca_('AJU').forEach(function(a) {
     if (a['Jenis'] !== 'Remedial' || a['Status'] !== 'Menunggu Tutor' || sbJamSejak_(a['Waktu']) < SB.REMEDIAL_JAM) return;
+    if (naAjuTuntas_(a, jpR)) return;   // v1.161.0
     var m = ujtPetaMapel_()[String(a['ID Mapel'])] || {};
     npKirim_('remedial_lewat', { judul: 'Remedial belum diputuskan tutor (lewat 2 hari)', isi: a['Nama Siswa'] + ' · ' + (m.namaMapel || '') + ' ' + (m.namaRombel || '') +
       '. Admin / Kepala Sekolah kini dapat menyetujui atau menolak di Kotak Ujian.', aksi: 'kotak_ujian', ref: 'reml|' + a['ID'] });
@@ -301,8 +303,10 @@ function sbUjianSiswa_(s, per, peta) {
     ujBaca_('HASIL').forEach(function(h) {
       if (String(h['ID Rombel']) !== String(s.idRombel) || normNama_(h['Nama Siswa']) !== nn) return;
       var ps = parseFloat(h['Persen']) || 0;
-      if (best[h['ID Ujian']] === undefined || ps > best[h['ID Ujian']]) best[h['ID Ujian']] = ps;
+      best[h['ID Ujian']] = ps;   // v1.161.0: sitting terakhir menggantikan
     });
+    var manS = naSiswa_(s.idRombel, s.nama);   // v1.161.0: nilai acuan
+    Object.keys(manS).forEach(function(id) { best[id] = manS[id]; });
     var kunci = [];
     ujJadwalSemua_().filter(function(j) { return mapel[String(j.idMapel)] && j.smt === per.smt && j.idUjian; }).forEach(function(j) {
       var th = null;

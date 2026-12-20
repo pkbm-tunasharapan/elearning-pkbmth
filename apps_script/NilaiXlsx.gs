@@ -78,13 +78,13 @@ function nxlTimpaUnit_(p, ada, kelas, jenis, per) {
 // leger) bila belum ada nilai manual. Unggahan HANYA mengisi yang kosong atau di bawah KKM; nilai tercatat >= KKM tidak berubah
 // (koreksi lewat menu Nilai & Rapor > leger mapel). Nilai tercatat di bawah KKM tetap boleh diperbarui (remedial).
 function nxlOnlineKtx_(per) {
-  var k = { ujian: {}, hasil: {}, peta: null, siswaBm: null };
+  var k = { ujian: {}, hasil: {}, tglH: {}, peta: null, siswaBm: null };
   try {
     ujJadwalSemua_().forEach(function(jj) { if (jj.smt === per.smt && jj.idUjian) k.ujian[jj.idMapel + '|' + jj.jenis] = jj.idUjian; });
     if (!Object.keys(k.ujian).length) return k;
     ujBaca_('HASIL').forEach(function(h) {
       var hk = h['ID Ujian'] + '|' + h['ID Rombel'] + '|' + normNama_(h['Nama Siswa']), ps = parseFloat(h['Persen']) || 0;
-      if (k.hasil[hk] === undefined || ps > k.hasil[hk]) k.hasil[hk] = ps;
+      k.hasil[hk] = ps; k.tglH[hk] = absTgl_(h['Waktu']);   // v1.161.0: sitting terakhir menggantikan
     });
     k.peta = nilPetaBm_(); k.siswaBm = nilSiswaBm_();
   } catch (e) { k.peta = null; }
@@ -100,14 +100,14 @@ function nxlOnline_(ktx, kelas, jenis, wbs) {
   wbs.forEach(function(w) {
     var c = nilCocokBm_(w, siswa);
     if (!c) return;
-    var nn = normNama_(c.nama), on = null;
+    var nn = normNama_(c.nama), on = null, tg = '';
     bm.forEach(function(b) {
       var idU = ktx.ujian[b.idMapel + '|' + jenis];
       if (!idU) return;
-      var val = ktx.hasil[idU + '|' + b.idRombel + '|' + nn];
-      if (val !== undefined && (on === null || val > on)) on = nilBulat_(val);
+      var hk = idU + '|' + b.idRombel + '|' + nn, val = ktx.hasil[hk], t = (ktx.tglH || {})[hk] || '';
+      if (val !== undefined && (on === null || t >= tg)) { on = nilBulat_(val); tg = t; }
     });
-    if (on !== null) out[w.id] = on;
+    if (on !== null) { out[w.id] = on; (out._tgl = out._tgl || {})[w.id] = tg; }
   });
   return out;
 }
@@ -121,7 +121,7 @@ function nxlCtx_(per, idRombel, tNilai) {
     var n = sTeks_(absNilai_(t, x, 'NILAI')).trim();
     if (n === '') continue;
     manual[[sTeks_(absNilai_(t, x, 'MAPEL')).trim(), sTeks_(absNilai_(t, x, 'JENIS ASESMEN')).trim(), sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim()].join('|')] =
-      { nilai: n, ket: sTeks_(absNilai_(t, x, 'KETERANGAN')) };
+      { nilai: n, ket: sTeks_(absNilai_(t, x, 'KETERANGAN')), tgl: absTgl_(absNilai_(t, x, 'TANGGAL')) };
   }
   return { per: per, manual: manual, ktx: nxlOnlineKtx_(per), kkm: nxlKkm_() };
 }
@@ -131,6 +131,7 @@ function nxlTercatat_(ctx, kelas, jenis, wbs) {
   var out = {}, on = nxlOnline_(ctx.ktx, kelas, jenis, wbs), kkm = ctx.kkm === undefined ? nxlKkm_() : ctx.kkm;
   wbs.forEach(function(w) {
     var m = ctx.manual[kelas.kodeMapel + '|' + jenis + '|' + w.id], t = null;
+    if (m && on[w.id] !== undefined && !naManualMenang_(m.tgl, (on._tgl || {})[w.id])) m = null;   // v1.161.0: online lebih baru
     if (m) t = { nilai: m.nilai, ket: m.ket, sumber: 'manual' };
     else if (on[w.id] !== undefined) t = { nilai: String(on[w.id]), ket: '', sumber: 'online' };
     if (t) { t.kunci = nxlTerkunci_(t.nilai, kkm); out[w.id] = t; }

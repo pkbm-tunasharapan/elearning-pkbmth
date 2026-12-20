@@ -121,6 +121,7 @@ function ssmBuatAksesUjian_(s, p, nowMs) {
   });
   var punyaHasil = {}, punyaAkses = {};
   ujBaca_('HASIL').forEach(function(h) { punyaHasil[h['ID Ujian'] + '|' + h['ID Rombel'] + '|' + normNama_(h['Nama Siswa'])] = true; });
+  Object.keys(naPeta_()).forEach(function(k) { punyaHasil[k] = true; });   // v1.161.0: sudah punya nilai tercatat -> tidak perlu susulan
   ujBaca_('AKSES').forEach(function(a) {
     if (a['Status'] === 'Terbuka' && ujMsTeks_(a['Selesai']) > nowMs) punyaAkses[a['ID Ujian'] + '|' + a['ID Rombel'] + '|' + normNama_(a['Nama Siswa'])] = true;
   });
