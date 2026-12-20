@@ -2855,7 +2855,7 @@ function nilDisCari_(daftar, idWb, idRombel, kodeMapel, jenis) {
 
 // ---------- konteks perhitungan (sekali baca semua tabel) ----------
 function nilKtx_(per) {
-  var k = { per: per, at: nilAturan_(), sesi: {}, totalSesi: {}, hadir: {}, rekapHadir: {}, manual: {}, disk: {}, ujian: {}, hasil: {}, wb: {}, perKey: {}, rec: {} };
+  var k = { per: per, at: nilAturan_(), sesi: {}, totalSesi: {}, hadir: {}, rekapHadir: {}, manual: {}, disk: {}, ujian: {}, hasil: {}, tglH: {}, wb: {}, perKey: {}, rec: {} };
   var ts = absBaca_('SESI BELAJAR');
   for (var i = 1; i < ts.v.length; i++) {
     var r = ts.v[i], tg = absTgl_(absNilai_(ts, r, 'TANGGAL'));
@@ -2887,7 +2887,7 @@ function nilKtx_(per) {
     var nv = sTeks_(absNilai_(tn, x, 'NILAI')).trim();
     var kunci = [sTeks_(absNilai_(tn, x, 'WARGA BELAJAR')).trim(), sTeks_(absNilai_(tn, x, 'ROMBEL')).trim(), sTeks_(absNilai_(tn, x, 'MAPEL')).trim(), sTeks_(absNilai_(tn, x, 'JENIS ASESMEN')).trim()].join('|');
     if (nv === '') { delete k.manual[kunci]; continue; }
-    k.manual[kunci] = { nilai: Number(nv.replace(',', '.')) || 0, ket: sTeks_(absNilai_(tn, x, 'KETERANGAN')), oleh: sTeks_(absNilai_(tn, x, 'DICATAT OLEH')) };
+    k.manual[kunci] = { nilai: Number(nv.replace(',', '.')) || 0, ket: sTeks_(absNilai_(tn, x, 'KETERANGAN')), oleh: sTeks_(absNilai_(tn, x, 'DICATAT OLEH')), tgl: absTgl_(absNilai_(tn, x, 'TANGGAL')) };
   }
   k.peta = nilPetaBm_();
   k.siswaBm = nilSiswaBm_();
@@ -2909,7 +2909,7 @@ function nilKtx_(per) {
   ujJadwalSemua_().forEach(function(jj) { if (jj.smt === per.smt && jj.idUjian) k.ujian[jj.idMapel + '|' + jj.jenis] = jj.idUjian; });
   ujBaca_('HASIL').forEach(function(h) {
     var hk = h['ID Ujian'] + '|' + h['ID Rombel'] + '|' + normNama_(h['Nama Siswa']), ps = parseFloat(h['Persen']) || 0;
-    if (k.hasil[hk] === undefined || ps > k.hasil[hk]) k.hasil[hk] = ps;
+    k.hasil[hk] = ps; k.tglH[hk] = absTgl_(h['Waktu']);   // v1.161.0: sitting terakhir menggantikan
   });
   return k;
 }
@@ -2955,14 +2955,15 @@ function nilRekapKelas_(k, kelas) {
     if (diskusi === null && mTugas) diskusi = mTugas.nilai;
     var komp = {};
     NIL.JENIS.forEach(function(jn) {
-      var on = null;
+      var on = null, tgOn = '';
       if (c) bm.forEach(function(b) {
         var idU = k.ujian[b.idMapel + '|' + jn];
         if (!idU) return;
-        var val = k.hasil[idU + '|' + b.idRombel + '|' + nn];
-        if (val !== undefined && (on === null || val > on)) on = nilBulat_(val);
+        var hk = idU + '|' + b.idRombel + '|' + nn, val = k.hasil[hk], t = k.tglH[hk] || '';
+        if (val !== undefined && (on === null || t >= tgOn)) { on = nilBulat_(val); tgOn = t; }
       });
       var man = k.manual[w.id + '|' + key + '|' + jn];
+      if (man && on !== null && !naManualMenang_(man.tgl, tgOn)) man = null;   // v1.161.0: sitting online lebih baru menggantikan
       var bolehJ = lolos || !!nilDisCari_(k.dis, w.id, kelas.idRombel, kelas.kodeMapel, jn) || !k.at.blokir;
       komp[jn] = { online: on, manual: man ? man.nilai : null, nilai: man ? man.nilai : on, ket: man ? man.ket : '', boleh: bolehJ,
         dispensasi: !lolos && k.at.blokir && !!nilDisCari_(k.dis, w.id, kelas.idRombel, kelas.kodeMapel, jn) };   // v1.94.0
@@ -3200,6 +3201,8 @@ function nilInputInti_(p, d) {
   } catch (eNu) {}
   // v1.141.0: rencana remedial siswa yang nilainya baru diisi -> Dinilai (kartu remedial di beranda hilang)
   try { if (typeof rrSetelahNilai_ === 'function') rrSetelahNilai_(kelas, String(d.jenis), berubah); } catch (eRr) {}
+  // v1.161.0: nilai UTS/UAS tercatat = nilai acuan -> status ujian siswa rombel ini dihitung ulang (Supabase uj_status)
+  if (simpan && NIL.JENIS.indexOf(String(d.jenis)) >= 0 && typeof naBasiRombel_ === 'function') naBasiRombel_(kelas.idRombel);
   return { sukses: true, tersimpan: simpan, ditolak: ditolak };
 }
 
@@ -4379,6 +4382,7 @@ function brdAgenda_(bolehBm, bolehSim, hari, siswa) {
 function brdIngatUjian_(s, mapelKu) {
   var kini = Date.now(), batas = kini + 14 * 86400000, nn = normNama_(s.nama), out = [], sudah = {}, jad = {};
   ujBaca_('HASIL').forEach(function(h) { if (String(h['ID Rombel']) === String(s.idRombel) && normNama_(h['Nama Siswa']) === nn) sudah[String(h['ID Ujian'])] = true; });
+  Object.keys(naSiswa_(s.idRombel, s.nama)).forEach(function(id) { sudah[id] = true; });   // v1.161.0
   ujJadwalSemua_().forEach(function(j0) {
     if (!mapelKu[j0.idMapel]) return;
     jad[String(j0.idUjian)] = j0;
@@ -4709,8 +4713,10 @@ function brdSiswa_(s, paksa) {
     ujBaca_('HASIL').forEach(function(h) {
       if (String(h['ID Rombel']) !== String(s.idRombel) || normNama_(h['Nama Siswa']) !== nn || !jad[h['ID Ujian']]) return;
       var ps = parseFloat(h['Persen']) || 0;
-      if (best[h['ID Ujian']] === undefined || ps > best[h['ID Ujian']]) best[h['ID Ujian']] = ps;
+      best[h['ID Ujian']] = ps;   // v1.161.0: sitting terakhir menggantikan
     });
+    var manB = naSiswa_(s.idRombel, s.nama);   // v1.161.0: nilai acuan
+    Object.keys(manB).forEach(function(id) { if (jad[id]) best[id] = manB[id]; });
     Object.keys(best).forEach(function(id) {
       var j = jad[id];
       var thB = null;

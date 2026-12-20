@@ -293,11 +293,15 @@ function ujSoalSiswa_(idUjian, idRombel, nama, lengkap) {
 function ujHasilSiswa_(idUjian, idRombel, nama) {
   var baris = ujBaca_('HASIL').filter(function (h) { return ujSamaSiswa_(h, idUjian, idRombel, nama); });
   var terbaik = null, pernahSusulan = false;
-  baris.forEach(function (h) {
+  baris.forEach(function (h) {   // v1.161.0: nilai acuan = sitting TERAKHIR (remedial / susulan menggantikan)
     var persen = parseFloat(h['Persen']) || 0;
-    if (!terbaik || persen > terbaik.persen) terbaik = { nilai: parseFloat(h['Nilai']) || 0, maks: parseFloat(h['Maks']) || 0, persen: persen, ronde: parseInt(h['Ronde'], 10) || 0, jenis: h['Jenis'] };
+    terbaik = { nilai: parseFloat(h['Nilai']) || 0, maks: parseFloat(h['Maks']) || 0, persen: persen, ronde: parseInt(h['Ronde'], 10) || 0, jenis: h['Jenis'] };
     if (h['Jenis'] === 'Susulan') pernahSusulan = true;
   });
+  // v1.161.0: nilai manual (unggahan / input) yang lebih baru dari sitting online terakhir = nilai acuan
+  var man = typeof naManual_ === 'function' ? naManual_(idUjian, idRombel, nama) : null;
+  if (man !== null) return { ada: true, terbaik: { nilai: man, maks: 100, persen: man, ronde: terbaik ? terbaik.ronde : 0, jenis: 'Nilai tercatat', manual: true },
+    pernahSusulan: pernahSusulan, jumlah: baris.length, baris: baris };
   return { ada: baris.length > 0, terbaik: terbaik, pernahSusulan: pernahSusulan, jumlah: baris.length, baris: baris };
 }
 
@@ -417,6 +421,8 @@ function ujStatus_(j, idRombel, nama) {
   if (aju && aju['ID Permohonan']) {
     ujBaca_('PERM').forEach(function (p) { if (p['ID'] === aju['ID Permohonan']) perm = p; });
   }
+  // v1.161.0: nilai acuan sudah >= KKM -> pengajuan remedial lama tidak berlaku
+  if (aju && aju['Jenis'] === 'Remedial' && hasil.terbaik && hasil.terbaik.persen >= j.kkm) { aju = null; perm = null; }
   var ajuTerbuka = !!(aju && (aju['Status'] === 'Menunggu Tutor' || aju['Status'] === 'Diteruskan'));
   var punyaAkses = !!(akses || aksesNanti);
   var tombol = '';
@@ -444,6 +450,7 @@ function ujStatus_(j, idRombel, nama) {
   // v1.141.1: remedial sudah ditentukan tutor (Rencana Remedial) -> tidak bisa mengajukan remedial sendiri
   var rrS = null;
   try { rrS = typeof rrRencanaSiswa_ === 'function' ? rrRencanaSiswa_(j.idUjian, idRombel, nama) : null; } catch (eRr) {}
+  if (rrS && out.lulus) rrS = null;   // v1.161.0: sudah tuntas lewat nilai acuan -> rencana remedial tidak ditampilkan
   out.rencanaRemedial = rrS;
   if (rrS && String(out.tombol).indexOf('remedial') === 0) out.tombol = '';
   var th = null;   // v1.57.0: nilai ditahan sampai biaya ujian lunas

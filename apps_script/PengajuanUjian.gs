@@ -43,7 +43,7 @@ function ujTerbaik_(hasil, idUjian, idRombel, nama) {
   hasil.forEach(function (h) {
     if (!ujSamaSiswa_(h, idUjian, idRombel, nama)) return;
     var persen = parseFloat(h['Persen']) || 0;
-    if (t === null || persen > t) t = persen;
+    t = persen;   // v1.161.0: sitting terakhir menggantikan
   });
   return t;
 }
@@ -82,7 +82,7 @@ function waStafUjianKotak(token) {
   var out = { peran: p.peran, aju: [], perm: [], hitung: { menungguTutor: 0, remedial: 0, menungguAdmin: 0, siapDibuka: 0, menungguPutusan: 0, total: 0 }, pimpinan: null };
   if (p.peran === 'Tutor' || p.peran === 'Admin') {
     var boleh = ujMapelTutor_(p);
-    var aju = ujBaca_('AJU').filter(function (a) { return boleh[a['ID Mapel']] === true; })
+    var aju = ujBaca_('AJU').filter(function (a) { return boleh[a['ID Mapel']] === true && !naAjuTuntas_(a, jpeta); })
       .map(function (a) { return ujAjuObj_(a, peta, jpeta, hasil); }).sort(ujUrut_);
     out.aju = p.peran === 'Tutor' ? aju.slice(0, 300) : [];
     aju.forEach(function (a) {
@@ -108,7 +108,7 @@ function waStafUjianKotak(token) {
   out.hitung.total = out.hitung.menungguTutor + out.hitung.menungguAdmin + out.hitung.siapDibuka + out.hitung.menungguPutusan;
   if (p.peran === 'Admin') out.pimpinan = ujPimpinanAda_();
   if (['Admin', 'Kepala Sekolah', 'Superadmin'].indexOf(p.peran) >= 0) {   // v1.57.0: pantau remedial; lewat 2 hari boleh diputuskan
-    out.remedial = ujBaca_('AJU').filter(function (a) { return a['Jenis'] === 'Remedial' && a['Status'] === 'Menunggu Tutor'; }).map(function (a) {
+    out.remedial = ujBaca_('AJU').filter(function (a) { return a['Jenis'] === 'Remedial' && a['Status'] === 'Menunggu Tutor' && !naAjuTuntas_(a, jpeta); }).map(function (a) {
       var o = ujAjuObj_(a, peta, jpeta, hasil), jam = sbJamSejak_(a['Waktu']);
       o.jamMenunggu = Math.floor(jam); o.bolehPutus = jam >= SB.REMEDIAL_JAM;
       return o;
@@ -135,8 +135,11 @@ function ujRekap_(j, idRombel) {
     hasil.forEach(function (h) {
       if (String(h['ID Rombel']) !== String(idRombel) || ujNormNama_(h['Nama Siswa']) !== ujNormNama_(nama)) return;
       var persen = parseFloat(h['Persen']) || 0;
-      if (terbaik === null || persen > terbaik) { terbaik = persen; ronde = parseInt(h['Ronde'], 10) || 0; jenis = h['Jenis']; }
+      { terbaik = persen;   // v1.161.0: sitting terakhir menggantikan
+        ronde = parseInt(h['Ronde'], 10) || 0; jenis = h['Jenis']; }
     });
+    var man = typeof naManual_ === 'function' ? naManual_(j.idUjian, idRombel, nama) : null;   // v1.161.0: nilai acuan
+    if (man !== null) { terbaik = man; jenis = 'Nilai tercatat'; }
     var state;
     if (berlangsung[ujNormNama_(nama)]) state = 'berlangsung';
     else if (terbaik !== null) state = terbaik >= j.kkm ? 'lulus' : 'remedial';

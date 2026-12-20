@@ -16,17 +16,17 @@ function rnmInti_(m, oleh) {
   if (!jad.length) throw new Error('Masa ujian ini belum ditetapkan, jadi belum ada nilai.');
   var mapel = ujtPetaMapel_(), bm = nilSiswaBm_(), pilih = muPilihNama_(m), ids = {};
   jad.forEach(function(j) { ids[String(j.idUjian)] = true; });
-  // nilai terbaik per ujian x siswa
+  // v1.161.0: nilai acuan = kejadian TERAKHIR (baris Hasil Ujian ditambahkan berurutan waktu)
   var terbaik = {};
   ujBaca_('HASIL').forEach(function(h) {
     var idU = String(h['ID Ujian']);
     if (!ids[idU] || (parseInt(h['Total'], 10) || 0) <= 0) return;
     var k = idU + '|' + String(h['ID Rombel']).trim() + '|' + normNama_(h['Nama Siswa']), persen = parseFloat(h['Persen']) || 0;
-    var x = terbaik[k];
-    if (!x || persen > x.n) terbaik[k] = { n: persen, tanda: h['Jenis'] === 'Susulan' ? 'S' : ((parseInt(h['Ronde'], 10) || 0) > 0 || /remedial/i.test(String(h['Jenis'])) ? 'R' : '') };
+    terbaik[k] = { n: persen, tgl: absTgl_(h['Waktu']), tanda: h['Jenis'] === 'Susulan' ? 'S' : ((parseInt(h['Ronde'], 10) || 0) > 0 || /remedial/i.test(String(h['Jenis'])) ? 'R' : '') };
   });
   var manual = {};
-  try { manual = rnmManual_(m, jad); } catch (eM) { console.warn('rnmManual_: ' + eM); }
+  var tglM = {};
+  try { manual = rnmManual_(m, jad, tglM); } catch (eM) { console.warn('rnmManual_: ' + eM); }
   // masa per unit: ujian yang sama dipakai unit lain -> siswa unit lain tidak ikut
   var winU = {};
   munSemua_().forEach(function(w) { if (w.masa !== m.id) winU[w.idUjian] = (winU[w.idUjian] || []).concat(w.unit); });
@@ -43,6 +43,7 @@ function rnmInti_(m, oleh) {
       if (lainU && lainU.indexOf(munUnitSiswa_(idR, sw.nama)) >= 0) return;
       var s = r.siswa[normNama_(sw.nama)] || (r.siswa[normNama_(sw.nama)] = { nama: sw.nama, nisn: sw.nisn || '', nilai: {} });
       var kk = kol.id + '|' + idR + '|' + normNama_(sw.nama), t = terbaik[kk], u = manual[kk];
+      if (u !== undefined && t && !naManualMenang_(tglM[kk], t.tgl)) u = undefined;
       s.nilai[kol.id] = u !== undefined ? { n: Math.round(u * 10) / 10, t: 'U' } : (t ? { n: Math.round(t.n * 10) / 10, t: t.tanda } : null);
     });
   });
@@ -68,7 +69,7 @@ function rnmInti_(m, oleh) {
 
 // v1.152.0: nilai UTS / UAS dari tab NILAI (upload format nilai / input Nilai & Rapor) untuk jadwal masa ini.
 // {idUjian|idRombel TH.E-Course|normNama: nilai}. Pemetaan rombel+mapel SIM <-> TH.E-Course lewat nilPetaBm_, siswa lewat NISN / nama.
-function rnmManual_(m, jad) {
+function rnmManual_(m, jad, tglOut) {
   var out = {}, jn = {};
   jad.forEach(function(j) { if (NIL.JENIS.indexOf(j.jenis) >= 0) (jn[String(j.idMapel)] = jn[String(j.idMapel)] || []).push(j); });
   if (!Object.keys(jn).length) return out;
@@ -87,7 +88,8 @@ function rnmManual_(m, jad) {
     if (NIL.JENIS.indexOf(jen) < 0) continue;
     var n = Number(sTeks_(absNilai_(t, x, 'NILAI')).trim().replace(',', '.'));
     if (sTeks_(absNilai_(t, x, 'NILAI')).trim() === '' || isNaN(n)) continue;
-    man[[sTeks_(absNilai_(t, x, 'ROMBEL')).trim(), sTeks_(absNilai_(t, x, 'MAPEL')).trim(), jen, sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim()].join('|')] = n;
+    man[[sTeks_(absNilai_(t, x, 'ROMBEL')).trim(), sTeks_(absNilai_(t, x, 'MAPEL')).trim(), jen, sTeks_(absNilai_(t, x, 'WARGA BELAJAR')).trim()].join('|')] =
+      { n: n, tgl: absTgl_(absNilai_(t, x, 'TANGGAL')) };
   }
   if (!Object.keys(man).length) return out;
   var wbR = {}, bm = nilSiswaBm_();
@@ -98,8 +100,8 @@ function rnmManual_(m, jad) {
       var w = nilCocokWb_(wbR[idRS] || [], sw.nisn, sw.nama);
       if (!w) return;
       jn[p.idMapel].forEach(function(j) {
-        var v = man[idRS + '|' + km + '|' + j.jenis + '|' + w.id];
-        if (v !== undefined) out[String(j.idUjian) + '|' + p.idRombel + '|' + normNama_(sw.nama)] = v;
+        var v = man[idRS + '|' + km + '|' + j.jenis + '|' + w.id], ko = String(j.idUjian) + '|' + p.idRombel + '|' + normNama_(sw.nama);
+        if (v !== undefined) { out[ko] = v.n; if (tglOut) tglOut[ko] = v.tgl; }
       });
     });
   });
