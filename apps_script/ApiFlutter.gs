@@ -87,6 +87,7 @@ function doPost(e) {
     // v1.17: catat galat server (kecuali sesi habis / maintenance) ke tab Log Galat.
     if (!/SESI_HABIS|MAINTENANCE|MODE_LIHAT|Mode lihat/.test(pesanGalat) && typeof pmlCatatGalat_ === 'function') pmlCatatGalat_('server', fn, pesanGalat, err && err.stack, '', '');
   }
+  try { if (fn && typeof opsCatat_ === 'function') opsCatat_('srv', fn.replace(/[^A-Za-z0-9_]/g, '').slice(0, 60) || 'lain', Date.now() - t0, out && out.ok ? '' : 'galat'); } catch (eSrv) {}   // Tahap 1 kinerja
   if (typeof perfSetelah_ === 'function') perfSetelah_(fn, Date.now() - t0, !!(out && out.ok));
   var json;
   try { json = JSON.stringify(out); } catch (eJ) { json = JSON.stringify({ ok: false, error: 'Hasil tidak bisa diubah ke JSON.' }); }
@@ -504,7 +505,11 @@ function absTab_(nama, hdr) {
   }
   return sh;
 }
-function absBaca_(nama, hdr) {
+function absBaca_(nama, hdr) {   // Tahap 1 kinerja: waktu baca per tab
+  var t0 = Date.now();
+  try { return absBaca0_(nama, hdr); } finally { if (typeof opsRinci_ === 'function') opsRinci_('tab:' + nama, t0); }
+}
+function absBaca0_(nama, hdr) {
   if ((nama === 'WARGA BELAJAR' || nama === 'BIODATA WB') && typeof wbUtama_ === 'function' && wbUtama_()) return wbuBaca_(nama);   // Tahap 2: Supabase utama
   if (typeof in2Jenis_ === 'function' && in2Utama_(in2Jenis_(nama))) return in2Baca_(nama);   // Rancangan 02/02b: data induk di Supabase (per jenis)
   if (!hdr && ABS_MEMO_TAB_[nama] && ABS_MEMO_.tab[nama]) return ABS_MEMO_.tab[nama];

@@ -277,7 +277,11 @@ function bljIzinSegarkan_() {
   return { kode: kode, izin: izin.izin.length, ms: Date.now() - mulai };
 }
 
-function bljRpc_(fn, isi) {
+function bljRpc_(fn, isi) {   // Tahap 1 kinerja: waktu per RPC
+  var t0 = Date.now();
+  try { return bljRpc0_(fn, isi); } finally { if (typeof opsRinci_ === 'function') opsRinci_('rpc:' + fn, t0); }
+}
+function bljRpc0_(fn, isi) {
   try {
     var rahasia = pndRahasia_();
     if (!rahasia) return { kode: 0 };
@@ -440,34 +444,54 @@ function bljPemicu() {
   }
 }
 function bljPemicu0_() {
+  OPS_FN_ = 'bljPemicu'; opsLangkah_('');   // Tahap 1 kinerja: durasi per langkah
   if (!bljKunci_()) return;
   if (PropertiesService.getScriptProperties().getProperty('BLJ_PEMICU_MENIT') !== String(BLJ.PEMICU_MENIT)) bljPastikanPemicu_();
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
+  opsLangkah_('bljAntreanProses_');
   try { bljAntreanMatiLapor_(); } catch (eAm) {}   // Fase 0.5: laporkan antrean mati ke Log Galat
+  opsLangkah_('bljAntreanMatiLapor_');
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
+  opsLangkah_('bljKredSinkron_');
   try { if (typeof iksPemicu_ === 'function') iksPemicu_(false); } catch (eIk) {}   // Tahap 0: tabel induk + login staf
+  opsLangkah_('iksPemicu_');
   try { if (typeof ahsPemicu_ === 'function') ahsPemicu_(); } catch (eAh) {}   // Tahap 4: absensi harian hari ini
+  opsLangkah_('ahsPemicu_');
   try { if (typeof itsPemicu_ === 'function') itsPemicu_(false); } catch (eIt) {}   // Tahap 5: data induk, pendaftaran, biodata
+  opsLangkah_('itsPemicu_');
   try { if (typeof nsbPemicu_ === 'function') nsbPemicu_(false); } catch (eNs) {}   // Tahap 3: salinan nilai
+  opsLangkah_('nsbPemicu_');
   try { if (typeof shPastikanHarian_ === 'function' && !CacheService.getScriptCache().get('sh_harian')) { shPastikanHarian_(); CacheService.getScriptCache().put('sh_harian', '1', 21600); } } catch (eSh) {}   // salinan harian dihentikan: hapus pemicu lama
+  opsLangkah_('shPastikanHarian_');
   var sp = PropertiesService.getScriptProperties(), now = Date.now(), akhir = 0, akhirPenuh = 0, kotor = 0;
   try { akhir = Number(sp.getProperty(BLJ.PROP_AKHIR) || 0); akhirPenuh = Number(sp.getProperty(BLJ.PROP_PENUH) || 0); } catch (e) {}
   try { kotor = Number(CacheService.getScriptCache().get(BLJ.KOTOR) || 0); } catch (e2) {}
   var jam = Number(Utilities.formatDate(new Date(now), 'Asia/Jakarta', 'H'));
   try { ujsPemicu_(now, jam); } catch (eU) {}   // E2: status ujian siswa di Supabase
+  opsLangkah_('ujsPemicu_');
   try { if (typeof ulPemicu_ === 'function') ulPemicu_(now, jam); } catch (eUl) {}   // UL1: sesi/hasil/akses ujian -> Supabase
+  opsLangkah_('ulPemicu_');
   try { if (typeof pwSbPemicu_ === 'function') pwSbPemicu_(); } catch (eP) {}   // v1.115.0: pengawas ujian di Supabase
+  opsLangkah_('pwSbPemicu_');
   try { brsPemicu_(now, jam); } catch (eR) {}   // R1: beranda siswa di Supabase
+  opsLangkah_('brsPemicu_');
   try { bstPemicu_(now, jam); } catch (eT) {}   // beranda staf di Supabase
+  opsLangkah_('bstPemicu_');
   // K1/K2 v1.105.0: cermin keuangan + tampilan tagihan (sebelum dasbor: salinan tagihan harus sering segar)
   try { if (Date.now() - now < 240000 && typeof ksbPemicu_ === 'function') ksbPemicu_(now, jam); }
   catch (eKs) { try { pmlCatatGalat_('pemicu', 'ksbPemicu_', String(eKs && eKs.message || eKs), eKs && eKs.stack, '', ''); } catch (eKl) {} }
+  opsLangkah_('ksbPemicu_');
   try { if (Date.now() - now < 200000 && typeof dsbPemicu_ === 'function') dsbPemicu_(now, jam); } catch (eD) {}   // v1.104.4: dasbor lembaga
+  opsLangkah_('dsbPemicu_');
   try { bljBacaSalin_(); } catch (eB) {}   // tanda baca materi dari Supabase -> tab Baca Materi
+  opsLangkah_('bljBacaSalin_');
   try { if (typeof ntPemicu_ === 'function') ntPemicu_(); } catch (eN) {}   // v1.104.7: ulangi salinan notifikasi yang gagal
+  opsLangkah_('ntPemicu_');
   try { if (typeof aisPemicu_ === 'function') aisPemicu_(); } catch (eI) {}
+  opsLangkah_('aisPemicu_');
   try { if (typeof bdnPemicu_ === 'function') bdnPemicu_(); } catch (eBd) {}   // v1.104.9: penyalinan awal lingkup belum dinilai   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
+  opsLangkah_('bdnPemicu_');
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;
   var penuh = now - akhirPenuh > 20 * 3600000 && jam >= 1 && jam <= 4;
@@ -478,7 +502,7 @@ function bljPemicu0_() {
   var c = CacheService.getScriptCache();
   if (c.get('blj_jalan')) return;
   c.put('blj_jalan', '1', 300);
-  try { bljSinkron_(penuh); } finally { c.remove('blj_jalan'); }
+  try { bljSinkron_(penuh); opsLangkah_('bljSinkron_'); } finally { c.remove('blj_jalan'); }
 }
 
 // ---------------------------------------------------------------- antrean Supabase -> Spreadsheet

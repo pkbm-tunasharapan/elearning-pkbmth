@@ -4550,7 +4550,8 @@ tes('fase 0.4 telemetri pemicu: agregat ke cache, dikirim ke ops_catat paling se
   const simpan = {}; sv.forEach((k) => { simpan[k] = g[k]; });
   try {
     const kirim = [];
-    g.UrlFetchApp = { fetch: (u, o) => { kirim.push([u, JSON.parse(o.payload)]); return { getResponseCode: () => 200, getContentText: () => '1' }; } };
+    g.UrlFetchApp = { fetch: (u, o) => { kirim.push([u, JSON.parse(o.payload)]); return { getResponseCode: () => 200, getContentText: () => '1' }; },
+      fetchAll: (rs) => rs.map((r) => { kirim.push([r.url, JSON.parse(r.payload)]); return { getResponseCode: () => 200, getContentText: () => '1' }; }) };
     g.MailApp = { getRemainingDailyQuota: () => 95 };
     cache.remove('ops_agg'); cache.remove('ops_kirim_akhir');
     g.opsCatat_('pemicu', 'bljPemicu', 7000); g.opsCatat_('pemicu', 'bljPemicu', 1000); g.opsSimpan_();
