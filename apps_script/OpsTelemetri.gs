@@ -5,7 +5,22 @@
 //   kuota|urlfetch_rpc      : jumlah UrlFetch ke RPC Supabase lewat bljRpc_ (kuota UrlFetch 20.000/hari)
 //   kuota|email_sisa        : sisa kuota email harian saat dikirim (rata-rata = total_ms / n; maks = maks_ms)
 // Penumpukan: memori per eksekusi -> cache skrip (opsSimpan_) -> Supabase paling sering tiap 10 menit (opsKirim_).
+//   srv|<fn>                : durasi fungsi API di server (tanpa jaringan HP; bandingkan dengan gas|<fn> dari aplikasi)
+//   rinci|<fn>|tab:<TAB>    : waktu baca satu tab (absBaca_), uj:<JENIS> (ujBaca_), rpc:<nama> (bljRpc_) di dalam <fn>
+//   rinci|bljPemicu|L:<langkah>: durasi tiap langkah pemicu belajar
 var OPS_BUF_ = {};
+var OPS_FN_ = '', OPS_T_ = 0;
+
+// Catat waktu satu bacaan di dalam fungsi yang sedang berjalan (API atau pemicu).
+function opsRinci_(label, t0) {
+  try { opsCatat_('rinci', String(OPS_FN_ || globalThis.__API_FN || 'lain').replace(/[^A-Za-z0-9_]/g, '').slice(0, 60) || 'lain', Date.now() - t0, label); } catch (e) {}
+}
+// Penanda langkah pemicu: durasi sejak penanda sebelumnya dicatat atas nama langkah yang baru selesai.
+function opsLangkah_(nama) {
+  var n = Date.now();
+  if (OPS_T_ && nama) { try { opsCatat_('rinci', 'bljPemicu', n - OPS_T_, 'L:' + nama); } catch (e) {} }
+  OPS_T_ = n;
+}
 var OPS = { CACHE: 'ops_agg', AKHIR: 'ops_kirim_akhir', JEDA_MS: 10 * 60000 };
 
 function opsCatat_(sumber, fn, ms, kode) {
@@ -43,15 +58,16 @@ function opsKirim_() {
     try { d = JSON.parse(c.get(OPS.CACHE) || '{}'); } catch (e) {}
     c.remove(OPS.CACHE);
     c.put(OPS.AKHIR, String(Date.now()), 21600);
-    var b = Object.keys(d).slice(0, 80).map(function(k) {
+    var b = Object.keys(d).map(function(k) {
       var p = k.split('|');
       return [p[0], p[1], p.slice(2).join('|')].concat(d[k]);
     });
     if (!b.length || !PND.URL) return 0;
-    UrlFetchApp.fetch(PND.URL + '/rest/v1/rpc/ops_catat', {
+    var minta = [];   // RPC menerima paling banyak 400 baris per kiriman
+    for (var i = 0; i < b.length; i += 400) minta.push({ url: PND.URL + '/rest/v1/rpc/ops_catat',
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { apikey: PND.KUNCI_PUBLIK }, payload: JSON.stringify({ p_isi: { v: '', pf: 'gas', b: b } })
-    });
+      headers: { apikey: PND.KUNCI_PUBLIK }, payload: JSON.stringify({ p_isi: { v: '', pf: 'gas', b: b.slice(i, i + 400) } }) });
+    UrlFetchApp.fetchAll(minta);
     return b.length;
   } catch (e2) { return 0; }
 }

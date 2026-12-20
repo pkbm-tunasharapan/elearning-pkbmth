@@ -52,7 +52,11 @@ function ujTabel_(kunci) {
   return sh;
 }
 
-function ujBaca_(kunci) {
+function ujBaca_(kunci) {   // Tahap 1 kinerja: waktu baca per tab ujian
+  var t0 = Date.now();
+  try { return ujBaca0_(kunci); } finally { if (typeof opsRinci_ === 'function') opsRinci_('uj:' + kunci, t0); }
+}
+function ujBaca0_(kunci) {
   if (UJS_MEMO_ && UJS_MEMO_['uj_' + kunci]) return UJS_MEMO_['uj_' + kunci];   // E2: hitung status massal
   var sh = ujTabel_(kunci), head = UJ.H[kunci], v = sh.getDataRange().getValues(), out = [];
   for (var i = 1; i < v.length; i++) {
