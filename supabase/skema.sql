@@ -399,6 +399,176 @@ $$;
 
 
 --
+-- Name: induk2_jejak(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_jejak() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_lama jsonb; v_baru jsonb;
+begin
+  if tg_op <> 'INSERT' then v_lama := to_jsonb(old); end if;
+  if tg_op <> 'DELETE' then v_baru := to_jsonb(new); end if;
+  if tg_op = 'UPDATE' and v_lama = v_baru then return new; end if;
+  insert into public.induk2_riwayat (tabel, kunci, aksi, oleh, lama, baru)
+  values (tg_table_name, coalesce(v_baru, v_lama) ->> tg_argv[0], lower(tg_op), coalesce(current_setting('induk2.oleh', true), ''), v_lama, v_baru);
+  return coalesce(new, old);
+end $$;
+
+
+--
+-- Name: induk2_pesan(text, text, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_pesan(p_state text, p_constraint text, p_pesan text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select case
+    when p_state = '23503' and p_pesan like 'update or delete on table%' then 'Data masih dipakai di tabel lain; nonaktifkan saja.'
+    when p_state = '23503' and p_constraint like 'keu_ker%' then 'Tagihan tidak ditemukan.'
+    when p_state = '23503' and p_constraint like '%program%' then 'Program tidak ditemukan.'
+    when p_state = '23503' and p_constraint like 'tugas_tambahan%' then 'Pengguna tidak ditemukan.'
+    when p_state = '23503' and p_constraint like '%tutor%' then 'Tutor tidak ditemukan.'
+    when p_state = '23503' and p_constraint like '%rombel%' then 'Rombel tidak ditemukan.'
+    when p_state = '23503' and p_constraint like '%mapel%' then 'Mapel tidak ditemukan.'
+    when p_state = '23503' and p_constraint like '%unit%' then 'Unit belajar tidak ditemukan.'
+    when p_state = '23505' and p_constraint = 'keu_tf_menunggu' then 'Pembayaran untuk tagihan ini sudah dikonfirmasi dan sedang menunggu pemeriksaan bendahara. Tagihan dapat dibuka lagi setelah pemeriksaan selesai.'
+    when p_state = '23505' and p_constraint = 'keu_kw_id_transaksi' then 'Kwitansi untuk transaksi ini sudah terbit. Cetak lagi.'
+    when p_state = '23505' and p_constraint = 'keu_slip_id_rekap' then 'Slip untuk rekap honor ini sudah terbit. Unduh lagi.'
+    when p_state = '23505' and p_constraint in ('keu_kw_kode', 'keu_slip_kode') then 'Kode verifikasi kembar. Cetak lagi.'
+    when p_state = '23505' and p_constraint = 'enroll_mapel_aktif_unik' then 'Mapel ini sudah aktif di rombel tersebut.'
+    when p_state = '23505' and p_constraint = 'unit_belajar_utama' then 'Hanya boleh satu unit utama.'
+    when p_state = '23505' and p_constraint = 'pengaturan_satu' then 'Pengaturan lembaga hanya satu baris.'
+    when p_state = '23505' and p_constraint = 'pengguna_nama_aktif' then 'Sudah ada pengguna aktif dengan nama yang sama. Beri pembeda (mis. tambah inisial).'
+    when p_state = '23505' then 'Kode/ID sudah dipakai.'
+    when p_state = '23514' and p_constraint like 'keu_%_jumlah_check' then 'Jumlah tidak boleh negatif.'
+    when p_state = '23514' and p_constraint like 'keu_%_pokok_check' then 'Jumlah tidak boleh negatif.'
+    when p_state = '23514' and p_constraint like 'keu_%_biaya_admin_check' then 'Biaya admin tidak boleh negatif.'
+    when p_state = '23514' and p_constraint like 'keu_%_jenis_check' then 'Jenis tidak sah (Pemasukan, Pengeluaran, atau Mutasi).'
+    when p_state = '23514' and p_constraint like 'keu_%_status_check' then 'Status tidak sah.'
+    when p_state = '23514' and p_constraint like 'keu_tag_sasaran%' then 'Sasaran harus Semua, Program, Rombel, atau Siswa.'
+    when p_state = '23514' and p_constraint like '%semester%' then 'Semester harus Ganjil atau Genap.'
+    when p_state = '23514' and p_constraint like '%tahun_pelajaran%' then 'Tahun pelajaran harus seperti 2026/2027.'
+    when p_state = '23514' and p_constraint like '%jam_%' then 'Jam harus seperti 09:00.'
+    when p_state = '23514' and p_constraint like '%kode_hash%' then 'Kode akses hanya boleh disimpan sebagai hash.'
+    when p_state = '23514' and p_constraint like 'pengguna_status%' then 'Status harus Aktif atau Nonaktif.'
+    when p_state = '23514' and p_constraint = 'peran_bukan_bawaan' then 'Nama itu sudah dipakai peran bawaan.'
+    when p_state = '23514' and p_constraint like 'peran_dasar%' then 'Pilih peran dasar.'
+    when p_state = '23514' and p_constraint like 'izin_peran_peran%' then 'Peran Admin selalu penuh dan tidak dapat diubah.'
+    when p_state = '23514' and p_constraint like 'izin_peran_tingkat%' then 'Tingkat izin harus tidak, lihat, atau ubah.'
+    when p_state = '23514' and p_constraint like '%_kunci' then 'Kunci data tidak sesuai isinya (' || p_constraint || ').'
+    when p_state = '23514' then 'Isian wajib kosong atau tidak sah (' || coalesce(p_constraint, '') || ').'
+    when p_state = '23502' then 'Isian wajib kosong.'
+    when p_state = '22P02' then 'Isian angka tidak sah.'
+    else p_pesan end
+$$;
+
+
+--
+-- Name: induk2_simpan(text, text, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_simpan(p_n text, p_id text, p_isi jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare t record; v_lama jsonb; v_rek jsonb; v_kol text; v_bawaan jsonb;
+begin
+  select * into t from private.induk2_tabel(p_n);
+  if t.tabel is null then raise exception 'tabel tidak dikenal: %', p_n using errcode = 'P0001'; end if;
+  execute format('select to_jsonb(x) from public.%I x where %I = $1', t.tabel, t.kunci) into v_lama using p_id;
+  if v_lama is null then
+    select coalesce(jsonb_object_agg(column_name, case when data_type = 'boolean' then to_jsonb(coalesce(column_default, 'true')::boolean)
+        else to_jsonb(coalesce(substring(column_default from '^''(.*)''::text$'), '')) end), '{}')
+      into v_bawaan
+      from information_schema.columns where table_schema = 'public' and table_name = t.tabel and is_nullable = 'NO';
+  end if;
+  v_rek := coalesce(v_lama, v_bawaan, '{}') || coalesce(p_isi, '{}') || jsonb_build_object(t.kunci, p_id);
+  for v_kol in select column_name from information_schema.columns where table_schema = 'public' and table_name = t.tabel and is_nullable = 'YES' loop
+    if v_rek ? v_kol and coalesce(v_rek ->> v_kol, '') = '' then v_rek := jsonb_set(v_rek, array[v_kol], 'null'); end if;
+  end loop;
+  if p_n = 'unit' and coalesce((v_rek ->> 'utama')::boolean, false) then
+    update public.unit_belajar set utama = false where utama and id <> p_id;
+  end if;
+  select string_agg(format('%I = excluded.%I', column_name, column_name), ', ') into v_kol
+    from information_schema.columns where table_schema = 'public' and table_name = t.tabel and column_name <> t.kunci;
+  execute format('insert into public.%I as x select * from jsonb_populate_record(null::public.%I, $1) on conflict (%I) do update set %s'
+    || ' where to_jsonb(x) is distinct from to_jsonb(excluded)', t.tabel, t.tabel, t.kunci, v_kol) using v_rek;
+end $_$;
+
+
+--
+-- Name: induk2_tabel(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_tabel(p text, OUT tabel text, OUT kunci text) RETURNS record
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select x.t, x.k from (values ('program', 'program', 'kode'), ('tutor', 'tutor', 'id'), ('mapel', 'mapel', 'kode'),
+    ('rombel', 'rombel', 'id'), ('enroll', 'enroll_mapel', 'id'),
+    ('unit', 'unit_belajar', 'id'), ('ruang', 'ruang_belajar', 'kode'), ('pengaturan', 'pengaturan', 'id'),
+    ('pengguna', 'pengguna', 'id'), ('peran', 'peran', 'id'), ('izin', 'izin_peran', 'id'), ('tugas', 'tugas_tambahan', 'id'),
+    ('kat', 'keu_kat', 'kode'), ('tag', 'keu_tag', 'id'), ('ker', 'keu_ker', 'id'), ('tf', 'keu_tf', 'id'), ('trx', 'keu_trx', 'id'),
+    ('hon', 'keu_hon', 'id'), ('hbyr', 'keu_hon_bayar', 'id'), ('slip', 'keu_slip', 'nomor'), ('kw', 'keu_kw', 'nomor'),
+    ('va', 'keu_va', 'id'), ('gw', 'keu_gw', 'invoice'), ('aqr', 'keu_aqr', 'id_wb'), ('bs', 'keu_bs', 'id'), ('dis', 'keu_dis', 'id'),
+    ('rfd', 'ref_daftar', 'id'), ('rfs', 'ref_saldo', 'id'), ('rft', 'ref_tarik', 'id'), ('rfp', 'ref_promotor', 'kunci'),
+    ('rfn', 'ref_notif', 'id'), ('rfk', 'ref_kode', 'kode'), ('pdm', 'pdm', 'id'), ('prb', 'pend_rombel', 'id_rombel'),
+    ('mtr', 'mitra', 'id'), ('pmw', 'mitra_tawar', 'id'),
+    ('sis', 'siswa', 'id'), ('spin', 'siswa_pin', 'kunci'), ('prof', 'profil_akun', 'kunci'), ('snon', 'siswa_nonaktif', 'id')) x(n, t, k)
+  where x.n = p
+$$;
+
+
+--
+-- Name: induk2_urut(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_urut() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$ select array['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas',
+  'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis',
+  'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw', 'sis', 'spin', 'prof', 'snon'] $$;
+
+
+--
+-- Name: induk2_utama(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_utama() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$ select coalesce((select nilai from private.konfig where kunci = 'induk2_sumber'), '') = 'supabase' $$;
+
+
+--
+-- Name: induk2_utama(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_utama(p text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$ select coalesce(p, '') = any (private.induk2_utama_daftar()) $$;
+
+
+--
+-- Name: induk2_utama_daftar(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.induk2_utama_daftar() RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case when not private.induk2_utama() then '{}'::text[]
+    else array(select btrim(x) from unnest(string_to_array(coalesce((select nilai from private.konfig where kunci = 'induk2_sumber_tabel'),
+      'program,tutor,mapel,rombel,enroll'), ',')) x where btrim(x) <> '') end
+$$;
+
+
+--
 -- Name: jarak_m(double precision, double precision, double precision, double precision); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -443,6 +613,23 @@ begin
   new.kunci := coalesce(nullif(current_setting('keu.kunci', true), ''), new.kunci);
   return new;
 end; $$;
+
+
+--
+-- Name: keu_gw_jaga(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_gw_jaga() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if old.status = 'Lunas' and (new.status is distinct from old.status
+      or (old.id_transaksi <> '' and new.id_transaksi is distinct from old.id_transaksi)) then
+    raise exception 'Pesanan % sudah lunas.', old.invoice using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
 
 
 --
@@ -510,57 +697,45 @@ end; $$;
 
 
 --
--- Name: keu_tagihan; Type: TABLE; Schema: public; Owner: -
+-- Name: keu_nomor_catat(); Type: FUNCTION; Schema: private; Owner: -
 --
 
-CREATE TABLE public.keu_tagihan (
-    id text NOT NULL,
-    nama text,
-    kategori text,
-    jumlah numeric NOT NULL,
-    sasaran text NOT NULL,
-    nilai_sasaran text DEFAULT ''::text NOT NULL,
-    jatuh_tempo text,
-    keterangan text,
-    tahun text,
-    aktif boolean NOT NULL,
-    dibuat_oleh text,
-    kecuali text DEFAULT ''::text NOT NULL
-);
-
-
---
--- Name: keu_wb; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.keu_wb (
-    id text NOT NULL,
-    nisn text,
-    nama text,
-    id_rombel text,
-    nama_rombel text,
-    program text,
-    aktif boolean NOT NULL,
-    calon boolean NOT NULL
-);
+CREATE FUNCTION private.keu_nomor_catat() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $_$
+declare m text[];
+begin
+  m := regexp_match(new.nomor, '^(.+)/(\d{1,9})$');
+  if m is not null then
+    insert into public.keu_nomor (awalan, terakhir) values (m[1], m[2]::integer)
+      on conflict (awalan) do update set terakhir = greatest(public.keu_nomor.terakhir, excluded.terakhir), diubah = now()
+      where public.keu_nomor.terakhir < excluded.terakhir;
+  end if;
+  return null;
+end $_$;
 
 
 --
--- Name: keu_kena(public.keu_tagihan, public.keu_wb); Type: FUNCTION; Schema: private; Owner: -
+-- Name: keu_nomor_jaga(); Type: FUNCTION; Schema: private; Owner: -
 --
 
-CREATE FUNCTION private.keu_kena(t public.keu_tagihan, w public.keu_wb) RETURNS boolean
-    LANGUAGE sql IMMUTABLE
+CREATE FUNCTION private.keu_nomor_jaga() RETURNS trigger
+    LANGUAGE plpgsql
     SET search_path TO ''
     AS $$
-  select case
-    when position(',' || w.id || ',' in ',' || coalesce(t.kecuali, '') || ',') > 0 then false
-    when not (w.aktif or (w.calon and t.sasaran = 'Siswa')) then false
-    when t.sasaran = 'Program' then coalesce(w.program, '') = t.nilai_sasaran
-    when t.sasaran = 'Rombel' then coalesce(w.id_rombel, '') = t.nilai_sasaran
-    when t.sasaran = 'Siswa' then position(',' || w.id || ',' in ',' || regexp_replace(t.nilai_sasaran, '\s+', '', 'g') || ',') > 0
-    else true end;
-$$;
+declare v_lama text; v_baru text; v_jenis text;
+begin
+  if tg_table_name = 'keu_kw' then
+    v_lama := old.id_transaksi; v_baru := new.id_transaksi; v_jenis := 'Kwitansi';
+  else
+    v_lama := old.id_rekap; v_baru := new.id_rekap; v_jenis := 'Slip honor';
+  end if;
+  if (v_lama <> '' and v_baru is distinct from v_lama) or (old.kode <> '' and new.kode is distinct from old.kode) then
+    raise exception '% nomor % sudah dipakai. Cetak lagi untuk mendapat nomor baru.', v_jenis, old.nomor using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
 
 
 --
@@ -572,9 +747,38 @@ CREATE FUNCTION private.keu_segar() RETURNS boolean
     SET search_path TO ''
     AS $$
   select coalesce((select t.ms > private.ms_kini() - 4500000
-                      and t.ms >= coalesce((select k.ms from public.keu_sinkron k where k.tabel = 'kotor'), 0) + 5000
+                      and t.ms >= coalesce((select max(k.ms) from public.keu_sinkron k where k.tabel in ('kotor', 'kotor_staf')), 0) + 5000
                      from public.keu_sinkron t where t.tabel = 'tampil'), false);
 $$;
+
+
+--
+-- Name: keu_staf_segar(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_staf_segar() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce((select t.ms > private.ms_kini() - 4500000
+                      and t.ms >= coalesce((select k.ms from public.keu_sinkron k where k.tabel = 'kotor_staf'), 0) + 5000
+                     from public.keu_sinkron t where t.tabel = 'tampil'), false);
+$$;
+
+
+--
+-- Name: keu_tandai(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_tandai() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  insert into public.keu_sinkron (tabel, sidik, jumlah, ms) values (tg_argv[0], '', 0, private.ms_kini())
+  on conflict (tabel) do update set ms = greatest(public.keu_sinkron.ms, excluded.ms);
+  return null;
+end $$;
 
 
 --
@@ -599,9 +803,47 @@ CREATE FUNCTION private.keu_tertunda(p_tag text, p_wb text, p_jenis text[]) RETU
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(sum(jumlah), 0) from public.keu_antrean
-   where id_tagihan = p_tag and id_wb = p_wb and jenis = any(p_jenis) and not termuat and status <> 'gagal';
+  select coalesce(sum(a.jumlah), 0) from public.keu_antrean a
+   where a.id_tagihan = p_tag and a.id_wb = p_wb and a.jenis = any(p_jenis) and a.status <> 'gagal'
+     and a.ms > private.ms_kini() - 30 * 86400000::bigint
+     and not exists (select 1 from public.keu_trx x where x.id = a.id)
+     and not exists (select 1 from public.keu_ker k where k.id = a.id);
 $$;
+
+
+--
+-- Name: keu_tf_jaga(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_tf_jaga() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if old.status in ('Diterima', 'Ditolak') and new.status is distinct from old.status then
+    raise exception 'Pengajuan transfer % sudah %.', old.id, old.status using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: keu_trx_jaga(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_trx_jaga() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'Transaksi tidak bisa dihapus; batalkan saja.' using errcode = 'P0001';
+  end if;
+  if old.status in ('Dibatalkan', 'Ditolak') and new.status is distinct from old.status then
+    raise exception 'Transaksi % sudah %.', old.id, old.status using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
 
 
 --
@@ -613,22 +855,21 @@ CREATE FUNCTION private.keu_trx_tulis0(p_tanda text, p_jenis text, p_isi jsonb) 
     SET search_path TO ''
     AS $_$
 declare
-  h jsonb; v_staf text; k jsonb; ko jsonb; kat jsonb; x jsonb; v_id text; v_jml numeric; v_tgl text; v_jenis text; v_kat text;
+  h jsonb; v_staf text; k jsonb; ko jsonb; kt public.keu_kat; x public.keu_trx; v_id text; v_jml numeric; v_tgl text; v_jenis text; v_kat text;
   v_ur text; v_sumber text; v_akun text; v_wb text; v_pg text; v_alasan text; v_data jsonb; v_status text;
 begin
   v_staf := private.tanda_staf(p_tanda);
   if v_staf is null or jsonb_typeof(p_isi) <> 'object' then return jsonb_build_object('lama', true); end if;
   perform pg_advisory_xact_lock(hashtext('keu_tulis'));
   select isi -> v_staf into h from public.keu_tampil where kunci = 'staf';
-  if h is null or not coalesce((h ->> 1)::boolean, false) or jsonb_array_length(h) < 4 or not private.keu_segar() then return jsonb_build_object('lama', true); end if;
+  if h is null or not coalesce((h ->> 1)::boolean, false) or jsonb_array_length(h) < 4 or not private.keu_staf_segar() then return jsonb_build_object('lama', true); end if;
   select isi into k from public.keu_tampil where kunci = 'konfig';
   select isi into ko from public.keu_tampil where kunci = 'konteks';
-  if k is null or ko is null or not coalesce(k -> 'antreanJenis' ? p_jenis, false) then return jsonb_build_object('lama', true); end if;   -- Apps Script harus sudah mengenal jenis ini
-
+  if k is null or ko is null or not coalesce(k -> 'antreanJenis' ? p_jenis, false) then return jsonb_build_object('lama', true); end if;
   if p_jenis = 'trx' then
     if coalesce(p_isi ->> 'id', '') <> '' or coalesce(p_isi ->> 'bukti', '') <> ''
        or coalesce((p_isi -> 'ppn' ->> 'aktif')::boolean, false) or jsonb_typeof(p_isi -> 'pph') = 'object' then
-      return jsonb_build_object('lama', true);   -- ubah, bukti (Drive) & pajak: Apps Script
+      return jsonb_build_object('lama', true);
     end if;
     v_tgl := btrim(coalesce(p_isi ->> 'tanggal', ''));
     v_jenis := coalesce(p_isi ->> 'jenis', '');
@@ -637,8 +878,8 @@ begin
     v_jml := round(coalesce(nullif(regexp_replace(split_part(coalesce(p_isi ->> 'jumlah', ''), ',', 1), '[^0-9]', '', 'g'), ''), '0')::numeric);
     if v_tgl !~ '^\d{4}-\d{2}-\d{2}$' or v_jenis not in ('Pemasukan', 'Pengeluaran') or v_jml <= 0 or length(v_ur) < 3
        or v_kat in ('HON', 'PJK') then return jsonb_build_object('lama', true); end if;
-    select c into kat from jsonb_array_elements(ko -> 'kategori') c where c ->> 'kode' = v_kat limit 1;
-    if kat is null or (coalesce(kat ->> 'jenis', '') <> '' and kat ->> 'jenis' <> v_jenis) then return jsonb_build_object('lama', true); end if;
+    select * into kt from public.keu_kat where kode = v_kat;
+    if not found or (coalesce(kt.jenis, '') <> '' and kt.jenis <> v_jenis) then return jsonb_build_object('lama', true); end if;
     v_sumber := coalesce(p_isi ->> 'sumber', '');
     if not exists (select 1 from jsonb_array_elements_text(ko -> 'sumber') s where s = v_sumber) then
       v_sumber := coalesce(ko -> 'sumberKat' ->> v_kat, 'Lainnya');
@@ -646,7 +887,7 @@ begin
     v_akun := upper(btrim(coalesce(p_isi ->> 'akun', '')));
     if v_akun = '' or not exists (select 1 from jsonb_array_elements(k -> 'akunSemua') a where upper(a ->> 'kode') = v_akun) then return jsonb_build_object('lama', true); end if;
     v_wb := coalesce(p_isi ->> 'idWb', ''); v_pg := coalesce(p_isi ->> 'idPengguna', '');
-    if v_wb <> '' and not exists (select 1 from jsonb_array_elements(ko -> 'pihakSiswa') s where s ->> 'id' = v_wb) then return jsonb_build_object('lama', true); end if;
+    if v_wb <> '' and not exists (select 1 from public.wb w where w.id = v_wb) then return jsonb_build_object('lama', true); end if;
     if v_pg <> '' and not exists (select 1 from jsonb_array_elements(ko -> 'pihakStaf') s where s ->> 'id' = v_pg) then return jsonb_build_object('lama', true); end if;
     v_id := 'TRX-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8));
     v_status := case when v_jenis = 'Pengeluaran' then 'Menunggu' else 'Disetujui' end;
@@ -654,25 +895,23 @@ begin
       'pihak', left(coalesce(p_isi ->> 'pihak', ''), 120), 'akun', v_akun, 'idWb', v_wb, 'idPengguna', v_pg, 'olehNama', h ->> 2, 'olehPeran', h ->> 3);
     insert into public.keu_antrean (id, jenis, id_tagihan, id_wb, jumlah, data, oleh_id, ms) values (v_id, 'trx', '', v_wb, v_jml, v_data, v_staf, private.ms_kini());
     return jsonb_build_object('sukses', true, 'id', v_id, 'status', v_status, 'sumber', 'supabase');
-
   elsif p_jenis = 'batal' then
     v_id := coalesce(p_isi ->> 'id', '');
     v_alasan := btrim(coalesce(p_isi ->> 'alasan', ''));
     if v_id = '' or length(v_alasan) < 3 then return jsonb_build_object('lama', true); end if;
-    select e into x from public.keu_tampil t, jsonb_array_elements(t.isi -> 'transaksi') e
-     where t.kunci like 'trx:%' and e ->> 'id' = v_id limit 1;
-    if x is null or x ->> 'kategori' in ('HON', 'PJK') or x ->> 'status' in ('Dibatalkan', 'Ditolak')
-       or coalesce(nullif(x ->> 'pph', '')::numeric, 0) > 0
+    select * into x from public.keu_trx where id = v_id;
+    if not found or x.kategori in ('HON', 'PJK') or x.status in ('Dibatalkan', 'Ditolak')
+       or coalesce(x.pph, 0) > 0
        or exists (select 1 from public.keu_antrean a where a.id = 'batal:' || v_id) then
       return jsonb_build_object('lama', true);
     end if;
     insert into public.keu_antrean (id, jenis, id_tagihan, id_wb, jumlah, data, oleh_id, ms)
-      values ('batal:' || v_id, 'batal', coalesce(x ->> 'idTagihan', ''), coalesce(x ->> 'idWb', ''), 0,
+      values ('batal:' || v_id, 'batal', coalesce(x.tagihan, ''), coalesce(x.wb, ''), 0,
               jsonb_build_object('idTrx', v_id, 'alasan', left(v_alasan, 200), 'olehNama', h ->> 2, 'olehPeran', h ->> 3), v_staf, private.ms_kini());
     return jsonb_build_object('sukses', true, 'sumber', 'supabase');
   end if;
   return jsonb_build_object('lama', true);
-end; $_$;
+end $_$;
 
 
 --
@@ -684,22 +923,23 @@ CREATE FUNCTION private.keu_tulis0(p_tanda text, p_jenis text, p_isi jsonb) RETU
     SET search_path TO ''
     AS $_$
 declare
-  h jsonb; v_staf text; r jsonb; tg jsonb; k jsonb; tf jsonb; v_id text; v_tag text; v_wb text; v_jml numeric; v_sisa numeric;
-  v_tgl text; v_akun text; v_teks text; v_hari text := to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM-DD'); v_data jsonb; v_jenis text;
+  h jsonb; v_staf text; k jsonb; v_id text; v_tag text; v_wb text; v_jml numeric; v_sisa numeric;
+  v_tgl text; v_akun text; v_teks text; v_hari text := to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM-DD'); v_data jsonb;
+  tf public.keu_tf; v_tnama text; v_nama text; v_nisn text; v_rombel text;
 begin
   v_staf := private.tanda_staf(p_tanda);
   if v_staf is null then return jsonb_build_object('lama', true); end if;
   perform pg_advisory_xact_lock(hashtext('keu_tulis'));
   select isi -> v_staf into h from public.keu_tampil where kunci = 'staf';
-  if h is null or not coalesce((h ->> 1)::boolean, false) or jsonb_array_length(h) < 4 or not private.keu_segar() then return jsonb_build_object('lama', true); end if;
+  if h is null or not coalesce((h ->> 1)::boolean, false) or jsonb_array_length(h) < 4 or not private.keu_staf_segar() then return jsonb_build_object('lama', true); end if;
   select isi into k from public.keu_tampil where kunci = 'konfig';
   if k is null then return jsonb_build_object('lama', true); end if;
   v_id := '';
   if p_jenis in ('tf_terima', 'tf_tolak') then
     v_id := coalesce(p_isi ->> 'id', '');
-    select isi -> v_id into tf from public.keu_tampil where kunci = 'tf';
-    if tf is null or exists (select 1 from public.keu_antrean where data ->> 'idTf' = v_id and status <> 'gagal') then return jsonb_build_object('lama', true); end if;
-    v_tag := tf ->> 'idTagihan'; v_wb := tf ->> 'idWb'; v_jml := (tf ->> 'jumlah')::numeric;
+    select * into tf from public.keu_tf where id = v_id and status = 'Menunggu';
+    if not found or exists (select 1 from public.keu_antrean where data ->> 'idTf' = v_id and status <> 'gagal') then return jsonb_build_object('lama', true); end if;
+    v_tag := coalesce(tf.tagihan, ''); v_wb := coalesce(tf.id_wb, ''); v_jml := coalesce(tf.jumlah, 0);
     v_teks := left(btrim(coalesce(p_isi ->> 'catatan', '')), 300);
     if p_jenis = 'tf_tolak' then
       if length(v_teks) < 5 then return jsonb_build_object('lama', true); end if;
@@ -712,11 +952,9 @@ begin
     v_tag := coalesce(p_isi ->> 'idTagihan', ''); v_wb := coalesce(p_isi ->> 'idWb', '');
     v_jml := round(coalesce(nullif(regexp_replace(coalesce(p_isi ->> 'jumlah', ''), '[^0-9.]', '', 'g'), ''), '0')::numeric);
   end if;
-  select isi into tg from public.keu_tampil where kunci = 'rinci:' || v_tag;
-  if tg is null then return jsonb_build_object('lama', true); end if;
-  select x into r from jsonb_array_elements(tg -> 'wb') x where x ->> 'idWb' = v_wb limit 1;
-  if r is null then return jsonb_build_object('lama', true); end if;
-  v_sisa := (r ->> 'sisa')::numeric - private.keu_tertunda(v_tag, v_wb, array['bayar', 'tf_terima', 'keringanan']);
+  select r.sisa into v_sisa from private.keu_rinci r where r.id_tagihan = v_tag and r.id_wb = v_wb;
+  if not found then return jsonb_build_object('lama', true); end if;
+  v_sisa := v_sisa - private.keu_tertunda(v_tag, v_wb, array['bayar', 'tf_terima', 'keringanan']);
   if v_jml <= 0 or v_jml > v_sisa then return jsonb_build_object('lama', true); end if;
   if p_jenis = 'keringanan' then
     v_teks := btrim(coalesce(p_isi ->> 'alasan', ''));
@@ -726,7 +964,7 @@ begin
   elsif p_jenis = 'bayar' then
     v_tgl := btrim(coalesce(p_isi ->> 'tanggal', ''));
     if v_tgl = '' then v_tgl := v_hari; elsif v_tgl !~ '^\d{4}-\d{2}-\d{2}$' then return jsonb_build_object('lama', true); end if;
-    if coalesce(p_isi ->> 'bukti', '') <> '' then return jsonb_build_object('lama', true); end if;   -- bukti ke Drive: Apps Script
+    if coalesce(p_isi ->> 'bukti', '') <> '' then return jsonb_build_object('lama', true); end if;
     v_akun := upper(btrim(coalesce(p_isi ->> 'akun', '')));
     if v_akun <> '' and not exists (select 1 from jsonb_array_elements(k -> 'akunSemua') a where upper(a ->> 'kode') = v_akun) then v_akun := ''; end if;
     v_id := 'TRX-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8));
@@ -742,13 +980,31 @@ begin
   v_data := v_data || jsonb_build_object('olehNama', h ->> 2, 'olehPeran', h ->> 3);
   insert into public.keu_antrean (id, jenis, id_tagihan, id_wb, jumlah, data, oleh_id, ms) values (v_id, p_jenis, v_tag, v_wb, v_jml, v_data, v_staf, private.ms_kini());
   if p_jenis = 'bayar' then
-    return jsonb_build_object('sukses', true, 'id', v_id, 'tanggal', v_tgl, 'jumlah', v_jml, 'sisa', v_sisa - v_jml, 'nama', r ->> 'nama', 'nisn', r ->> 'nisn',
-      'rombel', r ->> 'namaRombel', 'tagihan', tg -> 'tagihan' ->> 'nama', 'petugas', h ->> 2, 'lembaga', k -> 'lembagaLengkap', 'sumber', 'supabase');
+    select t.nama into v_tnama from public.keu_tag t where t.id = v_tag;
+    select w.nama, coalesce(w.nisn, ''), coalesce(nullif(r.nama, ''), w.id_rombel, '') into v_nama, v_nisn, v_rombel
+      from public.wb w left join public.rombel r on r.id = w.id_rombel where w.id = v_wb;
+    return jsonb_build_object('sukses', true, 'id', v_id, 'tanggal', v_tgl, 'jumlah', v_jml, 'sisa', v_sisa - v_jml, 'nama', v_nama, 'nisn', v_nisn,
+      'rombel', v_rombel, 'tagihan', v_tnama, 'petugas', h ->> 2, 'lembaga', k -> 'lembagaLengkap', 'sumber', 'supabase');
   elsif p_jenis = 'tf_terima' then
     return jsonb_build_object('sukses', true, 'idTransaksi', v_id, 'sumber', 'supabase');
   end if;
   return jsonb_build_object('sukses', true, 'sumber', 'supabase');
-end; $_$;
+end $_$;
+
+
+--
+-- Name: keu_urut(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.keu_urut() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if tg_op = 'UPDATE' then new.urut := old.urut;
+  else new.urut := coalesce(new.urut, nextval(format('public.%I', tg_table_name || '_urut_seq')::regclass)); end if;
+  return new;
+end $$;
 
 
 --
@@ -992,6 +1248,65 @@ CREATE FUNCTION private.nt_pin(p jsonb, p_hari date) RETURNS jsonb
       from (select coalesce((p ->> 'reset')::boolean, false) r,
                    case when (p ->> 'tenggat') ~ '^\d{4}-\d{2}-\d{2}$' then (p ->> 'tenggat')::date - p_hari else 0 end s) x)
   end $_$;
+
+
+--
+-- Name: pengguna_admin_jaga(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.pengguna_admin_jaga() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if lower(btrim(old.peran)) = 'admin' and old.status <> 'Nonaktif'
+     and not exists (select 1 from public.pengguna where lower(btrim(peran)) = 'admin' and status <> 'Nonaktif') then
+    raise exception 'Tidak bisa: ini satu-satunya admin aktif. Tambahkan admin lain dulu.' using errcode = 'P0001';
+  end if;
+  return null;
+end $$;
+
+
+--
+-- Name: pengguna_jejak(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.pengguna_jejak() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_lama jsonb; v_baru jsonb;
+begin
+  if tg_op <> 'INSERT' then v_lama := to_jsonb(old) - 'kode_hash' || jsonb_build_object('ada_kode', old.kode_hash <> ''); end if;
+  if tg_op <> 'DELETE' then v_baru := to_jsonb(new) - 'kode_hash' || jsonb_build_object('ada_kode', new.kode_hash <> ''); end if;
+  if tg_op = 'UPDATE' then
+    if old.kode_hash is distinct from new.kode_hash then v_baru := v_baru || '{"kode_diubah": true}';
+    elsif v_lama = v_baru then return new; end if;
+  end if;
+  insert into public.induk2_riwayat (tabel, kunci, aksi, oleh, lama, baru)
+  values (tg_table_name, coalesce(v_baru, v_lama) ->> 'id', lower(tg_op), coalesce(current_setting('induk2.oleh', true), ''), v_lama, v_baru);
+  return coalesce(new, old);
+end $$;
+
+
+--
+-- Name: peran_bawaan(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.peran_bawaan() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$ select array['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Bendahara', 'Koordinator Unit', 'Dinas Pendidikan'] $$;
+
+
+--
+-- Name: peran_bawaan_kecil(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.peran_bawaan_kecil() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$ select array(select lower(x) from unnest(private.peran_bawaan()) x) $$;
 
 
 --
@@ -1696,22 +2011,20 @@ begin
   n := greatest(0, least(100, private.rf_angka('bonusPersen', 10)));
   cb := greatest(0, private.rf_angka('cashback', 0));
   resmi := private.rf_angka('resmiDaftar', 200000);
-  select coalesce(sum(jumlah), 0) into bd from public.keu_transaksi
-    where id_tagihan = d.tag_daftar and id_wb = d.id_wb and jenis = 'Pemasukan' and status = 'Disetujui';
+  select coalesce(sum(jumlah), 0) into bd from public.keu_trx
+    where tagihan = d.tag_daftar and wb = d.id_wb and jenis = 'Pemasukan' and status = 'Disetujui';
   bd := greatest(bd, d.lapor_daftar);
   bp := 0;
   if coalesce(d.tag_didik, '') <> '' then
-    select coalesce(sum(jumlah), 0) into bp from public.keu_transaksi
-      where id_tagihan = d.tag_didik and id_wb = d.id_wb and jenis = 'Pemasukan' and status = 'Disetujui';
+    select coalesce(sum(jumlah), 0) into bp from public.keu_trx
+      where tagihan = d.tag_didik and wb = d.id_wb and jenis = 'Pemasukan' and status = 'Disetujui';
   end if;
   bp := greatest(bp, d.lapor_didik);
-  select coalesce(sum(jumlah), 0) into kd from public.keu_keringanan where id_tagihan = d.tag_daftar and id_wb = d.id_wb;
+  select coalesce(sum(jumlah), 0) into kd from public.keu_ker where tagihan = d.tag_daftar and wb = d.id_wb;
   tot := bd + bp;
   eff_d := greatest(0, d.biaya_daftar - kd);
   ad := least(tot, eff_d);
   ap := greatest(0, least(tot - ad, d.biaya_didik));
-
-  -- pendaftaran lunas
   if not d.lama_daftar and tot >= eff_d and (bd > 0 or eff_d = 0) then
     if cb > 0 then
       insert into public.rf_kredit (id_daftar, promotor_kunci, promotor_nama, komponen, jumlah, dasar, keterangan)
@@ -1727,8 +2040,6 @@ begin
       if found then c := c + 1; end if;
     end if;
   end if;
-
-  -- biaya pendidikan (bertahap)
   if not d.lama_didik and d.wajib and d.biaya_didik > 0 and ap > 0 then
     if d.biaya_didik <= d.bawaan_didik then
       select coalesce(sum(dasar), 0) into dasar_lalu from public.rf_kredit where id_daftar = d.id and komponen = 'persen_didik';
@@ -2589,6 +2900,72 @@ CREATE FUNCTION private.waktu_teks(p timestamp with time zone) RETURNS text
     AS $$
   select to_char(p at time zone 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS');
 $$;
+
+
+--
+-- Name: wb_jejak(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.wb_jejak() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_id text; v_lama jsonb; v_baru jsonb;
+begin
+  if tg_op = 'DELETE' then v_lama := to_jsonb(old); v_id := coalesce(v_lama ->> 'id', v_lama ->> 'id_wb');
+  elsif tg_op = 'INSERT' then v_baru := to_jsonb(new); v_id := coalesce(v_baru ->> 'id', v_baru ->> 'id_wb');
+  else
+    v_lama := to_jsonb(old) - 'diubah' - 'versi'; v_baru := to_jsonb(new) - 'diubah' - 'versi';
+    if v_lama = v_baru then return new; end if;
+    v_id := coalesce(v_baru ->> 'id', v_baru ->> 'id_wb');
+  end if;
+  insert into public.wb_riwayat (id_wb, tabel, aksi, oleh, lama, baru)
+  values (v_id, tg_table_name, lower(tg_op), coalesce(nullif(current_setting('wb.oleh', true), ''), current_user), v_lama, v_baru);
+  return coalesce(new, old);
+end $$;
+
+
+--
+-- Name: wb_pesan(text, text, text, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.wb_pesan(p_state text, p_constraint text, p_pesan text, p_isi jsonb) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare w record;
+begin
+  if p_state = '23505' then
+    if p_constraint = 'wb_nik_unik' then
+      select id, nama into w from public.wb where nik = p_isi ->> 'nik' limit 1;
+      return 'NIK ' || coalesce(p_isi ->> 'nik', '') || ' sudah dipakai ' || coalesce(w.id, '?') || ' (' || coalesce(w.nama, '?') || ').';
+    elsif p_constraint = 'wb_nisn_unik' then
+      select id, nama into w from public.wb where nisn = p_isi ->> 'nisn' limit 1;
+      return 'NISN ' || coalesce(p_isi ->> 'nisn', '') || ' sudah dipakai ' || coalesce(w.id, '?') || ' (' || coalesce(w.nama, '?') || ').';
+    elsif p_constraint = 'wb_pkey' then return 'ID WB sudah dipakai.';
+    end if;
+  elsif p_state = '23514' then
+    if p_constraint like '%nisn%' then return 'NISN harus 10 angka.';
+    elsif p_constraint like '%nik%' then return 'NIK harus 16 angka.';
+    elsif p_constraint like '%nama%' then return 'Nama wajib diisi.';
+    elsif p_constraint like '%jk%' then return 'Jenis kelamin harus L atau P.';
+    elsif p_constraint like '%status%' then return 'Status harus Aktif, Calon, Nonaktif, Lulus, atau Keluar.';
+    elsif p_constraint like '%id%' then return 'Format ID WB tidak sah.';
+    end if;
+  elsif p_state in ('22007', '22008') then return 'Tanggal lahir tidak sah.';
+  end if;
+  return p_pesan;
+end $$;
+
+
+--
+-- Name: wb_utama(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.wb_utama() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$ select coalesce((select nilai from private.konfig where kunci = 'wb_sumber'), '') = 'supabase' $$;
 
 
 --
@@ -4197,6 +4574,8 @@ CREATE FUNCTION public.ind_staf_nonaktif(p_tanda text, p_tabel text, p_id text) 
 declare s public.m_staf; v jsonb; baris jsonb; brs jsonb; idx int := -1; i int; lama constant jsonb := '{"lama": true}';
 begin
   s := private.ind_staf(p_tanda);
+  if p_tabel = 'wb' and private.wb_utama() then return lama; end if;
+  if private.induk2_utama(p_tabel) then return lama; end if;
   if s.id is null or s.peran not in ('Admin', 'Superadmin') then return lama; end if;
   perform pg_advisory_xact_lock(hashtext('ind_tulis'));
   select x.isi into v from public.ind_tampil x where x.kunci = 'ind:' || coalesce(p_tabel, '');
@@ -4231,6 +4610,8 @@ declare
   idx int := -1; i int; lama constant jsonb := '{"lama": true}'; kini text;
 begin
   s := private.ind_staf(p_tanda);
+  if p_tabel = 'wb' and private.wb_utama() then return lama; end if;
+  if private.induk2_utama(p_tabel) then return lama; end if;
   if s.id is null or s.peran not in ('Admin', 'Superadmin') or jsonb_typeof(p_d) <> 'object' then return lama; end if;
   perform pg_advisory_xact_lock(hashtext('ind_tulis'));
   select x.isi into v from public.ind_tampil x where x.kunci = 'ind:' || coalesce(p_tabel, '');
@@ -4325,6 +4706,193 @@ begin
     jsonb_build_object('tabel', p_tabel, 'd', kirim, 'idStaf', s.id, 'oleh', s.nama, 'peran', s.peran));
   return jsonb_build_object('sukses', true, 'id', v_id, 'siswaElearning', 0, 'sumber', 'supabase');
 end $_$;
+
+
+--
+-- Name: induk2_bayangan_set(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_bayangan_set(p_rahasia text, p_data jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare n text; t record; r jsonb; v_id text; galat jsonb := '[]'; jumlah jsonb := '{}'; v_ada int; v_kirim int;
+  v_state text; v_con text; v_msg text; dilewati text[] := '{}'; proses text[] := '{}'; v_utama int := 0;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtext('induk2_tulis'));
+  perform set_config('induk2.oleh', 'Bayangan Sheet', true);
+  foreach n in array private.induk2_urut() loop
+    if not (coalesce(p_data, '{}') ? n) then continue; end if;
+    if private.induk2_utama(n) then v_utama := v_utama + 1; continue; end if;
+    select * into t from private.induk2_tabel(n);
+    execute format('select count(*) from public.%I', t.tabel) into v_ada;
+    v_kirim := jsonb_array_length(coalesce(p_data -> n, '[]'));
+    if v_ada >= 10 and v_kirim < v_ada / 2 then dilewati := dilewati || n; continue; end if;
+    proses := proses || n;
+    for r in select * from jsonb_array_elements(coalesce(p_data -> n, '[]')) loop
+      v_id := nullif(btrim(coalesce(r ->> t.kunci, '')), '');
+      begin
+        if v_id is null then raise exception 'ID kosong' using errcode = 'P0001'; end if;
+        perform private.induk2_simpan(n, v_id, r);
+      exception when others then
+        get stacked diagnostics v_state = returned_sqlstate, v_con = constraint_name, v_msg = message_text;
+        galat := galat || jsonb_build_array(jsonb_build_object('tabel', n, 'id', v_id, 'nama', r ->> 'nama', 'galat', private.induk2_pesan(v_state, v_con, v_msg)));
+      end;
+    end loop;
+    jumlah := jumlah || jsonb_build_object(n, v_kirim);
+  end loop;
+  if v_utama > 0 and cardinality(proses) = 0 and cardinality(dilewati) = 0 then return jsonb_build_object('utama', true); end if;
+  foreach n in array array(select x from unnest(private.induk2_urut()) with ordinality u(x, i) order by i desc) loop
+    if not (n = any (proses)) then continue; end if;
+    select * into t from private.induk2_tabel(n);
+    for v_id in execute format('select %I from public.%I x where not exists (select 1 from jsonb_array_elements($1) e where e ->> %L = x.%I)',
+        t.kunci, t.tabel, t.kunci, t.kunci) using coalesce(p_data -> n, '[]') loop
+      begin
+        execute format('delete from public.%I where %I = $1', t.tabel, t.kunci) using v_id;
+      exception when others then
+        get stacked diagnostics v_state = returned_sqlstate, v_con = constraint_name, v_msg = message_text;
+        galat := galat || jsonb_build_array(jsonb_build_object('tabel', n, 'id', v_id, 'galat', 'tidak bisa dihapus: ' || private.induk2_pesan(v_state, v_con, v_msg)));
+      end;
+    end loop;
+  end loop;
+  return jsonb_build_object('jumlah', jumlah, 'galat', galat, 'dilewati', to_jsonb(dilewati));
+end $_$;
+
+
+--
+-- Name: induk2_mode(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_mode(p_rahasia text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return jsonb_build_object('sumber', case when private.induk2_utama() then 'supabase' else 'sheet' end,
+    'utama', to_jsonb(private.induk2_utama_daftar()));
+end $$;
+
+
+--
+-- Name: induk2_paritas_catat(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_paritas_catat(p_rahasia text, p_isi jsonb) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v bigint;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  insert into public.induk2_paritas (jumlah_sheet, jumlah_sb, cocok, selisih, contoh)
+  values (coalesce((p_isi ->> 'jumlahSheet')::int, 0), coalesce((p_isi ->> 'jumlahSb')::int, 0), coalesce((p_isi ->> 'cocok')::int, 0),
+    coalesce((p_isi ->> 'selisih')::int, 0), coalesce(p_isi -> 'contoh', '[]'))
+  returning id into v;
+  delete from public.induk2_paritas where waktu < now() - interval '90 days';
+  return v;
+end $$;
+
+
+--
+-- Name: induk2_semua(text, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_semua(p_rahasia text, p_jenis text[] DEFAULT NULL::text[]) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare hasil jsonb; n text; t record; v jsonb;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  hasil := jsonb_build_object('sumber', case when private.induk2_utama() then 'supabase' else 'sheet' end,
+    'utama', to_jsonb(private.induk2_utama_daftar()));
+  foreach n in array private.induk2_urut() loop
+    if p_jenis is not null and not (n = any (p_jenis)) then continue; end if;
+    select * into t from private.induk2_tabel(n);
+    execute format('select coalesce(jsonb_agg(to_jsonb(x) order by %s), ''[]'') from public.%I x',
+      case when n = 'pengguna' then 'x.dibuat, x.id'
+           when t.tabel like 'keu\_%' or t.tabel like 'ref\_%' or t.tabel in ('pdm', 'pend_rombel', 'mitra', 'mitra_tawar', 'siswa', 'siswa_pin', 'profil_akun', 'siswa_nonaktif') then 'x.urut, x.' || t.kunci
+           else 'x.' || t.kunci end, t.tabel) into v;
+    hasil := hasil || jsonb_build_object(n, v);
+  end loop;
+  if p_jenis is null or 'kw' = any (p_jenis) or 'slip' = any (p_jenis) then
+    hasil := hasil || jsonb_build_object('_nomor', (select coalesce(jsonb_object_agg(awalan, terakhir), '{}') from public.keu_nomor));
+  end if;
+  return hasil;
+end $$;
+
+
+--
+-- Name: induk2_sumber(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_sumber(p_rahasia text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return case when private.induk2_utama() then 'supabase' else 'sheet' end;
+end $$;
+
+
+--
+-- Name: induk2_tulis(text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_tulis(p_rahasia text, p_oleh text, p_item jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare op jsonb; hasil jsonb := '[]'; t record; v_id text; v_state text; v_con text; v_msg text; v_n int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtext('induk2_tulis'));
+  perform set_config('induk2.oleh', left(coalesce(p_oleh, ''), 100), true);
+  for op in select * from jsonb_array_elements(coalesce(p_item, '[]')) loop
+    v_id := nullif(btrim(coalesce(op ->> 'id', '')), '');
+    begin
+      select * into t from private.induk2_tabel(op ->> 'tabel');
+      if t.tabel is null then raise exception 'tabel tidak dikenal' using errcode = 'P0001'; end if;
+      if v_id is null then raise exception 'ID kosong' using errcode = 'P0001'; end if;
+      if op ->> 'aksi' = 'simpan' then
+        perform private.induk2_simpan(op ->> 'tabel', v_id, coalesce(op -> 'isi', '{}'));
+      elsif op ->> 'aksi' = 'hapus' then
+        execute format('delete from public.%I where %I = $1', t.tabel, t.kunci) using v_id;
+        get diagnostics v_n = row_count;
+      else raise exception 'aksi tidak dikenal' using errcode = 'P0001';
+      end if;
+      hasil := hasil || jsonb_build_array(jsonb_build_object('ok', true, 'tabel', op ->> 'tabel', 'id', v_id));
+    exception when others then
+      get stacked diagnostics v_state = returned_sqlstate, v_con = constraint_name, v_msg = message_text;
+      hasil := hasil || jsonb_build_array(jsonb_build_object('ok', false, 'tabel', op ->> 'tabel', 'id', v_id,
+        'galat', private.induk2_pesan(v_state, v_con, v_msg)));
+    end;
+  end loop;
+  return hasil;
+end $_$;
+
+
+--
+-- Name: induk2_tulis_utuh(text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_tulis_utuh(p_rahasia text, p_oleh text, p_item jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare hasil jsonb; v_galat text;
+begin
+  hasil := public.induk2_tulis(p_rahasia, p_oleh, p_item);
+  select string_agg(coalesce(e ->> 'tabel', '') || ' ' || coalesce(e ->> 'id', '') || ': ' || coalesce(e ->> 'galat', 'gagal'), ' · ')
+    into v_galat from jsonb_array_elements(hasil) e where not coalesce((e ->> 'ok')::boolean, false);
+  if v_galat is not null then
+    raise exception 'Tidak ada yang disimpan: %', v_galat using errcode = 'P0001';
+  end if;
+  return hasil;
+end $$;
 
 
 --
@@ -4488,37 +5056,10 @@ CREATE FUNCTION public.keu_cermin_set(p_tabel text, p_baris jsonb, p_sidik text,
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare n int;
 begin
   if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
-  if p_tabel = 'wb' then
-    delete from public.keu_wb where true;
-    insert into public.keu_wb select distinct on (x ->> 'id') x ->> 'id', x ->> 'nisn', x ->> 'nama', x ->> 'idRombel', x ->> 'namaRombel', x ->> 'program',
-      coalesce((x ->> 'aktif')::boolean, false), coalesce((x ->> 'calon')::boolean, false)
-      from jsonb_array_elements(p_baris) x where coalesce(x ->> 'id', '') <> '';
-  elsif p_tabel = 'tagihan' then
-    delete from public.keu_tagihan where true;
-    insert into public.keu_tagihan (id, nama, kategori, jumlah, sasaran, nilai_sasaran, jatuh_tempo, keterangan, tahun, aktif, dibuat_oleh, kecuali)
-      select distinct on (x ->> 'id') x ->> 'id', x ->> 'nama', x ->> 'kategori', coalesce((x ->> 'jumlah')::numeric, 0),
-      coalesce(nullif(x ->> 'sasaran', ''), 'Semua'), coalesce(x ->> 'nilaiSasaran', ''), x ->> 'jatuhTempo', x ->> 'keterangan', x ->> 'tahun',
-      coalesce((x ->> 'aktif')::boolean, false), x ->> 'dibuatOleh', coalesce(x ->> 'kecuali', '')
-      from jsonb_array_elements(p_baris) x where coalesce(x ->> 'id', '') <> '';
-  elsif p_tabel = 'transaksi' then
-    delete from public.keu_transaksi where true;
-    insert into public.keu_transaksi select distinct on (x ->> 'id') x ->> 'id', x ->> 'tanggal', x ->> 'jenis', x ->> 'kategori', coalesce(x ->> 'idWb', ''), x ->> 'uraian',
-      coalesce((x ->> 'jumlah')::numeric, 0), x ->> 'status', coalesce(x ->> 'idTagihan', ''), x ->> 'dicatatOleh', x ->> 'akun', x ->> 'akunTujuan', x ->> 'idPengguna', x
-      from jsonb_array_elements(p_baris) x where coalesce(x ->> 'id', '') <> '';
-  elsif p_tabel = 'keringanan' then
-    delete from public.keu_keringanan where true;
-    insert into public.keu_keringanan select (x ->> 'urut')::int, x ->> 'id', coalesce(x ->> 'idTagihan', ''), coalesce(x ->> 'idWb', ''), coalesce((x ->> 'jumlah')::numeric, 0)
-      from jsonb_array_elements(p_baris) x;
-  else raise exception 'tabel tidak dikenal';
-  end if;
-  get diagnostics n = row_count;
-  insert into public.keu_sinkron values (p_tabel, p_sidik, n, private.ms_kini())
-  on conflict (tabel) do update set sidik = excluded.sidik, jumlah = excluded.jumlah, ms = excluded.ms;
-  return jsonb_build_object('ok', true, 'n', n);
-end; $$;
+  return jsonb_build_object('ok', true, 'n', 0, 'pensiun', true);
+end $$;
 
 
 --
@@ -4535,6 +5076,29 @@ begin
   update public.keu_sinkron set ms = greatest(ms, p_mulai) where tabel = 'tampil';
   return jsonb_build_object('ok', found);
 end; $$;
+
+
+--
+-- Name: keu_kecuali_set(jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.keu_kecuali_set(p_baris jsonb, p_rahasia text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_hapus int; v_tambah int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  delete from public.keu_tag_kecuali k
+   where not exists (select 1 from jsonb_array_elements(coalesce(p_baris, '[]'::jsonb)) x where x ->> 0 = k.id_tagihan and x ->> 1 = k.id_wb);
+  get diagnostics v_hapus = row_count;
+  insert into public.keu_tag_kecuali
+    select distinct x ->> 0, x ->> 1 from jsonb_array_elements(coalesce(p_baris, '[]'::jsonb)) x
+     where coalesce(x ->> 0, '') <> '' and coalesce(x ->> 1, '') <> ''
+  on conflict do nothing;
+  get diagnostics v_tambah = row_count;
+  return jsonb_build_object('ok', true, 'hapus', v_hapus, 'tambah', v_tambah);
+end $$;
 
 
 --
@@ -5604,20 +6168,20 @@ CREATE FUNCTION public.ops_catat(p_isi jsonb) RETURNS integer
 declare v_hari date := (now() at time zone 'Asia/Jakarta')::date; v_versi text; v_pf text; v_n int;
 begin
   if jsonb_typeof(p_isi) <> 'object' or jsonb_typeof(p_isi -> 'b') <> 'array' then return 0; end if;
-  if (select count(*) from public.ops_harian where hari = v_hari) >= 3000 then return 0; end if;   -- batas baris per hari
+  if (select count(*) from public.ops_harian where hari = v_hari) >= 8000 then return 0; end if;   -- batas baris per hari
   v_versi := left(regexp_replace(coalesce(p_isi ->> 'v', ''), '[^0-9.]', '', 'g'), 12);
   v_pf := case when p_isi ->> 'pf' in ('web', 'android', 'gas') then p_isi ->> 'pf' else 'lain' end;
   insert into public.ops_harian as o (hari, sumber, fn, kode, versi, pf, n, total_ms, maks_ms, lambat)
   select v_hari, s, f, k, v_versi, v_pf, sum(n), sum(t), max(m), sum(l)
     from (
       select x ->> 0 s, x ->> 1 f, left(regexp_replace(coalesce(x ->> 2, ''), '[^A-Za-z0-9_ .:-]', '', 'g'), 60) k,
-             least(greatest(coalesce((x ->> 3)::int, 1), 1), 1000) n,
+             least(greatest(coalesce((x ->> 3)::int, 1), 1), 100000) n,
              least(greatest(coalesce((x ->> 4)::bigint, 0), 0), 600000000) t,
              least(greatest(coalesce((x ->> 5)::int, 0), 0), 3600000) m,
-             least(greatest(coalesce((x ->> 6)::int, 0), 0), 1000) l
-        from (select x from jsonb_array_elements(p_isi -> 'b') x where jsonb_typeof(x) = 'array' limit 80) a
+             least(greatest(coalesce((x ->> 6)::int, 0), 0), 100000) l
+        from (select x from jsonb_array_elements(p_isi -> 'b') x where jsonb_typeof(x) = 'array' limit 400) a
     ) b
-   where s in ('gas', 'sb', 'cadangan', 'pemicu', 'kuota') and f ~ '^[A-Za-z0-9_]{1,60}$'
+   where s in ('gas', 'sb', 'cadangan', 'pemicu', 'kuota', 'srv', 'rinci') and f ~ '^[A-Za-z0-9_]{1,60}$'
    group by s, f, k
   on conflict (hari, sumber, fn, kode, versi, pf) do update
     set n = o.n + excluded.n, total_ms = o.total_ms + excluded.total_ms, maks_ms = greatest(o.maks_ms, excluded.maks_ms), lambat = o.lambat + excluded.lambat;
@@ -8147,6 +8711,283 @@ end; $$;
 
 
 --
+-- Name: wb_bayangan_set(text, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wb_bayangan_set(p_rahasia text, p_wb jsonb, p_bio jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e jsonb; galat jsonb := '[]'; n_wb int := 0; n_bio int := 0; ids text[]; bids text[]; ada int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if jsonb_typeof(p_wb) <> 'array' or jsonb_typeof(p_bio) <> 'array' then raise exception 'p_wb / p_bio harus array'; end if;
+  if private.wb_utama() then return jsonb_build_object('wb', 0, 'bio', 0, 'galat', '[]'::jsonb, 'utama', true); end if;
+  perform pg_advisory_xact_lock(hashtext('wb_tulis'));
+  perform set_config('wb.oleh', 'Sheet (bayangan)', true);
+  select array_agg(x ->> 'id') into ids from jsonb_array_elements(p_wb) x where coalesce(x ->> 'id', '') <> '';
+  select count(*) into ada from public.wb;
+  if ada > 10 and coalesce(array_length(ids, 1), 0) < ada / 2 then
+    raise exception 'kiriman hanya % baris, Supabase % baris: ditolak', coalesce(array_length(ids, 1), 0), ada;
+  end if;
+  delete from public.wb where id <> all (coalesce(ids, '{}'));
+  for e in select * from jsonb_array_elements(p_wb) loop
+    begin
+      insert into public.wb as w (id, nisn, nik, nama, jk, tempat_lahir, tgl_lahir, id_rombel, no_hp, email, status, keterangan, diubah_oleh)
+      values (e ->> 'id', coalesce(e ->> 'nisn', ''), coalesce(e ->> 'nik', ''), btrim(coalesce(e ->> 'nama', '')), coalesce(e ->> 'jk', ''),
+        coalesce(e ->> 'tempat', ''), nullif(e ->> 'tgl', '')::date, coalesce(e ->> 'rombel', ''), coalesce(e ->> 'hp', ''),
+        coalesce(e ->> 'email', ''), coalesce(nullif(e ->> 'status', ''), 'Aktif'), coalesce(e ->> 'ket', ''), 'Sheet (bayangan)')
+      on conflict (id) do update set nisn = excluded.nisn, nik = excluded.nik, nama = excluded.nama, jk = excluded.jk,
+        tempat_lahir = excluded.tempat_lahir, tgl_lahir = excluded.tgl_lahir, id_rombel = excluded.id_rombel, no_hp = excluded.no_hp,
+        email = excluded.email, status = excluded.status, keterangan = excluded.keterangan,
+        versi = w.versi + 1, diubah = now(), diubah_oleh = excluded.diubah_oleh
+      where (w.nisn, w.nik, w.nama, w.jk, w.tempat_lahir, w.tgl_lahir, w.id_rombel, w.no_hp, w.email, w.status, w.keterangan)
+        is distinct from (excluded.nisn, excluded.nik, excluded.nama, excluded.jk, excluded.tempat_lahir, excluded.tgl_lahir,
+          excluded.id_rombel, excluded.no_hp, excluded.email, excluded.status, excluded.keterangan);
+      n_wb := n_wb + 1;
+    exception when others then
+      galat := galat || jsonb_build_object('tabel', 'wb', 'id', e ->> 'id', 'nama', e ->> 'nama', 'galat', sqlerrm);
+    end;
+  end loop;
+  select array_agg(x ->> 'id') into bids from jsonb_array_elements(p_bio) x where coalesce(x ->> 'id', '') <> '';
+  delete from public.wb_biodata where id_wb <> all (coalesce(bids, '{}'));
+  for e in select * from jsonb_array_elements(p_bio) loop
+    begin
+      insert into public.wb_biodata as b (id_wb, nama, agama, alamat, rt, rw, dusun, kelurahan, kecamatan, kode_pos, hp, anak_ke, sekolah_asal,
+        nama_ayah, pekerjaan_ayah, nama_ibu, pekerjaan_ibu, nama_wali, pekerjaan_wali, diperbarui)
+      select e ->> 'id', coalesce(r.nama, ''), coalesce(r.agama, ''), coalesce(r.alamat, ''), coalesce(r.rt, ''), coalesce(r.rw, ''),
+        coalesce(r.dusun, ''), coalesce(r.kelurahan, ''), coalesce(r.kecamatan, ''), coalesce(r.kode_pos, ''), coalesce(r.hp, ''),
+        coalesce(r.anak_ke, ''), coalesce(r.sekolah_asal, ''), coalesce(r.nama_ayah, ''), coalesce(r.pekerjaan_ayah, ''),
+        coalesce(r.nama_ibu, ''), coalesce(r.pekerjaan_ibu, ''), coalesce(r.nama_wali, ''), coalesce(r.pekerjaan_wali, ''), coalesce(r.diperbarui, '')
+      from jsonb_to_record(e) as r (nama text, agama text, alamat text, rt text, rw text, dusun text, kelurahan text, kecamatan text, kode_pos text,
+        hp text, anak_ke text, sekolah_asal text, nama_ayah text, pekerjaan_ayah text, nama_ibu text, pekerjaan_ibu text, nama_wali text,
+        pekerjaan_wali text, diperbarui text)
+      on conflict (id_wb) do update set nama = excluded.nama, agama = excluded.agama, alamat = excluded.alamat, rt = excluded.rt, rw = excluded.rw,
+        dusun = excluded.dusun, kelurahan = excluded.kelurahan, kecamatan = excluded.kecamatan, kode_pos = excluded.kode_pos, hp = excluded.hp,
+        anak_ke = excluded.anak_ke, sekolah_asal = excluded.sekolah_asal, nama_ayah = excluded.nama_ayah, pekerjaan_ayah = excluded.pekerjaan_ayah,
+        nama_ibu = excluded.nama_ibu, pekerjaan_ibu = excluded.pekerjaan_ibu, nama_wali = excluded.nama_wali, pekerjaan_wali = excluded.pekerjaan_wali,
+        diperbarui = excluded.diperbarui, diubah = now()
+      where (to_jsonb(b) - 'diubah') is distinct from (to_jsonb(excluded) - 'diubah');
+      n_bio := n_bio + 1;
+    exception when others then
+      galat := galat || jsonb_build_object('tabel', 'wb_biodata', 'id', e ->> 'id', 'nama', e ->> 'nama', 'galat', sqlerrm);
+    end;
+  end loop;
+  return jsonb_build_object('wb', n_wb, 'bio', n_bio, 'galat', galat,
+    'jumlah', (select count(*) from public.wb), 'jumlahBio', (select count(*) from public.wb_biodata));
+end $$;
+
+
+--
+-- Name: wb_paritas_catat(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wb_paritas_catat(p_rahasia text, p_isi jsonb) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v bigint;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  insert into public.wb_paritas (jumlah_sheet, jumlah_sb, cocok, selisih, contoh, galat)
+  values (coalesce((p_isi ->> 'jumlahSheet')::int, 0), coalesce((p_isi ->> 'jumlahSb')::int, 0), coalesce((p_isi ->> 'cocok')::int, 0),
+    coalesce((p_isi ->> 'selisih')::int, 0), coalesce(p_isi -> 'contoh', '[]'), coalesce(p_isi -> 'galat', '[]'))
+  returning id into v;
+  delete from public.wb_paritas where waktu < now() - interval '90 days';
+  return v;
+end $$;
+
+
+--
+-- Name: wb_semua(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wb_semua(p_rahasia text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'sumber', case when private.wb_utama() then 'supabase' else 'sheet' end,
+    'wb', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nisn', nisn, 'nik', nik, 'nama', nama, 'jk', jk, 'tempat', tempat_lahir,
+      'tgl', coalesce(to_char(tgl_lahir, 'YYYY-MM-DD'), ''), 'rombel', id_rombel, 'hp', no_hp, 'email', email, 'status', status, 'ket', keterangan,
+      'versi', versi) order by nama, id) from public.wb), '[]'),
+    'bio', coalesce((select jsonb_agg((to_jsonb(b) - 'id_wb' - 'diubah') || jsonb_build_object('id', b.id_wb) order by b.id_wb) from public.wb_biodata b), '[]'));
+end $$;
+
+
+--
+-- Name: wb_sumber(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wb_sumber(p_rahasia text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return case when private.wb_utama() then 'supabase' else 'sheet' end;
+end $$;
+
+
+--
+-- Name: wb_tulis(text, text, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.wb_tulis(p_rahasia text, p_oleh text, p_item jsonb, p_utuh boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  op jsonb; hasil jsonb := '[]'; r jsonb; v_id text; isi jsonb; w public.wb; k text; ada boolean; ganda record;
+  kolom constant text[] := array['nisn', 'nik', 'nama', 'jk', 'tempat', 'tgl', 'rombel', 'hp', 'email', 'status', 'ket'];
+  kbio constant text[] := array['nama', 'agama', 'alamat', 'rt', 'rw', 'dusun', 'kelurahan', 'kecamatan', 'kode_pos', 'hp', 'anak_ke',
+    'sekolah_asal', 'nama_ayah', 'pekerjaan_ayah', 'nama_ibu', 'pekerjaan_ibu', 'nama_wali', 'pekerjaan_wali', 'diperbarui'];
+  v_state text; v_con text; v_msg text; kosong boolean; lama jsonb; b jsonb;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if jsonb_typeof(p_item) <> 'array' then raise exception 'p_item harus array'; end if;
+  perform pg_advisory_xact_lock(hashtext('wb_tulis'));
+  perform set_config('wb.oleh', left(coalesce(nullif(p_oleh, ''), 'Sistem'), 120), true);
+  for op in select * from jsonb_array_elements(p_item) loop
+    v_id := nullif(btrim(coalesce(op ->> 'id', op ->> 'simpan', '')), '');
+    begin
+      if op ->> 'aksi' = 'simpan' then
+        isi := coalesce(op -> 'isi', '{}');
+        kosong := coalesce((op ->> 'kosongSaja')::boolean, false);
+        if isi ? 'nama' then isi := isi || jsonb_build_object('nama', regexp_replace(btrim(isi ->> 'nama'), '\s+', ' ', 'g')); end if;
+        if isi ? 'nisn' then isi := isi || jsonb_build_object('nisn', regexp_replace(coalesce(isi ->> 'nisn', ''), '\D', '', 'g')); end if;
+        if isi ? 'nik' then isi := isi || jsonb_build_object('nik', regexp_replace(coalesce(isi ->> 'nik', ''), '\D', '', 'g')); end if;
+        if isi ? 'jk' then isi := isi || jsonb_build_object('jk', upper(left(btrim(coalesce(isi ->> 'jk', '')), 1))); end if;
+        if isi ? 'status' and coalesce(isi ->> 'status', '') = '' then isi := isi - 'status'; end if;
+        select * into w from public.wb where id = v_id for update;
+        ada := found;
+        if ada and op ? 'versi' and (op ->> 'versi')::int <> w.versi then
+          raise exception 'Data % sudah diubah orang lain. Muat ulang lalu ulangi.', v_id using errcode = 'P0002';
+        end if;
+        if ada then
+          lama := jsonb_build_object('nisn', w.nisn, 'nik', w.nik, 'nama', w.nama, 'jk', w.jk, 'tempat', w.tempat_lahir,
+            'tgl', coalesce(to_char(w.tgl_lahir, 'YYYY-MM-DD'), ''), 'rombel', w.id_rombel, 'hp', w.no_hp, 'email', w.email, 'status', w.status, 'ket', w.keterangan);
+          if kosong then
+            foreach k in array kolom loop
+              if isi ? k and coalesce(lama ->> k, '') <> '' then isi := isi - k; end if;
+            end loop;
+          end if;
+          isi := lama || (isi - (select coalesce(array_agg(x), '{}') from jsonb_object_keys(isi) x where x <> all (kolom)));
+        else
+          if v_id is null then v_id := 'WB-' || upper(substr(md5(gen_random_uuid()::text), 1, 8)); end if;
+          isi := jsonb_build_object('status', 'Aktif') || isi;
+        end if;
+        if not coalesce((op ->> 'paksa')::boolean, false) and coalesce(isi ->> 'tgl', '') <> ''
+           and (not ada or regexp_replace(lower(isi ->> 'nama'), '[^a-z]', '', 'g') <> w.kunci_nama or (isi ->> 'tgl') <> coalesce(to_char(w.tgl_lahir, 'YYYY-MM-DD'), '')) then
+          select id, nama into ganda from public.wb x
+           where x.id <> v_id and x.kunci_nama = regexp_replace(lower(isi ->> 'nama'), '[^a-z]', '', 'g') and x.tgl_lahir = (isi ->> 'tgl')::date limit 1;
+          if found then
+            raise exception 'GANDA|%|%', ganda.id, ganda.nama using errcode = 'P0003';
+          end if;
+        end if;
+        if ada then
+          update public.wb set nisn = coalesce(isi ->> 'nisn', ''), nik = coalesce(isi ->> 'nik', ''), nama = coalesce(isi ->> 'nama', ''),
+            jk = coalesce(isi ->> 'jk', ''), tempat_lahir = coalesce(isi ->> 'tempat', ''), tgl_lahir = nullif(isi ->> 'tgl', '')::date,
+            id_rombel = coalesce(isi ->> 'rombel', ''), no_hp = coalesce(isi ->> 'hp', ''), email = coalesce(isi ->> 'email', ''),
+            status = coalesce(isi ->> 'status', 'Aktif'), keterangan = left(coalesce(isi ->> 'ket', ''), 1000),
+            versi = versi + 1, diubah = now(), diubah_oleh = current_setting('wb.oleh', true)
+          where id = v_id
+            and (nisn, nik, nama, jk, tempat_lahir, tgl_lahir, id_rombel, no_hp, email, status, keterangan) is distinct from
+                (coalesce(isi ->> 'nisn', ''), coalesce(isi ->> 'nik', ''), coalesce(isi ->> 'nama', ''), coalesce(isi ->> 'jk', ''),
+                 coalesce(isi ->> 'tempat', ''), nullif(isi ->> 'tgl', '')::date, coalesce(isi ->> 'rombel', ''), coalesce(isi ->> 'hp', ''),
+                 coalesce(isi ->> 'email', ''), coalesce(isi ->> 'status', 'Aktif'), left(coalesce(isi ->> 'ket', ''), 1000));
+        else
+          insert into public.wb (id, nisn, nik, nama, jk, tempat_lahir, tgl_lahir, id_rombel, no_hp, email, status, keterangan, diubah_oleh)
+          values (v_id, coalesce(isi ->> 'nisn', ''), coalesce(isi ->> 'nik', ''), coalesce(isi ->> 'nama', ''), coalesce(isi ->> 'jk', ''),
+            coalesce(isi ->> 'tempat', ''), nullif(isi ->> 'tgl', '')::date, coalesce(isi ->> 'rombel', ''), coalesce(isi ->> 'hp', ''),
+            coalesce(isi ->> 'email', ''), coalesce(isi ->> 'status', 'Aktif'), left(coalesce(isi ->> 'ket', ''), 1000), current_setting('wb.oleh', true));
+        end if;
+        r := jsonb_build_object('ok', true, 'id', v_id, 'baru', not ada);
+
+      elsif op ->> 'aksi' = 'status' then
+        update public.wb set status = op ->> 'status', versi = versi + 1, diubah = now(), diubah_oleh = current_setting('wb.oleh', true)
+         where id = v_id and status is distinct from op ->> 'status';
+        if not found and not exists (select 1 from public.wb where id = v_id) then raise exception 'Data % tidak ditemukan.', v_id using errcode = 'P0002'; end if;
+        r := jsonb_build_object('ok', true, 'id', v_id);
+
+      elsif op ->> 'aksi' = 'hapus' then
+        delete from public.wb where id = v_id;
+        r := jsonb_build_object('ok', true, 'id', v_id);
+
+      elsif op ->> 'aksi' = 'bio' then
+        if not exists (select 1 from public.wb where id = v_id) then raise exception 'Data % tidak ditemukan.', v_id using errcode = 'P0002'; end if;
+        isi := coalesce(op -> 'isi', '{}');
+        select to_jsonb(x) - 'id_wb' - 'diubah' into lama from public.wb_biodata x where id_wb = v_id;
+        lama := coalesce(lama, '{}');
+        b := '{}';
+        foreach k in array kbio loop
+          if isi ? k and not (coalesce((op ->> 'kosongSaja')::boolean, false) and coalesce(lama ->> k, '') <> '') then
+            b := b || jsonb_build_object(k, btrim(coalesce(isi ->> k, '')));
+          else
+            b := b || jsonb_build_object(k, coalesce(lama ->> k, ''));
+          end if;
+        end loop;
+        insert into public.wb_biodata as x (id_wb, nama, agama, alamat, rt, rw, dusun, kelurahan, kecamatan, kode_pos, hp, anak_ke, sekolah_asal,
+          nama_ayah, pekerjaan_ayah, nama_ibu, pekerjaan_ibu, nama_wali, pekerjaan_wali, diperbarui)
+        select v_id, q.nama, q.agama, q.alamat, q.rt, q.rw, q.dusun, q.kelurahan, q.kecamatan, q.kode_pos, q.hp, q.anak_ke, q.sekolah_asal,
+          q.nama_ayah, q.pekerjaan_ayah, q.nama_ibu, q.pekerjaan_ibu, q.nama_wali, q.pekerjaan_wali, q.diperbarui
+        from jsonb_populate_record(null::public.wb_biodata, b) q
+        on conflict (id_wb) do update set nama = excluded.nama, agama = excluded.agama, alamat = excluded.alamat, rt = excluded.rt, rw = excluded.rw,
+          dusun = excluded.dusun, kelurahan = excluded.kelurahan, kecamatan = excluded.kecamatan, kode_pos = excluded.kode_pos, hp = excluded.hp,
+          anak_ke = excluded.anak_ke, sekolah_asal = excluded.sekolah_asal, nama_ayah = excluded.nama_ayah, pekerjaan_ayah = excluded.pekerjaan_ayah,
+          nama_ibu = excluded.nama_ibu, pekerjaan_ibu = excluded.pekerjaan_ibu, nama_wali = excluded.nama_wali, pekerjaan_wali = excluded.pekerjaan_wali,
+          diperbarui = excluded.diperbarui, diubah = now()
+        where (to_jsonb(x) - 'diubah') is distinct from (to_jsonb(excluded) - 'diubah');
+        r := jsonb_build_object('ok', true, 'id', v_id);
+
+      elsif op ->> 'aksi' = 'gabung' then
+        if v_id is null or not exists (select 1 from public.wb where id = v_id) then raise exception 'Data % tidak ditemukan.', v_id using errcode = 'P0002'; end if;
+        delete from public.wb where id in (select jsonb_array_elements_text(coalesce(op -> 'hapus', '[]'))) and id <> v_id;
+        isi := coalesce(op -> 'isi', '{}');
+        update public.wb set nisn = coalesce(isi ->> 'nisn', nisn), nik = coalesce(isi ->> 'nik', nik), nama = coalesce(isi ->> 'nama', nama),
+          jk = coalesce(isi ->> 'jk', jk), tempat_lahir = coalesce(isi ->> 'tempat', tempat_lahir),
+          tgl_lahir = case when isi ? 'tgl' then nullif(isi ->> 'tgl', '')::date else tgl_lahir end,
+          id_rombel = coalesce(isi ->> 'rombel', id_rombel), no_hp = coalesce(isi ->> 'hp', no_hp), email = coalesce(isi ->> 'email', email),
+          status = coalesce(nullif(isi ->> 'status', ''), status), keterangan = left(coalesce(isi ->> 'ket', keterangan), 1000),
+          versi = versi + 1, diubah = now(), diubah_oleh = current_setting('wb.oleh', true)
+        where id = v_id;
+        if jsonb_typeof(op -> 'bio') = 'object' then
+          b := '{}';
+          foreach k in array kbio loop b := b || jsonb_build_object(k, btrim(coalesce(op -> 'bio' ->> k, ''))); end loop;
+          insert into public.wb_biodata as x (id_wb, nama, agama, alamat, rt, rw, dusun, kelurahan, kecamatan, kode_pos, hp, anak_ke, sekolah_asal,
+            nama_ayah, pekerjaan_ayah, nama_ibu, pekerjaan_ibu, nama_wali, pekerjaan_wali, diperbarui)
+          select v_id, q.nama, q.agama, q.alamat, q.rt, q.rw, q.dusun, q.kelurahan, q.kecamatan, q.kode_pos, q.hp, q.anak_ke, q.sekolah_asal,
+            q.nama_ayah, q.pekerjaan_ayah, q.nama_ibu, q.pekerjaan_ibu, q.nama_wali, q.pekerjaan_wali, q.diperbarui
+          from jsonb_populate_record(null::public.wb_biodata, b) q
+          on conflict (id_wb) do update set nama = excluded.nama, agama = excluded.agama, alamat = excluded.alamat, rt = excluded.rt, rw = excluded.rw,
+            dusun = excluded.dusun, kelurahan = excluded.kelurahan, kecamatan = excluded.kecamatan, kode_pos = excluded.kode_pos, hp = excluded.hp,
+            anak_ke = excluded.anak_ke, sekolah_asal = excluded.sekolah_asal, nama_ayah = excluded.nama_ayah, pekerjaan_ayah = excluded.pekerjaan_ayah,
+            nama_ibu = excluded.nama_ibu, pekerjaan_ibu = excluded.pekerjaan_ibu, nama_wali = excluded.nama_wali, pekerjaan_wali = excluded.pekerjaan_wali,
+            diperbarui = excluded.diperbarui, diubah = now();
+        end if;
+        r := jsonb_build_object('ok', true, 'id', v_id);
+      else
+        raise exception 'aksi tidak dikenal: %', op ->> 'aksi' using errcode = 'P0001';
+      end if;
+    exception when others then
+      get stacked diagnostics v_state = returned_sqlstate, v_con = constraint_name, v_msg = message_text;
+      if p_utuh then raise; end if;
+      if v_state = 'P0003' then
+        r := jsonb_build_object('ok', false, 'id', v_id, 'ganda', split_part(v_msg, '|', 2),
+          'galat', 'Sudah ada ' || split_part(v_msg, '|', 3) || ' (' || split_part(v_msg, '|', 2) || ') dengan nama dan tanggal lahir yang sama.');
+      else
+        r := jsonb_build_object('ok', false, 'id', v_id, 'galat', private.wb_pesan(v_state, v_con, v_msg, coalesce(op -> 'isi', '{}')));
+      end if;
+    end;
+    hasil := hasil || jsonb_build_array(r);
+  end loop;
+  return hasil;
+end $$;
+
+
+--
 -- Name: antrean_bangun; Type: TABLE; Schema: private; Owner: -
 --
 
@@ -8180,37 +9021,141 @@ CREATE TABLE private.induk_sidik (
 
 
 --
--- Name: keu_keringanan; Type: TABLE; Schema: public; Owner: -
+-- Name: keu_ker; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.keu_keringanan (
-    urut integer NOT NULL,
-    id text,
-    id_tagihan text,
-    id_wb text,
-    jumlah numeric NOT NULL
+CREATE TABLE public.keu_ker (
+    id text NOT NULL,
+    tagihan text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    alasan text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    dicatat_pada text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_ker_jumlah_check CHECK ((jumlah >= (0)::numeric))
 );
 
 
 --
--- Name: keu_transaksi; Type: TABLE; Schema: public; Owner: -
+-- Name: keu_tag; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.keu_transaksi (
+CREATE TABLE public.keu_tag (
     id text NOT NULL,
-    tanggal text,
-    jenis text,
-    kategori text,
-    id_wb text,
-    uraian text,
-    jumlah numeric NOT NULL,
-    status text,
-    id_tagihan text,
-    dicatat_oleh text,
-    akun text,
-    akun_tujuan text,
-    id_pengguna text,
-    data jsonb
+    nama text DEFAULT ''::text NOT NULL,
+    kategori text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    sasaran text DEFAULT ''::text NOT NULL,
+    nilai_sasaran text DEFAULT ''::text NOT NULL,
+    jatuh_tempo text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT false NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_tag_jumlah_check CHECK ((jumlah >= (0)::numeric)),
+    CONSTRAINT keu_tag_sasaran_check CHECK ((sasaran = ANY (ARRAY[''::text, 'Semua'::text, 'Program'::text, 'Rombel'::text, 'Siswa'::text])))
+);
+
+
+--
+-- Name: keu_tag_kecuali; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_tag_kecuali (
+    id_tagihan text NOT NULL,
+    id_wb text NOT NULL
+);
+
+
+--
+-- Name: keu_trx; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_trx (
+    id text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    kategori text DEFAULT ''::text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    uraian text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    sumber text DEFAULT ''::text NOT NULL,
+    pihak text DEFAULT ''::text NOT NULL,
+    bukti text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diputus_oleh text DEFAULT ''::text NOT NULL,
+    tgl_putus text DEFAULT ''::text NOT NULL,
+    catatan_putus text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    dicatat_pada text DEFAULT ''::text NOT NULL,
+    tagihan text DEFAULT ''::text NOT NULL,
+    akun text DEFAULT ''::text NOT NULL,
+    akun_tujuan text DEFAULT ''::text NOT NULL,
+    dpp numeric,
+    ppn numeric,
+    tarif_ppn numeric,
+    pph_jenis text DEFAULT ''::text NOT NULL,
+    tarif_pph numeric,
+    pph numeric,
+    induk text DEFAULT ''::text NOT NULL,
+    disetor text DEFAULT ''::text NOT NULL,
+    ntpn text DEFAULT ''::text NOT NULL,
+    pengguna text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_trx_jenis_check CHECK ((jenis = ANY (ARRAY[''::text, 'Pemasukan'::text, 'Pengeluaran'::text, 'Mutasi'::text]))),
+    CONSTRAINT keu_trx_jumlah_check CHECK ((jumlah >= (0)::numeric)),
+    CONSTRAINT keu_trx_status_check CHECK ((status = ANY (ARRAY[''::text, 'Menunggu'::text, 'Disetujui'::text, 'Ditolak'::text, 'Dibatalkan'::text])))
+);
+
+
+--
+-- Name: rombel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.rombel (
+    id text NOT NULL,
+    nama text NOT NULL,
+    program text,
+    tingkat text DEFAULT ''::text NOT NULL,
+    tutor text,
+    aktif boolean DEFAULT true NOT NULL,
+    CONSTRAINT rombel_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT rombel_nama_check CHECK ((btrim(nama) <> ''::text))
+);
+
+
+--
+-- Name: wb; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wb (
+    id text NOT NULL,
+    nisn text DEFAULT ''::text NOT NULL,
+    nik text DEFAULT ''::text NOT NULL,
+    nama text NOT NULL,
+    kunci_nama text GENERATED ALWAYS AS (regexp_replace(lower(nama), '[^a-z]'::text, ''::text, 'g'::text)) STORED,
+    jk text DEFAULT ''::text NOT NULL,
+    tempat_lahir text DEFAULT ''::text NOT NULL,
+    tgl_lahir date,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    no_hp text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'Aktif'::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    versi integer DEFAULT 1 NOT NULL,
+    dibuat timestamp with time zone DEFAULT now() NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    CONSTRAINT wb_id_check CHECK ((id ~ '^WB-[A-Za-z0-9]{4,32}$'::text)),
+    CONSTRAINT wb_jk_check CHECK ((jk = ANY (ARRAY[''::text, 'L'::text, 'P'::text]))),
+    CONSTRAINT wb_nama_check CHECK ((btrim(nama) <> ''::text)),
+    CONSTRAINT wb_nik_check CHECK (((nik = ''::text) OR (nik ~ '^\d{16}$'::text))),
+    CONSTRAINT wb_nisn_check CHECK (((nisn = ''::text) OR (nisn ~ '^\d{10}$'::text))),
+    CONSTRAINT wb_status_check CHECK ((status = ANY (ARRAY['Aktif'::text, 'Calon'::text, 'Nonaktif'::text, 'Lulus'::text, 'Keluar'::text])))
 );
 
 
@@ -8219,6 +9164,36 @@ CREATE TABLE public.keu_transaksi (
 --
 
 CREATE VIEW private.keu_rinci AS
+ WITH w AS (
+         SELECT w_1.id,
+            COALESCE(w_1.id_rombel, ''::text) AS id_rombel,
+            COALESCE(r.program, ''::text) AS program,
+            (COALESCE(btrim(w_1.status), ''::text) = ANY (ARRAY[''::text, 'Aktif'::text])) AS aktif,
+            (COALESCE(btrim(w_1.status), ''::text) = 'Calon'::text) AS calon
+           FROM (public.wb w_1
+             LEFT JOIN public.rombel r ON ((r.id = w_1.id_rombel)))
+        ), t AS (
+         SELECT keu_tag.id,
+            COALESCE(keu_tag.jumlah, (0)::numeric) AS jumlah,
+            COALESCE(NULLIF(keu_tag.sasaran, ''::text), 'Semua'::text) AS sasaran,
+            COALESCE(keu_tag.nilai_sasaran, ''::text) AS nilai_sasaran,
+            COALESCE(keu_tag.aktif, false) AS aktif
+           FROM public.keu_tag
+          WHERE (COALESCE(keu_tag.id, ''::text) <> ''::text)
+        ), b AS (
+         SELECT keu_trx.tagihan,
+            COALESCE(keu_trx.wb, ''::text) AS wb,
+            sum(keu_trx.jumlah) AS dib
+           FROM public.keu_trx
+          WHERE ((COALESCE(keu_trx.tagihan, ''::text) <> ''::text) AND (keu_trx.status = 'Disetujui'::text) AND (keu_trx.jenis = 'Pemasukan'::text))
+          GROUP BY keu_trx.tagihan, COALESCE(keu_trx.wb, ''::text)
+        ), k AS (
+         SELECT COALESCE(keu_ker.tagihan, ''::text) AS tagihan,
+            COALESCE(keu_ker.wb, ''::text) AS wb,
+            sum(COALESCE(keu_ker.jumlah, (0)::numeric)) AS ker
+           FROM public.keu_ker
+          GROUP BY COALESCE(keu_ker.tagihan, ''::text), COALESCE(keu_ker.wb, ''::text)
+        )
  SELECT t.id AS id_tagihan,
     w.id AS id_wb,
     t.jumlah AS tagihan,
@@ -8226,19 +9201,20 @@ CREATE VIEW private.keu_rinci AS
     COALESCE(k.ker, (0)::numeric) AS keringanan,
     GREATEST((0)::numeric, ((t.jumlah - COALESCE(b.dib, (0)::numeric)) - COALESCE(k.ker, (0)::numeric))) AS sisa,
     t.aktif
-   FROM (((public.keu_tagihan t
-     JOIN public.keu_wb w ON (private.keu_kena(t.*, w.*)))
-     LEFT JOIN ( SELECT keu_transaksi.id_tagihan,
-            keu_transaksi.id_wb,
-            sum(keu_transaksi.jumlah) AS dib
-           FROM public.keu_transaksi
-          WHERE ((keu_transaksi.id_tagihan <> ''::text) AND (keu_transaksi.status = 'Disetujui'::text) AND (keu_transaksi.jenis = 'Pemasukan'::text))
-          GROUP BY keu_transaksi.id_tagihan, keu_transaksi.id_wb) b ON (((b.id_tagihan = t.id) AND (b.id_wb = w.id))))
-     LEFT JOIN ( SELECT keu_keringanan.id_tagihan,
-            keu_keringanan.id_wb,
-            sum(keu_keringanan.jumlah) AS ker
-           FROM public.keu_keringanan
-          GROUP BY keu_keringanan.id_tagihan, keu_keringanan.id_wb) k ON (((k.id_tagihan = t.id) AND (k.id_wb = w.id))));
+   FROM (((t
+     JOIN w ON (
+        CASE
+            WHEN (EXISTS ( SELECT 1
+               FROM public.keu_tag_kecuali x
+              WHERE ((x.id_tagihan = t.id) AND (x.id_wb = w.id)))) THEN false
+            WHEN (NOT (w.aktif OR (w.calon AND (t.sasaran = 'Siswa'::text)))) THEN false
+            WHEN (t.sasaran = 'Program'::text) THEN (w.program = t.nilai_sasaran)
+            WHEN (t.sasaran = 'Rombel'::text) THEN (w.id_rombel = t.nilai_sasaran)
+            WHEN (t.sasaran = 'Siswa'::text) THEN (POSITION((((','::text || w.id) || ','::text)) IN (((','::text || regexp_replace(t.nilai_sasaran, '\s+'::text, ''::text, 'g'::text)) || ','::text))) > 0)
+            ELSE true
+        END))
+     LEFT JOIN b ON (((b.tagihan = t.id) AND (b.wb = w.id))))
+     LEFT JOIN k ON (((k.tagihan = t.id) AND (k.wb = w.id))));
 
 
 --
@@ -8705,6 +9681,23 @@ CREATE TABLE public.buka_siswa (
 
 
 --
+-- Name: enroll_mapel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.enroll_mapel (
+    id text NOT NULL,
+    rombel text NOT NULL,
+    mapel text NOT NULL,
+    tutor text,
+    aktif boolean DEFAULT true NOT NULL,
+    dicatat text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'Disetujui'::text NOT NULL,
+    diajukan text DEFAULT ''::text NOT NULL,
+    CONSTRAINT enroll_mapel_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
 -- Name: ind_sinkron; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8723,6 +9716,83 @@ CREATE TABLE public.ind_tampil (
     isi jsonb NOT NULL,
     sidik text DEFAULT ''::text NOT NULL,
     ms bigint DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: induk2_paritas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.induk2_paritas (
+    id bigint NOT NULL,
+    waktu timestamp with time zone DEFAULT now() NOT NULL,
+    jumlah_sheet integer DEFAULT 0 NOT NULL,
+    jumlah_sb integer DEFAULT 0 NOT NULL,
+    cocok integer DEFAULT 0 NOT NULL,
+    selisih integer DEFAULT 0 NOT NULL,
+    contoh jsonb DEFAULT '[]'::jsonb NOT NULL
+);
+
+
+--
+-- Name: induk2_paritas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.induk2_paritas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.induk2_paritas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: induk2_riwayat; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.induk2_riwayat (
+    id bigint NOT NULL,
+    waktu timestamp with time zone DEFAULT now() NOT NULL,
+    tabel text NOT NULL,
+    kunci text NOT NULL,
+    aksi text NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    lama jsonb,
+    baru jsonb
+);
+
+
+--
+-- Name: induk2_riwayat_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.induk2_riwayat ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.induk2_riwayat_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: izin_peran; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.izin_peran (
+    id text NOT NULL,
+    peran text NOT NULL,
+    fitur text NOT NULL,
+    tingkat text NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT izin_peran_fitur_check CHECK ((btrim(fitur) <> ''::text)),
+    CONSTRAINT izin_peran_kunci CHECK ((id = ((lower(peran) || '|'::text) || lower(fitur)))),
+    CONSTRAINT izin_peran_peran_check CHECK (((btrim(peran) <> ''::text) AND (lower(peran) <> 'admin'::text))),
+    CONSTRAINT izin_peran_tingkat_check CHECK ((tingkat = ANY (ARRAY['tidak'::text, 'lihat'::text, 'ubah'::text])))
 );
 
 
@@ -8756,6 +9826,310 @@ CREATE TABLE public.keu_antrean (
     termuat boolean DEFAULT false NOT NULL,
     kunci text,
     balasan jsonb
+);
+
+
+--
+-- Name: keu_aqr; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_aqr (
+    id_wb text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    qr_aktif boolean DEFAULT false NOT NULL,
+    cara text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    diaktifkan_oleh text DEFAULT ''::text NOT NULL,
+    diaktifkan_pada text DEFAULT ''::text NOT NULL,
+    laporan_fo text DEFAULT ''::text NOT NULL,
+    laporan_oleh text DEFAULT ''::text NOT NULL,
+    laporan_pada text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_aqr_id_wb_check CHECK ((btrim(id_wb) <> ''::text))
+);
+
+
+--
+-- Name: keu_aqr_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_aqr_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_bs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_bs (
+    id text NOT NULL,
+    kunci text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    id_tagihan text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    waktu text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_bs_jenis_check CHECK ((btrim(jenis) <> ''::text)),
+    CONSTRAINT keu_bs_kunci CHECK ((id = ((jenis || '|'::text) ||
+CASE
+    WHEN (kunci <> ''::text) THEN kunci
+    ELSE id_wb
+END)))
+);
+
+
+--
+-- Name: keu_bs_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_bs_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_dis; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_dis (
+    id text NOT NULL,
+    masa text DEFAULT ''::text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    nama_wb text DEFAULT ''::text NOT NULL,
+    alasan text DEFAULT ''::text NOT NULL,
+    diberi_oleh text DEFAULT ''::text NOT NULL,
+    diberi_pada text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT false NOT NULL,
+    urut bigint
+);
+
+
+--
+-- Name: keu_dis_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_dis_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_gw; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_gw (
+    invoice text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    ref text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    uraian text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    status text DEFAULT ''::text NOT NULL,
+    url text DEFAULT ''::text NOT NULL,
+    kadaluarsa text DEFAULT ''::text NOT NULL,
+    kanal text DEFAULT ''::text NOT NULL,
+    dibayar_pada text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    penyedia text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    pokok numeric,
+    biaya_admin numeric,
+    metode text DEFAULT ''::text NOT NULL,
+    info_bayar text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_gw_biaya_admin_check CHECK ((biaya_admin >= (0)::numeric)),
+    CONSTRAINT keu_gw_invoice_check CHECK ((btrim(invoice) <> ''::text)),
+    CONSTRAINT keu_gw_jumlah_check CHECK ((jumlah >= (0)::numeric)),
+    CONSTRAINT keu_gw_pokok_check CHECK ((pokok >= (0)::numeric))
+);
+
+
+--
+-- Name: keu_gw_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_gw_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_hon; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_hon (
+    id text NOT NULL,
+    bulan text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    jumlah_hadir numeric,
+    honor_per_hadir text DEFAULT ''::text NOT NULL,
+    total numeric,
+    status text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    urut bigint
+);
+
+
+--
+-- Name: keu_hon_bayar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_hon_bayar (
+    id text NOT NULL,
+    rekap text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    metode text DEFAULT ''::text NOT NULL,
+    rekening text DEFAULT ''::text NOT NULL,
+    bukti text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    dibayar_oleh text DEFAULT ''::text NOT NULL,
+    dicatat_pada text DEFAULT ''::text NOT NULL,
+    sumber text DEFAULT ''::text NOT NULL,
+    dibatalkan text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_hon_bayar_jumlah_check CHECK ((jumlah >= (0)::numeric))
+);
+
+
+--
+-- Name: keu_hon_bayar_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_hon_bayar_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_hon_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_hon_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_kat; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_kat (
+    kode text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_kat_jenis_check CHECK ((jenis = ANY (ARRAY[''::text, 'Pemasukan'::text, 'Pengeluaran'::text, 'Mutasi'::text]))),
+    CONSTRAINT keu_kat_kode_check CHECK ((btrim(kode) <> ''::text))
+);
+
+
+--
+-- Name: keu_kat_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_kat_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_ker_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_ker_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_keringanan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_keringanan (
+    urut integer NOT NULL,
+    id text,
+    id_tagihan text,
+    id_wb text,
+    jumlah numeric NOT NULL
+);
+
+
+--
+-- Name: keu_kw; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_kw (
+    nomor text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    kode text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    cetak_oleh text DEFAULT ''::text NOT NULL,
+    jabatan text DEFAULT ''::text NOT NULL,
+    cetak_pada text DEFAULT ''::text NOT NULL,
+    jumlah_cetak numeric,
+    penerbit text DEFAULT ''::text NOT NULL,
+    jabatan_penerbit text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_kw_nomor_check CHECK ((btrim(nomor) <> ''::text))
+);
+
+
+--
+-- Name: keu_kw_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_kw_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_nomor; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_nomor (
+    awalan text NOT NULL,
+    terakhir integer DEFAULT 0 NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -8806,6 +10180,72 @@ CREATE TABLE public.keu_sinkron (
 
 
 --
+-- Name: keu_slip; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_slip (
+    nomor text NOT NULL,
+    id_rekap text DEFAULT ''::text NOT NULL,
+    kode text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    bulan text DEFAULT ''::text NOT NULL,
+    bersih numeric,
+    bendahara text DEFAULT ''::text NOT NULL,
+    diterbitkan_pada text DEFAULT ''::text NOT NULL,
+    cetak_oleh text DEFAULT ''::text NOT NULL,
+    cetak_pada text DEFAULT ''::text NOT NULL,
+    keperluan text DEFAULT ''::text NOT NULL,
+    jumlah_cetak numeric,
+    urut bigint,
+    CONSTRAINT keu_slip_nomor_check CHECK ((btrim(nomor) <> ''::text))
+);
+
+
+--
+-- Name: keu_slip_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_slip_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_tag_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_tag_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_tagihan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_tagihan (
+    id text NOT NULL,
+    nama text,
+    kategori text,
+    jumlah numeric NOT NULL,
+    sasaran text NOT NULL,
+    nilai_sasaran text DEFAULT ''::text NOT NULL,
+    jatuh_tempo text,
+    keterangan text,
+    tahun text,
+    aktif boolean NOT NULL,
+    dibuat_oleh text,
+    kecuali text DEFAULT ''::text NOT NULL
+);
+
+
+--
 -- Name: keu_tampil; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8813,6 +10253,130 @@ CREATE TABLE public.keu_tampil (
     kunci text NOT NULL,
     isi jsonb NOT NULL,
     ms bigint DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: keu_tf; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_tf (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    tagihan text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    jumlah numeric,
+    rekening text DEFAULT ''::text NOT NULL,
+    bukti text DEFAULT ''::text NOT NULL,
+    catatan_siswa text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diproses_oleh text DEFAULT ''::text NOT NULL,
+    diproses_pada text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_tf_jumlah_check CHECK ((jumlah >= (0)::numeric)),
+    CONSTRAINT keu_tf_status_check CHECK ((status = ANY (ARRAY[''::text, 'Menunggu'::text, 'Diterima'::text, 'Ditolak'::text])))
+);
+
+
+--
+-- Name: keu_tf_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_tf_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_transaksi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_transaksi (
+    id text NOT NULL,
+    tanggal text,
+    jenis text,
+    kategori text,
+    id_wb text,
+    uraian text,
+    jumlah numeric NOT NULL,
+    status text,
+    id_tagihan text,
+    dicatat_oleh text,
+    akun text,
+    akun_tujuan text,
+    id_pengguna text,
+    data jsonb
+);
+
+
+--
+-- Name: keu_trx_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_trx_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_va; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_va (
+    id text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    kategori text DEFAULT ''::text NOT NULL,
+    pembayar text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    pokok numeric,
+    keterangan text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    id_tagihan text DEFAULT ''::text NOT NULL,
+    invoice text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    dibayar_pada text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT keu_va_pokok_check CHECK ((pokok >= (0)::numeric))
+);
+
+
+--
+-- Name: keu_va_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.keu_va_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: keu_wb; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.keu_wb (
+    id text NOT NULL,
+    nisn text,
+    nama text,
+    id_rombel text,
+    nama_rombel text,
+    program text,
+    aktif boolean NOT NULL,
+    calon boolean NOT NULL
 );
 
 
@@ -8891,6 +10455,20 @@ CREATE TABLE public.m_wb (
 
 
 --
+-- Name: mapel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mapel (
+    kode text NOT NULL,
+    nama text NOT NULL,
+    kelompok text DEFAULT ''::text NOT NULL,
+    jenjang text DEFAULT ''::text NOT NULL,
+    CONSTRAINT mapel_kode_check CHECK ((btrim(kode) <> ''::text)),
+    CONSTRAINT mapel_nama_check CHECK ((btrim(nama) <> ''::text))
+);
+
+
+--
 -- Name: materi_snapshot; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8903,6 +10481,97 @@ CREATE TABLE public.materi_snapshot (
     klaim timestamp with time zone,
     CONSTRAINT materi_snapshot_id_mapel_check CHECK (((char_length(id_mapel) >= 1) AND (char_length(id_mapel) <= 100)))
 );
+
+
+--
+-- Name: mitra; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mitra (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    nik text DEFAULT ''::text NOT NULL,
+    alamat text DEFAULT ''::text NOT NULL,
+    pekerjaan text DEFAULT ''::text NOT NULL,
+    info text DEFAULT ''::text NOT NULL,
+    ktp text DEFAULT ''::text NOT NULL,
+    foto text DEFAULT ''::text NOT NULL,
+    ttd text DEFAULT ''::text NOT NULL,
+    bank text DEFAULT ''::text NOT NULL,
+    nomor text DEFAULT ''::text NOT NULL,
+    atas_nama text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    salt text DEFAULT ''::text NOT NULL,
+    pin text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    diproses_oleh text DEFAULT ''::text NOT NULL,
+    diproses_pada text DEFAULT ''::text NOT NULL,
+    terakhir_masuk text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    sandi_awal text DEFAULT ''::text NOT NULL,
+    id_penawaran text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT mitra_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: mitra_tawar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mitra_tawar (
+    id text NOT NULL,
+    nomor text DEFAULT ''::text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    jenis_lembaga text DEFAULT ''::text NOT NULL,
+    nama_lembaga text DEFAULT ''::text NOT NULL,
+    legalitas text DEFAULT ''::text NOT NULL,
+    alamat text DEFAULT ''::text NOT NULL,
+    pimpinan text DEFAULT ''::text NOT NULL,
+    jabatan text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    masa text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    skema text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    berkas text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    peran text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    mou_sah text DEFAULT ''::text NOT NULL,
+    tanggal_sah text DEFAULT ''::text NOT NULL,
+    cara_setuju text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT mitra_tawar_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: mitra_tawar_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mitra_tawar_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mitra_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mitra_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
 
 
 --
@@ -9003,6 +10672,41 @@ CREATE TABLE public.ops_harian (
 
 
 --
+-- Name: pdm; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pdm (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    tanggal_lahir text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_rombel text DEFAULT ''::text NOT NULL,
+    nisn text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diputus_oleh text DEFAULT ''::text NOT NULL,
+    diputus_pada text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT pdm_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: pdm_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.pdm_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: penanda; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9011,6 +10715,146 @@ CREATE TABLE public.penanda (
     ms bigint DEFAULT 0 NOT NULL,
     diubah timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT penanda_jenis_check CHECK ((jenis = ANY (ARRAY['chat'::text, 'nv'::text, 'bc'::text, 'np'::text, 'rf'::text, 'dv'::text])))
+);
+
+
+--
+-- Name: pend_rombel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pend_rombel (
+    id_rombel text NOT NULL,
+    nama_rombel text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diperbarui text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT pend_rombel_id_rombel_check CHECK ((btrim(id_rombel) <> ''::text))
+);
+
+
+--
+-- Name: pend_rombel_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.pend_rombel_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: pengaturan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pengaturan (
+    id text NOT NULL,
+    nama_lembaga text DEFAULT ''::text NOT NULL,
+    npsn text DEFAULT ''::text NOT NULL,
+    alamat text DEFAULT ''::text NOT NULL,
+    kepala_pkbm text DEFAULT ''::text NOT NULL,
+    tahun_pelajaran text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    logo text DEFAULT ''::text NOT NULL,
+    honor_per_hadir integer,
+    kode_buka text DEFAULT ''::text NOT NULL,
+    jam_buka text DEFAULT ''::text NOT NULL,
+    jam_tutup text DEFAULT ''::text NOT NULL,
+    absensi_aktif boolean DEFAULT true NOT NULL,
+    nama_yayasan text DEFAULT ''::text NOT NULL,
+    kop_kwitansi text DEFAULT ''::text NOT NULL,
+    logo_kop text DEFAULT ''::text NOT NULL,
+    no_wa text DEFAULT ''::text NOT NULL,
+    CONSTRAINT pengaturan_honor_per_hadir_check CHECK ((honor_per_hadir >= 0)),
+    CONSTRAINT pengaturan_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT pengaturan_jam_buka_check CHECK (((jam_buka = ''::text) OR (jam_buka ~ '^([01]\d|2[0-3]):[0-5]\d$'::text))),
+    CONSTRAINT pengaturan_jam_tutup_check CHECK (((jam_tutup = ''::text) OR (jam_tutup ~ '^([01]\d|2[0-3]):[0-5]\d$'::text))),
+    CONSTRAINT pengaturan_semester_check CHECK ((semester = ANY (ARRAY[''::text, 'Ganjil'::text, 'Genap'::text]))),
+    CONSTRAINT pengaturan_tahun_pelajaran_check CHECK (((tahun_pelajaran = ''::text) OR (tahun_pelajaran ~ '^\d{4}/\d{4}$'::text)))
+);
+
+
+--
+-- Name: pengguna; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pengguna (
+    id text NOT NULL,
+    nama text NOT NULL,
+    peran text DEFAULT ''::text NOT NULL,
+    kode_hash text DEFAULT ''::text NOT NULL,
+    kontak text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'Aktif'::text NOT NULL,
+    dibuat text DEFAULT ''::text NOT NULL,
+    CONSTRAINT pengguna_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT pengguna_kode_hash_check CHECK (((kode_hash = ''::text) OR (kode_hash ~ '^[0-9a-f]{64}$'::text))),
+    CONSTRAINT pengguna_nama_check CHECK ((btrim(nama) <> ''::text)),
+    CONSTRAINT pengguna_status_check CHECK ((status = ANY (ARRAY[''::text, 'Aktif'::text, 'Nonaktif'::text])))
+);
+
+
+--
+-- Name: peran; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.peran (
+    id text NOT NULL,
+    nama text NOT NULL,
+    dasar text NOT NULL,
+    deskripsi text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'Aktif'::text NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    cakupan text DEFAULT ''::text NOT NULL,
+    CONSTRAINT peran_bukan_bawaan CHECK ((lower(nama) <> ALL (private.peran_bawaan_kecil()))),
+    CONSTRAINT peran_cakupan_check CHECK ((cakupan = ANY (ARRAY[''::text, 'semua'::text]))),
+    CONSTRAINT peran_dasar_check CHECK ((dasar = ANY (private.peran_bawaan()))),
+    CONSTRAINT peran_kunci CHECK ((id = lower(nama))),
+    CONSTRAINT peran_nama_check CHECK ((btrim(nama) <> ''::text)),
+    CONSTRAINT peran_status_check CHECK ((status = ANY (ARRAY[''::text, 'Aktif'::text, 'Nonaktif'::text])))
+);
+
+
+--
+-- Name: profil_akun; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.profil_akun (
+    kunci text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    foto text DEFAULT ''::text NOT NULL,
+    diperbarui text DEFAULT ''::text NOT NULL,
+    tenggat_email text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT profil_akun_kunci_check CHECK ((btrim(kunci) <> ''::text))
+);
+
+
+--
+-- Name: profil_akun_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.profil_akun_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: program; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program (
+    kode text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    setara text DEFAULT ''::text NOT NULL,
+    CONSTRAINT program_kode_check CHECK ((btrim(kode) <> ''::text))
 );
 
 
@@ -9109,6 +10953,233 @@ CREATE TABLE public.pw_staf (
 
 
 --
+-- Name: ref_daftar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_daftar (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    promotor_kunci text DEFAULT ''::text NOT NULL,
+    promotor_nama text DEFAULT ''::text NOT NULL,
+    promotor_peran text DEFAULT ''::text NOT NULL,
+    promotor_info text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    nik text DEFAULT ''::text NOT NULL,
+    program text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    data text DEFAULT ''::text NOT NULL,
+    berkas text DEFAULT ''::text NOT NULL,
+    status_berkas text DEFAULT ''::text NOT NULL,
+    catatan_berkas text DEFAULT ''::text NOT NULL,
+    verif_berkas_oleh text DEFAULT ''::text NOT NULL,
+    verif_berkas_pada text DEFAULT ''::text NOT NULL,
+    metode_bayar text DEFAULT ''::text NOT NULL,
+    bukti_bayar text DEFAULT ''::text NOT NULL,
+    status_bayar text DEFAULT ''::text NOT NULL,
+    catatan_bayar text DEFAULT ''::text NOT NULL,
+    verif_bayar_oleh text DEFAULT ''::text NOT NULL,
+    verif_bayar_pada text DEFAULT ''::text NOT NULL,
+    jumlah_bayar text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    cashback text DEFAULT ''::text NOT NULL,
+    order_gateway text DEFAULT ''::text NOT NULL,
+    diperbarui text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    id_trx_kembali text DEFAULT ''::text NOT NULL,
+    sumber text DEFAULT ''::text NOT NULL,
+    kode_promotor text DEFAULT ''::text NOT NULL,
+    kode_status text DEFAULT ''::text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    kelas_tujuan text DEFAULT ''::text NOT NULL,
+    tahap text DEFAULT ''::text NOT NULL,
+    biaya_daftar text DEFAULT ''::text NOT NULL,
+    biaya_pendidikan text DEFAULT ''::text NOT NULL,
+    wajib_pendidikan text DEFAULT ''::text NOT NULL,
+    jadwal_pendidikan text DEFAULT ''::text NOT NULL,
+    catatan_promotor text DEFAULT ''::text NOT NULL,
+    ttd_promotor text DEFAULT ''::text NOT NULL,
+    ditinjau_pada text DEFAULT ''::text NOT NULL,
+    putusan_oleh text DEFAULT ''::text NOT NULL,
+    putusan_pada text DEFAULT ''::text NOT NULL,
+    catatan_putusan text DEFAULT ''::text NOT NULL,
+    id_tag_daftar text DEFAULT ''::text NOT NULL,
+    id_tag_pendidikan text DEFAULT ''::text NOT NULL,
+    konfirmasi text DEFAULT ''::text NOT NULL,
+    dokumen text DEFAULT ''::text NOT NULL,
+    saldo_dikredit text DEFAULT ''::text NOT NULL,
+    kelas_awal text DEFAULT ''::text NOT NULL,
+    alasan_kelas text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_daftar_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ref_daftar_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_daftar_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ref_kode; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_kode (
+    kode text NOT NULL,
+    promotor_kunci text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    peran text DEFAULT ''::text NOT NULL,
+    dibuat text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_kode_kode_check CHECK ((btrim(kode) <> ''::text))
+);
+
+
+--
+-- Name: ref_kode_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_kode_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ref_notif; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_notif (
+    id text NOT NULL,
+    waktu_ms text DEFAULT ''::text NOT NULL,
+    kunci text DEFAULT ''::text NOT NULL,
+    judul text DEFAULT ''::text NOT NULL,
+    pesan text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_notif_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT ref_notif_kunci CHECK ((id = ((waktu_ms || '|'::text) || kunci)))
+);
+
+
+--
+-- Name: ref_notif_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_notif_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ref_promotor; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_promotor (
+    kunci text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    peran text DEFAULT ''::text NOT NULL,
+    metode text DEFAULT ''::text NOT NULL,
+    bank text DEFAULT ''::text NOT NULL,
+    nomor text DEFAULT ''::text NOT NULL,
+    atas_nama text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    diperbarui text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_promotor_kunci_check CHECK ((btrim(kunci) <> ''::text))
+);
+
+
+--
+-- Name: ref_promotor_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_promotor_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ref_saldo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_saldo (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    promotor_kunci text DEFAULT ''::text NOT NULL,
+    promotor_nama text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    jumlah text DEFAULT ''::text NOT NULL,
+    ref text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_saldo_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ref_saldo_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_saldo_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ref_tarik; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_tarik (
+    id text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    promotor_kunci text DEFAULT ''::text NOT NULL,
+    promotor_nama text DEFAULT ''::text NOT NULL,
+    promotor_peran text DEFAULT ''::text NOT NULL,
+    jumlah text DEFAULT ''::text NOT NULL,
+    rekening text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diproses_oleh text DEFAULT ''::text NOT NULL,
+    diproses_pada text DEFAULT ''::text NOT NULL,
+    bukti text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    id_transaksi text DEFAULT ''::text NOT NULL,
+    disetujui_oleh text DEFAULT ''::text NOT NULL,
+    disetujui_pada text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT ref_tarik_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ref_tarik_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ref_tarik_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: rf_aturan; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9181,6 +11252,23 @@ CREATE TABLE public.riwayat_siswa (
 
 
 --
+-- Name: ruang_belajar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ruang_belajar (
+    kode text NOT NULL,
+    nama text NOT NULL,
+    unit text NOT NULL,
+    kapasitas integer,
+    keterangan text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    CONSTRAINT ruang_belajar_kapasitas_check CHECK ((kapasitas >= 0)),
+    CONSTRAINT ruang_belajar_kode_check CHECK ((btrim(kode) <> ''::text)),
+    CONSTRAINT ruang_belajar_nama_check CHECK ((btrim(nama) <> ''::text))
+);
+
+
+--
 -- Name: ruang_hadir; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9221,6 +11309,104 @@ ALTER TABLE public.ruang_pesan ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 
 
 --
+-- Name: siswa; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.siswa (
+    id text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    tanggal_lahir text DEFAULT ''::text NOT NULL,
+    kode_akses text DEFAULT ''::text NOT NULL,
+    kontak text DEFAULT ''::text NOT NULL,
+    terdaftar text DEFAULT ''::text NOT NULL,
+    nisn text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT siswa_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT siswa_kunci CHECK ((id = lower(((id_rombel || '|'::text) || nama))))
+);
+
+
+--
+-- Name: siswa_nonaktif; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.siswa_nonaktif (
+    id text NOT NULL,
+    dinonaktifkan text DEFAULT ''::text NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    tanggal_lahir text DEFAULT ''::text NOT NULL,
+    kode_akses text DEFAULT ''::text NOT NULL,
+    kontak text DEFAULT ''::text NOT NULL,
+    terdaftar text DEFAULT ''::text NOT NULL,
+    nisn text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT siswa_nonaktif_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT siswa_nonaktif_kunci CHECK ((id = ((((dinonaktifkan || '|'::text) || id_rombel) || '|'::text) || nama)))
+);
+
+
+--
+-- Name: siswa_nonaktif_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.siswa_nonaktif_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: siswa_pin; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.siswa_pin (
+    kunci text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    tanggal_lahir text DEFAULT ''::text NOT NULL,
+    hash text DEFAULT ''::text NOT NULL,
+    garam text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    tenggat text DEFAULT ''::text NOT NULL,
+    dibuat text DEFAULT ''::text NOT NULL,
+    diubah text DEFAULT ''::text NOT NULL,
+    reset_oleh text DEFAULT ''::text NOT NULL,
+    reset_waktu text DEFAULT ''::text NOT NULL,
+    urut bigint,
+    CONSTRAINT siswa_pin_kunci_check CHECK ((btrim(kunci) <> ''::text))
+);
+
+
+--
+-- Name: siswa_pin_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.siswa_pin_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: siswa_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.siswa_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: staf_profil; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9254,6 +11440,46 @@ CREATE TABLE public.ta_konfig (
     data jsonb NOT NULL,
     diubah timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ta_konfig_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: tugas_tambahan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tugas_tambahan (
+    id text NOT NULL,
+    id_pengguna text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    tugas text NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT tugas_tambahan_kunci CHECK ((id = ((id_pengguna || '|'::text) || tugas))),
+    CONSTRAINT tugas_tambahan_tugas_check CHECK ((tugas = 'Tutor'::text))
+);
+
+
+--
+-- Name: tutor; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tutor (
+    id text NOT NULL,
+    nik text DEFAULT ''::text NOT NULL,
+    nama text NOT NULL,
+    email text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    metode text DEFAULT ''::text NOT NULL,
+    ewallet text DEFAULT ''::text NOT NULL,
+    no_ewallet text DEFAULT ''::text NOT NULL,
+    bank text DEFAULT ''::text NOT NULL,
+    rekening text DEFAULT ''::text NOT NULL,
+    pribadi boolean DEFAULT true NOT NULL,
+    atas_nama text DEFAULT ''::text NOT NULL,
+    CONSTRAINT tutor_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT tutor_nama_check CHECK ((btrim(nama) <> ''::text))
 );
 
 
@@ -9412,6 +11638,114 @@ CREATE TABLE public.uj_tambah (
 CREATE TABLE public.uj_token (
     slot text NOT NULL,
     token text DEFAULT ''::text NOT NULL
+);
+
+
+--
+-- Name: unit_belajar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.unit_belajar (
+    id text NOT NULL,
+    nama text NOT NULL,
+    alamat text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    koordinator text DEFAULT ''::text NOT NULL,
+    utama boolean DEFAULT false NOT NULL,
+    CONSTRAINT unit_belajar_id_check CHECK ((btrim(id) <> ''::text)),
+    CONSTRAINT unit_belajar_nama_check CHECK ((btrim(nama) <> ''::text))
+);
+
+
+--
+-- Name: wb_biodata; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wb_biodata (
+    id_wb text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    agama text DEFAULT ''::text NOT NULL,
+    alamat text DEFAULT ''::text NOT NULL,
+    rt text DEFAULT ''::text NOT NULL,
+    rw text DEFAULT ''::text NOT NULL,
+    dusun text DEFAULT ''::text NOT NULL,
+    kelurahan text DEFAULT ''::text NOT NULL,
+    kecamatan text DEFAULT ''::text NOT NULL,
+    kode_pos text DEFAULT ''::text NOT NULL,
+    hp text DEFAULT ''::text NOT NULL,
+    anak_ke text DEFAULT ''::text NOT NULL,
+    sekolah_asal text DEFAULT ''::text NOT NULL,
+    nama_ayah text DEFAULT ''::text NOT NULL,
+    pekerjaan_ayah text DEFAULT ''::text NOT NULL,
+    nama_ibu text DEFAULT ''::text NOT NULL,
+    pekerjaan_ibu text DEFAULT ''::text NOT NULL,
+    nama_wali text DEFAULT ''::text NOT NULL,
+    pekerjaan_wali text DEFAULT ''::text NOT NULL,
+    diperbarui text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: wb_paritas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wb_paritas (
+    id bigint NOT NULL,
+    waktu timestamp with time zone DEFAULT now() NOT NULL,
+    jumlah_sheet integer DEFAULT 0 NOT NULL,
+    jumlah_sb integer DEFAULT 0 NOT NULL,
+    cocok integer DEFAULT 0 NOT NULL,
+    selisih integer DEFAULT 0 NOT NULL,
+    contoh jsonb DEFAULT '[]'::jsonb NOT NULL,
+    galat jsonb DEFAULT '[]'::jsonb NOT NULL
+);
+
+
+--
+-- Name: wb_paritas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb_paritas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.wb_paritas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: wb_riwayat; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wb_riwayat (
+    id bigint NOT NULL,
+    waktu timestamp with time zone DEFAULT now() NOT NULL,
+    id_wb text NOT NULL,
+    tabel text NOT NULL,
+    aksi text NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    lama jsonb,
+    baru jsonb
+);
+
+
+--
+-- Name: wb_riwayat_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb_riwayat ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.wb_riwayat_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -9718,6 +12052,14 @@ ALTER TABLE ONLY public.br_staf
 
 
 --
+-- Name: enroll_mapel enroll_mapel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.enroll_mapel
+    ADD CONSTRAINT enroll_mapel_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ind_sinkron ind_sinkron_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9731,6 +12073,30 @@ ALTER TABLE ONLY public.ind_sinkron
 
 ALTER TABLE ONLY public.ind_tampil
     ADD CONSTRAINT ind_tampil_pkey PRIMARY KEY (kunci);
+
+
+--
+-- Name: induk2_paritas induk2_paritas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.induk2_paritas
+    ADD CONSTRAINT induk2_paritas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: induk2_riwayat induk2_riwayat_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.induk2_riwayat
+    ADD CONSTRAINT induk2_riwayat_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: izin_peran izin_peran_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.izin_peran
+    ADD CONSTRAINT izin_peran_pkey PRIMARY KEY (id);
 
 
 --
@@ -9750,11 +12116,91 @@ ALTER TABLE ONLY public.keu_antrean
 
 
 --
+-- Name: keu_aqr keu_aqr_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_aqr
+    ADD CONSTRAINT keu_aqr_pkey PRIMARY KEY (id_wb);
+
+
+--
+-- Name: keu_bs keu_bs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_bs
+    ADD CONSTRAINT keu_bs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_dis keu_dis_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_dis
+    ADD CONSTRAINT keu_dis_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_gw keu_gw_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_gw
+    ADD CONSTRAINT keu_gw_pkey PRIMARY KEY (invoice);
+
+
+--
+-- Name: keu_hon_bayar keu_hon_bayar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_hon_bayar
+    ADD CONSTRAINT keu_hon_bayar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_hon keu_hon_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_hon
+    ADD CONSTRAINT keu_hon_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_kat keu_kat_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_kat
+    ADD CONSTRAINT keu_kat_pkey PRIMARY KEY (kode);
+
+
+--
+-- Name: keu_ker keu_ker_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_ker
+    ADD CONSTRAINT keu_ker_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: keu_keringanan keu_keringanan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.keu_keringanan
     ADD CONSTRAINT keu_keringanan_pkey PRIMARY KEY (urut);
+
+
+--
+-- Name: keu_kw keu_kw_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_kw
+    ADD CONSTRAINT keu_kw_pkey PRIMARY KEY (nomor);
+
+
+--
+-- Name: keu_nomor keu_nomor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_nomor
+    ADD CONSTRAINT keu_nomor_pkey PRIMARY KEY (awalan);
 
 
 --
@@ -9774,6 +12220,30 @@ ALTER TABLE ONLY public.keu_sinkron
 
 
 --
+-- Name: keu_slip keu_slip_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_slip
+    ADD CONSTRAINT keu_slip_pkey PRIMARY KEY (nomor);
+
+
+--
+-- Name: keu_tag_kecuali keu_tag_kecuali_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_tag_kecuali
+    ADD CONSTRAINT keu_tag_kecuali_pkey PRIMARY KEY (id_tagihan, id_wb);
+
+
+--
+-- Name: keu_tag keu_tag_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_tag
+    ADD CONSTRAINT keu_tag_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: keu_tagihan keu_tagihan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9790,11 +12260,35 @@ ALTER TABLE ONLY public.keu_tampil
 
 
 --
+-- Name: keu_tf keu_tf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_tf
+    ADD CONSTRAINT keu_tf_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: keu_transaksi keu_transaksi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.keu_transaksi
     ADD CONSTRAINT keu_transaksi_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_trx keu_trx_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_trx
+    ADD CONSTRAINT keu_trx_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: keu_va keu_va_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_va
+    ADD CONSTRAINT keu_va_pkey PRIMARY KEY (id);
 
 
 --
@@ -9862,11 +12356,35 @@ ALTER TABLE ONLY public.m_wb
 
 
 --
+-- Name: mapel mapel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mapel
+    ADD CONSTRAINT mapel_pkey PRIMARY KEY (kode);
+
+
+--
 -- Name: materi_snapshot materi_snapshot_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.materi_snapshot
     ADD CONSTRAINT materi_snapshot_pkey PRIMARY KEY (id_mapel);
+
+
+--
+-- Name: mitra mitra_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mitra
+    ADD CONSTRAINT mitra_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mitra_tawar mitra_tawar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mitra_tawar
+    ADD CONSTRAINT mitra_tawar_pkey PRIMARY KEY (id);
 
 
 --
@@ -9918,11 +12436,67 @@ ALTER TABLE ONLY public.ops_harian
 
 
 --
+-- Name: pdm pdm_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pdm
+    ADD CONSTRAINT pdm_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: penanda penanda_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.penanda
     ADD CONSTRAINT penanda_pkey PRIMARY KEY (jenis);
+
+
+--
+-- Name: pend_rombel pend_rombel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pend_rombel
+    ADD CONSTRAINT pend_rombel_pkey PRIMARY KEY (id_rombel);
+
+
+--
+-- Name: pengaturan pengaturan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pengaturan
+    ADD CONSTRAINT pengaturan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pengguna pengguna_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pengguna
+    ADD CONSTRAINT pengguna_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: peran peran_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.peran
+    ADD CONSTRAINT peran_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: profil_akun profil_akun_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.profil_akun
+    ADD CONSTRAINT profil_akun_pkey PRIMARY KEY (kunci);
+
+
+--
+-- Name: program program_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program
+    ADD CONSTRAINT program_pkey PRIMARY KEY (kode);
 
 
 --
@@ -9990,6 +12564,54 @@ ALTER TABLE ONLY public.pw_staf
 
 
 --
+-- Name: ref_daftar ref_daftar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_daftar
+    ADD CONSTRAINT ref_daftar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ref_kode ref_kode_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_kode
+    ADD CONSTRAINT ref_kode_pkey PRIMARY KEY (kode);
+
+
+--
+-- Name: ref_notif ref_notif_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_notif
+    ADD CONSTRAINT ref_notif_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ref_promotor ref_promotor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_promotor
+    ADD CONSTRAINT ref_promotor_pkey PRIMARY KEY (kunci);
+
+
+--
+-- Name: ref_saldo ref_saldo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_saldo
+    ADD CONSTRAINT ref_saldo_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ref_tarik ref_tarik_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_tarik
+    ADD CONSTRAINT ref_tarik_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: rf_aturan rf_aturan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10022,6 +12644,22 @@ ALTER TABLE ONLY public.riwayat_siswa
 
 
 --
+-- Name: rombel rombel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rombel
+    ADD CONSTRAINT rombel_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ruang_belajar ruang_belajar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ruang_belajar
+    ADD CONSTRAINT ruang_belajar_pkey PRIMARY KEY (kode);
+
+
+--
 -- Name: ruang_hadir ruang_hadir_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10035,6 +12673,30 @@ ALTER TABLE ONLY public.ruang_hadir
 
 ALTER TABLE ONLY public.ruang_pesan
     ADD CONSTRAINT ruang_pesan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: siswa_nonaktif siswa_nonaktif_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.siswa_nonaktif
+    ADD CONSTRAINT siswa_nonaktif_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: siswa_pin siswa_pin_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.siswa_pin
+    ADD CONSTRAINT siswa_pin_pkey PRIMARY KEY (kunci);
+
+
+--
+-- Name: siswa siswa_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.siswa
+    ADD CONSTRAINT siswa_pkey PRIMARY KEY (id);
 
 
 --
@@ -10067,6 +12729,22 @@ ALTER TABLE ONLY public.ta_konfig
 
 ALTER TABLE ONLY public.ta_sesi
     ADD CONSTRAINT ta_sesi_pkey PRIMARY KEY (smt, n);
+
+
+--
+-- Name: tugas_tambahan tugas_tambahan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tugas_tambahan
+    ADD CONSTRAINT tugas_tambahan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tutor tutor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tutor
+    ADD CONSTRAINT tutor_pkey PRIMARY KEY (id);
 
 
 --
@@ -10158,6 +12836,46 @@ ALTER TABLE ONLY public.uj_token
 
 
 --
+-- Name: unit_belajar unit_belajar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_belajar
+    ADD CONSTRAINT unit_belajar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: wb_biodata wb_biodata_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wb_biodata
+    ADD CONSTRAINT wb_biodata_pkey PRIMARY KEY (id_wb);
+
+
+--
+-- Name: wb_paritas wb_paritas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wb_paritas
+    ADD CONSTRAINT wb_paritas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: wb wb_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wb
+    ADD CONSTRAINT wb_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: wb_riwayat wb_riwayat_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wb_riwayat
+    ADD CONSTRAINT wb_riwayat_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: siswa_kred_nama; Type: INDEX; Schema: private; Owner: -
 --
 
@@ -10228,6 +12946,27 @@ CREATE INDEX buka_siswa_cari ON public.buka_siswa USING btree (id_mapel, kunci_n
 
 
 --
+-- Name: enroll_mapel_aktif_unik; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX enroll_mapel_aktif_unik ON public.enroll_mapel USING btree (rombel, mapel) WHERE (aktif AND (status = 'Disetujui'::text));
+
+
+--
+-- Name: enroll_mapel_tutor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX enroll_mapel_tutor ON public.enroll_mapel USING btree (tutor);
+
+
+--
+-- Name: induk2_riwayat_kunci; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX induk2_riwayat_kunci ON public.induk2_riwayat USING btree (tabel, kunci, waktu DESC);
+
+
+--
 -- Name: keu_antrean_kunci; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10242,6 +12981,55 @@ CREATE INDEX keu_antrean_status ON public.keu_antrean USING btree (status, ms);
 
 
 --
+-- Name: keu_hon_bayar_rekap; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX keu_hon_bayar_rekap ON public.keu_hon_bayar USING btree (rekap);
+
+
+--
+-- Name: keu_ker_tagihan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX keu_ker_tagihan ON public.keu_ker USING btree (tagihan);
+
+
+--
+-- Name: keu_kw_id_transaksi; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX keu_kw_id_transaksi ON public.keu_kw USING btree (id_transaksi) WHERE (id_transaksi <> ''::text);
+
+
+--
+-- Name: keu_kw_kode; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX keu_kw_kode ON public.keu_kw USING btree (kode) WHERE (kode <> ''::text);
+
+
+--
+-- Name: keu_slip_id_rekap; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX keu_slip_id_rekap ON public.keu_slip USING btree (id_rekap) WHERE (id_rekap <> ''::text);
+
+
+--
+-- Name: keu_slip_kode; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX keu_slip_kode ON public.keu_slip USING btree (kode) WHERE (kode <> ''::text);
+
+
+--
+-- Name: keu_tf_menunggu; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX keu_tf_menunggu ON public.keu_tf USING btree (id_wb, tagihan) WHERE ((status = 'Menunggu'::text) AND (id_wb <> ''::text) AND (tagihan <> ''::text));
+
+
+--
 -- Name: keu_transaksi_tag_wb; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10253,6 +13041,13 @@ CREATE INDEX keu_transaksi_tag_wb ON public.keu_transaksi USING btree (id_tagiha
 --
 
 CREATE INDEX keu_transaksi_wb ON public.keu_transaksi USING btree (id_wb);
+
+
+--
+-- Name: keu_trx_tagihan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX keu_trx_tagihan ON public.keu_trx USING btree (tagihan) WHERE (tagihan <> ''::text);
 
 
 --
@@ -10288,6 +13083,20 @@ CREATE INDEX nt_event_ms ON public.nt_event USING btree (ms DESC);
 --
 
 CREATE INDEX nt_perangkat_pin_kunci ON public.nt_perangkat USING btree (pin_kunci) WHERE (pin_kunci <> ''::text);
+
+
+--
+-- Name: pengaturan_satu; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX pengaturan_satu ON public.pengaturan USING btree ((true));
+
+
+--
+-- Name: pengguna_nama_aktif; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX pengguna_nama_aktif ON public.pengguna USING btree (private.norm_nama(nama)) WHERE (status <> 'Nonaktif'::text);
 
 
 --
@@ -10333,10 +13142,24 @@ CREATE UNIQUE INDEX rf_kredit_sekali ON public.rf_kredit USING btree (id_daftar,
 
 
 --
+-- Name: ruang_belajar_unit; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ruang_belajar_unit ON public.ruang_belajar USING btree (unit);
+
+
+--
 -- Name: ruang_pesan_ruang_ms; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ruang_pesan_ruang_ms ON public.ruang_pesan USING btree (ruang, ms);
+
+
+--
+-- Name: tugas_tambahan_pengguna; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tugas_tambahan_pengguna ON public.tugas_tambahan USING btree (id_pengguna);
 
 
 --
@@ -10351,6 +13174,48 @@ CREATE INDEX uj_akses_siswa ON public.uj_akses USING btree (id_ujian, id_rombel,
 --
 
 CREATE INDEX uj_kode_kode ON public.uj_kode USING btree (kode);
+
+
+--
+-- Name: unit_belajar_utama; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX unit_belajar_utama ON public.unit_belajar USING btree ((true)) WHERE utama;
+
+
+--
+-- Name: wb_nama_tgl; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wb_nama_tgl ON public.wb USING btree (kunci_nama, tgl_lahir);
+
+
+--
+-- Name: wb_nik_unik; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX wb_nik_unik ON public.wb USING btree (nik) WHERE (nik <> ''::text);
+
+
+--
+-- Name: wb_nisn_unik; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX wb_nisn_unik ON public.wb USING btree (nisn) WHERE (nisn <> ''::text);
+
+
+--
+-- Name: wb_riwayat_wb; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wb_riwayat_wb ON public.wb_riwayat USING btree (id_wb, waktu DESC);
+
+
+--
+-- Name: wb_rombel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX wb_rombel ON public.wb USING btree (id_rombel);
 
 
 --
@@ -10382,6 +13247,20 @@ CREATE TRIGGER bl_baca_ikut AFTER INSERT OR UPDATE ON public.bl_baca_antre FOR E
 
 
 --
+-- Name: enroll_mapel enroll_mapel_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER enroll_mapel_jejak AFTER INSERT OR DELETE OR UPDATE ON public.enroll_mapel FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: izin_peran izin_peran_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER izin_peran_jejak AFTER INSERT OR DELETE OR UPDATE ON public.izin_peran FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
 -- Name: keu_antrean keu_antrean_kunci_isi; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -10389,10 +13268,675 @@ CREATE TRIGGER keu_antrean_kunci_isi BEFORE INSERT ON public.keu_antrean FOR EAC
 
 
 --
--- Name: keu_sinkron rf_setelah_keu; Type: TRIGGER; Schema: public; Owner: -
+-- Name: keu_aqr keu_aqr_jejak; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER rf_setelah_keu AFTER INSERT OR UPDATE ON public.keu_sinkron FOR EACH ROW WHEN ((new.tabel = ANY (ARRAY['transaksi'::text, 'keringanan'::text]))) EXECUTE FUNCTION private.rf_pemicu_keu();
+CREATE TRIGGER keu_aqr_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_aqr FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id_wb');
+
+
+--
+-- Name: keu_aqr keu_aqr_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_aqr_urut BEFORE INSERT OR UPDATE ON public.keu_aqr FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_bs keu_bs_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_bs_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_bs FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_bs keu_bs_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_bs_urut BEFORE INSERT OR UPDATE ON public.keu_bs FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_dis keu_dis_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_dis_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_dis FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_dis keu_dis_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_dis_urut BEFORE INSERT OR UPDATE ON public.keu_dis FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_gw keu_gw_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_gw_jaga BEFORE UPDATE ON public.keu_gw FOR EACH ROW EXECUTE FUNCTION private.keu_gw_jaga();
+
+
+--
+-- Name: keu_gw keu_gw_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_gw_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_gw FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('invoice');
+
+
+--
+-- Name: keu_gw keu_gw_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_gw_urut BEFORE INSERT OR UPDATE ON public.keu_gw FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_hon_bayar keu_hon_bayar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_hon_bayar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_hon_bayar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_hon_bayar keu_hon_bayar_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_hon_bayar_urut BEFORE INSERT OR UPDATE ON public.keu_hon_bayar FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_hon keu_hon_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_hon_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_hon FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_hon keu_hon_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_hon_urut BEFORE INSERT OR UPDATE ON public.keu_hon FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_kat keu_kat_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kat_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_kat FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kode');
+
+
+--
+-- Name: keu_kat keu_kat_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kat_urut BEFORE INSERT OR UPDATE ON public.keu_kat FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_ker keu_ker_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_ker_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_ker FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_ker keu_ker_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_ker_urut BEFORE INSERT OR UPDATE ON public.keu_ker FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_kw keu_kw_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kw_jaga BEFORE UPDATE ON public.keu_kw FOR EACH ROW EXECUTE FUNCTION private.keu_nomor_jaga();
+
+
+--
+-- Name: keu_kw keu_kw_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kw_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_kw FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('nomor');
+
+
+--
+-- Name: keu_kw keu_kw_nomor; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kw_nomor AFTER INSERT OR UPDATE OF nomor ON public.keu_kw FOR EACH ROW EXECUTE FUNCTION private.keu_nomor_catat();
+
+
+--
+-- Name: keu_kw keu_kw_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_kw_urut BEFORE INSERT OR UPDATE ON public.keu_kw FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_slip keu_slip_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_slip_jaga BEFORE UPDATE ON public.keu_slip FOR EACH ROW EXECUTE FUNCTION private.keu_nomor_jaga();
+
+
+--
+-- Name: keu_slip keu_slip_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_slip_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_slip FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('nomor');
+
+
+--
+-- Name: keu_slip keu_slip_nomor; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_slip_nomor AFTER INSERT OR UPDATE OF nomor ON public.keu_slip FOR EACH ROW EXECUTE FUNCTION private.keu_nomor_catat();
+
+
+--
+-- Name: keu_slip keu_slip_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_slip_urut BEFORE INSERT OR UPDATE ON public.keu_slip FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_tag keu_tag_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tag_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_tag FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_tag keu_tag_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tag_urut BEFORE INSERT OR UPDATE ON public.keu_tag FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: izin_peran keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.izin_peran FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor_staf');
+
+
+--
+-- Name: keu_aqr keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_aqr FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_bs keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_bs FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_dis keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_dis FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_gw keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_gw FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_hon keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_hon FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_hon_bayar keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_hon_bayar FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_kat keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_kat FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_ker keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_ker FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_kw keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_kw FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_slip keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_slip FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_tag keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_tag FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_tag_kecuali keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_tag_kecuali FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_tf keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_tf FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_trx keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_trx FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_va keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.keu_va FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: pengguna keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.pengguna FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor_staf');
+
+
+--
+-- Name: peran keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.peran FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor_staf');
+
+
+--
+-- Name: ref_daftar keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.ref_daftar FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: rombel keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.rombel FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: wb keu_tandai; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tandai AFTER INSERT OR DELETE OR UPDATE ON public.wb FOR EACH ROW EXECUTE FUNCTION private.keu_tandai('kotor');
+
+
+--
+-- Name: keu_tf keu_tf_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tf_jaga BEFORE UPDATE ON public.keu_tf FOR EACH ROW EXECUTE FUNCTION private.keu_tf_jaga();
+
+
+--
+-- Name: keu_tf keu_tf_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tf_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_tf FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_tf keu_tf_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_tf_urut BEFORE INSERT OR UPDATE ON public.keu_tf FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_trx keu_trx_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_trx_jaga BEFORE DELETE OR UPDATE ON public.keu_trx FOR EACH ROW EXECUTE FUNCTION private.keu_trx_jaga();
+
+
+--
+-- Name: keu_trx keu_trx_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_trx_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_trx FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_trx keu_trx_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_trx_urut BEFORE INSERT OR UPDATE ON public.keu_trx FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_va keu_va_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_va_jejak AFTER INSERT OR DELETE OR UPDATE ON public.keu_va FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: keu_va keu_va_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER keu_va_urut BEFORE INSERT OR UPDATE ON public.keu_va FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: mapel mapel_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER mapel_jejak AFTER INSERT OR DELETE OR UPDATE ON public.mapel FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kode');
+
+
+--
+-- Name: mitra mitra_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER mitra_jejak AFTER INSERT OR DELETE OR UPDATE ON public.mitra FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: mitra_tawar mitra_tawar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER mitra_tawar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.mitra_tawar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: mitra_tawar mitra_tawar_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER mitra_tawar_urut BEFORE INSERT OR UPDATE ON public.mitra_tawar FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: mitra mitra_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER mitra_urut BEFORE INSERT OR UPDATE ON public.mitra FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: pdm pdm_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pdm_jejak AFTER INSERT OR DELETE OR UPDATE ON public.pdm FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: pdm pdm_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pdm_urut BEFORE INSERT OR UPDATE ON public.pdm FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: pend_rombel pend_rombel_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pend_rombel_jejak AFTER INSERT OR DELETE OR UPDATE ON public.pend_rombel FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id_rombel');
+
+
+--
+-- Name: pend_rombel pend_rombel_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pend_rombel_urut BEFORE INSERT OR UPDATE ON public.pend_rombel FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: pengaturan pengaturan_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pengaturan_jejak AFTER INSERT OR DELETE OR UPDATE ON public.pengaturan FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: pengguna pengguna_admin_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pengguna_admin_jaga AFTER DELETE OR UPDATE ON public.pengguna FOR EACH ROW EXECUTE FUNCTION private.pengguna_admin_jaga();
+
+
+--
+-- Name: pengguna pengguna_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pengguna_jejak AFTER INSERT OR DELETE OR UPDATE ON public.pengguna FOR EACH ROW EXECUTE FUNCTION private.pengguna_jejak();
+
+
+--
+-- Name: peran peran_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER peran_jejak AFTER INSERT OR DELETE OR UPDATE ON public.peran FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: profil_akun profil_akun_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER profil_akun_jejak AFTER INSERT OR DELETE OR UPDATE ON public.profil_akun FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kunci');
+
+
+--
+-- Name: profil_akun profil_akun_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER profil_akun_urut BEFORE INSERT OR UPDATE ON public.profil_akun FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: program program_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER program_jejak AFTER INSERT OR DELETE OR UPDATE ON public.program FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kode');
+
+
+--
+-- Name: ref_daftar ref_daftar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_daftar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_daftar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ref_daftar ref_daftar_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_daftar_urut BEFORE INSERT OR UPDATE ON public.ref_daftar FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ref_kode ref_kode_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_kode_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_kode FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kode');
+
+
+--
+-- Name: ref_kode ref_kode_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_kode_urut BEFORE INSERT OR UPDATE ON public.ref_kode FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ref_notif ref_notif_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_notif_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_notif FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ref_notif ref_notif_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_notif_urut BEFORE INSERT OR UPDATE ON public.ref_notif FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ref_promotor ref_promotor_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_promotor_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_promotor FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kunci');
+
+
+--
+-- Name: ref_promotor ref_promotor_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_promotor_urut BEFORE INSERT OR UPDATE ON public.ref_promotor FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ref_saldo ref_saldo_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_saldo_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_saldo FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ref_saldo ref_saldo_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_saldo_urut BEFORE INSERT OR UPDATE ON public.ref_saldo FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ref_tarik ref_tarik_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_tarik_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ref_tarik FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ref_tarik ref_tarik_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ref_tarik_urut BEFORE INSERT OR UPDATE ON public.ref_tarik FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: keu_ker rf_setelah_ker; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER rf_setelah_ker AFTER INSERT OR DELETE OR UPDATE ON public.keu_ker FOR EACH STATEMENT EXECUTE FUNCTION private.rf_pemicu_keu();
+
+
+--
+-- Name: keu_trx rf_setelah_trx; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER rf_setelah_trx AFTER INSERT OR DELETE OR UPDATE ON public.keu_trx FOR EACH STATEMENT EXECUTE FUNCTION private.rf_pemicu_keu();
+
+
+--
+-- Name: rombel rombel_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER rombel_jejak AFTER INSERT OR DELETE OR UPDATE ON public.rombel FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ruang_belajar ruang_belajar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ruang_belajar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ruang_belajar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kode');
+
+
+--
+-- Name: siswa siswa_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_jejak AFTER INSERT OR DELETE OR UPDATE ON public.siswa FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: siswa_nonaktif siswa_nonaktif_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_nonaktif_jejak AFTER INSERT OR DELETE OR UPDATE ON public.siswa_nonaktif FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: siswa_nonaktif siswa_nonaktif_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_nonaktif_urut BEFORE INSERT OR UPDATE ON public.siswa_nonaktif FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: siswa_pin siswa_pin_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_pin_jejak AFTER INSERT OR DELETE OR UPDATE ON public.siswa_pin FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('kunci');
+
+
+--
+-- Name: siswa_pin siswa_pin_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_pin_urut BEFORE INSERT OR UPDATE ON public.siswa_pin FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: siswa siswa_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER siswa_urut BEFORE INSERT OR UPDATE ON public.siswa FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: tugas_tambahan tugas_tambahan_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tugas_tambahan_jejak AFTER INSERT OR DELETE OR UPDATE ON public.tugas_tambahan FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: tutor tutor_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tutor_jejak AFTER INSERT OR DELETE OR UPDATE ON public.tutor FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
 
 
 --
@@ -10417,11 +13961,104 @@ CREATE TRIGGER uj_sesi_ke_status AFTER INSERT OR UPDATE ON public.uj_sesi FOR EA
 
 
 --
+-- Name: unit_belajar unit_belajar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unit_belajar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.unit_belajar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: wb_biodata wb_biodata_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER wb_biodata_jejak AFTER INSERT OR DELETE OR UPDATE ON public.wb_biodata FOR EACH ROW EXECUTE FUNCTION private.wb_jejak();
+
+
+--
+-- Name: wb wb_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER wb_jejak AFTER INSERT OR DELETE OR UPDATE ON public.wb FOR EACH ROW EXECUTE FUNCTION private.wb_jejak();
+
+
+--
+-- Name: enroll_mapel enroll_mapel_mapel_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.enroll_mapel
+    ADD CONSTRAINT enroll_mapel_mapel_fkey FOREIGN KEY (mapel) REFERENCES public.mapel(kode) ON UPDATE CASCADE;
+
+
+--
+-- Name: enroll_mapel enroll_mapel_rombel_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.enroll_mapel
+    ADD CONSTRAINT enroll_mapel_rombel_fkey FOREIGN KEY (rombel) REFERENCES public.rombel(id) ON UPDATE CASCADE;
+
+
+--
+-- Name: enroll_mapel enroll_mapel_tutor_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.enroll_mapel
+    ADD CONSTRAINT enroll_mapel_tutor_fkey FOREIGN KEY (tutor) REFERENCES public.tutor(id) ON UPDATE CASCADE;
+
+
+--
+-- Name: keu_ker keu_ker_tagihan_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.keu_ker
+    ADD CONSTRAINT keu_ker_tagihan_fkey FOREIGN KEY (tagihan) REFERENCES public.keu_tag(id) ON UPDATE CASCADE;
+
+
+--
 -- Name: rf_kredit rf_kredit_id_daftar_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.rf_kredit
     ADD CONSTRAINT rf_kredit_id_daftar_fkey FOREIGN KEY (id_daftar) REFERENCES public.rf_daftar(id);
+
+
+--
+-- Name: rombel rombel_program_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rombel
+    ADD CONSTRAINT rombel_program_fkey FOREIGN KEY (program) REFERENCES public.program(kode) ON UPDATE CASCADE;
+
+
+--
+-- Name: rombel rombel_tutor_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.rombel
+    ADD CONSTRAINT rombel_tutor_fkey FOREIGN KEY (tutor) REFERENCES public.tutor(id) ON UPDATE CASCADE;
+
+
+--
+-- Name: ruang_belajar ruang_belajar_unit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ruang_belajar
+    ADD CONSTRAINT ruang_belajar_unit_fkey FOREIGN KEY (unit) REFERENCES public.unit_belajar(id) ON UPDATE CASCADE;
+
+
+--
+-- Name: tugas_tambahan tugas_tambahan_id_pengguna_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tugas_tambahan
+    ADD CONSTRAINT tugas_tambahan_id_pengguna_fkey FOREIGN KEY (id_pengguna) REFERENCES public.pengguna(id) ON UPDATE CASCADE;
+
+
+--
+-- Name: wb_biodata wb_biodata_id_wb_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wb_biodata
+    ADD CONSTRAINT wb_biodata_id_wb_fkey FOREIGN KEY (id_wb) REFERENCES public.wb(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -10611,6 +14248,12 @@ ALTER TABLE public.buka_massal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.buka_siswa ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: enroll_mapel; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.enroll_mapel ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ind_sinkron; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10621,6 +14264,24 @@ ALTER TABLE public.ind_sinkron ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ind_tampil ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: induk2_paritas; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.induk2_paritas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: induk2_riwayat; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.induk2_riwayat ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: izin_peran; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.izin_peran ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: keu_akun; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10635,10 +14296,70 @@ ALTER TABLE public.keu_akun ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.keu_antrean ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: keu_aqr; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_aqr ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_bs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_bs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_dis; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_dis ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_gw; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_gw ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_hon; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_hon ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_hon_bayar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_hon_bayar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_kat; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_kat ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_ker; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_ker ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: keu_keringanan; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.keu_keringanan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_kw; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_kw ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_nomor; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_nomor ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: keu_paritas; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10653,6 +14374,24 @@ ALTER TABLE public.keu_paritas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.keu_sinkron ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: keu_slip; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_slip ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_tag; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_tag ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_tag_kecuali; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_tag_kecuali ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: keu_tagihan; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10665,10 +14404,28 @@ ALTER TABLE public.keu_tagihan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.keu_tampil ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: keu_tf; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_tf ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: keu_transaksi; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.keu_transaksi ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_trx; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_trx ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: keu_va; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.keu_va ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: keu_wb; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10719,10 +14476,28 @@ ALTER TABLE public.m_staf ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.m_wb ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: mapel; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mapel ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: materi_snapshot; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.materi_snapshot ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: mitra; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mitra ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: mitra_tawar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mitra_tawar ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: nl_sinkron; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10761,10 +14536,52 @@ ALTER TABLE public.nt_perangkat ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ops_harian ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: pdm; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.pdm ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: penanda; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.penanda ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pend_rombel; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.pend_rombel ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pengaturan; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.pengaturan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pengguna; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.pengguna ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: peran; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.peran ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: profil_akun; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.profil_akun ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: program; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: pw_ba; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10815,6 +14632,42 @@ ALTER TABLE public.pw_ruang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pw_staf ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ref_daftar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_daftar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_kode; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_kode ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_notif; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_notif ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_promotor; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_promotor ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_saldo; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_saldo ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_tarik; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_tarik ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: rf_aturan; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10839,6 +14692,18 @@ ALTER TABLE public.rf_kredit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.riwayat_siswa ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: rombel; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.rombel ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ruang_belajar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ruang_belajar ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ruang_hadir; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10849,6 +14714,24 @@ ALTER TABLE public.ruang_hadir ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ruang_pesan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: siswa; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.siswa ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: siswa_nonaktif; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.siswa_nonaktif ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: siswa_pin; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.siswa_pin ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: staf_profil; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10873,6 +14756,18 @@ ALTER TABLE public.ta_konfig ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ta_sesi ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tugas_tambahan; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tugas_tambahan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tutor; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tutor ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: uj_akses; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10939,6 +14834,36 @@ ALTER TABLE public.uj_tambah ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.uj_token ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: unit_belajar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.unit_belajar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wb; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wb_biodata; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb_biodata ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wb_paritas; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb_paritas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: wb_riwayat; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.wb_riwayat ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete
