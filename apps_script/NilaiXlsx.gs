@@ -56,9 +56,9 @@ function nxlKelas_(p, idRombel, kodeMapel) {
   return kelas;
 }
 // v1.164.0: Admin / pimpinan boleh mengunduh format nilai khusus satu unit (d.unit = ID UNIT). Berlaku untuk satu eksekusi.
-var NXL_UNIT_ = '', NXL_UNIT_NAMA_ = '';
+var NXL_UNIT_ = '', NXL_UNIT_NAMA_ = '', NXL_BELUM_ = false;   // NXL_BELUM_: hanya siswa yang nilainya kosong / di bawah KKM
 function nxlPakaiUnit_(p, d) {
-  NXL_UNIT_ = ''; NXL_UNIT_NAMA_ = '';
+  NXL_UNIT_ = ''; NXL_UNIT_NAMA_ = ''; NXL_BELUM_ = !!(d && d.belum);
   var u = d && d.unit ? String(d.unit).trim() : '';
   if (!u || NU.PUTUS_SEMUA.indexOf(p.peran) < 0) return;
   var unit = ubPetaUnit_()[u];
@@ -257,6 +257,7 @@ function waStafNilaiFormat(token, d) {
   d = d || {};
   var jenis = nxlJenis_(d.jenis), kelas = nxlKelas_(p, d.idRombel, d.kodeMapel), per = nilPeriode_();
   var f = nxlFormatBuat_(p, kelas, jenis, per);
+  if (NXL_BELUM_ && !f.jumlah) throw new Error('Semua siswa ' + kelas.namaMapel + ' ' + kelas.namaRombel + ' sudah punya nilai ' + jenis + ' di atas KKM. Tidak ada format yang perlu diisi.');
   try { catat_(p.peran, kelas.idRombel, p.nama, 'Unduh format nilai ' + jenis, kelas.namaMapel + ' ' + kelas.namaRombel, 'OK'); } catch (e) {}
   return { nama: f.nama, b64: Utilities.base64Encode(f.blob.getBytes()), jumlah: f.jumlah, ku: f.ku };
 }
@@ -265,6 +266,7 @@ function nxlFormatBuat_(p, kelas, jenis, per, ctx) {
   var wbs = nxlWb_(p, kelas), ku = typeof nuKoord_ === 'function' && nuKoord_(p);
   ctx = ctx || nxlCtx_(per, kelas.idRombel);
   var tc = nxlTercatat_(ctx, kelas, jenis, wbs), ada = nxlTimpaUnit_(p, {}, kelas, jenis, per);   // ada = unggahan koordinator yang menunggu
+  if (NXL_BELUM_) wbs = wbs.filter(function(w) { return !(tc[w.id] && tc[w.id].kunci); });   // v1.165.0: hanya nilai kosong / di bawah KKM
   var cat = {};
   try { cat = nuCatatanXlsx_(per, kelas, jenis, wbs); } catch (eCat) {}   // v1.140.0: kolom CATATAN UNIT
   var label = NXL.LABEL[jenis], judulNilai = jenis === 'Lainnya' ? 'NILAI UJIAN LAINNYA' : 'NILAI ' + jenis;
@@ -309,12 +311,14 @@ function waStafNilaiFormatRombel(token, d) {
   var ctx = nxlCtx_(per, idRombel), berkas = [], dipakai = {}, daftar = [];
   kelas.forEach(function(k) {
     var f = nxlFormatBuat_(p, k, jenis, per, ctx), nama = f.nama, i = 2;
+    if (NXL_BELUM_ && !f.jumlah) return;   // v1.165.0: mapel yang semua siswanya sudah tuntas tidak ikut
     while (dipakai[nama]) nama = f.nama.replace(/\.xlsx$/, '_' + (i++) + '.xlsx');
     dipakai[nama] = 1;
     f.blob.setName(nama);
     berkas.push(f.blob);
     daftar.push({ mapel: k.namaMapel, siswa: f.jumlah });
   });
+  if (!berkas.length) throw new Error('Semua siswa di rombel ini sudah punya nilai ' + jenis + ' di atas KKM untuk semua mapel. Tidak ada format yang perlu diisi.');
   var aman = function(s) { return String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
   var nama = 'Nilai_' + (jenis === 'Lainnya' ? 'UjianLainnya' : jenis) + '_' + aman(kelas[0].namaRombel) + '_SemuaMapel_' + per.semester + '_' + per.tahun.replace('/', '-') + '.zip';
   var zip = Utilities.zip(berkas, nama);

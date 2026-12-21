@@ -50,6 +50,17 @@ Future<String?> pilihUnitNilai(BuildContext context) async {
   );
 }
 
+/// v1.165.0: siswa yang dimasukkan ke format. true = hanya nilai kosong / di bawah KKM, null = batal.
+Future<bool?> _pilihCakupan(BuildContext context) => showDialog<bool>(
+      context: context,
+      builder: (c) => SimpleDialog(title: const Text('Siswa yang dicetak'), children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(c, false), child: const Text('Semua siswa')),
+        SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Hanya yang nilainya masih kosong atau di bawah KKM', style: TextStyle(fontWeight: FontWeight.w700))),
+      ]),
+    );
+
 Future<String?> _pilihJenis(BuildContext context, String judul, String keterangan) {
   return showDialog<String>(
     context: context,
@@ -78,13 +89,15 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
   if (kodeUnit == null || !context.mounted) return;
   final jenis = await _pilihJenis(context, 'Unduh format nilai', 'Pilih jenis nilai. Setiap jenis punya format sendiri (warna judul berbeda) agar tidak tertukar.');
   if (jenis == null || !context.mounted) return;
+  final belum = await _pilihCakupan(context);
+  if (belum == null || !context.mounted) return;
   final r = await jalankan(
     context,
     () async => peta(await Api.instance(
         unit ? 'waStafNilaiUnitFormat' : 'waStafNilaiFormat',
         [
           _t,
-          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit}
+          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit, if (belum) 'belum': true}
         ],
         const Duration(minutes: 2))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]}...',
@@ -101,13 +114,15 @@ Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, Strin
   final jenis = await _pilihJenis(
       context, 'Unduh format semua mapel · $namaRombel', 'Satu file .zip berisi format nilai setiap mapel di rombel ini (satu file .xlsx per mapel). Setelah diisi, unggah tetap per mapel.');
   if (jenis == null || !context.mounted) return;
+  final belum = await _pilihCakupan(context);
+  if (belum == null || !context.mounted) return;
   final r = await jalankan(
     context,
     () async => peta(await Api.instance(
         unit ? 'waStafNilaiUnitFormatRombel' : 'waStafNilaiFormatRombel',
         [
           _t,
-          {'idRombel': idRombel, 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit}
+          {'idRombel': idRombel, 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit, if (belum) 'belum': true}
         ],
         const Duration(minutes: 5))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]} semua mapel $namaRombel...',
