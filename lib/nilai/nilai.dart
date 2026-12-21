@@ -158,12 +158,15 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
                     ? PopupMenuButton<String>(
                         tooltip: 'Format nilai rombel ini',
                         icon: const Icon(Icons.table_view_rounded),
-                        onSelected: (v) {
+                        onSelected: (v) async {
                           final nama = teks(rombel[id]!.first['namaRombel']);
                           if (v == 'zip') {
                             unduhFormatNilaiRombel(context, id, nama);
                           } else {
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.ujian, idRombel: id, namaRombel: nama)));
+                            final kodeUnit = await pilihUnitNilai(context);   // v1.164.0
+                            if (kodeUnit == null || !context.mounted) return;
+                            Navigator.of(context)
+                                .push(MaterialPageRoute(builder: (_) => NilaiPerSiswaScreen(jenis: FormatSiswa.ujian, idRombel: id, namaRombel: nama, kodeUnit: kodeUnit)));
                           }
                         },
                         itemBuilder: (_) => [
