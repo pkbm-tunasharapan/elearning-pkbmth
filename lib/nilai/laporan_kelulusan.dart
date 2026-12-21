@@ -40,7 +40,13 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
   }
 
   Map<String, dynamic> _q(Map<String, dynamic> d, String jenis) => {
-        'paket': _paket, 'tahun': teks(d['tahun']), 'jenis': jenis, 'tanggal': _tgl, 'tempat': _tempat.text.trim(), 'nomor': _nomor.text.trim(), 'ketuaYayasan': _ketua.text.trim(),
+        'paket': _paket,
+        'tahun': teks(d['tahun']),
+        'jenis': jenis,
+        'tanggal': _tgl,
+        'tempat': _tempat.text.trim(),
+        'nomor': _nomor.text.trim(),
+        'ketuaYayasan': _ketua.text.trim(),
       };
 
   Future<void> _cetak(Map<String, dynamic> d, String jenis) async {
@@ -92,7 +98,13 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
       appBar: AppBar(title: const Text('Laporan Kelulusan')),
       body: Muatan<Map<String, dynamic>>(
         key: ValueKey('$_paket$_v'),
-        muat: () async => peta(await Api.instance('waStafKelulusanData', [_t, {'paket': _paket}], const Duration(minutes: 3))),
+        muat: () async => peta(await Api.instance(
+            'waStafKelulusanData',
+            [
+              _t,
+              {'paket': _paket}
+            ],
+            const Duration(minutes: 3))),
         bangun: (context, d, segarkan) {
           if (_paketKetua != _paket) {
             _paketKetua = _paket;
@@ -163,20 +175,28 @@ class _LaporanKelulusanScreenState extends State<LaporanKelulusanScreen> {
             ]),
             JudulBagian('Analisa calon lulusan (${siswa.length})', sub: 'Keputusan, nilai UPK, dan lampiran KK / ijazah terakhir / rapor terakhir.'),
             if (siswa.isEmpty) const Kosong(pesan: 'Belum ada siswa kelas akhir pada paket ini.'),
-            for (final s in siswa)
-              Card(
-                margin: const EdgeInsets.symmetric(vertical: 3),
-                child: ListTile(
-                  dense: true,
-                  title: Row(children: [
-                    Expanded(child: Text('${teks(s['nama'])} (${teks(s['jk'])})${teks(s['paket']).isEmpty ? '' : ' · Paket ${teks(s['paket'])}'}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    Lencana(teks(s['keputusan'], 'Belum ditetapkan'), warna: _warnaKep(context, teks(s['keputusan']))),
-                  ]),
-                  subtitle: Text('${teks(s['rombel'])} · NISN ${teks(s['nisn'], '-')} · rata-rata UPK ${s['rataUpk'] ?? 'belum ada'}\n'
-                      '${daftar(s['kurang']).isEmpty ? 'Lampiran lengkap (KK, ijazah, rapor)' : 'Lampiran tidak ada: ${daftar(s['kurang']).map(teks).join(', ')}'}'),
-                  isThreeLine: true,
-                ),
-              ),
+            if (siswa.isNotEmpty)
+              DaftarDenganCari(
+                  petunjuk: 'Cari siswa / rombel',
+                  isi: (context, q, kolom) => Column(children: [
+                        kolom,
+                        for (final s in siswa.where((x) => cocokCari(x, q)))
+                          Card(
+                            margin: const EdgeInsets.symmetric(vertical: 3),
+                            child: ListTile(
+                              dense: true,
+                              title: Row(children: [
+                                Expanded(
+                                    child: Text('${teks(s['nama'])} (${teks(s['jk'])})${teks(s['paket']).isEmpty ? '' : ' · Paket ${teks(s['paket'])}'}',
+                                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                                Lencana(teks(s['keputusan'], 'Belum ditetapkan'), warna: _warnaKep(context, teks(s['keputusan']))),
+                              ]),
+                              subtitle: Text('${teks(s['rombel'])} · NISN ${teks(s['nisn'], '-')} · rata-rata UPK ${s['rataUpk'] ?? 'belum ada'}\n'
+                                  '${daftar(s['kurang']).isEmpty ? 'Lampiran lengkap (KK, ijazah, rapor)' : 'Lampiran tidak ada: ${daftar(s['kurang']).map(teks).join(', ')}'}'),
+                              isThreeLine: true,
+                            ),
+                          ),
+                      ])),
           ]);
         },
       ),
