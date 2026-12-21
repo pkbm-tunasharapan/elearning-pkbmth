@@ -492,6 +492,8 @@ function bljPemicu0_() {
   opsLangkah_('aisPemicu_');
   try { if (typeof bdnPemicu_ === 'function') bdnPemicu_(); } catch (eBd) {}   // v1.104.9: penyalinan awal lingkup belum dinilai   // v1.104.8: versi rilis, promosi, ulang tahun -> Supabase
   opsLangkah_('bdnPemicu_');
+  try { var cNa = CacheService.getScriptCache(); if (!cNa.get('na_tutup') && Date.now() - now < 200000) { cNa.put('na_tutup', '1', 3600); naTutupAksesTuntas_(); } } catch (eNa) {}   // v1.166.0
+  opsLangkah_('naTutupAksesTuntas_');
   // v1.104.2: eksekusi maksimal 6 menit; bila langkah di atas sudah lama (minggu ujian), sinkron ditunda ke pemicu berikutnya
   if (Date.now() - now > 200000) return;
   var penuh = now - akhirPenuh > 20 * 3600000 && jam >= 1 && jam <= 4;

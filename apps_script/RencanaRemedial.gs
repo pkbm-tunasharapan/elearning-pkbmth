@@ -446,6 +446,7 @@ function rrKartuSiswa_(s) {
     if (r.STATUS !== 'Aktif' || r['ID ROMBEL'] !== String(s.idRombel) || normNama_(r['NAMA SISWA']) !== nn) return;
     if (r.BENTUK === 'tugas' && r.TANGGAL && rrTambahHari_(r.TANGGAL, RR.TAMPIL_SESUDAH) < h0) return;
     if (r.BENTUK === 'ujian' && ujMsTeks_(r['AKSES SELESAI']) < now) return;
+    if (naSudahTuntas_(r['ID UJIAN'], r['ID ROMBEL'], r['NAMA SISWA'], r.KKM)) return;   // v1.166.0: nilai acuan sudah >= KKM
     rr.push({ id: r.RENCANA, mapel: r['NAMA MAPEL'], masa: r['NAMA MASA'], jenis: r.JENIS, bentuk: r.BENTUK, judul: r.JUDUL, instruksi: r.INSTRUKSI, cara: r.CARA,
       tanggal: r.TANGGAL, teksTanggal: r.TANGGAL ? rrTglPanjang_(r.TANGGAL) : '', jam: r.JAM, lokasi: r.LOKASI, unit: r['NAMA UNIT'],
       aksesMulai: r['AKSES MULAI'], aksesSelesai: r['AKSES SELESAI'], tutor: r.TUTOR, nilai: r.NILAI, kkm: r.KKM, waktu: r.WAKTU, idUjian: r['ID UJIAN'] });

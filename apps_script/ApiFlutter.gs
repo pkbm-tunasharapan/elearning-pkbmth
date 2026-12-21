@@ -4347,6 +4347,7 @@ function brdAgenda_(bolehBm, bolehSim, hari, siswa) {
       var m = mp[j.idMapel];
       if (!m || (bolehBm && !bolehBm(j.idMapel, m))) return;
       if (siswa && (String(a['ID Rombel']).trim() !== String(siswa.idRombel) || normNama_(a['Nama Siswa']) !== normNama_(siswa.nama))) return;
+      if (siswa && naSudahTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], j.kkm)) return;   // v1.166.0: nilai acuan sudah >= KKM
       var tgl = tM < h0 ? h0 : tM, rentang = mulai + ' s.d. ' + selesai;
       if (siswa) {
         out.push({ tgl: tgl, t: jn + ' ' + m.nama, s: 'Akses ' + jn.toLowerCase() + ' ' + rentang + ' · online',
@@ -4402,7 +4403,7 @@ function brdIngatUjian_(s, mapelKu) {
   ujBaca_('AKSES').forEach(function(a) {
     if (a['Status'] !== 'Terbuka' || String(a['ID Rombel']).trim() !== String(s.idRombel) || normNama_(a['Nama Siswa']) !== nn) return;
     var j = jad[String(a['ID Ujian'])];
-    if (!j) return;
+    if (!j || naSudahTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], j.kkm)) return;   // v1.166.0: nilai acuan sudah >= KKM
     var ms = ujMsTeks_(a['Mulai']), sl = ujMsTeks_(a['Selesai']);
     if (!(ms > 0) || !(sl > kini) || ms > batas) return;
     out.push({ id: 'a|' + a['ID'], ms: ms, masukMs: sl, judul: String(a['Jenis'] || 'Susulan') + ' ' + mapelKu[j.idMapel].nama, uj: String(a['ID Ujian']),
