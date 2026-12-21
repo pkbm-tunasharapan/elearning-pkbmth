@@ -34,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<MenuApp> get _menu => [for (final g in kelompokkanMenu(menuUntuk(Sesi.instance))) ...g.value];
 
-  void _cari() => bukaCariMenu(context, _menu, _pilih);
+  void _cari() => bukaCariMenu(context, menuSemuaPeran(Sesi.instance), _pilih);   // submenu tetap bisa dicari
   List<MenuApp> get _utama => _menu.where((m) => m.utama).take(3).toList();
 
   @override
@@ -44,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   MenuApp? get _menuAktif {
-    for (final m in _menu) {
+    for (final m in menuSemuaPeran(Sesi.instance)) {   // termasuk submenu (dibuka dari pencarian / pintasan)
       if (m.id == _aktif) return m;
     }
     return null;
