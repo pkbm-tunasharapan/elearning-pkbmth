@@ -118,6 +118,7 @@ function nxsKode_(idRombel, idWb, per) {
 // Daftar siswa rombel yang punya minimal satu mapel yang boleh dinilai. d: {idRombel}
 function waStafNilaiSiswaDaftar(token, d) {
   var p = stafDariToken_(token);
+  nxlPakaiUnit_(p, d);   // v1.164.0
   d = d || {};
   var kr = nxsKelasRombel_(p, d.idRombel), siswa = {}, urut = [];
   kr.kelas.forEach(function(k) {
@@ -133,6 +134,7 @@ function waStafNilaiSiswaDaftar(token, d) {
 // Unduh format nilai ujian satu siswa. d: {idRombel, idWb}
 function waStafNilaiSiswaFormat(token, d) {
   var p = stafDariToken_(token);
+  nxlPakaiUnit_(p, d);   // v1.164.0
   d = d || {};
   var kr = nxsKelasRombel_(p, d.idRombel), idWb = String(d.idWb || '').trim(), per = nilPeriode_();
   var mp = nxsMapelSiswa_(p, kr, idWb);
@@ -141,7 +143,7 @@ function waStafNilaiSiswaFormat(token, d) {
   var sel = function(n) { n = String(n || '').trim(); return n !== '' && !isNaN(Number(n)) ? { v: Number(n), n: true, s: 7 } : { v: '', s: 7 }; };
   var lebar = 10, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var baris = [
-    [{ v: 'FORMAT NILAI UJIAN PER SISWA — UTS · UAS · Ujian Lainnya' + (kr.ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : ''), s: 1 }].concat(kosong(lebar - 1)),
+    [{ v: 'FORMAT NILAI UJIAN PER SISWA — UTS · UAS · Ujian Lainnya' + (kr.ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : nxlLabelUnit_()), s: 1 }].concat(kosong(lebar - 1)),
     [{ v: 'Nama siswa', s: 2 }, { v: w.nama }, null, { v: 'Rombel', s: 2 }, { v: k0.namaRombel }],
     [{ v: 'Periode', s: 2 }, { v: 'Semester ' + per.semester + ' ' + per.tahun }, null, { v: 'NISN / ID WB', s: 2 }, { v: (w.nisn ? w.nisn + ' / ' : '') + w.id }],
     [{ v: 'Kode format', s: 2 }, { v: nxsKode_(k0.idRombel, idWb, per) }],
@@ -519,6 +521,7 @@ function nxlLegerTercatat_(per, kr, sw, jenis) {
 // Unduh leger. d: {idRombel, jenis}
 function waStafNilaiLegerFormat(token, d) {
   var p = stafDariToken_(token);
+  nxlPakaiUnit_(p, d);   // v1.164.0
   d = d || {};
   var jenis = nxlJenis_(d.jenis), kr = nxsKelasRombel_(p, d.idRombel), per = nilPeriode_(), r0 = kr.kelas[0];
   var sw = nxlLegerSiswa_(p, kr), ada = nxlLegerAda_(p, kr.ku, per, r0.idRombel, jenis), tc = nxlLegerTercatat_(per, kr, sw, jenis);
@@ -527,7 +530,7 @@ function waStafNilaiLegerFormat(token, d) {
   var label = NXL.LABEL[jenis], judulNilai = jenis === 'Lainnya' ? 'NILAI UJIAN LAINNYA' : 'NILAI ' + jenis;
   var lebarIsi = 4 + km.length, kosong = function(n) { var a = []; for (var i = 0; i < n; i++) a.push({ v: '', s: 1 }); return a; };
   var baris = [
-    [{ v: 'LEGER ' + judulNilai + ' — semua siswa × semua mapel · hanya untuk ' + label + (kr.ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : ''), s: 1 }].concat(kosong(lebarIsi - 1)),
+    [{ v: 'LEGER ' + judulNilai + ' — semua siswa × semua mapel · hanya untuk ' + label + (kr.ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : nxlLabelUnit_()), s: 1 }].concat(kosong(lebarIsi - 1)),
     [{ v: 'Rombel', s: 2 }, null, { v: r0.namaRombel }, { v: 'Jenis nilai', s: 2 }, { v: label }],
     [{ v: 'Periode', s: 2 }, null, { v: 'Semester ' + per.semester + ' ' + per.tahun }],
     [{ v: 'Kode format', s: 2 }, null, { v: [NXS.VERSI_LEGER, jenis, r0.idRombel, per.tahun, per.semester, nxlLegerTanda_(jenis, r0.idRombel, per, km)].join('|') }],

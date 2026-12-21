@@ -21,11 +21,14 @@ enum FormatSiswa { ujian, diskusi }
 ///   [unit] = Koordinator Unit: siswa unitnya saja; nilai dikirim ke tutor pengampu untuk dikonfirmasi.
 /// - [FormatSiswa.diskusi]: baris = mapel, kolom = "Sesi N · Smt S" (gabungan semua mapel).
 class NilaiPerSiswaScreen extends StatefulWidget {
-  const NilaiPerSiswaScreen({super.key, required this.jenis, required this.idRombel, required this.namaRombel, this.unit = false});
+  const NilaiPerSiswaScreen({super.key, required this.jenis, required this.idRombel, required this.namaRombel, this.unit = false, this.kodeUnit = ''});
   final FormatSiswa jenis;
   final String idRombel;
   final String namaRombel;
   final bool unit;
+
+  /// v1.164.0: ID unit pilihan admin / pimpinan ('' = semua siswa rombel).
+  final String kodeUnit;
 
   @override
   State<NilaiPerSiswaScreen> createState() => _NilaiPerSiswaScreenState();
@@ -42,7 +45,7 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
     final args = _ujian
         ? [
             _t,
-            {'idRombel': widget.idRombel}
+            {'idRombel': widget.idRombel, if (widget.kodeUnit.isNotEmpty) 'unit': widget.kodeUnit}
           ]
         : [_t, widget.idRombel];
     return peta(await Api.instance('${_awal}Daftar', args, const Duration(minutes: 2)));
@@ -73,7 +76,7 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
       args = _ujian
           ? [
               _t,
-              {'idRombel': widget.idRombel, 'jenis': jenis}
+              {'idRombel': widget.idRombel, 'jenis': jenis, if (widget.kodeUnit.isNotEmpty) 'unit': widget.kodeUnit}
             ]
           : [_t, widget.idRombel];
     } else {
@@ -81,7 +84,7 @@ class _NilaiPerSiswaScreenState extends State<NilaiPerSiswaScreen> {
       args = _ujian
           ? [
               _t,
-              {'idRombel': widget.idRombel, 'idWb': teks(s['id'])}
+              {'idRombel': widget.idRombel, 'idWb': teks(s['id']), if (widget.kodeUnit.isNotEmpty) 'unit': widget.kodeUnit}
             ]
           : [_t, widget.idRombel, teks(s['k'])];
     }

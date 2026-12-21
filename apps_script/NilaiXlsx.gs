@@ -55,11 +55,29 @@ function nxlKelas_(p, idRombel, kodeMapel) {
   if (!kelas) throw new Error('Kelas tidak ditemukan atau bukan kelas Anda.');
   return kelas;
 }
+// v1.164.0: Admin / pimpinan boleh mengunduh format nilai khusus satu unit (d.unit = ID UNIT). Berlaku untuk satu eksekusi.
+var NXL_UNIT_ = '', NXL_UNIT_NAMA_ = '';
+function nxlPakaiUnit_(p, d) {
+  NXL_UNIT_ = ''; NXL_UNIT_NAMA_ = '';
+  var u = d && d.unit ? String(d.unit).trim() : '';
+  if (!u || NU.PUTUS_SEMUA.indexOf(p.peran) < 0) return;
+  var unit = ubPetaUnit_()[u];
+  if (!unit) throw new Error('Unit tidak ditemukan.');
+  NXL_UNIT_ = ubKunci_(u); NXL_UNIT_NAMA_ = unit.nama || u;
+}
+function nxlLabelUnit_() { return NXL_UNIT_NAMA_ ? ' · UNIT ' + NXL_UNIT_NAMA_.toUpperCase() : ''; }
+// Daftar unit untuk pilihan unduh format (kosong bila peran tidak berhak).
+function waStafNilaiUnitPilihan(token) {
+  var p = stafDariToken_(token);
+  if (NU.PUTUS_SEMUA.indexOf(p.peran) < 0) return [];
+  return ubUnit_().filter(function(u) { return u.id && u.aktif !== false; }).map(function(u) { return { id: u.id, nama: u.nama || u.id }; });
+}
 // Siswa dalam format: tutor = siswa unit yang diampunya; Koordinator Unit = siswa unitnya (v1.140.0).
 function nxlWb_(p, kelas) {
   if (typeof nuKoord_ === 'function' && nuKoord_(p)) return nuWbUnit_(p, kelas.idRombel);
   var w = absWbRombel_(kelas.idRombel);
   if (typeof ubWbNilai_ === 'function') w = ubWbNilai_(p, kelas, w);   // v1.66.0: hanya siswa unit tutor
+  if (NXL_UNIT_) w = ubSaringWb_(w, NXL_UNIT_, null);   // v1.164.0: format khusus satu unit (admin / pimpinan)
   return w;
 }
 // Koordinator Unit: nilai pembanding = unggahannya yang masih menunggu (bila ada), selain itu nilai resmi.
@@ -235,6 +253,7 @@ function nxlZip_(namaLembar, sheetXml, stylesXml, namaBerkas) {
 // d: {idRombel, kodeMapel, jenis}
 function waStafNilaiFormat(token, d) {
   var p = stafDariToken_(token);
+  nxlPakaiUnit_(p, d);
   d = d || {};
   var jenis = nxlJenis_(d.jenis), kelas = nxlKelas_(p, d.idRombel, d.kodeMapel), per = nilPeriode_();
   var f = nxlFormatBuat_(p, kelas, jenis, per);
@@ -250,7 +269,7 @@ function nxlFormatBuat_(p, kelas, jenis, per, ctx) {
   try { cat = nuCatatanXlsx_(per, kelas, jenis, wbs); } catch (eCat) {}   // v1.140.0: kolom CATATAN UNIT
   var label = NXL.LABEL[jenis], judulNilai = jenis === 'Lainnya' ? 'NILAI UJIAN LAINNYA' : 'NILAI ' + jenis;
   var baris = [
-    [{ v: 'FORMAT ' + judulNilai + ' — hanya untuk ' + label + (ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : ''), s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }],
+    [{ v: 'FORMAT ' + judulNilai + ' — hanya untuk ' + label + (ku ? ' · KOORDINATOR UNIT ' + nuUnitKu_(p).nama.toUpperCase() : nxlLabelUnit_()), s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }],
     [{ v: 'Mata pelajaran', s: 2 }, { v: kelas.namaMapel }, null, { v: 'Rombel', s: 2 }, { v: kelas.namaRombel }],
     [{ v: 'Periode', s: 2 }, { v: 'Semester ' + per.semester + ' ' + per.tahun }, null, { v: 'Jenis nilai', s: 2 }, { v: label }],
     [{ v: 'Kode format', s: 2 }, { v: nxlKode_(jenis, kelas, per) }],
@@ -278,6 +297,7 @@ function nxlFormatBuat_(p, kelas, jenis, per, ctx) {
 // jadi unggah tetap per mapel seperti biasa. d: {idRombel, jenis}
 function waStafNilaiFormatRombel(token, d) {
   var p = stafDariToken_(token);
+  nxlPakaiUnit_(p, d);
   d = d || {};
   var jenis = nxlJenis_(d.jenis), idRombel = String(d.idRombel || '').trim(), per = nilPeriode_();
   var ku = typeof nuKoord_ === 'function' && nuKoord_(p);

@@ -24,6 +24,32 @@ const _warnaJenis = <String, Color>{'UTS': Color(0xFF2563EB), 'UAS': Color(0xFFE
 
 Future<String?> pilihJenisNilai(BuildContext context, String judul, String keterangan) => _pilihJenis(context, judul, keterangan);
 
+List<Map<String, dynamic>>? _unitNilai;
+String? _unitNilaiToken;
+
+/// v1.164.0: admin / pimpinan memilih unit sebelum unduh format nilai. '' = semua siswa, null = batal.
+/// Peran lain (daftar unit kosong) langsung '' tanpa dialog.
+Future<String?> pilihUnitNilai(BuildContext context) async {
+  if (_unitNilaiToken != _t) _unitNilai = null;   // ganti akun -> muat ulang
+  _unitNilaiToken = _t;
+  if (_unitNilai == null) {
+    try {
+      _unitNilai = daftar(await Api.instance('waStafNilaiUnitPilihan', [_t])).map(peta).toList();
+    } catch (_) {
+      return '';
+    }
+  }
+  final u = _unitNilai!;
+  if (u.isEmpty || !context.mounted) return '';
+  return showDialog<String>(
+    context: context,
+    builder: (c) => SimpleDialog(title: const Text('Format untuk siswa unit'), children: [
+      SimpleDialogOption(onPressed: () => Navigator.pop(c, ''), child: const Text('Semua unit', style: TextStyle(fontWeight: FontWeight.w700))),
+      for (final x in u) SimpleDialogOption(onPressed: () => Navigator.pop(c, teks(x['id'])), child: Text('Unit ${teks(x['nama'])}')),
+    ]),
+  );
+}
+
 Future<String?> _pilihJenis(BuildContext context, String judul, String keterangan) {
   return showDialog<String>(
     context: context,
@@ -48,6 +74,8 @@ Future<String?> _pilihJenis(BuildContext context, String judul, String keteranga
 /// Unduh format nilai .xlsx untuk satu kelas (rombel x mapel).
 /// [unit] = Koordinator Unit (v1.140.0): hanya siswa unitnya, nilai menunggu konfirmasi pengampu.
 Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, {bool unit = false}) async {
+  final kodeUnit = unit ? '' : await pilihUnitNilai(context);
+  if (kodeUnit == null || !context.mounted) return;
   final jenis = await _pilihJenis(context, 'Unduh format nilai', 'Pilih jenis nilai. Setiap jenis punya format sendiri (warna judul berbeda) agar tidak tertukar.');
   if (jenis == null || !context.mounted) return;
   final r = await jalankan(
@@ -56,7 +84,7 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
         unit ? 'waStafNilaiUnitFormat' : 'waStafNilaiFormat',
         [
           _t,
-          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis}
+          {'idRombel': teks(kelas['idRombel']), 'kodeMapel': teks(kelas['kodeMapel']), 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit}
         ],
         const Duration(minutes: 2))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]}...',
@@ -68,6 +96,8 @@ Future<void> unduhFormatNilai(BuildContext context, Map<String, dynamic> kelas, 
 /// v1.145.0: unduh format nilai SEMUA MAPEL satu rombel sekaligus (.zip berisi satu .xlsx per mapel).
 /// Isi tiap file sama persis dengan unduh per mapel, jadi unggah tetap per mapel.
 Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, String namaRombel, {bool unit = false}) async {
+  final kodeUnit = unit ? '' : await pilihUnitNilai(context);
+  if (kodeUnit == null || !context.mounted) return;
   final jenis = await _pilihJenis(
       context, 'Unduh format semua mapel · $namaRombel', 'Satu file .zip berisi format nilai setiap mapel di rombel ini (satu file .xlsx per mapel). Setelah diisi, unggah tetap per mapel.');
   if (jenis == null || !context.mounted) return;
@@ -77,7 +107,7 @@ Future<void> unduhFormatNilaiRombel(BuildContext context, String idRombel, Strin
         unit ? 'waStafNilaiUnitFormatRombel' : 'waStafNilaiFormatRombel',
         [
           _t,
-          {'idRombel': idRombel, 'jenis': jenis}
+          {'idRombel': idRombel, 'jenis': jenis, if (kodeUnit.isNotEmpty) 'unit': kodeUnit}
         ],
         const Duration(minutes: 5))),
     teksProses: 'Menyiapkan format ${jenisNilaiXlsx[jenis]} semua mapel $namaRombel...',
