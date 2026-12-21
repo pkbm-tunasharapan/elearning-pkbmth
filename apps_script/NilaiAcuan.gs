@@ -66,6 +66,7 @@ function naBasiRombel_(idRombel) {
     var daftar = [];
     ujJadwalSemua_().forEach(function(j) { if (j.idUjian && j.smt === per.smt && ujian[String(j.idMapel)]) daftar.push([j.idUjian, ujian[String(j.idMapel)], null]); });
     if (daftar.length && typeof ujsBasiBanyak_ === 'function') ujsBasiBanyak_(daftar);
+    if (typeof brsKotor_ === 'function') absWbRombel_(idRombel).forEach(function(w) { brsKotor_(idRombel, w.nama); });   // v1.166.0: beranda siswa dihitung ulang
   } catch (e) { console.warn('naBasiRombel_: ' + e); }
 }
 
@@ -76,5 +77,15 @@ function naAjuTuntas_(a, jpeta) {
     var j = (jpeta || ujJadwalPeta_())[String(a['ID Ujian'])];
     var kkm = j && j.kkm !== undefined ? j.kkm : (Number(nilAturan_().kkm) || 0);
     return naTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], kkm);
+  } catch (e) { return false; }
+}
+
+// v1.166.0: siswa sudah tuntas menurut nilai acuan (sitting terakhir / nilai tercatat >= KKM) -> akses susulan / remedial
+// dan rencana remedial yang masih terbuka tidak ditampilkan lagi di beranda & pengingat siswa.
+function naSudahTuntas_(idUjian, idRombel, nama, kkm) {
+  try {
+    if (kkm === undefined || kkm === null || kkm === '') { var j = ujJadwalPeta_()[String(idUjian)]; kkm = j && j.kkm !== undefined ? j.kkm : nilAturan_().kkm; }
+    var h = ujHasilSiswa_(idUjian, idRombel, nama);
+    return !!(h.ada && h.terbaik && h.terbaik.persen >= (Number(kkm) || 0));
   } catch (e) { return false; }
 }
