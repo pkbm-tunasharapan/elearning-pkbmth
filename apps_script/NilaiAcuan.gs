@@ -67,6 +67,9 @@ function naBasiRombel_(idRombel) {
     ujJadwalSemua_().forEach(function(j) { if (j.idUjian && j.smt === per.smt && ujian[String(j.idMapel)]) daftar.push([j.idUjian, ujian[String(j.idMapel)], null]); });
     if (daftar.length && typeof ujsBasiBanyak_ === 'function') ujsBasiBanyak_(daftar);
     if (typeof brsKotor_ === 'function') absWbRombel_(idRombel).forEach(function(w) { brsKotor_(idRombel, w.nama); });   // v1.166.0: beranda siswa dihitung ulang
+    var bmR = {};
+    Object.keys(ujian).forEach(function(k) { bmR[ujian[k]] = 1; });
+    if (Object.keys(bmR).length) naTutupAksesTuntas_(Object.keys(bmR));   // v1.166.0: akses yang tidak diperlukan lagi dicabut
   } catch (e) { console.warn('naBasiRombel_: ' + e); }
 }
 
@@ -88,4 +91,30 @@ function naSudahTuntas_(idUjian, idRombel, nama, kkm) {
     var h = ujHasilSiswa_(idUjian, idRombel, nama);
     return !!(h.ada && h.terbaik && h.terbaik.persen >= (Number(kkm) || 0));
   } catch (e) { return false; }
+}
+
+// v1.166.0: akses susulan / remedial yang masih 'Terbuka' dicabut otomatis bila siswa sudah tuntas menurut nilai acuan
+// (mis. akses dibuka lalu nilainya diinput / diunggah >= KKM). Dipanggil setelah nilai manual disimpan (rombel itu) dan
+// dari pemicu belajar paling sering sekali per jam (semua rombel). idRombelBm: batasi ke rombel TH.E-Course tertentu (opsional).
+function naTutupAksesTuntas_(idRombelBm) {
+  var memoLama = UJS_MEMO_, n = 0;
+  try {
+    UJS_MEMO_ = memoLama || {};   // HASIL / AKSES cukup dibaca sekali
+    var jp = ujJadwalPeta_(), cabut = [], kena = [];
+    ujBaca_('AKSES').forEach(function(a) {
+      if (a['Status'] !== 'Terbuka') return;
+      if (idRombelBm && idRombelBm.indexOf(String(a['ID Rombel']).trim()) < 0) return;
+      var j = jp[String(a['ID Ujian'])];
+      if (!j) return;
+      if (naSudahTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'], j.kkm)) { cabut.push(a._baris); kena.push([a['ID Ujian'], a['ID Rombel'], a['Nama Siswa']]); }
+    });
+    if (cabut.length) {
+      n = amuStatusAkses_(cabut, 'Dicabut') || cabut.length;
+      try { ujsBasiBanyak_(kena); } catch (eB) {}
+      kena.forEach(function(x) { try { brsKotor_(x[1], x[2]); } catch (eK) {} });
+      try { catat_('Sistem', '-', 'Sistem', 'Cabut akses susulan/remedial (sudah tuntas)', cabut.length + ' akses: ' + kena.map(function(x) { return x[2]; }).slice(0, 20).join(', '), 'OK'); } catch (eC) {}
+    }
+  } catch (e) { console.warn('naTutupAksesTuntas_: ' + e); }
+  finally { UJS_MEMO_ = memoLama; }
+  return n;
 }

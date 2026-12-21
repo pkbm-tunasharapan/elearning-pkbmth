@@ -518,6 +518,10 @@ function waAdminUjianBukaAkses(token, idPerm, d) {
     var siswa = [];
     try { siswa = JSON.parse(x['Siswa'] || '[]'); } catch (e) { siswa = []; }
     if (!siswa.length) throw new Error('Permohonan tidak memuat siswa.');
+    // v1.166.0: siswa yang nilai acuannya sudah >= KKM tidak dibukakan akses lagi
+    var jTun = ujJadwalPeta_()[String(x['ID Ujian'])], lewatTuntas = [];
+    siswa = siswa.filter(function (s) { if (naSudahTuntas_(x['ID Ujian'], s.idRombel, s.nama, jTun && jTun.kkm)) { lewatTuntas.push(s.nama); return false; } return true; });
+    if (!siswa.length) throw new Error('Semua siswa pada permohonan ini sudah tuntas (nilai sudah mencapai KKM). Akses tidak perlu dibuka.');
     var tm = ujFmt_(mulai, 'yyyy-MM-dd HH:mm'), ts = ujFmt_(selesai, 'yyyy-MM-dd HH:mm');
     siswa.forEach(function (s) {
       ujAksesSiswa_(x['ID Ujian'], s.idRombel, s.nama).forEach(function (a) { if (a['Status'] === 'Terbuka') ujUbah_('AKSES', a._baris, { 'Status': 'Dicabut' }); });

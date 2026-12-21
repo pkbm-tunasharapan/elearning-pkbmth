@@ -283,6 +283,7 @@ function sbBukaRemedial_(a, jadwal, p) {
   if (isNaN(mulai) || isNaN(selesai)) throw new Error('Pilih waktu mulai dan selesai akses remedial.');
   if (selesai <= mulai) throw new Error('Waktu selesai harus setelah waktu mulai.');
   if (selesai < Date.now()) throw new Error('Waktu selesai sudah lewat.');
+  if (naSudahTuntas_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa'])) throw new Error(a['Nama Siswa'] + ' sudah tuntas (nilai sudah mencapai KKM). Remedial tidak perlu dibuka.');   // v1.166.0
   ujAksesSiswa_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa']).forEach(function(x) { if (x['Status'] === 'Terbuka') ujUbah_('AKSES', x._baris, { 'Status': 'Dicabut' }); });
   ujTambah_('AKSES', { 'ID': generateId_('AKS-'), 'ID Ujian': a['ID Ujian'], 'ID Rombel': a['ID Rombel'], 'Nama Siswa': a['Nama Siswa'], 'Jenis': 'Remedial',
     'Mulai': ujFmt_(mulai, 'yyyy-MM-dd HH:mm'), 'Selesai': ujFmt_(selesai, 'yyyy-MM-dd HH:mm'), 'Status': 'Terbuka', 'ID Permohonan': a['ID'], 'Dibuka Oleh': p.nama, 'Waktu Dibuka': ujNow_() });
