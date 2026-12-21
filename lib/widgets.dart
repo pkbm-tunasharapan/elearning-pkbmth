@@ -450,3 +450,45 @@ Future<void> tampilGalat(BuildContext context, Object galat, {VoidCallback? ulan
     ),
   );
 }
+
+/// v1.163.0: saringan cepat per siswa / rombel / mapel / tutor untuk daftar di layar (dicocokkan dengan semua isi baris).
+bool cocokCari(Map m, String q) {
+  final k = q.trim().toLowerCase();
+  return k.isEmpty || m.values.map((v) => '$v').join(' ').toLowerCase().contains(k);
+}
+
+/// Kolom cari yang membangun ulang [isi] setiap kali teksnya berubah.
+class DaftarDenganCari extends StatefulWidget {
+  const DaftarDenganCari({super.key, required this.petunjuk, required this.isi});
+  final String petunjuk;
+  final Widget Function(BuildContext context, String q, Widget kolom) isi;
+
+  @override
+  State<DaftarDenganCari> createState() => _DaftarDenganCariState();
+}
+
+class _DaftarDenganCariState extends State<DaftarDenganCari> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _c,
+        builder: (context, v, _) => widget.isi(
+          context,
+          v.text,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextField(
+              controller: _c,
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: widget.petunjuk, isDense: true, border: const OutlineInputBorder()),
+            ),
+          ),
+        ),
+      );
+}

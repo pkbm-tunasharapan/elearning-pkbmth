@@ -96,43 +96,52 @@ class _Absensi extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafBuktiHarian', [_t, {'tanggal': tanggal}], const Duration(minutes: 2))),
+      muat: () async => peta(await Api.instance(
+          'waStafBuktiHarian',
+          [
+            _t,
+            {'tanggal': tanggal}
+          ],
+          const Duration(minutes: 2))),
       bangun: (context, d, segarkan) {
         final semua = daftar(d['data']).map(peta).toList();
-        final rows = hanyaTanda ? semua.where((x) => daftar(x['tanda']).isNotEmpty).toList() : semua;
         final r = peta(d['ringkas']);
-        return RefreshIndicator(
-          onRefresh: segarkan,
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-            if (d['aktif'] != true)
-              Card(child: ListTile(dense: true, leading: const Icon(Icons.info_outline), title: Text('Bukti selfie & GPS berlaku mulai ${teks(d['mulai'])}.'))),
-            Row(children: [
-              Expanded(child: Text('${angka(r['siswa'])} siswa · ${angka(r['absensi'])} absensi · ${angka(r['ditandai'])} ditandai', style: const TextStyle(fontWeight: FontWeight.w600))),
-              if (semua.isNotEmpty) IconButton(tooltip: 'Cetak PDF', onPressed: () => _cetak(context, d, rows), icon: const Icon(Icons.print_outlined)),
-            ]),
-            SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: hanyaTanda, onChanged: ubahTanda, title: const Text('Hanya yang ditandai ⚠')),
-            if (rows.isEmpty) const Kosong(pesan: 'Belum ada bukti kehadiran pada tanggal ini.', ikon: Icons.how_to_reg_outlined),
-            for (final x in rows)
-              Card(
-                child: ListTile(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _Detail(x: x, acuan: peta(d['acuan'])))),
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: teks(x['thumb']).isEmpty
-                        ? Container(width: 48, height: 60, color: cs.surfaceContainerHighest, child: const Icon(Icons.person_outline))
-                        : Image.memory(base64Decode(teks(x['thumb'])), width: 48, height: 60, fit: BoxFit.cover),
-                  ),
-                  title: Text(teks(x['nama']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${teks(x['rombel'])} · ${teks(x['mapel'])} · ${teks(x['waktu']).length > 11 ? teks(x['waktu']).substring(11, 16) : ''}'),
-                    if (daftar(x['tanda']).isNotEmpty)
-                      Wrap(spacing: 4, runSpacing: 2, children: [for (final t in daftar(x['tanda']).map(teks)) Lencana('⚠ $t', warna: Colors.orange.shade800)]),
+        return DaftarDenganCari(
+            petunjuk: 'Cari siswa / rombel / mapel',
+            isi: (context, q, kolom) {
+              final rows = semua.where((x) => (!hanyaTanda || daftar(x['tanda']).isNotEmpty) && cocokCari(x, q)).toList();
+              return RefreshIndicator(
+                onRefresh: segarkan,
+                child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
+                  if (d['aktif'] != true) Card(child: ListTile(dense: true, leading: const Icon(Icons.info_outline), title: Text('Bukti selfie & GPS berlaku mulai ${teks(d['mulai'])}.'))),
+                  Row(children: [
+                    Expanded(child: Text('${angka(r['siswa'])} siswa · ${angka(r['absensi'])} absensi · ${angka(r['ditandai'])} ditandai', style: const TextStyle(fontWeight: FontWeight.w600))),
+                    if (semua.isNotEmpty) IconButton(tooltip: 'Cetak PDF', onPressed: () => _cetak(context, d, rows), icon: const Icon(Icons.print_outlined)),
                   ]),
-                  trailing: x['flexi'] == true ? const Lencana('Flexi', warna: Colors.teal) : const Icon(Icons.chevron_right),
-                ),
-              ),
-          ]),
-        );
+                  SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: hanyaTanda, onChanged: ubahTanda, title: const Text('Hanya yang ditandai ⚠')),
+                  if (semua.isNotEmpty) kolom,
+                  if (rows.isEmpty) const Kosong(pesan: 'Belum ada bukti kehadiran pada tanggal ini.', ikon: Icons.how_to_reg_outlined),
+                  for (final x in rows)
+                    Card(
+                      child: ListTile(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _Detail(x: x, acuan: peta(d['acuan'])))),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: teks(x['thumb']).isEmpty
+                              ? Container(width: 48, height: 60, color: cs.surfaceContainerHighest, child: const Icon(Icons.person_outline))
+                              : Image.memory(base64Decode(teks(x['thumb'])), width: 48, height: 60, fit: BoxFit.cover),
+                        ),
+                        title: Text(teks(x['nama']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${teks(x['rombel'])} · ${teks(x['mapel'])} · ${teks(x['waktu']).length > 11 ? teks(x['waktu']).substring(11, 16) : ''}'),
+                          if (daftar(x['tanda']).isNotEmpty) Wrap(spacing: 4, runSpacing: 2, children: [for (final t in daftar(x['tanda']).map(teks)) Lencana('⚠ $t', warna: Colors.orange.shade800)]),
+                        ]),
+                        trailing: x['flexi'] == true ? const Lencana('Flexi', warna: Colors.teal) : const Icon(Icons.chevron_right),
+                      ),
+                    ),
+                ]),
+              );
+            });
       },
     );
   }
@@ -164,7 +173,8 @@ class _Detail extends StatelessWidget {
         ),
         if (x['fotoUlang'] == true) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Foto selfie yang sama dengan absensi sebelumnya hari ini (< 3 jam).', style: TextStyle(fontSize: 12))),
         const SizedBox(height: 10),
-        for (final t in daftar(x['tanda']).map(teks)) Card(color: Colors.orange.shade50, child: ListTile(dense: true, leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange), title: Text(t))),
+        for (final t in daftar(x['tanda']).map(teks))
+          Card(color: Colors.orange.shade50, child: ListTile(dense: true, leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange), title: Text(t))),
         baris('Rombel', '${teks(x['rombel'])}${x['flexi'] == true ? ' · Setara Flexi' : ''}'),
         baris('Mapel / sesi', '${teks(x['mapel'])} · ${teks(x['sesi'])}'),
         baris('Waktu', teks(x['waktu'])),
@@ -176,8 +186,7 @@ class _Detail extends StatelessWidget {
         baris('Versi aplikasi', teks(x['versi'], '-')),
         baris('ID instalasi', teks(x['idInstalasi'], '-')),
         const SizedBox(height: 12),
-        if (lat != null)
-          FilledButton.icon(onPressed: () => _peta((lat as num).toDouble(), (lng as num).toDouble()), icon: const Icon(Icons.map_outlined), label: const Text('Buka lokasi di peta')),
+        if (lat != null) FilledButton.icon(onPressed: () => _peta((lat as num).toDouble(), (lng as num).toDouble()), icon: const Icon(Icons.map_outlined), label: const Text('Buka lokasi di peta')),
       ]),
     );
   }
@@ -210,7 +219,13 @@ class _Pakta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Muatan<Map<String, dynamic>>(
-      muat: () async => peta(await Api.instance('waStafPaktaRekap', [_t, {'tanggal': tanggal}], const Duration(minutes: 2))),
+      muat: () async => peta(await Api.instance(
+          'waStafPaktaRekap',
+          [
+            _t,
+            {'tanggal': tanggal}
+          ],
+          const Duration(minutes: 2))),
       bangun: (context, d, segarkan) {
         final rows = daftar(d['data']).map(peta).toList();
         return RefreshIndicator(
