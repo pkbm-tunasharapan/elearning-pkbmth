@@ -183,7 +183,11 @@ class _TabelIndukScreenState extends State<TabelIndukScreen> {
           final label = teks(d['label']);
           final sub = daftar(d['sub']).map((e) => teks(e)).where(kk.containsKey).toList();
           final tampilKolom = [if (kk.containsKey(label)) label, ...sub.where((x) => x != label)];
-          final saring = kolom.where((k) => {'pilihan', 'ref', 'bool'}.contains(teks(k['jenis'])) && k['ro'] != true).take(4).toList();
+          // v1.162.0: saringan unit / rombel / program didahulukan (setiap fitur bisa dipisah per unit, rombel, siswa)
+          int bobot(Map k) { final n = teks(k['nama']).toUpperCase(); return n.contains('UNIT') ? 0 : n.contains('ROMBEL') ? 1 : n.contains('PROGRAM') ? 2 : 3; }
+          final saring = kolom.where((k) => {'pilihan', 'ref', 'bool'}.contains(teks(k['jenis'])) && k['ro'] != true).toList()
+            ..sort((a, b) => bobot(a).compareTo(bobot(b)));
+          if (saring.length > 6) saring.removeRange(6, saring.length);
           final urut = _urut ?? label;
           final baris = semua.where((b) {
             if (!_nonaktif && !_aktif(b)) return false;
@@ -663,8 +667,7 @@ class _FormIndukState extends State<FormInduk> {
                 PopupMenuItem(value: 'lengkap', child: Text('Formulir pendaftaran + semua lampiran (PDF)')),
                 PopupMenuItem(value: 'induk', child: Text('Lembar data induk (PDF)')),
                 PopupMenuItem(value: 'biaya', child: Text('Rincian biaya standar (PDF)')),
-                PopupMenuItem(value: 'tagihan', child: Text('Rekap tagihan & pembayaran (PDF)')),
-                PopupMenuItem(value: 'mutasi', child: Text('Mutasi tagihan (rekening koran)')),
+                // v1.162.0: rekap & mutasi tagihan hanya di menu Keuangan (satu fungsi satu tempat)
               ],
             ),
         ]),
