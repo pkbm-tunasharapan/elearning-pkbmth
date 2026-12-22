@@ -11,6 +11,7 @@ import '../penanda.dart';
 import '../session.dart';
 import '../siswa/sesi_siswa.dart';
 import '../widgets.dart';
+import 'arsip_drive.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -191,11 +192,19 @@ class PemeliharaanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
+    return DefaultTabController(
       length: 3,
       child: Column(children: [
-        TabBar(tabs: [Tab(text: 'Kesehatan Data'), Tab(text: 'Log Galat'), Tab(text: 'Versi Aplikasi')]),
-        Expanded(child: TabBarView(children: [_KesehatanData(), _LogGalat(), _VersiAplikasi()])),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArsipDriveScreen())),
+            icon: const Icon(Icons.cloud_download_outlined),
+            label: const Text('Arsip Drive (kosongkan penyimpanan)'),
+          ),
+        ),
+        const TabBar(tabs: [Tab(text: 'Kesehatan Data'), Tab(text: 'Log Galat'), Tab(text: 'Versi Aplikasi')]),
+        const Expanded(child: TabBarView(children: [_KesehatanData(), _LogGalat(), _VersiAplikasi()])),
       ]),
     );
   }

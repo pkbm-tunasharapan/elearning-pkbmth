@@ -111,7 +111,7 @@ var IZN = {
     ['pengajuanTutor', 'Pengajuan Tutor', 'Pengguna & Komunikasi', ['Admin'], /^waAdminTutor\w*$/],
     ['arsip', 'Arsip Data & data offline', 'Sistem', ['Admin', 'Kepala Sekolah'], /^wa(StafArsip\w*|AdminArsip\w*|AdminOffline\w*)$/],
     ['log', 'Log Aktivitas & performa', 'Sistem', ['Admin'], /^waAdmin(Log|Performa)$/],
-    ['pemeliharaan', 'Pemeliharaan Sistem (versi, cek data, galat, cadangan)', 'Sistem', ['Admin'], /^waAdmin(Rilis\w*|CekData\w*|LogGalat\w*|CadanganSekarang)$/],
+    ['pemeliharaan', 'Pemeliharaan Sistem (versi, cek data, galat, cadangan)', 'Sistem', ['Admin'], /^waAdmin(Rilis\w*|CekData\w*|LogGalat\w*|Drive\w*|CadanganSekarang)$/],
     ['maintenance', 'Maintenance', 'Sistem', ['Admin'], /^waStafMaintenance\w*$/],
     ['ai', 'Pengaturan AI', 'Sistem', ['Admin'], /^waAdminAi\w*$/],
     ['reset', 'Reset Data', 'Sistem', ['Admin'], /^waAdminReset(Data|Rencana)$/]
