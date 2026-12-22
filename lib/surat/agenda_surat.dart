@@ -41,8 +41,8 @@ class _AgendaSuratScreenState extends State<AgendaSuratScreen> {
   Future<void> _form([Map<String, dynamic>? lama]) async {
     final d = _d;
     if (d == null) return;
-    final jenis = daftar(d['jenis']).map(peta).toList();
-    final bagian = daftar(d['bagian']).map(peta).where((b) {
+    final jenis = daftar(d['jenis']).map(peta).where((x) => x['aktif'] != false).toList();
+    final bagian = daftar(d['bagian']).map(peta).where((b) => b['aktif'] != false).where((b) {
       final k = teks(b['kode']);
       return _reg == 'YSA' ? k != 'PKBM-TH' : k != 'YSA';
     }).toList();
@@ -149,7 +149,18 @@ class _AgendaSuratScreenState extends State<AgendaSuratScreen> {
         ? semua
         : semua.where((s) => '${s['nomor']} ${s['perihal']} ${s['tujuan']} ${s['jenis']}'.toLowerCase().contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Agenda Surat'), actions: [IconButton(onPressed: _muat, icon: const Icon(Icons.refresh))]),
+      appBar: AppBar(title: const Text('Agenda Surat'), actions: [
+        if (_d?['bolehAturKode'] == true)
+          IconButton(
+            tooltip: 'Atur kode jenis & bagian',
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => const _AturKodeScreen()));
+              _muat();
+            },
+          ),
+        IconButton(onPressed: _muat, icon: const Icon(Icons.refresh)),
+      ]),
       floatingActionButton: _d == null ? null : FloatingActionButton.extended(onPressed: () => _form(), icon: const Icon(Icons.add), label: const Text('Surat baru')),
       body: Column(children: [
         Padding(
@@ -202,6 +213,109 @@ class _AgendaSuratScreenState extends State<AgendaSuratScreen> {
                         ),
         ),
       ]),
+    );
+  }
+}
+
+/// v1.170.0: Admin mengatur kode jenis & bagian surat.
+class _AturKodeScreen extends StatefulWidget {
+  const _AturKodeScreen();
+
+  @override
+  State<_AturKodeScreen> createState() => _AturKodeScreenState();
+}
+
+class _AturKodeScreenState extends State<_AturKodeScreen> {
+  Map<String, dynamic>? _d;
+  String? _galat;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    setState(() { _d = null; _galat = null; });
+    try {
+      final r = peta(await Api.instance('waStafRegSuratDaftar', [_t, {'register': 'PKBM-TH', 'tahun': DateTime.now().year}]));
+      if (mounted) setState(() => _d = r);
+    } catch (e) {
+      if (mounted) setState(() => _galat = keGalat(e).ramah);
+    }
+  }
+
+  Future<void> _ubah(String kelompok, [Map<String, dynamic>? x]) async {
+    final nama = TextEditingController(text: teks(x?['nama']));
+    final kode = TextEditingController(text: teks(x?['kode']));
+    var aktif = x?['aktif'] != false;
+    final kunci = x?['terkunci'] == true, dipakai = x?['dipakai'] == true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, ss) => AlertDialog(
+          title: Text('${x == null ? 'Tambah' : 'Ubah'} ${kelompok == 'jenis' ? 'jenis surat' : 'bagian'}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: nama, enabled: !kunci, decoration: const InputDecoration(labelText: 'Nama')),
+              TextField(controller: kode, enabled: !kunci && !dipakai, decoration: const InputDecoration(labelText: 'Kode (mis. SK, KEU)')),
+              SwitchListTile(contentPadding: EdgeInsets.zero, value: aktif, title: const Text('Aktif (muncul saat menambah surat)'),
+                  onChanged: kunci ? null : (v) => ss(() => aktif = v)),
+              if (kunci) const Text('Dipakai sistem (nomor Surat Keterangan / kode register), tidak bisa diubah.', style: TextStyle(fontSize: 12)),
+              if (!kunci && dipakai)
+                const Text('Kode sudah dipakai surat, jadi tidak bisa diganti. Untuk kode baru: tambahkan baris baru, lalu nonaktifkan yang ini.',
+                    style: TextStyle(fontSize: 12)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            if (!kunci) FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await Api.instance('waStafRegSuratKodeSimpan', [_t, {'kelompok': kelompok, 'namaLama': teks(x?['nama']), 'nama': nama.text.trim(), 'kode': kode.text.trim(), 'aktif': aktif}]);
+      if (mounted) kabar(context, 'Tersimpan');
+      _muat();
+    } catch (e) {
+      if (mounted) kabar(context, keGalat(e).ramah, galat: true);
+    }
+  }
+
+  Widget _bagian(String kelompok, String judul) {
+    final xs = daftar(_d?[kelompok]).map(peta).toList();
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          title: Text(judul, style: const TextStyle(fontWeight: FontWeight.bold)),
+          trailing: TextButton.icon(onPressed: () => _ubah(kelompok), icon: const Icon(Icons.add), label: const Text('Tambah')),
+        ),
+        for (final x in xs)
+          ListTile(
+            dense: true,
+            leading: Icon(x['terkunci'] == true ? Icons.lock_outline : (x['aktif'] == false ? Icons.visibility_off_outlined : Icons.label_outline)),
+            title: Text(teks(x['nama']), style: TextStyle(color: x['aktif'] == false ? Colors.grey : null)),
+            subtitle: Text('${teks(x['kode'])}${x['aktif'] == false ? ' · nonaktif' : ''}${x['dipakai'] == true ? ' · sudah dipakai' : ''}'),
+            trailing: const Icon(Icons.edit_outlined, size: 18),
+            onTap: () => _ubah(kelompok, x),
+          ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kode Jenis & Bagian Surat')),
+      body: _galat != null
+          ? Center(child: Text(_galat!))
+          : _d == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.only(bottom: 24), children: [_bagian('jenis', 'Jenis surat'), _bagian('bagian', 'Bagian / unit')]),
     );
   }
 }
