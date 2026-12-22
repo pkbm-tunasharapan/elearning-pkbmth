@@ -256,7 +256,7 @@ function waStafNilaiSiswaTerapkan(token, kunci) { return nxsTerapkan_(stafDariTo
 function nxsTerapkan_(p, kunci) {
   var d = nxsAmbil_(p, kunci);
   if (d.ku) throw new Error('Nilai Koordinator Unit dikirim ke tutor pengampu untuk dikonfirmasi (menu Nilai Unit).');
-  var tersimpan = 0, ditolak = [], ctx = nxlCtx_(nilPeriode_(), d.idRombel);
+  var tersimpan = 0, ditolak = [], jejak = 0, ctx = nxlCtx_(nilPeriode_(), d.idRombel);
   d.grup.forEach(function(g) {
     try {
       var sk = nxlSaringKosong_(ctx.per, g, ctx);   // v1.151.1: yang sudah tercatat tidak ditimpa
@@ -265,7 +265,11 @@ function nxsTerapkan_(p, kunci) {
       var h = nilInputInti_(p, { idRombel: g.idRombel, kodeMapel: g.kodeMapel, jenis: g.jenis, nilai: sk.ubah.map(function(u) { return { idWb: u.idWb, nilai: u.baru, ket: u.ket }; }) });
       tersimpan += h.tersimpan || 0;
       (h.ditolak || []).forEach(function(t) { ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + t); });
-    } catch (e) { ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + (e && e.message ? e.message : e)); }
+    } catch (e) {
+      ditolak.push(g.namaMapel + ' ' + g.jenis + ': ' + (e && e.message ? e.message : e));
+      // v1.166.1: jejak lengkap (sekali per unggahan) agar galat Google seperti "tidak memiliki izin" bisa dilacak
+      if (!jejak) { jejak = 1; try { pmlCatatGalat_('server', 'nxsTerapkan_', g.namaMapel + ' ' + g.jenis + ': ' + (e && e.message ? e.message : e), e && e.stack, '', p.nama); } catch (eL) {} }
+    }
   });
   nxsCacheHapus_('nxs_' + String(kunci));
   try { catat_(p.peran, d.idRombel, p.nama, 'Unggah nilai ' + (d.leger ? 'leger rombel' : 'per siswa') + ' (xlsx)', d.nama + ': ' + tersimpan + ' nilai, ' + d.grup.length + ' mapel/jenis', 'OK'); } catch (e2) {}
