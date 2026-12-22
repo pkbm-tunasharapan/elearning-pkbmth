@@ -112,7 +112,7 @@ function skdDaftar_(jenis) {
   var hari = absHariIni_(), pr = PropertiesService.getScriptProperties(), kop = kwKop_();
   return {
     jenis: jenis, siswa: siswa, rombel: rombel, riwayat: riwayat, tahunAjaran: nilPeriode_().tahun, hariIni: hari,
-    nomorBerikut: skdNomor_(skdUrutBerikut_(t, hari.slice(0, 4)), hari),
+    nomorBerikut: (function() { try { return srtNomorBerikut_('PKBM-TH', 'SKet', hari); } catch (e) { return ''; } })(),   // v1.169.0: dari Agenda Surat
     tempat: pr.getProperty(SKD.PROP_TEMPAT) || kop.kota || '',
     adaCap: !!pr.getProperty(SKD.PROP_CAP), adaTtd: !!pr.getProperty(SKD.PROP_TTD)
   };
@@ -169,7 +169,13 @@ function skdTerbitkan_(q, p) {
     }
     var urut = '';
     if (!nomor && lama) nomor = lama;
-    if (!nomor) { urut = skdUrutBerikut_(t, tgl.slice(0, 4)); nomor = skdNomor_(urut, tgl); }
+    if (!nomor) {
+      // v1.169.0: nomor dari Agenda Surat (register PKBM-TH, jenis SKet) agar satu urutan dengan surat lain
+      var ag = srtTambah_({ register: 'PKBM-TH', tanggal: tgl, jenis: 'Surat Keterangan', bagian: 'Lembaga (PKBM)', sumber: 'aplikasi',
+        ref: 'skd|' + jenis + '|' + idWb + '|' + idRombel + '|' + ta,
+        perihal: (jenis === 'Aktif' ? 'SURAT KETERANGAN SEKOLAH ' : 'SURAT KETERANGAN DITERIMA ') + s.nama, tujuan: 'Nama terkait' }, p.nama);
+      urut = ag.urut; nomor = ag.nomor;
+    }
     else { var mu = /^(\d{1,4})\//.exec(nomor); urut = mu ? Number(mu[1]) : ''; }
     var baris = absBaris_(t, { 'NOMOR': nomor, 'URUT': urut, 'TAHUN': tgl.slice(0, 4), 'JENIS': jenis, 'ID WB': idWb, 'NAMA': s.nama, 'ID ROMBEL': idRombel,
       'ROMBEL': r.nama, 'PROGRAM': r.program, 'TAHUN AJARAN': ta, 'TANGGAL SURAT': tgl, 'DICETAK OLEH': p.nama, 'WAKTU': absWaktu_() });

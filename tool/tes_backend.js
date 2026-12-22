@@ -5931,8 +5931,10 @@ tes('Rancangan 04b: akun siswa di Supabase (kaitan Siswa/PIN/Profil/Nonaktif, ku
 
 tes('v1.159.0 Surat Keterangan Sekolah: jenis Aktif (hanya siswa aktif berombel, nomor & riwayat & cetak ulang terpisah dari surat diterima)', () => {
   const g = konteks, sv = ['stafDariToken_', 'honProgramRombel_', 'keuWbSemua_', 'absBaca_', 'bioBaca_', 'LockService', 'catat_', 'kwKop_', 'skdGambarB64_', 'nilPeriode_',
-    'absHariIni_', 'absWaktu_', 'PropertiesService'], simpan = {};
+    'absHariIni_', 'absWaktu_', 'PropertiesService', 'bljRpc0_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
+  // v1.169.0: nomor dari Agenda Surat (Supabase) -> tiruan srt_agenda_* di memori
+  const agenda = [];
   const mkTab = (v) => { const t = { v, h: {} }; v[0].forEach((x, i) => { t.h[String(x).trim().toUpperCase()] = i; });
     t.sh = { getLastRow: () => t.v.length, getRange: (r) => { const rg = { setNumberFormat: () => rg, setValues: (vals) => { t.v[r - 1] = vals[0].slice(); } }; return rg; } }; return t; };
   const skd = mkTab([g.SKD.HDR.slice()]);
@@ -5944,8 +5946,19 @@ tes('v1.159.0 Surat Keterangan Sekolah: jenis Aktif (hanya siswa aktif berombel,
     g.honProgramRombel_ = () => ({ 'ROM-C10': { nama: 'Kelas 10', program: 'PKT-C' } });
     g.keuWbSemua_ = () => [{ id: 'WB-1', nama: 'Dinda Saputri', idRombel: 'ROM-C10', namaRombel: 'Kelas 10', aktif: true, calon: false },
       { id: 'WB-2', nama: 'Calon Baru', idRombel: '', aktif: false, calon: true }, { id: 'WB-3', nama: 'Tanpa Rombel', idRombel: '', aktif: true, calon: false }];
-    g.absBaca_ = (n) => (n === g.SKD.TAB ? skd : wb);
+    const srtTab = mkTab([g.SRT.HDR.slice()]);
+    g.absBaca_ = (n) => (n === g.SKD.TAB ? skd : n === g.SRT.TAB ? srtTab : wb);
     g.bioBaca_ = () => mkTab([['ID WB']]);
+    g.bljRpc0_ = (fn, isi) => {
+      if (fn === 'srt_agenda_daftar') return { kode: 200, data: agenda.filter((x) => x.register === isi.p_register && x.tahun === isi.p_tahun) };
+      const p = isi.p, ada = p.ref && agenda.find((x) => x.ref === p.ref);
+      if (ada) return { kode: 200, data: ada };
+      const th = Number(p.tanggal.slice(0, 4)), u = agenda.filter((x) => x.register === p.register && x.tahun === th && x.kode_jenis === p.kode_jenis).length + 1;
+      const x = Object.assign({}, p, { id: agenda.length + 1, tahun: th, urut: u, dibuat: new Date().toISOString(), dibuat_oleh: p.oleh,
+        nomor: String(u).padStart(3, '0') + '/' + p.kode_jenis + '/' + p.register + '/' + g.SKD.ROMAWI[Number(p.tanggal.slice(5, 7)) - 1] + '/' + th });
+      agenda.push(x);
+      return { kode: 200, data: x };
+    };
     g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
     g.catat_ = () => {}; g.kwKop_ = () => ({ nama: 'PKBM Tunas Harapan', kota: 'Cirebon', kepala: 'Kepala' }); g.skdGambarB64_ = () => '';
     g.nilPeriode_ = () => ({ tahun: '2026/2027' }); g.absHariIni_ = () => '2026-12-18'; g.absWaktu_ = () => '2026-12-18 10:00:00';
@@ -5964,6 +5977,7 @@ tes('v1.159.0 Surat Keterangan Sekolah: jenis Aktif (hanya siswa aktif berombel,
     let galat = '';
     try { g.waStafSuratAktif('t', { idWb: 'WB-1', idRombel: 'X' }); } catch (e) { galat = e.message; }
     sama(galat, 'Pilih rombel siswa.');
+    sama([agenda.length, srtTab.v.length - 1, agenda[1].perihal], [2, 2, 'SURAT KETERANGAN DITERIMA Dinda Saputri']);   // tercatat di agenda + cadangan
   } finally {
     sv.forEach((k2) => { g[k2] = simpan[k2]; });
   }
