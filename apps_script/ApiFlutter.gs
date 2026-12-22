@@ -3395,9 +3395,15 @@ function nilRaporWb_(wb, q) {
 
 // v1.38.3: KARTU PENCAPAIAN STUDI untuk siswa (semester berjalan dan sebelumnya).
 // q: {tahun?, semester?}; bawaan = semester berjalan. Hasil di-cache 10 menit per siswa & periode.
+// v1.168.1: seluruh hasil (termasuk status ujian & syarat bayar) di-cache 5 menit per siswa & periode, bertanda versi
+// data nilai (nilai/hasil/status ujian) dan versi data umum (pembayaran, presensi, dsb.) -> tidak pernah memakai data lama.
 function waSiswaPencapaian(token, q) {
-  var s = siswaDariSesi_(token), nn = normNama_(s.nama);
+  var s = siswaDariSesi_(token);
   q = q || {};
+  return perfCacheBesar_(nilCacheKunci_('kps2', [s.idRombel, normNama_(s.nama), q.tahun || '', q.semester || '']), 300, function() { return waSiswaPencapaian0_(s, q); });
+}
+function waSiswaPencapaian0_(s, q) {
+  var nn = normNama_(s.nama);
   var kini = nilPeriode_(), per = nilPeriode_(q);
   var peta = nilPetaBm_(), uj = sbUjianSiswa_(s, per, peta);   // v1.57.0: status ujian, nilai ditahan, remedial
   var ck = 'kps_' + Utilities.base64EncodeWebSafe([s.idRombel, nn, per.tahun, per.semester, uj.kunci].join('|')).slice(0, 200), c = CacheService.getScriptCache();
