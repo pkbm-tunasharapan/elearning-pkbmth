@@ -142,6 +142,20 @@ class _ArsipDriveScreenState extends State<ArsipDriveScreen> {
                         ),
                       ),
                       if (_proses.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Row(children: [const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 10), Expanded(child: Text(_proses))])),
+                      Builder(builder: (_) {
+                        // v1.167.2: centang semua berkas yang boleh diarsipkan
+                        final boleh = berkas.where((b) => teks(b['dipakai']).isEmpty).map((b) => teks(b['id'])).toList();
+                        final semua = boleh.isNotEmpty && boleh.every(_pilih.contains);
+                        final dipilih = berkas.where((b) => _pilih.contains(teks(b['id']))).fold<num>(0, (a, b) => a + angka(b['ukuran']));
+                        return CheckboxListTile(
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: semua,
+                          onChanged: boleh.isEmpty || _proses.isNotEmpty ? null : (v) => setState(() => v == true ? _pilih.addAll(boleh) : _pilih.clear()),
+                          title: const Text('Centang semua', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('${_pilih.length} dipilih · ${_mb(dipilih)}'),
+                        );
+                      }),
+                      const Divider(height: 1),
                       Expanded(
                         child: ListView(children: [
                           for (final b in berkas)
