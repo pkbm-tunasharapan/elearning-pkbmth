@@ -37,14 +37,10 @@ function pmlAman_(s, maks) {
 // ---------- log galat ----------
 function pmlCatatGalat_(sumber, fungsi, pesan, detail, versi, pengguna) {
   try {
-    var sh = pmlSheet_(PML.SHEET_GALAT, PML.HDR_GALAT);
-    sh.appendRow([absWaktu_(), pmlAman_(sumber, 20), pmlAman_(fungsi, 80), pmlAman_(pesan, 500), pmlAman_(detail, 1500), pmlAman_(versi, 20), pmlAman_(pengguna, 80)]);
+    // v1.171.0: ke Supabase (lg_galat, disimpan 90 hari) lewat penampung; gagal kirim -> tab lama
+    var tk = function(v, m) { return String(v === null || v === undefined ? '' : v).slice(0, m); };
+    lgTambah_('g', [absWaktu_(), tk(sumber, 20), tk(fungsi, 80), tk(pesan, 500), tk(detail, 1500), tk(versi, 20), tk(pengguna, 80)]);
     if (typeof rlsCatatGalat_ === 'function') rlsCatatGalat_(sumber, pesan, versi);   // galat rilis uji (Rilis.gs)
-    // v1.88.7: jumlah baris cukup diperiksa sesekali (rata-rata 1 dari 20 galat), bukan di setiap galat
-    if (Math.random() < 0.05) {
-      var n = sh.getLastRow();
-      if (n > PML.MAKS_GALAT + 200) sh.deleteRows(2, n - 1 - PML.MAKS_GALAT);
-    }
   } catch (e) {}
 }
 
@@ -63,24 +59,19 @@ function waStafLaporGalat(info) {
 
 function waAdminLogGalat(token, batas) {
   wajibAdmin_(token);
-  var sh = pmlSheet_(PML.SHEET_GALAT, PML.HDR_GALAT);
-  var n = sh.getLastRow() - 1;
-  if (n < 1) return { baris: [], total: 0 };
-  var ambil = Math.min(n, Math.max(1, Math.min(500, parseInt(batas, 10) || 200)));
-  var v = sh.getRange(sh.getLastRow() - ambil + 1, 1, ambil, PML.HDR_GALAT.length).getDisplayValues();
-  var out = v.reverse().map(function(r) {
+  lgKirim_();   // galat yang baru tertampung ikut tampil
+  var d = lgRpc_('lg_galat_baca', { p: { batas: Math.max(1, Math.min(500, parseInt(batas, 10) || 200)) } }) || {};   // v1.171.0
+  var out = (d.baris || []).map(function(r) {
     return { waktu: r[0], sumber: r[1], fungsi: r[2], pesan: r[3], detail: r[4], versi: r[5], pengguna: r[6] };
   });
-  return { baris: out, total: n };
+  return { baris: out, total: Number(d.total) || 0 };
 }
 
 function waAdminLogGalatBersihkan(token) {
   var p = wajibAdmin_(token);
-  var sh = pmlSheet_(PML.SHEET_GALAT, PML.HDR_GALAT);
-  var n = sh.getLastRow();
-  if (n > 1) sh.deleteRows(2, n - 1);
-  try { catat_(p.peran, '', p.nama, 'Bersihkan log galat', (n - 1) + ' baris', 'OK'); } catch (e) {}
-  return { dihapus: Math.max(0, n - 1) };
+  var n = Number(lgRpc_('lg_galat_hapus', {})) || 0;   // v1.171.0
+  try { catat_(p.peran, '', p.nama, 'Bersihkan log galat', n + ' baris', 'OK'); } catch (e) {}
+  return { dihapus: n };
 }
 
 // ---------- versi aplikasi ----------
@@ -272,12 +263,9 @@ function pmlTglEl_(v) { try { return formatTanggalUntukBanding_(v); } catch (e) 
 function pmlAsal_(nama) {
   var out = [];
   try {
-    var sh = pastikanSheetAktivitas_(), n = String(nama || '').trim();
+    var n = String(nama || '').trim();
     if (n.length < 3) return out;
-    var sel = sh.createTextFinder(n).matchCase(false).findAll(), baris = {};
-    sel.forEach(function(c) { if (c.getRow() > 1) baris[c.getRow()] = true; });
-    Object.keys(baris).map(Number).sort(function(a, b) { return b - a; }).slice(0, 15).forEach(function(b) {
-      var r = sh.getRange(b, 1, 1, 7).getDisplayValues()[0];
+    (lgRpc_('lg_aktivitas_cari', { p: { teks: n, batas: 15 } }) || []).forEach(function(r) {   // v1.171.0
       out.push({ waktu: r[0], peran: r[1], oleh: r[3], aksi: r[4], detail: r[5] });
     });
   } catch (e) {}

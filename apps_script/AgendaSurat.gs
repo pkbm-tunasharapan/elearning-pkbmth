@@ -12,6 +12,7 @@ var SRT = {
   TAB: 'AGENDA SURAT',
   HDR: ['ID', 'REGISTER', 'NOMOR', 'TANGGAL', 'JENIS', 'BAGIAN', 'PERIHAL', 'TUJUAN', 'SUMBER', 'DICATAT OLEH', 'WAKTU'],
   PERAN: ['Admin', 'Superadmin', 'Kepala Sekolah'],
+  PERAN_KODE: ['Admin'],   // v1.170.0: yang boleh mengatur kode jenis & bagian
   REGISTER: [{ kode: 'YSA', nama: 'Yayasan' }, { kode: 'PKBM-TH', nama: 'Lembaga (PKBM)' }],
   JENIS: [['Undangan', 'UND'], ['Surat Permohonan', 'SPR'], ['Surat Keputusan', 'SK'], ['Surat Edaran', 'SE'], ['Surat Tugas', 'ST'],
     ['Surat Keterangan', 'SKet'], ['Nota Pengantar', 'NP'], ['Memo', 'MO'], ['Perjanjian / Kerja Sama', 'PJ-PKS'], ['Laporan', 'LPM'],
@@ -29,12 +30,30 @@ function srtWajib_(token) {
 function srtRpc_(fn, isi) {
   var r = bljRpc0_(fn, isi);
   var m = (r.data && r.data.message) || '';
-  if (r.kode !== 200 && /sudah tercatat/.test(m)) throw new Error(m);
+  if (r.kode === 400 && m && !/tidak diizinkan/.test(m)) throw new Error(m);   // pesan validasi dari server data
   if (r.kode !== 200) throw new Error('Agenda surat belum bisa diakses (' + r.kode + '): ' + (m || 'server data tidak menjawab') + '. Coba lagi.');
   return r.data;
 }
-function srtKode_(daftar, nama) {
-  for (var i = 0; i < daftar.length; i++) if (daftar[i][0] === nama) return daftar[i][1];
+// v1.170.0: kode jenis & bagian diatur Admin (Supabase srt_kode); SRT.JENIS/BAGIAN = cadangan bila server data tak menjawab.
+function srtKodeSemua_() {
+  var c = CacheService.getScriptCache(), ada = c.get('srt_kode');
+  if (ada) try { return JSON.parse(ada); } catch (e0) {}
+  var d;
+  try { d = srtRpc_('srt_kode_daftar', {}) || []; } catch (e) {
+    d = [];
+    SRT.JENIS.forEach(function(j, i) { d.push({ kelompok: 'jenis', nama: j[0], kode: j[1], aktif: true, urut: i + 1 }); });
+    SRT.BAGIAN.forEach(function(b, i) { d.push({ kelompok: 'bagian', nama: b[0], kode: b[1], aktif: true, urut: i + 1 }); });
+    return d;
+  }
+  try { c.put('srt_kode', JSON.stringify(d), 600); } catch (e1) {}
+  return d;
+}
+function srtKode_(kelompok, nama) {
+  var d = srtKodeSemua_();
+  for (var i = 0; i < d.length; i++) if (d[i].kelompok === kelompok && d[i].nama === nama) {
+    if (!d[i].aktif) throw new Error('"' + nama + '" sudah dinonaktifkan Admin.');
+    return d[i].kode;
+  }
   throw new Error('Pilihan tidak dikenal: ' + nama);
 }
 function srtBaris_(a) {
@@ -57,10 +76,10 @@ function srtTambah_(d, oleh) {
   var tgl = String(d.tanggal || absHariIni_()).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) throw new Error('Tanggal surat tidak sah.');
   var bagian = String(d.bagian || (reg === 'YSA' ? 'Yayasan (Umum)' : 'Lembaga (PKBM)'));
-  var kb = srtKode_(SRT.BAGIAN, bagian);
+  var kb = srtKode_('bagian', bagian);
   if ((kb === 'YSA' && reg !== 'YSA') || (kb === 'PKBM-TH' && reg !== 'PKBM-TH')) throw new Error('Bagian "' + bagian + '" bukan milik register ini.');
   var a = srtRpc_('srt_agenda_tambah', { p: {
-    register: reg, tanggal: tgl, jenis: String(d.jenis), kode_jenis: srtKode_(SRT.JENIS, String(d.jenis)), bagian: bagian, kode_bagian: kb,
+    register: reg, tanggal: tgl, jenis: String(d.jenis), kode_jenis: srtKode_('jenis', String(d.jenis)), bagian: bagian, kode_bagian: kb,
     perihal: String(d.perihal || '').trim(), tujuan: String(d.tujuan || '').trim(), sumber: d.sumber || '', ref: d.ref || '', oleh: oleh || '',
     nomor: String(d.nomor || '').trim() } });   // nomor khusus (format sendiri) bila diisi; kosong = otomatis
   if (a && a.dibuat && Date.now() - new Date(a.dibuat).getTime() < 60000) srtCadangan_(a);
@@ -75,12 +94,13 @@ function srtNomorBerikut_(reg, kodeJenis, tgl, kodeBagian) {
 }
 
 function waStafRegSuratDaftar(token, q) {
-  srtWajib_(token);
+  var p = srtWajib_(token);
   q = q || {};
   var reg = String(q.register || 'PKBM-TH'), th = Number(q.tahun) || Number(absHariIni_().slice(0, 4));
   var d = srtRpc_('srt_agenda_daftar', { p_register: reg, p_tahun: th }) || [];
-  return { register: reg, tahun: th, daftarRegister: SRT.REGISTER, jenis: SRT.JENIS.map(function(j) { return { nama: j[0], kode: j[1] }; }),
-    bagian: SRT.BAGIAN.map(function(b) { return { nama: b[0], kode: b[1] }; }), hariIni: absHariIni_(), surat: d.map(srtBaris_) };
+  var kd = srtKodeSemua_(), pil = function(k) { return kd.filter(function(x) { return x.kelompok === k; }); };
+  return { register: reg, tahun: th, daftarRegister: SRT.REGISTER, jenis: pil('jenis'), bagian: pil('bagian'), hariIni: absHariIni_(), surat: d.map(srtBaris_),
+    bolehAturKode: SRT.PERAN_KODE.indexOf(p.peran) >= 0 };
 }
 function waStafRegSuratTambah(token, d) {
   var p = srtWajib_(token);
@@ -97,4 +117,19 @@ function waStafRegSuratUbah(token, d) {
   if (!a) throw new Error('Surat tidak ditemukan.');
   catat_(p.peran, '', p.nama, 'Agenda surat: ubah perihal/tujuan', a.nomor, 'OK');
   return srtBaris_(a);
+}
+
+// v1.170.0: Admin menambah / mengubah / menonaktifkan kode jenis & bagian.
+// d: {kelompok:'jenis'|'bagian', namaLama?:'' (kosong = baru), nama, kode, aktif}
+function waStafRegSuratKodeSimpan(token, d) {
+  var p = srtWajib_(token);
+  if (SRT.PERAN_KODE.indexOf(p.peran) < 0) throw new Error('Kode jenis & bagian surat hanya bisa diatur Admin.');
+  d = d || {};
+  var r;
+  try {
+    r = srtRpc_('srt_kode_simpan', { p: { kelompok: String(d.kelompok || ''), nama_lama: String(d.namaLama || ''), nama: String(d.nama || ''),
+      kode: String(d.kode || ''), aktif: d.aktif !== false, oleh: p.nama } });
+  } finally { try { CacheService.getScriptCache().remove('srt_kode'); } catch (e) {} }
+  catat_(p.peran, '', p.nama, 'Agenda surat: atur kode ' + d.kelompok, (d.namaLama ? d.namaLama + ' -> ' : '') + r.nama + ' (' + r.kode + ')' + (r.aktif ? '' : ' nonaktif'), 'OK');
+  return r;
 }

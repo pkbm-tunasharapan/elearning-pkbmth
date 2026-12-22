@@ -89,6 +89,7 @@ function doPost(e) {
   }
   try { if (fn && typeof opsCatat_ === 'function') opsCatat_('srv', fn.replace(/[^A-Za-z0-9_]/g, '').slice(0, 60) || 'lain', Date.now() - t0, out && out.ok ? '' : 'galat'); } catch (eSrv) {}   // Tahap 1 kinerja
   if (typeof perfSetelah_ === 'function') perfSetelah_(fn, Date.now() - t0, !!(out && out.ok));
+  try { if (typeof lgKirim_ === 'function') lgKirim_(); } catch (eLg) {}   // v1.171.0: log permintaan ini -> Supabase sekali kirim
   var json;
   try { json = JSON.stringify(out); } catch (eJ) { json = JSON.stringify({ ok: false, error: 'Hasil tidak bisa diubah ke JSON.' }); }
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);

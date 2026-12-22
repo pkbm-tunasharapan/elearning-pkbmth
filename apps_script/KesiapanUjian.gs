@@ -121,7 +121,7 @@ function waStafMasaLaporan(token, idMasa) {
 
   // 2. log aktivitas: masuk, mulai, kirim
   var akt = { masuk: { ok: 0, gagal: 0 }, mulai: { ok: 0, gagal: 0 }, kirim: { ok: 0, gagal: 0 }, alasanGagal: {}, siswaMasuk: {} };
-  var va = getSheetData(AKTIVITAS.SHEET);
+  var va = lgAktivitasTabel_({ peran: 'Siswa', dari: dari, sampai: sampai, batas: 20000 });   // v1.171.0: dari Supabase
   for (var a = 1; a < va.length; a++) {
     var r = va[a];
     if (String(r[1]) !== 'Siswa' || !kuDalam_(r[0], dari, sampai)) continue;
@@ -138,7 +138,7 @@ function waStafMasaLaporan(token, idMasa) {
   // 3. galat
   var galat = { jumlah: 0, pesan: {} };
   try {
-    var vg = getSheetData(PML.SHEET_GALAT);
+    var vg = lgGalatTabel_({ dari: dari, sampai: sampai, batas: 20000 });   // v1.171.0
     for (var g = 1; g < vg.length; g++) {
       if (!kuDalam_(vg[g][0] instanceof Date ? absTgl_(vg[g][0]) : vg[g][0], dari, sampai)) continue;
       if (!KU.POLA_GALAT.test(String(vg[g][2]) + ' ' + String(vg[g][3]))) continue;

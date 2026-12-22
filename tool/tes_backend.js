@@ -140,6 +140,7 @@ tes('nxlKode_: tanda tangan berbeda per jenis & tahan ubah', () => {
 
 // 6. rilis uji -> resmi
 function aturRilis(o) { props._peta.clear(); Object.keys(o).forEach((k) => props.setProperty(k, o[k])); }
+const CATAT_ASLI = g.catat_;
 g.catat_ = () => {};
 g.absWaktu_ = () => '2026-11-10 10:00:00';
 tes('rlsCekNaik_: lolos (2 penguji, 13 jam, 0 galat)', () => {
@@ -1959,8 +1960,8 @@ tes('laporan pemetaan: rekap unit × rombel × layanan, siswa tanpa label ke uni
 });
 
 // 46. log aktivitas per nama + calon siswa -> siswa (v1.74.1)
-tes('log aktivitas: daftar orang per nama, kunci lama dikenali, calon siswa aktif jadi siswa', () => {
-  const sv = ['wajibAdmin_', 'pastikanSheetAktivitas_', 'aktRapikanCalonSekali_'];
+tes('log aktivitas: daftar orang per nama, kunci lama dikenali, calon siswa aktif jadi siswa (v1.171.0: dari Supabase)', () => {
+  const sv = ['wajibAdmin_', 'lgRpc_', 'aktRapikanCalonSekali_'];
   const simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
@@ -1972,22 +1973,59 @@ tes('log aktivitas: daftar orang per nama, kunci lama dikenali, calon siswa akti
       ['2026-11-01 09:01:00', 'Admin', '', 'Administrator', 'Masuk', '', 'OK'],
       ['2026-11-01 10:00:00', 'Calon siswa', '', 'Budi', 'Daftar - OTP salah', '', 'GAGAL'],
     ];
-    const ditulis = [];
-    const sh = {
-      getLastRow: () => data.length + 1,
-      getRange: (r, c, nr, nc) => ({
-        getValues: () => data.slice(r - 2, r - 2 + nr).map((x) => x.slice(c - 1, c - 1 + nc)),
-        setValue: (val) => { ditulis.push([r, c, val]); data[r - 2][c - 1] = val; },
-      }),
+    const nn = (x) => String(x).toLowerCase().replace(/\s+/g, ' ').trim();
+    const panggil = [];
+    // tiruan RPC lg_* (pengelompokan di SQL)
+    g.lgRpc_ = (fn, isi) => {
+      panggil.push(fn);
+      const baru = data.slice().reverse();
+      if (fn === 'lg_aktivitas_cari') return baru.filter((r) => !isi.p.nama_norm || nn(r[3]) === isi.p.nama_norm).slice(0, isi.p.batas);
+      if (fn === 'lg_aktivitas_orang') {
+        const o = {};
+        baru.forEach((r) => { const k = nn(r[3]); const x = o[k] || (o[k] = { kunci: 'N|' + k, nama: r[3].trim(), jumlah: 0, terakhir: r[0], peranHit: {} });
+          x.jumlah++; x.peranHit[r[1]] = (x.peranHit[r[1]] || 0) + 1; });
+        return Object.values(o);
+      }
+      if (fn === 'lg_aktivitas_peran_ubah') { let n = 0; data.forEach((r) => { if (r[1] === isi.p_dari && isi.p_nama_norm.includes(nn(r[3]))) { r[1] = isi.p_ke; n++; } }); return n; }
+      throw new Error(fn);
     };
-    g.wajibAdmin_ = () => ({}); g.pastikanSheetAktivitas_ = () => sh; g.aktRapikanCalonSekali_ = () => 0;
+    g.wajibAdmin_ = () => ({}); g.aktRapikanCalonSekali_ = () => 0;
     const a = g.waAdminLog('T', '');
     sama(a.orang.map((o) => [o.nama, o.peran, o.jumlah]), [['Administrator', 'Admin · Staf', 2], ['Budi', 'Calon siswa', 1], ['ISMAWATI', 'Siswa · Calon siswa', 3]]);
     sama(g.waAdminLog('T', 'N|ismawati').riwayat.length, 3);
     sama(g.waAdminLog('T', 'Siswa|ismawati').riwayat.length, 3, 'kunci lama (APK lama) tetap jalan');
     const n = g.aktCalonJadiSiswa_({ ismawati: true });
-    sama([n, ditulis, data[5][1]], [1, [[2, 2, 'Siswa']], 'Calon siswa']);
+    sama([n, data[0][1], data[5][1]], [1, 'Siswa', 'Calon siswa']);
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+});
+
+tes('v1.171.0 log: catat_ & galat ditampung lalu dikirim sekali; gagal kirim -> tab lama', () => {
+  const sv = ['bljRpc0_', 'pastikanSheetAktivitas_', 'pmlSheet_', '__API_FN', 'absWaktu_', 'catat_', 'rlsCatatGalat_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    g.catat_ = CATAT_ASLI; g.rlsCatatGalat_ = () => {};
+    const kirim = [], tab = [];
+    let kode = 200;
+    g.bljRpc0_ = (fn, isi) => { kirim.push([fn, isi.p.a.length, isi.p.g.length]); return { kode }; };
+    g.pastikanSheetAktivitas_ = () => ({ appendRow: (r) => tab.push(['a', r[3]]) });
+    g.pmlSheet_ = () => ({ appendRow: (r) => tab.push(['g', r[2]]) });
+    g.absWaktu_ = () => '2026-12-22 10:00:00';
+    g.LG_BUF_ = { a: [], g: [] };
+    g.__API_FN = 'waStafX';
+    g.catat_('Admin', '', 'Bu A', 'Simpan', 'x', 'OK');
+    g.catat_('Admin', '', 'Bu A', 'Simpan', 'y', 'OK');
+    g.pmlCatatGalat_('server', 'waStafX', 'galat', '', '', '');
+    sama(kirim.length, 0, 'di dalam permintaan: belum dikirim');
+    g.lgKirim_();
+    sama(kirim, [['lg_tulis', 2, 1]]);
+    kode = 500;
+    g.catat_('Admin', '', 'Bu B', 'Simpan', 'z', 'OK');
+    g.lgKirim_();
+    sama(tab, [['a', "'Bu B"]], 'gagal -> ditulis ke tab lama (awalan teks)');
+    g.__API_FN = undefined; kode = 200;
+    g.catat_('Sistem', '', 'Pemicu', 'Jalan', '', 'OK');
+    sama(kirim.length, 3, 'di luar permintaan: langsung dikirim');
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); g.LG_BUF_ = { a: [], g: [] }; }
 });
 
 // 47. penilaian diskusi mengikuti izin penilaian, bukan izin Mata Pelajaran (v1.74.2)
