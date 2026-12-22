@@ -439,8 +439,10 @@ function bljKirimPotong_(acuan, izin, pasang, penuh, mulai) {
 //     dan tetap tiap BLJ.BERKALA_MS (nilai tertahan yang mungkin sudah dilunasi)
 function bljPemicu() {
   var t0 = Date.now();   // Fase 0.4: durasi pemicu -> ops_harian
+  globalThis.__LG_TUNDA = true;   // v1.171.0: log pemicu dikirim sekali di akhir
   try { bljPemicu0_(); } finally {
     try { opsCatat_('pemicu', 'bljPemicu', Date.now() - t0); opsKirim_(); } catch (eO) {}
+    try { globalThis.__LG_TUNDA = false; if (typeof lgKirim_ === 'function') lgKirim_(); } catch (eLg) {}
   }
 }
 function bljPemicu0_() {
@@ -452,6 +454,7 @@ function bljPemicu0_() {
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
   opsLangkah_('bljAntreanProses_');
   try { bljAntreanMatiLapor_(); } catch (eAm) {}   // Fase 0.5: laporkan antrean mati ke Log Galat
+  try { if (typeof lgImporSekali_ === 'function') lgImporSekali_(); } catch (eLg) {}   // v1.171.0: isi tab log lama -> Supabase (sekali)
   opsLangkah_('bljAntreanMatiLapor_');
   try { bljKredSinkron_(false); } catch (eK) {}   // login siswa di Supabase: kredensial (hanya dikirim bila berubah)
   opsLangkah_('bljKredSinkron_');

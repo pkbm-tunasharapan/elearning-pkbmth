@@ -78,6 +78,7 @@ function perfSetelah_(fn, ms, ok) {
 
 // v1.65.0: ringkasan hari ini disalin ke tab KINERJA SERVER paling sering sekali per jam (bahan optimasi berikutnya).
 function perfSimpanJam_(c) {
+  return;   // v1.171.0: tidak lagi ditulis ke tab (Drive penuh); ringkasan kinerja sudah di Supabase ops_harian
   var jam = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMddHH');
   if (c.get('perf_jam|' + jam)) return;
   c.put('perf_jam|' + jam, '1', 7200);

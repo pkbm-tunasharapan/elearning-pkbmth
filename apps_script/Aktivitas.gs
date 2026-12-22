@@ -46,15 +46,15 @@ function potongTeks_(t, maks) {
 function catat_(peran, idKelas, nama, aksi, detail, hasil) {
   if (globalThis.__INTIP) return;   // v1.81.0: mode Lihat sebagai tidak meninggalkan jejak
   try {
-    var sh = pastikanSheetAktivitas_();
     var waktu = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     // v1.88.7: satu panggilan appendRow (sebelumnya 3: getLastRow + setNumberFormat + setValues). appendRow atomik, jadi
     // dua tindakan pada saat yang sama tidak lagi menulis ke baris yang sama (dulu satu baris log bisa tertimpa).
     // Awalan ' membuat nilai tersimpan apa adanya sebagai teks (dulu lewat format '@'), termasuk isian yang diawali "=".
-    sh.appendRow([
+    // v1.171.0: ke Supabase (lg_aktivitas) lewat penampung; gagal kirim -> tab lama (LogSupabase.gs)
+    lgTambah_('a', [
       waktu, potongTeks_(peran, 20), potongTeks_(idKelas, 40), potongTeks_(nama, 80),
       potongTeks_(aksi, 60), potongTeks_(detail, 300), hasil === 'GAGAL' ? 'GAGAL' : 'OK'
-    ].map(aktTeks_));
+    ].map(function(v) { return String(v === null || v === undefined ? '' : v); }));
   } catch (e) {
     // sengaja diabaikan
   }
@@ -72,33 +72,19 @@ function kunciOrang_(peran, nama) {
 function waAdminLog(token, kunci) {
   wajibAdmin_(token);
   try { aktRapikanCalonSekali_(); } catch (eR) {}
-  var sh = pastikanSheetAktivitas_();
-  var akhir = sh.getLastRow();
-  if (akhir < 2) return { orang: [], riwayat: [], dibatasi: false };
-  var mulai = Math.max(2, akhir - AKTIVITAS.BATAS_BACA + 1);
-  var data = sh.getRange(mulai, 1, akhir - mulai + 1, 7).getValues();
+  // v1.171.0: dari Supabase (orang = 20.000 catatan terakhir, riwayat = 200 terbaru)
   var pilih = aktNamaKunci_(kunci);
-  var orang = {}, riwayat = [];
-  for (var i = data.length - 1; i >= 0; i--) {
-    var r = data[i];
-    var nama = sTeks_(r[3]).trim();
-    if (!nama) continue;
-    var nn = normNama_(nama), k = 'N|' + nn, peran = sTeks_(r[1]).trim();
-    var o = orang[k] || (orang[k] = { kunci: k, peranHit: {}, nama: nama, jumlah: 0, terakhir: sTeks_(r[0]) });
-    o.jumlah++;
-    if (peran) o.peranHit[peran] = (o.peranHit[peran] || 0) + 1;
-    if ((!pilih || nn === pilih) && riwayat.length < AKTIVITAS.BATAS_TAMPIL) {
-      riwayat.push({ waktu: sTeks_(r[0]), peran: peran, kelas: sTeks_(r[2]), nama: nama, aksi: sTeks_(r[4]), detail: sTeks_(r[5]), hasil: sTeks_(r[6]) });
-    }
-  }
-  var daftar = Object.keys(orang).map(function(k) {
-    var o = orang[k], ph = o.peranHit;
+  var riwayat = (lgRpc_('lg_aktivitas_cari', { p: { nama_norm: pilih, batas: AKTIVITAS.BATAS_TAMPIL } }) || []).map(function(r) {
+    return { waktu: r[0], peran: r[1], kelas: r[2], nama: r[3], aksi: r[4], detail: r[5], hasil: r[6] };
+  });
+  var daftar = (lgRpc_('lg_aktivitas_orang', {}) || []).map(function(o) {
+    var ph = o.peranHit || {};
     o.peran = Object.keys(ph).sort(function(a, b) { return ph[b] - ph[a]; }).join(' · ');
     delete o.peranHit;
     return o;
   });
   daftar.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
-  return { orang: daftar, riwayat: riwayat, dibatasi: mulai > 2 };
+  return { orang: daftar, riwayat: riwayat, dibatasi: false };
 }
 // Nama (dinormalkan) dari kunci pilihan: 'N|nama' (baru) atau 'Peran|nama' (lama). '' = semua orang.
 function aktNamaKunci_(kunci) {
@@ -112,15 +98,7 @@ function aktNamaKunci_(kunci) {
 // namaSet: {namaDinormalkan: true}. Hanya kolom Peran yang diubah. Mengembalikan jumlah baris yang diubah.
 function aktCalonJadiSiswa_(namaSet) {
   if (!namaSet || !Object.keys(namaSet).length) return 0;
-  var sh = pastikanSheetAktivitas_(), akhir = sh.getLastRow();
-  if (akhir < 2) return 0;
-  var rg = sh.getRange(2, 2, akhir - 1, 3), v = rg.getValues(), ubah = 0;
-  for (var i = 0; i < v.length; i++) {
-    if (sTeks_(v[i][0]).trim() !== 'Calon siswa' || !namaSet[normNama_(v[i][2])]) continue;
-    sh.getRange(i + 2, 2).setValue('Siswa');
-    ubah++;
-  }
-  return ubah;
+  return Number(lgRpc_('lg_aktivitas_peran_ubah', { p_nama_norm: Object.keys(namaSet), p_dari: 'Calon siswa', p_ke: 'Siswa' })) || 0;   // v1.171.0
 }
 // Sekali jalan untuk catatan lama: siswa yang sudah punya akun (kode akses terisi di tab Siswa).
 function aktRapikanCalonSekali_() {
