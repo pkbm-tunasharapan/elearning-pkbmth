@@ -65,7 +65,8 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
   final b = StringBuffer();
   for (final s in siswa) {
     // ── cover ──
-    b.write('<div class="hal"><table class="cover"><tr><td>'
+    // v1.167.4: halaman sampul tanpa watermark (atribut tambahan -> tidak dicocokkan sisipWatermark); halaman biodata diberi watermark
+    b.write('<div class="hal" data-sampul="1"><table class="cover"><tr><td>'
         '<div class="ct1">LAPORAN<br>HASIL BELAJAR PESERTA DIDIK</div>'
         '<div class="ct2">PENDIDIKAN KESETARAAN<br>${escHtml(_programPanjang(prog))}</div>'
         '<div class="logo"><img src="data:image/jpeg;base64,$logoB64"></div>'
@@ -133,8 +134,8 @@ Future<void> cetakCoverBiodata(BuildContext context, {required String idRombel, 
   if (r.data!.kurang > 0) {
     kabar(context, '${r.data!.kurang} siswa belum punya biodata lengkap (agama, alamat, orang tua). Jalankan Impor Dapodik untuk melengkapinya; kolom kosong dicetak bergaris titik.');
   }
-  // v1.79.7: cover rapor tetap dengan logonya sendiri, tanpa watermark
-  await htmlKePdf(context, watermark: false, nama: 'Cover_Biodata_${prog.replaceAll('PKT-', 'Paket_')}_${(namaWb ?? namaRombel).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf', args: [_t, html]);
+  // v1.167.4: sampul tetap tanpa watermark; halaman Keterangan Diri diberi watermark logo
+  await htmlKePdf(context, nama: 'Cover_Biodata_${prog.replaceAll('PKT-', 'Paket_')}_${(namaWb ?? namaRombel).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf', args: [_t, html]);
 }
 
 /// v1.39.3: pilihan jenjang cover rapor. Mengembalikan 'PKT-A' | 'PKT-B' | 'PKT-C', atau null bila batal.
