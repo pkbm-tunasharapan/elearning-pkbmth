@@ -2619,7 +2619,7 @@ function nilPeran_(p) {
   return {
     q: q, admin: q.admin, tutor: q.tutor,
     lihatSemua: q.admin || q.ks || q.koord || q.sa,
-    input: q.admin || q.ks || q.tutor,
+    input: q.admin || q.ks || q.tutor || q.sa,
     dispensasi: q.ks,
     kelolaAs: q.admin || q.ks,
     presensi: q.admin || q.ks || q.fo || q.tutor,

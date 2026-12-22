@@ -963,10 +963,12 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
       b.write(hadir);
     }
     if (teks(d['catatanOffline']).isNotEmpty) b.write('<p class="kecil">${escHtml(teks(d['catatanOffline']))}</p>');
-    b.write('<table class="ttd" style="page-break-inside:avoid"><tr><td>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
-        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
-        '<tr><td colspan="2" style="padding-top:14px">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(kepala)}</u></b>')}'
-        '${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}</td></tr></table></div>');
+    // v1.166.0: tiga penanda tangan dalam satu baris agar tidak terdorong ke halaman berikutnya
+    final namaKs = '<b><u>${escHtml(kepala)}</u></b>';
+    b.write('<table class="ttd" style="page-break-inside:avoid;margin-top:12px"><tr><td style="width:30%"><br>Orang Tua/Wali<br><br><br><br><br>(..............................)</td>'
+        '<td style="width:40%">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ((opsi?.capTtd ?? true) ? ttdKs(namaKs) : namaKs)}'
+        '${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}</td>'
+        '<td style="width:30%">${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr></table></div>');
   }
   return dokumenA4(b.toString(), _cssDok);
 }

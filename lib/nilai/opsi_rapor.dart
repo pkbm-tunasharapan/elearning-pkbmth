@@ -5,7 +5,7 @@ import '../api.dart';
 /// Pilihan cetak rapor: semester/tahun pelajaran, nama kepala sekolah penanda tangan
 /// (bisa berbeda untuk tahun ajaran lalu), dan tanggal rapor.
 class OpsiRapor {
-  const OpsiRapor({required this.kepala, this.nip = '', this.tanggal = '', this.tahun = '', this.semester = '', this.peringkat = true, this.alamat = ''});
+  const OpsiRapor({required this.kepala, this.nip = '', this.tanggal = '', this.tahun = '', this.semester = '', this.peringkat = true, this.alamat = '', this.capTtd = true});
 
   /// Nama kepala sekolah yang dicetak di rapor.
   final String kepala;
@@ -28,6 +28,9 @@ class OpsiRapor {
   /// v1.124.5: alamat lembaga pada kop & tempat tanda tangan (kosong = alamat saat ini). Untuk rapor lampau
   /// sebelum lembaga pindah (mis. dulu di Plumbon, sejak 2026 di Sampiran).
   final String alamat;
+
+  /// Tempel cap & tanda tangan Kepala (dari Pengaturan) saat dibuat PDF.
+  final bool capTtd;
 }
 
 const _bulanPanjang = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -95,6 +98,7 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
   DateTime? _tgl;
   String? _galat;
   bool _peringkat = true;
+  bool _capTtd = true;
 
   @override
   void dispose() {
@@ -131,6 +135,7 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
         semester: s['semester'] ?? '',
         peringkat: _peringkat,
         alamat: _alamatSama ? '' : _alamat.text.trim(),
+        capTtd: _capTtd,
       ),
     );
   }
@@ -199,6 +204,14 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
             value: _peringkat,
             onChanged: (v) => setState(() => _peringkat = v ?? true),
             title: const Text('Tampilkan peringkat di rapor'),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _capTtd,
+            onChanged: (v) => setState(() => _capTtd = v ?? true),
+            title: const Text('Cetak cap & tanda tangan Kepala'),
+            subtitle: const Text('Hapus centang bila akan ditandatangani basah.'),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

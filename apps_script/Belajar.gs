@@ -445,6 +445,7 @@ function bljPemicu() {
 }
 function bljPemicu0_() {
   OPS_FN_ = 'bljPemicu'; opsLangkah_('');   // Tahap 1 kinerja: durasi per langkah
+  IN2_MEMO_.semua = true;   // v1.166.0: muat data induk sekaligus (satu induk2_semua per putaran)
   if (!bljKunci_()) return;
   if (PropertiesService.getScriptProperties().getProperty('BLJ_PEMICU_MENIT') !== String(BLJ.PEMICU_MENIT)) bljPastikanPemicu_();
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
