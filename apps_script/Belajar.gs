@@ -693,6 +693,7 @@ var UJS = { SELANG_MS: 25 * 60000, JENDELA_LALU_MS: 24 * 3600000, JENDELA_DEPAN_
 
 // paksa = true: selalu kirim (pembungkus mulai/kirim/pindah tab, sesudah SEMUA penulisan selesai)
 function ujsBasi_(idUjian, idRombel, nama, paksa) {
+  if (typeof nilVersiGanti_ === 'function') nilVersiGanti_();   // v1.168.0: cache Leger/Rekap basi
   try { if (typeof ulTandai_ === 'function') ulTandai_(idUjian, idRombel, nama); } catch (eUl) {}   // UL1: salin sesi/hasil/akses
   if (!idUjian || UJS_DIAM_ || !bljKunci_()) return;
   var k = String(idUjian) + '|' + (idRombel == null ? '*' : String(idRombel)) + '|' + (nama == null ? '*' : normNama_(nama));
@@ -704,6 +705,7 @@ function ujsBasi_(idUjian, idRombel, nama, paksa) {
 // Versi berkelompok ujsBasi_ untuk tindakan massal (mis. buka susulan/remedial ratusan siswa): satu RPC per 200 kunci,
 // bukan satu RPC per siswa. daftar = [[idUjian, idRombel, nama]].
 function ujsBasiBanyak_(daftar) {
+  if (typeof nilVersiGanti_ === 'function') nilVersiGanti_();   // v1.168.0
   daftar = (daftar || []).filter(function(x) { return x && x[0]; });
   try { if (typeof ulTandaiBanyak_ === 'function') ulTandaiBanyak_(daftar); } catch (eUl) {}   // UL1
   if (!daftar.length || UJS_DIAM_ || !bljKunci_()) return;

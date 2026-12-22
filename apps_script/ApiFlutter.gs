@@ -3062,7 +3062,11 @@ function nilKelasData_(p) {
   };
 }
 // q: {idRombel, kodeMapel, tahun?, semester?}
-function waStafNilaiRekap(token, q) { return nilRekapData_(stafDariToken_(token), q); }
+function waStafNilaiRekap(token, q) {
+  var p = stafDariToken_(token);
+  // v1.168.0: cache per pengguna (cakupan kelas tergantung peran) & permintaan
+  return perfCacheBesar_(nilCacheKunci_('rekap', [p.id, p.peran, q || {}]), 1800, function() { return nilRekapData_(p, q); });
+}
 function nilRekapData_(p, q) {
   var r = nilPeran_(p);
   q = q || {};
@@ -3207,6 +3211,7 @@ function nilInputInti_(p, d) {
   // v1.141.0: rencana remedial siswa yang nilainya baru diisi -> Dinilai (kartu remedial di beranda hilang)
   try { if (typeof rrSetelahNilai_ === 'function') rrSetelahNilai_(kelas, String(d.jenis), berubah); } catch (eRr) {}
   // v1.161.0: nilai UTS/UAS tercatat = nilai acuan -> status ujian siswa rombel ini dihitung ulang (Supabase uj_status)
+  if (simpan) nilVersiGanti_();   // v1.168.0: cache Leger/Rekap basi
   if (simpan && NIL.JENIS.indexOf(String(d.jenis)) >= 0 && typeof naBasiRombel_ === 'function') naBasiRombel_(kelas.idRombel);
   return { sukses: true, tersimpan: simpan, ditolak: ditolak };
 }
@@ -3308,7 +3313,8 @@ function waStafLeger(token, q) {
   var kiniL = nilPeriode_(), perL = nilPeriode_(q);
   if (nilUrutPer_(perL) > nilUrutPer_(kiniL)) throw new Error('Semester ' + perL.semester + ' ' + perL.tahun + ' belum berjalan.');
   if (nilUrutPer_(perL) < nilUrutPer_(kiniL)) return nilLegerLampau_(String(q.idRombel), perL, kiniL, r.admin);
-  return nilLegerKini_(String(q.idRombel), q);
+  // v1.168.0: hasil sama untuk semua yang berhak (akses sudah dicek di atas) -> cache per rombel & periode
+  return perfCacheBesar_(nilCacheKunci_('leger', [String(q.idRombel), q]), 1800, function() { return nilLegerKini_(String(q.idRombel), q); });
 }
 // Leger semester berjalan satu rombel (dipakai waStafLeger dan arsip semester).
 function nilLegerKini_(idRombel, q) {
