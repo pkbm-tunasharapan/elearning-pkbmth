@@ -139,6 +139,19 @@ function perfCacheBesar_(nama, detik, hitung) {
   return hasil;
 }
 
+// v1.168.0: versi data nilai (NILAI, hasil/status ujian). Diganti setiap nilai disimpan atau status ujian basi,
+// sehingga cache Leger/Rekap (bertanda versi ini + versi data umum, maks 30 menit) tidak pernah memakai nilai lama.
+function nilVersi_() {
+  var c = CacheService.getScriptCache(), v = c.get('nil_versi');
+  if (!v) { v = String(Date.now()); c.put('nil_versi', v, 21600); }
+  return v;
+}
+function nilVersiGanti_() { try { CacheService.getScriptCache().put('nil_versi', String(Date.now()), 21600); } catch (e) {} }
+function nilCacheKunci_(jenis, bagian) {
+  var d = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(bagian)));
+  return jenis + '|' + d + '|' + nilVersi_();
+}
+
 function perfGantiVersi_() {
   PERF_DATA_MEMO_ = {};
   var v = Date.now();
