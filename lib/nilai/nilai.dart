@@ -966,12 +966,13 @@ String raporHtml(Map<String, dynamic> d, List<Map<String, dynamic>> wbs, {OpsiRa
     // v1.167.3: Orang Tua & Wali Kelas di atas, Kepala di tengah bawah; jarak dirapatkan agar muat satu halaman
     final namaKs = '<b><u>${escHtml(kepala)}</u></b>';
     const pad = 'padding:1px 4px';
-    b.write('<table class="ttd" style="page-break-inside:avoid;margin-top:8px"><tr><td style="width:50%;$pad"><br>Orang Tua/Wali<br><br><br><br>(..............................)</td>'
-        '<td style="width:50%;$pad">${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
-        '<tr><td colspan="2" style="padding:6px 4px 0">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ((opsi?.capTtd ?? true) ? ttdKs(namaKs) : namaKs)}'
+    b.write('<table class="ttd" style="page-break-inside:avoid;margin-top:4px"><tr><td style="width:50%;$pad"><br>Orang Tua/Wali<br><br><br>(..............................)</td>'
+        '<td style="width:50%;$pad">${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tglTtd)}<br>Wali Kelas<br><br><br><b><u>${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</u></b></td></tr>'
+        '<tr><td colspan="2" style="padding:2px 4px 0">Mengetahui,<br>Kepala ${escHtml(teks(l['nama'], 'PKBM'))}<br><br><br><br>${kepala.isEmpty ? '<b><u>..............................</u></b>' : ((opsi?.capTtd ?? true) ? ttdKs(namaKs) : namaKs)}'
         '${nipKepala.isEmpty ? '' : '<br>NIP. ${escHtml(nipKepala)}'}</td></tr></table></div>');
   }
-  return dokumenA4(b.toString(), _cssDok);
+  // v1.167.5: baris tabel rapor dirapatkan agar tanda tangan muat satu halaman di konverter PDF Google
+  return dokumenA4(b.toString(), '$_cssDok th,td{padding:2px 5px}.ttd td{line-height:1.25}');
 }
 
 const _angkaKata = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas', 'dua belas'];
