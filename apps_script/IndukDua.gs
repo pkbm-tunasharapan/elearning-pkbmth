@@ -211,7 +211,7 @@ var IN2 = {
   PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_SIS: 'Data akun siswa sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
-var IN2_MEMO_ = { mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
+var IN2_MEMO_ = { semua: false, mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
 
 // Rancangan 04: kaitan untuk tab yang dibuka langsung (getSheetByName). Jenis utama -> lembar tiruan; selain itu null (pakai Sheet).
 function in2LembarUntuk_(nama) {
@@ -462,17 +462,29 @@ function in2Baca_(nama) {
 // Rancangan 04: referral/pendaftaran dimuat per jenis.
 function in2Muat_(jenis) {
   var keu = in2Keu_(jenis), js = in2Ref_(jenis) ? [jenis] : in2Daftar_(true).filter(function(j) { return in2Keu_(j) === keu && !in2Ref_(j); });
+  // v1.166.0: di pemicu (IN2_MEMO_.semua) semua jenis yang belum dimuat diambil sekaligus: satu RPC per putaran, bukan ~7
+  if (IN2_MEMO_.semua) {
+    var ada = IN2_MEMO_.data || {};
+    js = in2Daftar_(true).filter(function(j) { return !ada[j]; });
+    if (js.indexOf(jenis) < 0) js.push(jenis);
+  }
   var r = bljRpc_('induk2_semua', { p_jenis: js }), data = IN2_MEMO_.data || {};
   if (r && r.kode === 200 && r.data && js.every(function(j) { return Array.isArray(r.data[j]); })) {
-    var sb = in2Normal_(r.data, js);
-    js.forEach(function(j) {
-      data[j] = in2Tabel_(j, in2Hdr_(j), sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return x[k[1]]; }); }), false);
-    });
-    if (r.data._nomor && typeof r.data._nomor === 'object') IN2_MEMO_.nomor = r.data._nomor;
+    in2IsiMemo_(r.data, js);
+    return;
   } else {
     try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
+  IN2_MEMO_.data = data;
+}
+// Isi memo baca dari hasil induk2_semua (mentah) untuk jenis js.
+function in2IsiMemo_(mentah, js) {
+  var sb = in2Normal_(mentah, js), data = IN2_MEMO_.data || {};
+  js.forEach(function(j) {
+    data[j] = in2Tabel_(j, in2Hdr_(j), sb[j].map(function(x) { return IN2.TABEL[j].kol.map(function(k) { return x[k[1]]; }); }), false);
+  });
+  if (mentah._nomor && typeof mentah._nomor === 'object') IN2_MEMO_.nomor = mentah._nomor;
   IN2_MEMO_.data = data;
 }
 function in2Tabel_(j, hdr, rows, ro) {
@@ -868,6 +880,8 @@ function in2Salin_(paksa) {
   if (!js.length) return null;
   var r = bljRpc_('induk2_semua', { p_jenis: js });
   if (!r || r.kode !== 200 || !r.data || !js.every(function(j) { return Array.isArray(r.data[j]); })) return 'gagal';
+  // v1.166.0: hasil yang sama dipakai untuk memo baca (pemicu tidak memanggil induk2_semua lagi)
+  if (IN2_MEMO_.semua && !IN2_MEMO_.data) { try { in2IsiMemo_(r.data, js); } catch (eM) { IN2_MEMO_.data = null; } }
   var sp = PropertiesService.getScriptProperties(), sb = in2Normal_(r.data, js), sdSb = in2SidikPeta_(sb, js);
   var lamaSb = in2PetaProp_(sp, IN2.PROP_SALIN_SB), lamaSheet = in2PetaProp_(sp, IN2.PROP_SALIN_SHEET), cek = Number(sp.getProperty(IN2.PROP_SALIN_CEK) || 0), kini = Date.now();
   var kotor = null;

@@ -102,6 +102,9 @@ const Map<String, String> indukMenu = {
   'referral': 'referralAdmin', 'promosi': 'referralAdmin',
 };
 
+/// Layar anak yang bergantung pada Scaffold beranda; dibungkus saat dibuka dari "Terkait".
+const _tanpaScaffold = {'usulanJadwal', 'aturJadwal', 'imporDapodik', 'kwitansi', 'referral', 'promosi'};
+
 List<MenuApp> subMenu(Sesi s, String idInduk) =>
     menuSemuaPeran(s).where((m) => indukMenu[m.id] == idInduk).toList();
 
@@ -129,7 +132,10 @@ class MenuDenganSub extends StatelessWidget {
                   child: ActionChip(
                     avatar: Icon(m.ikon, size: 16),
                     label: Text(m.judul, style: const TextStyle(fontSize: 12)),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => m.halamanSaja())),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => _tanpaScaffold.contains(m.id)
+                            ? Scaffold(appBar: AppBar(title: Text(m.judul)), body: m.halamanSaja())
+                            : m.halamanSaja())),
                   ),
                 ),
             ]),
