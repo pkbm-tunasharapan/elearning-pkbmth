@@ -1,0 +1,81 @@
+# Rancangan 06: Nilai & Ujian ke Supabase
+
+Status: **rancangan, menunggu persetujuan** (23 Des 2026). Belum ada yang dikerjakan.
+
+## 1. Tujuan
+
+1. Data nilai & ujian semester berjalan **utama di Supabase**. Spreadsheet = salinan satu arah + arsip semester (baca saja).
+2. Hitungan berat (Leger, Rekap Nilai, Rapor, status ujian, Pencapaian siswa) dikerjakan **di database**, bukan Apps Script.
+   Sekarang rata-rata 39–62 detik. Sasaran di bawah 3 detik, tanpa bergantung cache.
+
+## 2. Kondisi sekarang (hasil pemeriksaan)
+
+| Kelompok | Tab | Jalan masuk di Apps Script | Sudah di Supabase |
+|---|---|---|---|
+| Nilai | NILAI (±5.250 baris), NILAI UNIT, CATATAN NILAI INTERNAL, DISPENSASI UJIAN, RENCANA REMEDIAL, KENAIKAN KELAS | `absBaca_` (35 rujukan, 13 file); tulis lewat `absBaris_` + `setValues` di 7 tempat (`nilInputInti_`, unggah xlsx, offline, riwayat rapor, arsip, nilai unit, remedial) | salinan tampilan `nl_tampil` (Tahap 3), input UTS/UAS lewat antrean |
+| Ujian | Jadwal / Akses / Hasil / Pengajuan / Permohonan Ujian | `ujTabel_` + `ujBaca_` (Untitled.gs; 12 penulis) | pelaksanaan ujian sudah di Supabase: `uj_sesi`, `uj_hasil`, `uj_akses`, `uj_status`, `uj_paket`, … lalu disalin balik ke tab |
+| Soal & percobaan | Soal Ujian, Percobaan Ujian | `getSheet(CONFIG.SHEETS…)` | `uj_paket` (salinan soal) |
+| Masa ujian | MASA UJIAN, SLOT UJIAN, PENGAWAS UJIAN, JADWAL UNIT UJIAN, BERITA ACARA, PELANGGARAN, PERANGKAT, TAMBAH WAKTU | `muTab_` (sudah berkait IN2) dan `getSheetByName` | `pw_*` (pengawas), `uj_perangkat`, `uj_tambah` |
+| Kelayakan | PERMOHONAN KELAYAKAN, Penilaian Diskusi | `absBaca_` / `getSheet` | — |
+
+Temuan penting:
+- Jalan masuknya sedikit dan terpusat (`absBaca_`, `ujTabel_`, `getSheetMentah_`, `muTab_`). Jadi **mesin IN2** yang
+  dipakai di Rancangan 02–04 (lembar tiruan + tulis atomik ke Supabase di akhir permintaan) bisa dipakai ulang tanpa
+  mengubah ±40 fungsi pembaca.
+- Pindah data saja **tidak membuat Leger cepat**, karena hitungannya tetap di Apps Script. Percepatan baru terasa setelah
+  hitungan pindah ke SQL (tahap 06c).
+- Hitungan Leger/Rapor juga memakai **kehadiran** (Absensi, PRESENSI WB, SESI BELAJAR) yang masih di spreadsheet
+  (Rancangan 05). Karena itu 06c membutuhkan data kehadiran sudah di Supabase.
+
+## 3. Usulan tahapan
+
+### 06a — Data nilai (±1–2 PR)
+- Tabel `nl_nilai`, `nl_unit`, `nl_catatan`, `nl_dispensasi`, `nl_remedial`, `nl_kenaikan` (pola 04: kolom teks + `urut`,
+  kunci `ID NILAI` dst.), masuk `IN2.TABEL`. Kaitan di `absBaca0_` sudah generik (`in2Jenis_`), jadi cukup didaftarkan.
+- Bagian berkunci `nilInputInti_` dan unggah leger/xlsx diberi pola `in2KunciMulai_` / `in2KunciSelesai_`. Satu unggahan
+  berhasil semua atau gagal semua.
+- `naBasiRombel_` dan versi nilai (`nil_versi`, PR #96) tetap jalan, karena dipanggil dari fungsi yang sama.
+
+### 06b — Data ujian (±2 PR)
+- Lima tab `ujTabel_` + Soal/Percobaan Ujian + tab masa ujian yang belum IN2 → tabel `ujd_*`.
+- Penyalinan balik `uj_hasil` → tab Hasil Ujian diganti tulis langsung ke `ujd_hasil` di database (lebih sedikit langkah
+  pemicu, dan `ujsPemicu_` ±14 detik berkurang).
+- Ujian serentak: tulisan banyak siswa bersamaan memakai kunci per baris di SQL, bukan LockService.
+
+### 05 — Kehadiran (disisipkan di sini, rancangan terpisah)
+- Prasyarat 06c. Absensi (±21 ribu baris), PRESENSI WB, SESI BELAJAR, PRESENSI HARIAN.
+
+### 06c — Hitungan di database (±2–3 PR, bertahap per layar)
+- RPC `nl_leger(rombel, periode)`, `nl_rekap(rombel, mapel)`, `nl_rapor(wb, periode)`, `nl_pencapaian(siswa, periode)`
+  menghasilkan JSON yang **sama persis** dengan fungsi Apps Script sekarang.
+- Uji kesamaan: selama ±1 minggu kedua jalur dihitung dan dibandingkan otomatis (selisih dicatat ke Log Galat).
+  Pindah jalur per layar setelah selisih nol.
+- Aplikasi tidak berubah (Apps Script memanggil RPC dan meneruskan hasilnya); tahap berikutnya aplikasi boleh memanggil
+  RPC langsung.
+
+## 4. Semester berjalan vs arsip (keputusan)
+
+Sesuai prinsip data: Supabase hanya semester berjalan, semester lalu di spreadsheet arsip (baca saja).
+Pembaca lintas semester (transkrip, kelulusan, riwayat rapor, Leger semester lalu) membaca **arsip spreadsheet + Supabase**.
+Pergantian semester: `waStafTahunBaru*` menyalin semester yang selesai ke arsip, lalu membersihkannya dari Supabase
+(Rancangan 09). Selama 06 belum ada penghapusan; semua baris NILAI disalin dulu agar paritas mudah dicek.
+
+## 5. Sakelar & mundur
+
+- Per tabel lewat Script Properties (`in2Utama_`), seperti 02–04. Mati = kembali membaca/menulis tab.
+- Bayangan: tabel diisi dari tab dan dicocokkan (`in2Uji`) sebelum sakelar dinyalakan.
+
+## 6. Risiko
+
+| Risiko | Penanganan |
+|---|---|
+| Ujian serentak (puluhan siswa kirim bersamaan) | 06b memakai kunci per baris SQL; diuji di masa tanpa ujian; sakelar ujian dinyalakan di luar jadwal ujian |
+| Hasil hitungan SQL berbeda dari Apps Script | jalur ganda + pembanding otomatis sebelum pindah (06c) |
+| Ukuran database (paket gratis 500 MB) | NILAI ±5 ribu baris, ujian ±10 ribu: kecil. Jawaban/Notifikasi besar ada di tahap 07 |
+| Unggah leger besar gagal di tengah | tulis atomik IN2: semua atau tidak sama sekali |
+
+## 7. Keputusan yang diminta
+
+1. Setuju tahapan **06a → 06b → 05 → 06c**?
+2. Pembaca lintas semester menggabung arsip spreadsheet + Supabase (bagian 4)?
+3. Sakelar ujian (06b) dinyalakan hanya di luar masa ujian?
