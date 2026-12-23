@@ -6227,5 +6227,17 @@ tes('Rancangan 05c: Absensi dari bl_absensi (lembar tiruan: tulis = upsert, gant
   }
 });
 
+tes('v1.176.1 akun aktif: pendaftar lewat tautan promotor diberi tahu sekali saat akun siswanya dibuat', () => {
+  const g = konteks, asli = { baca: g.rfBaca_, email: g.rlEmail_, notif: g.rfNotif_ }, kirim = [];
+  try {
+    g.rfBaca_ = () => [{ ID: 'DAF-1', 'ID WB': 'WB-1', NAMA: 'Budi', TAHAP: 'Diterima', 'PROMOTOR KUNCI': 'staf|U1' }, { ID: 'DAF-2', 'ID WB': 'WB-2', NAMA: 'Sari', TAHAP: 'Dibatalkan' }];
+    g.rlEmail_ = (x, judul, isi) => kirim.push([x.ID, judul, /Kata sandi: \S+/.test(isi), /Kelas: B9/.test(isi)]);
+    g.rfNotif_ = () => {};
+    const baru = [{ idWb: 'WB-1', nama: 'Budi', tgl: '2010-05-04', namaRombel: 'B9' }, { idWb: 'WB-2', nama: 'Sari', tgl: '2011-01-02', namaRombel: 'B9' }, { idWb: '', nama: 'X', tgl: '2010-01-01' }];
+    sama([g.rlKabarAkunAktif_(baru), g.rlKabarAkunAktif_(baru)], [1, 0], 'kedua kalinya tidak dikirim ulang; dibatalkan dilewati');
+    sama(kirim, [['DAF-1', 'Akun Anda sudah aktif', true, true]]);
+  } finally { g.rfBaca_ = asli.baca; g.rlEmail_ = asli.email; g.rfNotif_ = asli.notif; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

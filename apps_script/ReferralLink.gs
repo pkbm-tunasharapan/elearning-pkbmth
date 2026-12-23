@@ -914,3 +914,25 @@ function rlHtmlRincianBiaya_(x) {
     '<table style="margin-top:16px"><tr><td style="width:50%"></td><td style="text-align:center">Direkomendasikan oleh,<br>' + (ttd || '<br><br><br>') +
     '<br><b>' + esc(x['PROMOTOR NAMA']) + '</b></td></tr></table></body></html>';
 }
+
+// v1.176.1: akun siswa baru dibuat (tab Siswa) untuk pendaftar lewat tautan promotor -> beri tahu pendaftar bahwa akun aktif
+// dan cara masuk. Sekali per pendaftaran (penanda di Script Properties). Pendaftaran mandiri sudah diberi tahu saat disetujui.
+function rlKabarAkunAktif_(baru) {
+  var ids = {};
+  (baru || []).forEach(function(b) { if (b.idWb) ids[b.idWb] = b; });
+  if (!Object.keys(ids).length) return 0;
+  var sp = PropertiesService.getScriptProperties(), n = 0;
+  rfBaca_('DAFTAR').forEach(function(x) {
+    var b = ids[String(x['ID WB'] || '').trim()];
+    if (!b || !x['ID'] || sp.getProperty('RL_AKUN_' + x['ID'])) return;
+    var t = rlTahap_(x);
+    if (t === 'Ditolak' || t === 'Dibatalkan') return;
+    rlEmail_(x, 'Akun Anda sudah aktif', 'Akun Anda di ' + rlLembaga_() + ' sudah diaktifkan dan sudah dapat dipakai untuk masuk ke aplikasi.\n\n' +
+      'Kelas: ' + b.namaRombel + '\nMasuk dengan:\n  Nama: ' + b.nama + '\n  Kata sandi: ' + kataSandiDariTanggal_(b.tgl) + '\n\n' +
+      'Aplikasi: ' + rlLinkWeb_(false), [], 'Selamat, akun Anda sudah aktif');
+    try { rfNotif_(x['PROMOTOR KUNCI'], 'Akun siswa aktif: ' + x['NAMA'], 'Pendaftar sudah diberi tahu lewat email bahwa akunnya aktif dan cara masuk aplikasi.'); } catch (eN) {}
+    sp.setProperty('RL_AKUN_' + x['ID'], rfWaktu_());
+    n++;
+  });
+  return n;
+}

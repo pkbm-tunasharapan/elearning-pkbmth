@@ -1133,6 +1133,7 @@ function siswaTambahBaru_() {
   var awalS = shS.getLastRow() + 1;
   shS.getRange(awalS, 1, barisS.length, 6).setNumberFormat('@');
   shS.getRange(awalS, 1, barisS.length, 6).setValues(barisS);
+  try { if (typeof rlKabarAkunAktif_ === 'function') rlKabarAkunAktif_(rs.baru); } catch (eK) {}   // v1.176.1
   return barisS.length;
 }
 

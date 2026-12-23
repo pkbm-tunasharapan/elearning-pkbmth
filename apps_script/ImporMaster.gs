@@ -291,7 +291,7 @@ function siswaRencana_() {
     sudah[kunci] = true;
     (namaRombel[rb.id] = namaRombel[rb.id] || []).push({ nama: nama, tgl: tgl });
     (tglMap[normNama_(nama)] = tglMap[normNama_(nama)] || []).push(tgl);
-    hasil.baru.push({ idRombel: rb.id, namaRombel: rb.nama, nama: nama, tgl: tgl });
+    hasil.baru.push({ idRombel: rb.id, namaRombel: rb.nama, nama: nama, tgl: tgl, idWb: String(r['ID WB'] || '').trim() });
   });
   return hasil;
 }
