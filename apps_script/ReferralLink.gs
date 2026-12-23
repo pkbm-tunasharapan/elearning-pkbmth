@@ -167,7 +167,16 @@ function waRlDaftar(kode, d, berkas) {
   berkas = berkas || {};
   RF.WAJIB_BERKAS.forEach(function(b) { if (!berkas[b]) throw new Error('Unggah ' + RF.BERKAS[b] + '.'); });
   var dobel = rfBaca_('DAFTAR').filter(function(x) { return x['NIK'] === o.nik && rfStatus_(x) !== 'Ditolak' && rlTahap_(x) !== 'Ditolak' && rlTahap_(x) !== 'Dibatalkan'; })[0];
-  if (dobel) throw new Error('NIK ini sudah terdaftar. Bila ini keliru, hubungi orang yang merekomendasikan Anda.');
+  if (dobel) {
+    // Kiriman ulang (tombol ditekan dua kali / jawaban pertama lambat): NIK, kode promotor & email sama, dalam 30 menit
+    // -> pendaftaran yang sudah ada dianggap hasilnya. Selain itu tetap ditolak (kode status hanya untuk pengirim yang sama).
+    var batas = Utilities.formatDate(new Date(Date.now() - 30 * 60000), absTz_(), 'yyyy-MM-dd HH:mm');
+    if (String(dobel['KODE PROMOTOR'] || '') === k.kode && String(dobel['EMAIL'] || '').trim().toLowerCase() === email &&
+        String(dobel['WAKTU'] || '') >= batas && dobel['KODE STATUS']) {
+      return { sukses: true, id: dobel['ID'], kodeStatus: dobel['KODE STATUS'], promotor: rlNamaDepan_(k.nama), ulang: true };
+    }
+    throw new Error('NIK ini sudah terdaftar. Bila ini keliru, hubungi orang yang merekomendasikan Anda.');
+  }
   var id = rfId_('DAF-'), simpan = {};
   Object.keys(RF.BERKAS).forEach(function(b) { if (berkas[b]) simpan[b] = rfSimpanBerkas_(berkas[b], id + '_' + b + '_' + o.nama); });
   var kodeStatus = Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase();
