@@ -109,3 +109,13 @@ ditambahkan ke `induk2_sumber_tabel` (di luar jam input nilai) → periksa salin
 - Sakelar: `update private.konfig set nilai = nilai || ',ujj,uja,ujp,ujk,ujh' where kunci='induk2_sumber_tabel'`,
   **hanya di luar masa ujian**. Batal: hapus `,ujj,uja,ujp,ujk,ujh`.
 - Bagian 2 (berikutnya): Soal/Percobaan Ujian, tab masa ujian, `uj_hasil` ditulis langsung.
+
+## 10. Catatan pelaksanaan 06b bagian 2
+- Tabel `ujm_masa`, `ujm_slot`, `ujm_unit`, `ujm_pengawas`, `ujm_ba` (kunci ID); `ujm_tambah` (WAKTU|ID UJIAN|ID ROMBEL|NAMA SISWA),
+  `ujm_langgar` (… + JENIS), `ujm_percobaan` (ID Ujian|ID Rombel|Nama Siswa; Terkunci boolean, Waktu Mulai/Selesai teks waktu),
+  `ujm_soal` (ID Soal). Migrasi `rancangan06b2_ujian` (`supabase/rancangan/16_ujian06b2.sql`).
+- Jenis IN2 `muj/slu/jun/pwu/twu/plu/bau/pcu/slj` (ikut IN2.UJ: tulisan langsung). Tab masa ujian sudah lewat `muTab_`;
+  Percobaan/Soal Ujian lewat `getSheetMentah_`.
+- `uj_hasil` → Hasil Ujian (ujsPemicu_) tetap seperti sekarang; setelah sakelar menyala tulisannya otomatis ke `ujd_hasil`.
+  Penyederhanaan (tulis langsung tanpa pemicu) menyusul di 06c.
+- Sakelar (di luar masa ujian): `update private.konfig set nilai = nilai || ',ujj,uja,ujp,ujk,ujh,muj,slu,jun,pwu,twu,plu,bau,pcu,slj' where kunci='induk2_sumber_tabel'`.
