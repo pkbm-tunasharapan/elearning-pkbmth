@@ -71,7 +71,7 @@ class _Isian {
 
 /// [otomatisBanyak] (v1.172.0): sakelar nomor otomatis dari Agenda Surat (bawaan menyala).
 Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, required String kepalaAwal, String labelNomor = 'Nomor surat', bool bobot = false,
-    bool otomatisBanyak = false}) {
+    bool otomatisBanyak = false, bool tanpaNomor = false}) {
   final nomor = TextEditingController(), kepala = TextEditingController(text: kepalaAwal), nip = TextEditingController();
   var tanggal = DateTime.now();
   var bobotUjian = 0;
@@ -87,7 +87,7 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
               SwitchListTile(contentPadding: EdgeInsets.zero, value: otomatis, onChanged: (v) => atur(() => otomatis = v),
                   title: const Text('Nomor otomatis (Agenda Surat)'),
                   subtitle: const Text('Diambil saat Cetak dan tercatat; cetak ulang = nomor sama. Matikan untuk mengetik nomor/awalan sendiri (tetap dicatat).')),
-            if (!otomatis) TextField(controller: nomor, decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027')),
+            if (!otomatis && !tanpaNomor) TextField(controller: nomor, decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027')),
             TextField(controller: kepala, decoration: const InputDecoration(labelText: 'Kepala satuan pendidikan')),
             TextField(controller: nip, decoration: const InputDecoration(labelText: 'NIP (opsional)')),
             CheckboxListTile(
@@ -387,5 +387,83 @@ Future<void> cetakTranskrip(BuildContext context, String idRombelKini, {String? 
       nama: wbSemua.length == 1
           ? 'Transkrip_${teks(wbSemua.first['nama']).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf'
           : 'Transkrip_${teks(rb['nama'])}_${teks(peta(d['periodeKini'])['tahun']).replaceAll('/', '-')}.pdf',
+      args: [_t, dokumenA4(b.toString(), _css)]);
+}
+
+
+// ───────────────────────── DAFTAR HADIR / PENGAMBILAN / PENGEMBALIAN ─────────────────────────
+/// v1.175.0: daftar isian per rombel untuk dokumen [Rapor, SKL, Ijazah, Transkrip]: hadir pembagian, pengambilan,
+/// pengembalian (pengembalian hanya rapor). Tanpa nomor surat; satu baris kosong tambahan untuk susulan.
+Future<void> cetakDaftarSerah(BuildContext context, Map<String, dynamic> d, String idRombelKini, {bool akhir = false}) async {
+  final dokumen = ['Rapor', if (akhir) ...['SKL', 'Ijazah', 'Transkrip Nilai']];
+  final pilih = await showDialog<(String, int)>(
+    context: context,
+    builder: (c) => SimpleDialog(title: const Text('Daftar hadir & serah terima'), children: [
+      for (final dk in dokumen) ...[
+        Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 2), child: Text(dk, style: const TextStyle(fontWeight: FontWeight.bold))),
+        for (final j in [0, 1, if (dk == 'Rapor') 2])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, (dk, j)),
+            child: Text(['Daftar hadir pembagian', 'Daftar pengambilan', 'Daftar pengembalian'][j]),
+          ),
+      ],
+    ]),
+  );
+  if (pilih == null || !context.mounted) return;
+  final (dk, jenis) = pilih;
+  final l = peta(d['lembaga']);
+  final per = peta(d['periode']);
+  final rb = peta(d['rombel']);
+  final namaDok = dk == 'Rapor' ? 'Rapor' : dk;
+  final judul = ['DAFTAR HADIR PEMBAGIAN', 'DAFTAR PENGAMBILAN', 'DAFTAR PENGEMBALIAN'][jenis] + ' ${namaDok.toUpperCase()}';
+  final isi = await _dialogIsian(context, judul: judul[0] + judul.substring(1).toLowerCase(), kepalaAwal: teks(l['kepala']), tanpaNomor: true);
+  if (isi == null || !context.mounted) return;
+  final r = await jalankan(context, () => _biodata(idRombelKini), teksProses: 'Menyiapkan daftar...');
+  if (!r.ok || r.data == null || !context.mounted) return;
+  final bio = r.data!;
+  final wb = daftar(d['wb']).map(peta).toList()..sort((a, b) => teks(a['nama']).toLowerCase().compareTo(teks(b['nama']).toLowerCase()));
+  final kota = _kota(teks(l['alamat'], kAlamatLembaga));
+  String ortu(Map<String, dynamic> s) => [teks(s['wali']), teks(s['ayah']), teks(s['ibu'])].firstWhere((x) => x.isNotEmpty, orElse: () => '');
+  final b = StringBuffer('<div class="hal">${_kop(l)}<h2>${escHtml(judul)}</h2>'
+      '<div class="no">Tahun Pelajaran ${escHtml(teks(per['tahun']))}${dk == 'Rapor' ? ' · Semester ${escHtml(teks(per['semester']))}' : ''}</div>'
+      '<table class="id"><tr><td style="width:22%">Rombongan Belajar</td><td>: ${escHtml(teks(rb['nama']))} ${escHtml(_programPanjang(teks(rb['program'])))}</td></tr>'
+      '<tr><td>Wali Kelas</td><td>: ${escHtml(teks(peta(d['wali'])['nama'], '..............................'))}</td></tr>'
+      '<tr><td>Hari/Tanggal</td><td>: ${_hari[isi.tanggal.weekday - 1]}, ${_tgl(isi.tanggal)}</td></tr>'
+      '<tr><td>Tempat</td><td>: ${escHtml(teks(l['nama'], kNamaSekolah))}</td></tr></table><br>');
+  const tt = 'style="height:30px"';
+  b.write('<table><tr><th style="width:28px">No</th><th>NISN</th><th>Nama Siswa</th>');
+  if (jenis == 0) {
+    b.write('<th>L/P</th><th>Nama Orang Tua/Wali</th><th>Hubungan</th><th colspan="2" style="width:24%">Tanda Tangan</th></tr>');
+  } else if (jenis == 1) {
+    b.write('<th>Tanggal Ambil</th><th>Nama Pengambil</th><th>Hubungan</th><th style="width:14%">Tanda Tangan Pengambil</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
+  } else {
+    b.write('<th>Tanggal Kembali</th><th>Dikembalikan Oleh</th><th style="width:13%">Tanda Tangan</th><th>Kondisi (Baik/Rusak)</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
+  }
+  final baris = [...wb, <String, dynamic>{}];
+  for (var i = 0; i < baris.length; i++) {
+    final w = baris[i], no = i + 1, s = peta(bio[teks(w['idWb'])]);
+    b.write('<tr><td class="c" $tt>$no</td><td>${escHtml(teks(w['nisn']))}</td><td>${escHtml(teks(w['nama']))}</td>');
+    if (jenis == 0) {
+      // tanda tangan zig-zag: ganjil kiri, genap kanan
+      b.write('<td class="c">${escHtml(teks(s['jk']))}</td><td>${escHtml(ortu(s))}</td><td></td>'
+          '<td style="vertical-align:top;font-size:8pt">${no.isOdd ? '$no.' : ''}</td><td style="vertical-align:top;font-size:8pt">${no.isEven ? '$no.' : ''}</td></tr>');
+    } else if (jenis == 1) {
+      b.write('<td></td><td></td><td></td><td></td><td></td></tr>');
+    } else {
+      b.write('<td></td><td></td><td></td><td></td><td></td></tr>');
+    }
+  }
+  b.write('</table>');
+  final ringkas = jenis == 0
+      ? 'Jumlah siswa: ${wb.length} orang &nbsp;·&nbsp; Hadir: ........ orang &nbsp;·&nbsp; Tidak hadir: ........ orang'
+      : jenis == 1
+          ? 'Jumlah ${escHtml(namaDok.toLowerCase())}: ${wb.length} &nbsp;·&nbsp; Sudah diambil: ........ &nbsp;·&nbsp; Belum diambil: ........'
+          : 'Jumlah rapor: ${wb.length} &nbsp;·&nbsp; Sudah kembali: ........ &nbsp;·&nbsp; Belum kembali: ........';
+  b.write('<p class="isi" style="margin-top:8px">$ringkas</p>');
+  b.write(_ttd(kota, _tgl(isi.tanggal), 'Wali Kelas', teks(peta(d['wali'])['nama']), 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip, cap: isi.capTtd));
+  b.write('</div>');
+  if (!context.mounted) return;
+  final berkas = judul.split(' ').map((x) => x[0] + x.substring(1).toLowerCase()).join('_');
+  await htmlKePdf(context, nama: '${berkas}_${teks(rb['nama'])}_${teks(per['tahun']).replaceAll('/', '-')}.pdf'.replaceAll(RegExp(r'[^A-Za-z0-9_.-]+'), '_'),
       args: [_t, dokumenA4(b.toString(), _css)]);
 }
