@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -544,6 +545,20 @@ class _InputNilaiScreenState extends State<InputNilaiScreen> {
 Future<void> _cetakRapor(BuildContext context, Map<String, dynamic> d, List<Map<String, dynamic>> wbs, String namaBerkas) async {
   final o = await opsiCetakRapor(context, d);
   if (o == null || !context.mounted) return;
+  final s = await _siapkanRapor(context, d, wbs, o);
+  if (s == null || !context.mounted) return;
+  final data = s.data, siswa = s.siswa;
+  // nama berkas memuat semester yang benar-benar dicetak (mis. Rapor_Nama_Genap_2025-2026.pdf)
+  final pc = peta(data['periode']);
+  final akhiran = '_${teks(pc['semester'])}_${teks(pc['tahun']).replaceAll('/', '-')}';
+  final nama = namaBerkas.toLowerCase().endsWith('.pdf') ? '${namaBerkas.substring(0, namaBerkas.length - 4)}$akhiran.pdf' : '$namaBerkas$akhiran.pdf';
+  await htmlKePdf(context, nama: nama, args: [_t, raporHtml(data, siswa, opsi: o, watermark: await _watermarkRapor())]);
+  if (context.mounted) kabar(context, 'Rapor ${_periodeTeks(pc)} (${teks(peta(data['rombel'])['nama'])}) dibuat.');
+}
+
+/// Leger untuk semester pilihan [o] (dimuat ulang bila bukan semester leger [d]) dan siswa [wbs] di dalamnya. null = batal/gagal.
+Future<({Map<String, dynamic> data, List<Map<String, dynamic>> siswa})?> _siapkanRapor(
+    BuildContext context, Map<String, dynamic> d, List<Map<String, dynamic>> wbs, OpsiRapor o) async {
   var data = d;
   var siswa = wbs;
   final per = peta(d['periode']);
@@ -568,25 +583,166 @@ Future<void> _cetakRapor(BuildContext context, Map<String, dynamic> d, List<Map<
       }
       return x;
     }, teksProses: 'Memuat nilai Semester ${o.semester} ${o.tahun}...');
-    if (!h.ok || h.data == null || !context.mounted) return;
+    if (!h.ok || h.data == null || !context.mounted) return null;
     data = h.data!;
     // v1.39.2: admin ditawari mengisi otomatis nilai yang masih kosong (acak KKM–85)
     final terisi = await _tawarIsiOtomatis(context, data);
-    if (terisi == null || !context.mounted) return;
+    if (terisi == null || !context.mounted) return null;
     data = terisi;
     final ids = wbs.map((w) => teks(w['idWb'])).toSet();
     siswa = daftar(data['wb']).map(peta).where((w) => ids.contains(teks(w['idWb']))).toList();
     if (siswa.isEmpty) {
       kabar(context, 'Data warga belajar ini tidak ditemukan pada Semester ${o.semester} ${o.tahun}.', galat: true);
-      return;
+      return null;
     }
   }
-  // nama berkas memuat semester yang benar-benar dicetak (mis. Rapor_Nama_Genap_2025-2026.pdf)
-  final pc = peta(data['periode']);
-  final akhiran = '_${teks(pc['semester'])}_${teks(pc['tahun']).replaceAll('/', '-')}';
-  final nama = namaBerkas.toLowerCase().endsWith('.pdf') ? '${namaBerkas.substring(0, namaBerkas.length - 4)}$akhiran.pdf' : '$namaBerkas$akhiran.pdf';
-  await htmlKePdf(context, nama: nama, args: [_t, raporHtml(data, siswa, opsi: o, watermark: await _watermarkRapor())]);
-  if (context.mounted) kabar(context, 'Rapor ${_periodeTeks(pc)} (${teks(peta(data['rombel'])['nama'])}) dibuat.');
+  return (data: data, siswa: siswa);
+}
+
+bool get _bolehZipRapor => bolehUnduh && (Sesi.instance.isAdmin || Sesi.instance.peran == 'Kepala Sekolah');
+
+String _namaAman(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_').replaceAll(RegExp(r'\s+'), ' ');
+
+/// v1.176.0 (Admin & Kepala Sekolah): rapor per siswa dalam satu ZIP, satu folder per siswa, disaring per unit.
+Future<void> _unduhZipRapor(BuildContext context, Map<String, dynamic> d, String namaRombel) async {
+  final pil = await Navigator.of(context).push<({List<Map<String, dynamic>> wb, String unit})>(
+      MaterialPageRoute(builder: (_) => _PilihZipRaporScreen(d: d, namaRombel: namaRombel)));
+  if (pil == null || pil.wb.isEmpty || !context.mounted) return;
+  final o = await opsiCetakRapor(context, d);
+  if (o == null || !context.mounted) return;
+  final s = await _siapkanRapor(context, d, pil.wb, o);
+  if (s == null || !context.mounted) return;
+  final pc = peta(s.data['periode']);
+  final per = '${teks(pc['semester'])} ${teks(pc['tahun']).replaceAll('/', '-')}';
+  final wm = await _watermarkRapor();
+  if (!context.mounted) return;
+  final maju = ValueNotifier<int>(0), batal = ValueNotifier<bool>(false);
+  final total = s.siswa.length;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (c) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Membuat rapor'),
+        content: ValueListenableBuilder<int>(
+          valueListenable: maju,
+          builder: (_, n, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LinearProgressIndicator(value: total == 0 ? null : n / total),
+            const SizedBox(height: 10),
+            Text('$n dari $total siswa'),
+          ]),
+        ),
+        actions: [
+          ValueListenableBuilder<bool>(
+              valueListenable: batal,
+              builder: (_, b, __) => TextButton(onPressed: b ? null : () => batal.value = true, child: Text(b ? 'Menghentikan...' : 'Batal'))),
+        ],
+      ),
+    ),
+  );
+  final arsip = Archive();
+  final gagal = <String>[];
+  for (var i = 0; i < total && !batal.value; i++) {
+    final w = s.siswa[i];
+    final nm = _namaAman(teks(w['nama']));
+    try {
+      final r = peta(await Api.instance('waStafRaporPdf', [_t, raporHtml(s.data, [w], opsi: o, watermark: wm)], const Duration(minutes: 3)));
+      final b = base64Decode(teks(r['b64']));
+      final folder = '${(i + 1).toString().padLeft(2, '0')}_$nm${teks(w['nisn']).isEmpty ? '' : '_${teks(w['nisn'])}'}';
+      arsip.addFile(ArchiveFile('$folder/Rapor_${nm}_$per.pdf', b.length, b));
+    } catch (_) {
+      gagal.add(teks(w['nama']));
+    }
+    maju.value = i + 1;
+  }
+  if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  if (!context.mounted) return;
+  if (batal.value) {
+    kabar(context, 'Pembuatan ZIP rapor dibatalkan.');
+    return;
+  }
+  if (arsip.isEmpty) {
+    kabar(context, 'Rapor tidak dapat dibuat. Coba lagi.', galat: true);
+    return;
+  }
+  final zip = ZipEncoder().encode(arsip);
+  final unit = pil.unit.isEmpty ? '' : '_${_namaAman(pil.unit)}';
+  await bukaZipBytes(context, zip, 'Rapor_${_namaAman(teks(peta(s.data['rombel'])['nama'], namaRombel))}${unit}_${per.replaceAll(' ', '_')}.zip');
+  if (context.mounted) {
+    kabar(context, gagal.isEmpty ? 'ZIP berisi rapor ${arsip.length} siswa.' : 'ZIP berisi ${arsip.length} rapor. Gagal dibuat: ${gagal.join(', ')}.', galat: gagal.isNotEmpty);
+  }
+}
+
+class _PilihZipRaporScreen extends StatefulWidget {
+  const _PilihZipRaporScreen({required this.d, required this.namaRombel});
+  final Map<String, dynamic> d;
+  final String namaRombel;
+  @override
+  State<_PilihZipRaporScreen> createState() => _PilihZipRaporScreenState();
+}
+
+class _PilihZipRaporScreenState extends State<_PilihZipRaporScreen> {
+  late final List<Map<String, dynamic>> _wb = daftar(widget.d['wb']).map(peta).toList();
+  late final List<Map<String, dynamic>> _unitPil = daftar(widget.d['unitPilihan']).map(peta).toList();
+  String _unit = '';
+  final Set<String> _pilih = {};
+
+  List<Map<String, dynamic>> get _tampil => _unit.isEmpty ? _wb : _wb.where((w) => teks(w['unit']) == _unit).toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _pilihSemua(true);
+  }
+
+  void _pilihSemua(bool ya) {
+    _pilih.clear();
+    if (ya) _pilih.addAll(_tampil.map((w) => teks(w['idWb'])));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tampil = _tampil;
+    final n = tampil.where((w) => _pilih.contains(teks(w['idWb']))).length;
+    final namaUnit = _unit.isEmpty ? '' : teks(_unitPil.firstWhere((u) => teks(u['id']) == _unit, orElse: () => const {})['nama'], _unit);
+    return Scaffold(
+      appBar: AppBar(title: Text('Unduh rapor ZIP · ${widget.namaRombel}')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
+        const Text('Pilih unit, lalu centang siswa yang rapornya diunduh. Setiap siswa mendapat satu folder di dalam ZIP.', style: TextStyle(fontSize: 12.5)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          ChoiceChip(label: const Text('Semua unit'), selected: _unit.isEmpty, onSelected: (_) => setState(() { _unit = ''; _pilihSemua(true); })),
+          for (final u in _unitPil)
+            ChoiceChip(label: Text(teks(u['nama'])), selected: _unit == teks(u['id']), onSelected: (_) => setState(() { _unit = teks(u['id']); _pilihSemua(true); })),
+        ]),
+        const SizedBox(height: 4),
+        CheckboxListTile(
+          tristate: true,
+          value: n == 0 ? false : (n == tampil.length ? true : null),
+          onChanged: (_) => setState(() => _pilihSemua(n != tampil.length)),
+          title: Text('Pilih semua (${tampil.length} siswa${namaUnit.isEmpty ? '' : ' · $namaUnit'})', style: const TextStyle(fontWeight: FontWeight.w700)),
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+        const Divider(height: 1),
+        for (final w in tampil)
+          CheckboxListTile(
+            value: _pilih.contains(teks(w['idWb'])),
+            onChanged: (v) => setState(() => v == true ? _pilih.add(teks(w['idWb'])) : _pilih.remove(teks(w['idWb']))),
+            title: Text(teks(w['nama'])),
+            subtitle: Text([teks(w['namaUnit']), if (teks(w['nisn']).isNotEmpty) 'NISN ${teks(w['nisn'])}'].where((x) => x.isNotEmpty).join(' · '),
+                style: const TextStyle(fontSize: 12)),
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+          ),
+      ]),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: n == 0 ? null : () => Navigator.pop(context, (wb: tampil.where((w) => _pilih.contains(teks(w['idWb']))).toList(), unit: namaUnit)),
+        icon: const Icon(Icons.folder_zip_outlined),
+        label: Text('Unduh ZIP ($n siswa)'),
+      ),
+    );
+  }
 }
 
 /// Kelas akhir (A6/B9/C12) dan rapor yang dibuka adalah rombel itu sendiri (bukan riwayat kelas lebih rendah).
@@ -757,6 +913,8 @@ class RaporRombelScreen extends StatelessWidget {
                     onPressed: () => bagikanExcel(context, legerHtml(d, excel: true), 'Rekap_Nilai_${nama}_${tanggalBerkas()}.xls'),
                     icon: const Icon(Icons.grid_on_rounded),
                     label: const Text('Rekap Excel')),
+                if (_bolehZipRapor)
+                  FilledButton.tonalIcon(onPressed: () => _unduhZipRapor(context, d, nama), icon: const Icon(Icons.folder_zip_outlined), label: const Text('Unduh rapor ZIP')),
                 FilledButton.tonalIcon(onPressed: () => cetakCoverBiodata(context, idRombel: idRombel, namaRombel: nama), icon: const Icon(Icons.badge_outlined), label: const Text('Cover & biodata')),
                 FilledButton.tonalIcon(onPressed: () => cetakBeritaAcara(context, d, _idRombelKini(d)), icon: const Icon(Icons.description_outlined), label: const Text('Berita acara')),
                 FilledButton.tonalIcon(onPressed: () => cetakDaftarSerah(context, d, _idRombelKini(d), akhir: _kelasAkhirKini(d)), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('Daftar hadir & serah terima')),

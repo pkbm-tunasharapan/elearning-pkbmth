@@ -3314,9 +3314,30 @@ function waStafLeger(token, q) {
   // v1.39.2: semester lampau memakai kelas WB pada semester itu (RaporRiwayat.gs); semester mendatang ditolak
   var kiniL = nilPeriode_(), perL = nilPeriode_(q);
   if (nilUrutPer_(perL) > nilUrutPer_(kiniL)) throw new Error('Semester ' + perL.semester + ' ' + perL.tahun + ' belum berjalan.');
-  if (nilUrutPer_(perL) < nilUrutPer_(kiniL)) return nilLegerLampau_(String(q.idRombel), perL, kiniL, r.admin);
+  if (nilUrutPer_(perL) < nilUrutPer_(kiniL)) return nilLegerUnit_(nilLegerLampau_(String(q.idRombel), perL, kiniL, r.admin));
   // v1.168.0: hasil sama untuk semua yang berhak (akses sudah dicek di atas) -> cache per rombel & periode
-  return perfCacheBesar_(nilCacheKunci_('leger', [String(q.idRombel), q]), 1800, function() { return nilLegerKini_(String(q.idRombel), q); });
+  return nilLegerUnit_(perfCacheBesar_(nilCacheKunci_('leger', [String(q.idRombel), q]), 1800, function() { return nilLegerKini_(String(q.idRombel), q); }));
+}
+// v1.176.0: unit efektif tiap warga belajar (untuk unduh rapor per unit). Tidak pernah melempar galat.
+function nilLegerUnit_(d) {
+  try {
+    if (!d || !Array.isArray(d.wb)) return d;
+    var lab = ubPetaSiswa_(), pu = ubPetaUnit_(), ada = {};
+    d.wb.forEach(function(w) {
+      var u = ubUnitEf_(w.idWb, lab) || '';
+      w.unit = u; w.namaUnit = u && pu[u] ? pu[u].nama : '';
+      if (u) ada[u] = w.namaUnit || u;
+    });
+    d.unitPilihan = Object.keys(ada).map(function(id) { return { id: id, nama: ada[id] }; })
+      .sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); });
+  } catch (e) {}
+  return d;
+}
+// v1.176.0: PDF rapor untuk unduhan ZIP per siswa: hanya Admin & Kepala Sekolah.
+function waStafRaporPdf(token, html) {
+  var p = stafDariToken_(token), q = absPeran_(p);
+  if (!(q.admin || q.ks)) throw new Error('Unduh rapor per siswa (ZIP) hanya untuk Admin dan Kepala Sekolah.');
+  return waStafHtmlPdf(token, html);
 }
 // Leger semester berjalan satu rombel (dipakai waStafLeger dan arsip semester).
 function nilLegerKini_(idRombel, q) {
