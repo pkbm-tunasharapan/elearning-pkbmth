@@ -41,7 +41,7 @@ String _kota(String alamat) {
 }
 
 String _ttd(String kota, String tanggal, String kiri, String namaKiri, String kanan, String namaKanan, {String nipKanan = '', bool cap = true}) =>
-    '<table class="ttd"><tr><td>${kiri.isEmpty ? '' : '$kiri<br><br><br><br><br><b><u>${escHtml(namaKiri.isEmpty ? '..............................' : namaKiri)}</u></b>'}</td>'
+    '<table class="ttd"><tr><td>${kiri.isEmpty ? '' : '&nbsp;<br>$kiri<br><br><br><br><b><u>${escHtml(namaKiri.isEmpty ? '..............................' : namaKiri)}</u></b>'}</td>'
     '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tanggal)}<br>$kanan<br><br><br><br>${namaKanan.isEmpty ? '<b><u>..............................</u></b>' : _cap(cap, '<b><u>${escHtml(namaKanan)}</u></b>')}'
     '${nipKanan.isEmpty ? '' : '<br>NIP. ${escHtml(nipKanan)}'}</td></tr></table>';
 
@@ -431,37 +431,56 @@ Future<void> cetakDaftarSerah(BuildContext context, Map<String, dynamic> d, Stri
       '<tr><td>Hari/Tanggal</td><td>: ${_hari[isi.tanggal.weekday - 1]}, ${_tgl(isi.tanggal)}</td></tr>'
       '<tr><td>Tempat</td><td>: ${escHtml(teks(l['nama'], kNamaSekolah))}</td></tr></table><br>');
   const tt = 'style="height:30px"';
-  b.write('<table><tr><th style="width:28px">No</th><th>NISN</th><th>Nama Siswa</th>');
+  final kepala = StringBuffer('<table style="page-break-inside:avoid"><tr><th style="width:28px">No</th><th>NISN</th><th>Nama Siswa</th>');
   if (jenis == 0) {
-    b.write('<th>L/P</th><th>Nama Orang Tua/Wali</th><th>Hubungan</th><th colspan="2" style="width:24%">Tanda Tangan</th></tr>');
+    kepala.write('<th>L/P</th><th>Nama Orang Tua/Wali</th><th>Hubungan</th><th colspan="2" style="width:24%">Tanda Tangan</th></tr>');
   } else if (jenis == 1) {
-    b.write('<th>Tanggal Ambil</th><th>Nama Pengambil</th><th>Hubungan</th><th style="width:14%">Tanda Tangan Pengambil</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
+    kepala.write('<th>Tanggal Ambil</th><th>Nama Pengambil</th><th>Hubungan</th><th style="width:14%">Tanda Tangan Pengambil</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
   } else {
-    b.write('<th>Tanggal Kembali</th><th>Dikembalikan Oleh</th><th style="width:13%">Tanda Tangan</th><th>Kondisi (Baik/Rusak)</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
+    kepala.write('<th>Tanggal Kembali</th><th>Dikembalikan Oleh</th><th style="width:13%">Tanda Tangan</th><th>Kondisi (Baik/Rusak)</th><th style="width:10%">Paraf Wali Kelas</th></tr>');
   }
-  final baris = [...wb, <String, dynamic>{}];
-  for (var i = 0; i < baris.length; i++) {
-    final w = baris[i], no = i + 1, s = peta(bio[teks(w['idWb'])]);
-    b.write('<tr><td class="c" $tt>$no</td><td>${escHtml(teks(w['nisn']))}</td><td>${escHtml(teks(w['nama']))}</td>');
+  String barisHtml(Map<String, dynamic> w, int no) {
+    final s = peta(bio[teks(w['idWb'])]);
+    final x = StringBuffer('<tr style="page-break-inside:avoid"><td class="c" $tt>$no</td><td>${escHtml(teks(w['nisn']))}</td><td>${escHtml(teks(w['nama']))}</td>');
     if (jenis == 0) {
       // tanda tangan zig-zag: ganjil kiri, genap kanan
-      b.write('<td class="c">${escHtml(teks(s['jk']))}</td><td>${escHtml(ortu(s))}</td><td></td>'
+      x.write('<td class="c">${escHtml(teks(s['jk']))}</td><td>${escHtml(ortu(s))}</td><td></td>'
           '<td style="vertical-align:top;font-size:8pt">${no.isOdd ? '$no.' : ''}</td><td style="vertical-align:top;font-size:8pt">${no.isEven ? '$no.' : ''}</td></tr>');
-    } else if (jenis == 1) {
-      b.write('<td></td><td></td><td></td><td></td><td></td></tr>');
     } else {
-      b.write('<td></td><td></td><td></td><td></td><td></td></tr>');
+      x.write('<td></td><td></td><td></td><td></td><td></td></tr>');
     }
+    return x.toString();
   }
-  b.write('</table>');
+  // v1.175.1: halaman dibagi sendiri (konverter PDF tidak mengulang judul kolom dan bisa memotong baris):
+  // halaman 1 = 20 baris, berikutnya 26; halaman terakhir paling banyak 18 baris agar ringkasan + tanda tangan muat.
+  final baris = [...wb, <String, dynamic>{}];
+  final potong = <List<Map<String, dynamic>>>[];
+  for (var i = 0; i < baris.length;) {
+    final n = potong.isEmpty ? 20 : 26;
+    potong.add(baris.sublist(i, (i + n).clamp(0, baris.length)));
+    i += n;
+  }
+  if (potong.last.length > 18) {
+    final akhir = potong.removeLast();
+    potong..add(akhir.sublist(0, akhir.length - 1))..add(akhir.sublist(akhir.length - 1));
+  }
+  var no = 0;
+  for (var h = 0; h < potong.length; h++) {
+    if (h > 0) b.write('</div><div class="hal"><div class="no" style="text-align:right">${escHtml(judul)} · ${escHtml(teks(rb['nama']))} · halaman ${h + 1}</div>');
+    b.write(kepala);
+    for (final w in potong[h]) {
+      b.write(barisHtml(w, ++no));
+    }
+    b.write('</table>');
+  }
   final ringkas = jenis == 0
       ? 'Jumlah siswa: ${wb.length} orang &nbsp;·&nbsp; Hadir: ........ orang &nbsp;·&nbsp; Tidak hadir: ........ orang'
       : jenis == 1
           ? 'Jumlah ${escHtml(namaDok.toLowerCase())}: ${wb.length} &nbsp;·&nbsp; Sudah diambil: ........ &nbsp;·&nbsp; Belum diambil: ........'
           : 'Jumlah rapor: ${wb.length} &nbsp;·&nbsp; Sudah kembali: ........ &nbsp;·&nbsp; Belum kembali: ........';
-  b.write('<p class="isi" style="margin-top:8px">$ringkas</p>');
+  b.write('<div style="page-break-inside:avoid"><p class="isi" style="margin-top:8px">$ringkas</p>');
   b.write(_ttd(kota, _tgl(isi.tanggal), 'Wali Kelas', teks(peta(d['wali'])['nama']), 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip, cap: isi.capTtd));
-  b.write('</div>');
+  b.write('</div></div>');
   if (!context.mounted) return;
   final berkas = judul.split(' ').map((x) => x[0] + x.substring(1).toLowerCase()).join('_');
   await htmlKePdf(context, nama: '${berkas}_${teks(rb['nama'])}_${teks(per['tahun']).replaceAll('/', '-')}.pdf'.replaceAll(RegExp(r'[^A-Za-z0-9_.-]+'), '_'),
