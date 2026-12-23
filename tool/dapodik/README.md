@@ -17,7 +17,8 @@ Mengganti token: `Tarik-Dapodik.cmd -GantiToken`. NPSN lain: `Tarik-Dapodik.cmd 
 
 - Token disimpan terenkripsi di `.thecourse-dapodik` (folder pengguna), hanya terbaca oleh pengguna Windows yang sama.
 - Alamat selain komputer ini ditolak. Bila data tidak lengkap atau isian wajib tidak ada, berkas tidak dibuat.
-- Kolom yang tidak disediakan Web Service tidak ditulis. Impor mempertahankan biodata lama untuk kolom yang tidak ada di berkas
-  (`bioSimpanDariDapodik_`). **Jangan centang impor biodata sebelum versi server ini terpasang.**
+- Kolom yang tidak disediakan Web Service tidak ditulis. Saat impor biodata, isian yang kosong atau tidak ada di berkas tidak menghapus
+  isi lama (`bioSimpanDariDapodik_`); hanya nilai yang terisi yang menimpa.
 
-Nama isian Web Service belum dicocokkan dengan Dapodik asli (perlu token). Tes: `node tool/dapodik/tes_tarik.js`.
+Sudah dicoba dengan Dapodik 2027 asli (23 Desember 2026): RT, RW, dusun, kelurahan, kecamatan, dan kode pos tidak disediakan.
+Tes: `node tool/dapodik/tes_tarik.js`.
