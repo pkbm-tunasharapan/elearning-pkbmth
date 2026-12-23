@@ -107,7 +107,7 @@ function arsMulai_(per, jenis, oleh) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var a;
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     a = arsCari_(function(x) { return x.tahun === per.tahun && x.semester === per.semester; });
     var progres = { langkah: 'siapkan', i: 0, wb: 0, rombel: [], tab: 0 };
     if (a) {
@@ -120,7 +120,8 @@ function arsMulai_(per, jenis, oleh) {
         'PROGRES': JSON.stringify(progres), 'DIBUAT OLEH': oleh || 'Sistem', 'DIBUAT PADA': absWaktu_() }));
       a = arsCari_(function(x) { return x.id === id; });
     }
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   arsLog_({ nama: oleh || 'Sistem', peran: 'Sistem' }, 'Mulai arsip ' + (a.jenis || jenis), arsNamaPer_(per), '', '', '');
   arsJadwalLanjut_();
   return { id: a.id, status: 'Proses' };

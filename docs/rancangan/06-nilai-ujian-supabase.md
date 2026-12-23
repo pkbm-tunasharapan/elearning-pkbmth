@@ -79,3 +79,22 @@ Pergantian semester: `waStafTahunBaru*` menyalin semester yang selesai ke arsip,
 1. Setuju tahapan **06a → 06b → 05 → 06c**?
 2. Pembaca lintas semester menggabung arsip spreadsheet + Supabase (bagian 4)?
 3. Sakelar ujian (06b) dinyalakan hanya di luar masa ujian?
+
+## 8. Catatan pelaksanaan 06a (23 Des 2026)
+
+Disetujui semua (urutan 06a → 06b → 05 → 06c, pembaca lintas semester = arsip + Supabase, sakelar ujian di luar masa ujian).
+
+- **SQL** `supabase/rancangan/14_nilai06a.sql` (migrasi `rancangan06a_nilai`, sudah diterapkan): tabel `nilai`, `nilai_unit`,
+  `nilai_dispensasi`, `nilai_remedial`, `nilai_kenaikan` (kunci turunan `TAHUN|ID ROMBEL|ID WB`, ID WB kosong → NAMA).
+  Semua teks + `urut`, RLS tertutup. Jenis IN2 `nil/nu/ndis/rr/knk` didaftarkan di `induk2_tabel/urut/semua`.
+- **Batas 3 detik anon**: `induk2_bayangan_set` (per baris) tidak sanggup ±5 ribu baris NILAI. Bayangan nilai memakai
+  `induk2_impor` (sisip massal per 1.000 baris, reset di bagian pertama, tanpa riwayat). Uji: 300 simpan lewat
+  `induk2_simpan` = ±0,55 detik, jadi unggah leger ratusan baris aman dalam satu `induk2_tulis_utuh`.
+- **Apps Script** (`IndukDua.gs`): `IN2.NIL`; dimuat per jenis (bukan ikut data induk); tulisan ikut antrean atomik per
+  fungsi (`in2KeuAtomik_` di doPost). `in2ImporNil_` mengirim ulang tab bila sidiknya berubah dan melaporkan baris tanpa
+  ID/ID ganda ke Log Galat. Delapan bagian berkunci penulis nilai (input UTS/UAS, unggah offline, riwayat rapor ×2,
+  nilai unit ×2, kenaikan, arsip) memakai `in2KunciMulai_/Gagal_/Selesai_`.
+- CATATAN NILAI INTERNAL (tanpa ID, hanya `appendRow` dari OtoNilai) tetap di Sheet untuk sementara.
+
+Langkah nyala: merge → pemicu mengisi bayangan → hitungan & `in2Paritas_` dicocokkan → `nil,nu,ndis,rr,knk`
+ditambahkan ke `induk2_sumber_tabel` (di luar jam input nilai) → periksa salinan Sheet & Log Galat.

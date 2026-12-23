@@ -89,7 +89,7 @@ function waStafKenaikanSimpan(token, d) {
   if (!daftarWb.length) throw new Error('Daftar warga belajar kosong.');
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     var t = knkBaca_(), barisPer = {};
     for (var i = 1; i < t.v.length; i++) {
       var r = t.v[i];
@@ -114,5 +114,6 @@ function waStafKenaikanSimpan(token, d) {
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, lebar).setNumberFormat('@').setValues(baru);
     try { catat_(p.peran, '', p.nama, info.akhir ? 'Kelulusan' : 'Kenaikan kelas', info.nama + ' ' + tahun + ': ' + naik + '/' + daftarWb.length + (info.akhir ? ' lulus' : ' naik'), 'OK'); } catch (e) {}
     return { sukses: true, naik: naik, jumlah: daftarWb.length, akhir: info.akhir };
-  } finally { kunci.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
 }

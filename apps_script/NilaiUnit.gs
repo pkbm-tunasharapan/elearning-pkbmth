@@ -158,7 +158,7 @@ function nuKirimInti_(p, d, catatan, bukti) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var tutorNotif = {}, n = 0;
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     var s = nuSemua_(per), t = s.t, ganti = [], baru = [];
     var idBaru = {};
     d.ubah.forEach(function(x) { if (sah[x.idWb]) idBaru[x.idWb] = true; });
@@ -183,7 +183,8 @@ function nuKirimInti_(p, d, catatan, bukti) {
     });
     tulisSelSekaligus_(t.sh, ganti);
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   try { catat_(p.peran, kelas.idRombel, p.nama, 'Unggah nilai unit ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + n + ' nilai (' + batch + ', menunggu konfirmasi)', 'OK'); } catch (eC) {}
   try {
     var tt2 = Object.keys(tutorNotif);
@@ -267,7 +268,7 @@ function waStafNilaiUnitPutus(token, batch, aksi, catatan) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var rows, kelas, hasil = { tersimpan: 0, ditolak: [] };
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     var s = nuSemua_(per), t = s.t;
     rows = s.data.filter(function(o) { return o.BATCH === String(batch || '') && o.STATUS === 'Menunggu'; });
     if (!rows.length) throw new Error('Tidak ada nilai yang menunggu konfirmasi di unggahan ini (mungkin sudah diputus).');
@@ -288,7 +289,8 @@ function waStafNilaiUnitPutus(token, batch, aksi, catatan) {
         { r: o._baris, c: absCol_(t, 'DIPUTUS PADA') + 1, v: waktu }, { r: o._baris, c: absCol_(t, 'CATATAN PUTUSAN') + 1, v: catatan });
     });
     tulisSelSekaligus_(t.sh, ed);
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   try { catat_(p.peran, kelas.idRombel, p.nama, (aksi === 'konfirmasi' ? 'Konfirmasi' : 'Kembalikan') + ' nilai unit ' + kelas.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + rows.length + ' nilai (' + batch + ')', 'OK'); } catch (eC) {}
   try {
     npKirim_('nilai_unit_putus', { judul: 'Nilai ' + kelas.jenis + ' ' + kelas.namaMapel + (aksi === 'konfirmasi' ? ' dikonfirmasi' : ' dikembalikan'),
