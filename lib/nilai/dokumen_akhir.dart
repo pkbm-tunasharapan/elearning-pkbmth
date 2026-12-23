@@ -56,8 +56,9 @@ String _programPanjang(String p) => switch (p.toUpperCase()) {
 
 // ───────────────────────── dialog isian dokumen ─────────────────────────
 class _Isian {
-  _Isian(this.nomor, this.tanggal, this.kepala, this.nip, this.bobotUjian);
+  _Isian(this.nomor, this.tanggal, this.kepala, this.nip, this.bobotUjian, [this.otomatis = false]);
   final String nomor;
+  final bool otomatis;   // v1.172.0: nomor per dokumen dari Agenda Surat
   final DateTime tanggal;
   final String kepala;
   final String nip;
@@ -67,11 +68,11 @@ class _Isian {
 /// [catatNomor] (v1.171.0): nomor dari Agenda Surat. Dipanggil dengan '' = ambil nomor otomatis; dengan isian = nomor khusus
 /// dicatat saat Cetak. [nomorAwal] = nomor yang sudah tercatat untuk dokumen ini (cetak ulang).
 Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, required String kepalaAwal, String labelNomor = 'Nomor surat', bool bobot = false,
-    String nomorAwal = '', Future<String> Function(String khusus, DateTime tanggal)? catatNomor}) {
+    String nomorAwal = '', Future<String> Function(String khusus, DateTime tanggal)? catatNomor, bool otomatisBanyak = false}) {
   final nomor = TextEditingController(text: nomorAwal), kepala = TextEditingController(text: kepalaAwal), nip = TextEditingController();
   var tanggal = DateTime.now();
   var bobotUjian = 0;
-  var tercatat = nomorAwal, sibuk = false;
+  var tercatat = nomorAwal, sibuk = false, otomatis = otomatisBanyak;
   Future<bool> catat(BuildContext c, StateSetter atur, String khusus) async {
     atur(() => sibuk = true);
     try {
@@ -92,7 +93,11 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
         title: Text(judul),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: nomor, readOnly: catatNomor != null && tercatat.isNotEmpty,
+            if (otomatisBanyak)
+              SwitchListTile(contentPadding: EdgeInsets.zero, value: otomatis, onChanged: (v) => atur(() => otomatis = v),
+                  title: const Text('Nomor otomatis (Agenda Surat)'),
+                  subtitle: const Text('Satu nomor per peserta didik, tercatat; cetak ulang = nomor sama. Matikan untuk mengetik awalan sendiri (tetap dicatat).')),
+            if (!otomatis) TextField(controller: nomor, readOnly: catatNomor != null && tercatat.isNotEmpty,
                 decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027',
                     helperText: catatNomor == null ? null : tercatat.isNotEmpty ? 'Tercatat di Agenda Surat' : 'Kosongkan lalu ambil otomatis, atau ketik nomor sendiri (tetap dicatat)')),
             if (catatNomor != null && tercatat.isEmpty)
@@ -133,7 +138,7 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
           FilledButton(
             onPressed: sibuk ? null : () async {
               if (catatNomor != null && nomor.text.trim().isNotEmpty && tercatat.isEmpty && !await catat(c, atur, nomor.text.trim())) return;
-              if (c.mounted) Navigator.pop(c, _Isian(nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian));
+              if (c.mounted) Navigator.pop(c, _Isian(otomatis ? '' : nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian, otomatis));
             },
             child: const Text('Cetak'),
           ),
@@ -141,6 +146,18 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
       ),
     ),
   );
+}
+
+String _isoTgl(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+
+/// v1.172.0: nomor SKL / transkrip per peserta didik dari Agenda Surat. Otomatis -> nomor baru (atau yang sudah tercatat);
+/// awalan diketik -> "awalan/NNN" dicatat sebagai nomor khusus. Hasil: ref -> nomor ({} bila tidak ada yang dicatat).
+Future<Map<String, String>> _nomorBanyak(String dokumen, _Isian isi, List<Map<String, String>> butir) async {
+  if (!isi.otomatis && isi.nomor.isEmpty) return {};
+  var no = 0;
+  final kirim = [for (final x in butir) {...x, 'nomor': isi.otomatis ? '' : (butir.length > 1 ? '${isi.nomor}/${(++no).toString().padLeft(3, '0')}' : isi.nomor)}];
+  final r = peta(await Api.instance('waStafRegSuratDokumenBanyak', [_t, {'dokumen': dokumen, 'tanggal': _isoTgl(isi.tanggal), 'daftar': kirim}], const Duration(minutes: 4)));
+  return peta(r['nomor']).map((k, v) => MapEntry(k, teks(v)));
 }
 
 Future<Map<String, Map<String, dynamic>>> _biodata(String idRombelKini) async {
@@ -173,7 +190,7 @@ Future<void> cetakBeritaAcara(BuildContext context, Map<String, dynamic> d, Stri
   if (!context.mounted) return;
   final isi = await _dialogIsian(context, judul: 'Berita acara', kepalaAwal: teks(l['kepala']), nomorAwal: nomorAwal,
       catatNomor: (khusus, tgl) async => teks((await nomorSurat({
-            'nomor': khusus, 'tanggal': '${tgl.year}-${tgl.month.toString().padLeft(2, '0')}-${tgl.day.toString().padLeft(2, '0')}',
+            'nomor': khusus, 'tanggal': _isoTgl(tgl),
             'perihal': '${judul[0]}${judul.substring(1).toLowerCase()} ${teks(rb['nama'])} ${teks(per['semester'])} ${teks(per['tahun'])}',
             'tujuan': teks(rb['nama'])}))['nomor']));
   if (isi == null || !context.mounted) return;
@@ -267,11 +284,18 @@ Future<void> cetakSkl(BuildContext context, Map<String, dynamic> d, String idRom
     kabar(context, 'Belum ada peserta didik yang ditetapkan LULUS.', galat: true);
     return;
   }
-  final isi = await _dialogIsian(context, judul: 'Surat Keterangan Lulus (${lulus.length})', kepalaAwal: teks(l['kepala']), labelNomor: 'Nomor surat (awalan)');
+  final isi = await _dialogIsian(context, judul: 'Surat Keterangan Lulus (${lulus.length})', kepalaAwal: teks(l['kepala']), labelNomor: 'Nomor surat (awalan)', otomatisBanyak: true);
   if (isi == null || !context.mounted) return;
-  final r = await jalankan(context, () => _biodata(idRombelKini), teksProses: 'Menyiapkan SKL...');
+  String refSkl(Map<String, dynamic> w) => 'skl|${teks(w['idWb'])}|${teks(per['tahun'])}';
+  final r = await jalankan(context, () async {
+    final bio = await _biodata(idRombelKini);
+    final nomorPer = await _nomorBanyak('skl', isi, [
+      for (final w in lulus) {'ref': refSkl(w), 'perihal': 'Surat Keterangan Lulus ${teks(w['nama'])} ${teks(per['tahun'])}', 'tujuan': teks(w['nama'])}
+    ]);
+    return (bio, nomorPer);
+  }, teksProses: 'Menyiapkan SKL...');
   if (!r.ok || r.data == null || !context.mounted) return;
-  final bio = r.data!;
+  final (bio, nomorPer) = r.data!;
   final kota = _kota(teks(l['alamat'], kAlamatLembaga));
   final b = StringBuffer();
   var no = 0;
@@ -280,7 +304,7 @@ Future<void> cetakSkl(BuildContext context, Map<String, dynamic> d, String idRom
     final s = peta(bio[teks(w['idWb'])]);
     final ttl = [teks(s['tempatLahir']), if (teks(s['tglLahir']).isNotEmpty) _tglIso(teks(s['tglLahir']))].where((x) => x.isNotEmpty).join(', ');
     final ortu = teks(s['ayah']).isNotEmpty ? teks(s['ayah']) : teks(s['ibu']);
-    final nomor = isi.nomor.isEmpty ? '..............................' : (lulus.length > 1 ? '${isi.nomor}/${no.toString().padLeft(3, '0')}' : isi.nomor);
+    final nomor = nomorPer[refSkl(w)] ?? (isi.nomor.isEmpty ? '..............................' : (lulus.length > 1 ? '${isi.nomor}/${no.toString().padLeft(3, '0')}' : isi.nomor));
     b.write('<div class="hal">${_kop(l)}<h2>SURAT KETERANGAN LULUS</h2><div class="no">Nomor: ${escHtml(nomor)}</div>');
     b.write('<p class="isi">Yang bertanda tangan di bawah ini, Kepala ${escHtml(teks(l['nama'], kNamaSekolah))} '
         '(NPSN ${escHtml(teks(l['npsn'], kNpsn))}), menerangkan bahwa:</p>');
@@ -309,15 +333,22 @@ Future<void> cetakTranskrip(BuildContext context, String idRombelKini, {String? 
   if (!r.ok || r.data == null || !context.mounted) return;
   final d = r.data!;
   final l = peta(d['lembaga']);
-  final isi = await _dialogIsian(context, judul: 'Transkrip Nilai Akhir', kepalaAwal: teks(l['kepala']), labelNomor: 'Nomor transkrip (awalan)', bobot: true);
+  final isi = await _dialogIsian(context, judul: 'Transkrip Nilai Akhir', kepalaAwal: teks(l['kepala']), labelNomor: 'Nomor transkrip (awalan)', bobot: true, otomatisBanyak: true);
   if (isi == null || !context.mounted) return;
-  final b2 = await jalankan(context, () => _biodata(idRombelKini), teksProses: 'Menyiapkan transkrip...');
+  final wbSemua = daftar(d['wb']).map(peta).where((w) => hanyaIdWb == null || teks(w['idWb']) == hanyaIdWb).toList();
+  String refTrs(Map<String, dynamic> w) => 'trs|${teks(w['idWb'])}';
+  final b2 = await jalankan(context, () async {
+    final bio = await _biodata(idRombelKini);
+    final nomorPer = await _nomorBanyak('trs', isi, [
+      for (final w in wbSemua) {'ref': refTrs(w), 'perihal': 'Transkrip Nilai ${teks(w['nama'])}', 'tujuan': teks(w['nama'])}
+    ]);
+    return (bio, nomorPer);
+  }, teksProses: 'Menyiapkan transkrip...');
   if (!b2.ok || b2.data == null || !context.mounted) return;
-  final bio = b2.data!;
+  final (bio, nomorPer) = b2.data!;
   final rb = peta(d['rombel']);
   final mapel = daftar(d['mapel']).map(peta).toList();
   final periode = daftar(d['periode']).map(teks).toList();
-  final wbSemua = daftar(d['wb']).map(peta).where((w) => hanyaIdWb == null || teks(w['idWb']) == hanyaIdWb).toList();
   final kota = _kota(teks(l['alamat'], kAlamatLembaga));
   final kelompok = <String, List<Map<String, dynamic>>>{};
   for (final m in mapel) {
@@ -333,7 +364,7 @@ Future<void> cetakTranskrip(BuildContext context, String idRombelKini, {String? 
     final s = peta(bio[teks(w['idWb'])]);
     final ttl = [teks(s['tempatLahir']), if (teks(s['tglLahir']).isNotEmpty) _tglIso(teks(s['tglLahir']))].where((x) => x.isNotEmpty).join(', ');
     final rata = peta(w['rata']), ujian = peta(w['ujian']);
-    final nomor = isi.nomor.isEmpty ? '..............................' : (wbSemua.length > 1 ? '${isi.nomor}/${no.toString().padLeft(3, '0')}' : isi.nomor);
+    final nomor = nomorPer[refTrs(w)] ?? (isi.nomor.isEmpty ? '..............................' : (wbSemua.length > 1 ? '${isi.nomor}/${no.toString().padLeft(3, '0')}' : isi.nomor));
     String brs(String a, String v) => '<tr><td style="width:38%">$a</td><td>: ${v.trim().isEmpty ? '..............................' : escHtml(v)}</td></tr>';
     b.write('<div class="hal">${_kop(l)}<h2>TRANSKRIP NILAI</h2><div class="no">Nomor: ${escHtml(nomor)}</div>');
     b.write('<table class="id">${brs('Satuan pendidikan', teks(l['nama'], kNamaSekolah))}${brs('NPSN', teks(l['npsn'], kNpsn))}'

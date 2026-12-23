@@ -16,7 +16,7 @@ var SRT = {
   REGISTER: [{ kode: 'YSA', nama: 'Yayasan' }, { kode: 'PKBM-TH', nama: 'Lembaga (PKBM)' }],
   JENIS: [['Undangan', 'UND'], ['Surat Permohonan', 'SPR'], ['Surat Keputusan', 'SK'], ['Surat Edaran', 'SE'], ['Surat Tugas', 'ST'],
     ['Surat Keterangan', 'SKet'], ['Nota Pengantar', 'NP'], ['Memo', 'MO'], ['Perjanjian / Kerja Sama', 'PJ-PKS'], ['Laporan', 'LPM'],
-    ['Surat Peringatan', 'SP'], ['Surat Teguran', 'STG'], ['Surat Perintah Perjalanan Dinas', 'SPPD'], ['Berita Acara', 'BA']],
+    ['Surat Peringatan', 'SP'], ['Surat Teguran', 'STG'], ['Surat Perintah Perjalanan Dinas', 'SPPD'], ['Berita Acara', 'BA'], ['Transkrip Nilai', 'TN']],
   // bagian "umum" tiap register memakai kode register sendiri (tanpa akhiran -KODE)
   BAGIAN: [['Yayasan (Umum)', 'YSA'], ['Lembaga (PKBM)', 'PKBM-TH'], ['Sekretariat', 'SEK'], ['Keuangan', 'KEU'], ['SDM / Kepegawaian', 'HRD'],
     ['Kurikulum', 'KUR'], ['Humas', 'HUM']]
@@ -136,7 +136,17 @@ function waStafRegSuratKodeSimpan(token, d) {
 
 // v1.171.0: nomor dokumen cetak diambil langsung dari halaman dokumennya (tanpa pindah ke Agenda Surat).
 // Rujukan (ref) unik per dokumen: cetak ulang = nomor yang sama. d.cek = hanya lihat; d.nomor = nomor khusus (format sendiri, tetap dicatat).
-SRT.DOKUMEN = { ba: { jenis: 'Berita Acara', awalan: 'ba|' } };
+SRT.DOKUMEN = { ba: { jenis: 'Berita Acara', awalan: 'ba|' }, skl: { jenis: 'Surat Keterangan', awalan: 'skl|' }, trs: { jenis: 'Transkrip Nilai', awalan: 'trs|' } };
+// v1.172.0: banyak dokumen sekaligus (SKL / transkrip satu rombel): d.daftar = [{ref, perihal, tujuan, nomor}] -> {nomor: {ref: nomor}}.
+function waStafRegSuratDokumenBanyak(token, d) {
+  stafDariToken_(token);
+  d = d || {};
+  var daftar = Array.isArray(d.daftar) ? d.daftar.slice(0, 200) : [], out = {};
+  daftar.forEach(function(x) {
+    out[String(x.ref)] = waStafRegSuratDokumen(token, { dokumen: d.dokumen, tanggal: d.tanggal, ref: x.ref, perihal: x.perihal, tujuan: x.tujuan, nomor: x.nomor || '' }).nomor;
+  });
+  return { nomor: out };
+}
 function waStafRegSuratDokumen(token, d) {
   var p = stafDariToken_(token);
   d = d || {};
