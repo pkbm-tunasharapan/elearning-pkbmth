@@ -37,6 +37,9 @@ function bioSimpanDariDapodik_(pd) {
       'NAMA AYAH': bioTeks_(p.ayah), 'PEKERJAAN AYAH': bioTeks_(p.kerjaAyah), 'NAMA IBU': bioTeks_(p.ibu), 'PEKERJAAN IBU': bioTeks_(p.kerjaIbu),
       'NAMA WALI': bioTeks_(p.wali), 'PEKERJAAN WALI': bioTeks_(p.kerjaWali), 'DIPERBARUI': waktu
     });
+    // kolom yang tidak ada di file: isi lama dipertahankan (kolom yang ada tetapi kosong tetap mengikuti Dapodik)
+    var lama = barisPerId[s.id] > 0 ? t.v[barisPerId[s.id] - 1] : null;
+    if (lama && p.tanpa) p.tanpa.forEach(function(k) { var c = absCol_(t, k); if (c >= 0) row[c] = lama[c]; });
     if (barisPerId[s.id]) t.sh.getRange(barisPerId[s.id], 1, 1, lebar).setNumberFormat('@').setValues([row]);
     else { baru.push(row); barisPerId[s.id] = -1; }
     n++;

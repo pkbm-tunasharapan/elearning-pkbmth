@@ -6319,5 +6319,23 @@ tes('06c bagian 3: hitungan nilai diskusi & pembanding ikut tercatat di telemetr
   } finally { g.getSheetData = asli.sd; g.bljRpc_ = asli.rpc; g.opsCatat_ = asli.catat; g.in2Mode_ = asli.mode; cache.remove('nld_banding'); }
 });
 
+tes('impor Dapodik: kolom biodata yang tidak ada di file mempertahankan isi lama; kolom yang ada tetapi kosong mengikuti Dapodik', () => {
+  const g = konteks, nama = ['dpkDataSim_', 'bioBaca_', 'wbuTunda_', 'wbuKirim_'], asli = {}, tulis = [];
+  nama.forEach((n) => { asli[n] = g[n]; });
+  const hdr = g.BIO.HDR.slice(), lama = hdr.map((k) => k === 'ID WB' ? 'WB-1' : 'lama ' + k);
+  const rentang = (r) => { const o = { setNumberFormat: () => o, setValues: (v) => { tulis.push([r, v]); return o; } }; return o; };
+  const jalan = (baris) => { tulis.length = 0; const pd = g.dpkPesertaDidik_(baris); g.bioSimpanDariDapodik_(JSON.parse(JSON.stringify(pd))); return (k) => tulis[0][1][0][hdr.indexOf(k)]; };
+  try {
+    g.dpkDataSim_ = () => ({ sim: [{ baris: 2, id: 'WB-1', nisn: '001', nik: '', nama: 'Budi', tgl: '2010-05-04', status: 'Aktif' }] });
+    g.bioBaca_ = () => ({ v: [hdr, lama.slice()], h: Object.fromEntries(hdr.map((k, i) => [k, i])), sh: { getRange: rentang, getLastRow: () => 2 } });
+    g.wbuTunda_ = g.wbuKirim_ = () => {};
+    let x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Agama', 'Data Ayah'], ['', '', '', '', '', 'Nama'], ['1', 'Budi', '001', 'B9', '', 'Ayah Baru']]);
+    sama([tulis[0][0], x('ALAMAT'), x('HP'), x('NAMA IBU'), x('PEKERJAAN AYAH')], [2, 'lama ALAMAT', 'lama HP', 'lama NAMA IBU', 'lama PEKERJAAN AYAH'], 'tidak ada di file');
+    sama([x('AGAMA'), x('NAMA AYAH'), x('NAMA')], ['', 'Ayah Baru', 'Budi'], 'ada di file');
+    x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Alamat', 'Telepon'], [], ['1', 'Budi', '001', 'B9', '', '0812']]);
+    sama([x('ALAMAT'), x('HP')], ['', '0812'], 'telepon cukup sebagai pengganti HP');
+  } finally { nama.forEach((n) => { g[n] = asli[n]; }); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
