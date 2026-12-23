@@ -532,12 +532,19 @@ function absBaris_(t, obj) {
   return row;
 }
 function absId_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 8); }
-function absTz_() { return Session.getScriptTimeZone(); }
+var ABS_TZ_ = '';
+function absTz_() { return ABS_TZ_ || (ABS_TZ_ = Session.getScriptTimeZone()); }   // 06c: sekali per eksekusi
 function absHariIni_() { return Utilities.formatDate(new Date(), absTz_(), 'yyyy-MM-dd'); }
 function absJamKini_() { return Utilities.formatDate(new Date(), absTz_(), 'HH:mm:ss'); }
 function absWaktu_() { return Utilities.formatDate(new Date(), absTz_(), 'yyyy-MM-dd HH:mm:ss'); }
 function absTgl_(x) {
-  if (x instanceof Date) return Utilities.formatDate(x, absTz_(), 'yyyy-MM-dd');
+  if (x instanceof Date) {
+    // 06c: dipanggil puluhan ribu kali (tab Jawaban). WIB tetap UTC+7 tanpa jam musim panas sejak 1964, jadi tanggal sejak 1970
+    // cukup dihitung sendiri tanpa memanggil layanan Google per baris. Di luar itu tetap formatDate.
+    var ms = x.getTime();
+    if (ms >= 0 && ms < 4102444800000 && absTz_() === 'Asia/Jakarta') return new Date(ms + 25200000).toISOString().slice(0, 10);
+    return Utilities.formatDate(x, absTz_(), 'yyyy-MM-dd');
+  }
   var s = String(x || '').trim();
   var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
   if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
@@ -2715,6 +2722,7 @@ var HDR_MEMO_ = {};
 function hdrOnline_(per) {
   var mk = per.tahun + '|' + per.semester;
   if (HDR_MEMO_[mk]) return HDR_MEMO_[mk];
+  var t0 = Date.now();
   var out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {}, selesai: {}, mulaiMapel: {} };
   try {
     var cfg = taBaca_(), now = new Date().getTime(), smt = per.smt;
@@ -2741,6 +2749,7 @@ function hdrOnline_(per) {
       });
     }
   } catch (e) { out = { aktif: false, lewat: 0, wajibLewat: {}, wajibMulai: {}, hadir: {}, selesai: {}, mulaiMapel: {} }; }
+  if (typeof opsRinci_ === 'function') opsRinci_('h:hdrOnline', t0);   // termasuk bacaan Absensi & Materi
   HDR_MEMO_[mk] = out;
   return out;
 }
@@ -2863,7 +2872,11 @@ function nilDisCari_(daftar, idWb, idRombel, kodeMapel, jenis) {
 }
 
 // ---------- konteks perhitungan (sekali baca semua tabel) ----------
-function nilKtx_(per) {
+function nilKtx_(per) {   // 06c: waktu total bahan nilai (termasuk bacaan tab di dalamnya)
+  var t0 = Date.now();
+  try { return nilKtx0_(per); } finally { if (typeof opsRinci_ === 'function') opsRinci_('h:nilKtx', t0); }
+}
+function nilKtx0_(per) {
   var k = { per: per, at: nilAturan_(), sesi: {}, totalSesi: {}, hadir: {}, rekapHadir: {}, manual: {}, disk: {}, ujian: {}, hasil: {}, tglH: {}, wb: {}, perKey: {}, rec: {} };
   var ts = absBaca_('SESI BELAJAR');
   for (var i = 1; i < ts.v.length; i++) {
@@ -2925,7 +2938,7 @@ function nilDiskusi_(per) {
   return d;
 }
 function nilDiskusiSheet_(per) {
-  var disk = {}, v = getSheetData(CONFIG.SHEETS.JAWABAN);
+  var disk = {}, v = getSheetData(CONFIG.SHEETS.JAWABAN), t0 = Date.now();
   if (v.length) {
     var hd = v[0].map(function(z) { return String(z).trim(); });
     var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iS = hd.indexOf('Nama Siswa'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Waktu Kirim');
@@ -2940,6 +2953,7 @@ function nilDiskusiSheet_(per) {
       o.sum += Number(nil.replace(',', '.')); o.jml++;
     }
   }
+  if (typeof opsRinci_ === 'function') opsRinci_('h:diskusi', t0);   // hitungan saja, tanpa bacaan sheet
   return disk;
 }
 function nilDiskusiSb_(per) {
@@ -2986,7 +3000,11 @@ function nilAkhir_(at, diskusi, uts, uas) {
   var akhir = Math.round(s / wAda); // sementara: dihitung dari komponen yang sudah ada
   return { akhir: akhir, predikat: nilPredikat_(at, akhir), lengkap: lengkap, tuntas: akhir >= at.kkm };
 }
-function nilRekapKelas_(k, kelas) {
+function nilRekapKelas_(k, kelas) {   // 06c: hitungan per kelas (kelas pertama termasuk h:hdrOnline)
+  var t0 = Date.now();
+  try { return nilRekapKelas0_(k, kelas); } finally { if (typeof opsRinci_ === 'function') opsRinci_('h:rekapKelas', t0); }
+}
+function nilRekapKelas0_(k, kelas) {
   var key = kelas.idRombel + '|' + kelas.kodeMapel, bm = k.peta.kelas[key] || [], total = k.totalSesi[key] || 0;
   var siswaBm = [];
   bm.forEach(function(b) { (k.siswaBm[b.idRombel] || []).forEach(function(s) { siswaBm.push(s); }); });

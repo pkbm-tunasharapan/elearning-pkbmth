@@ -7,6 +7,11 @@
 // Penumpukan: memori per eksekusi -> cache skrip (opsSimpan_) -> Supabase paling sering tiap 10 menit (opsKirim_).
 //   srv|<fn>                : durasi fungsi API di server (tanpa jaringan HP; bandingkan dengan gas|<fn> dari aplikasi)
 //   rinci|<fn>|tab:<TAB>    : waktu baca satu tab (absBaca_), uj:<JENIS> (ujBaca_), rpc:<nama> (bljRpc_) di dalam <fn>
+//   rinci|<fn>|sh:<Tab>     : waktu baca satu sheet utuh (getSheetData, Absensi)
+//   rinci|<fn>|h:<bagian>   : waktu hitungan nilai (06c). Bertumpuk: h:nilKtx memuat tab:/uj:/sh:/h:diskusi, h:rekapKelas
+//                             memuat h:hdrOnline, h:hdrOnline memuat sh:Absensi. Jangan dijumlahkan begitu saja.
+//   banding|nld_sama, nld_beda : pembanding nilai diskusi 06c (n = jumlah banding, total_ms = jumlah kunci yang beda)
+//   Sumber baru WAJIB ditambahkan ke daftar di RPC ops_catat; yang tidak terdaftar dibuang tanpa galat.
 //   rinci|bljPemicu|L:<langkah>: durasi tiap langkah pemicu belajar
 var OPS_BUF_ = {};
 var OPS_FN_ = '', OPS_T_ = 0;

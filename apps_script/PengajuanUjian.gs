@@ -616,7 +616,8 @@ function abWaktuTeks_(v) {
 // Semua baris absensi satu mapel: [{ idRombel, smt, n, nama, kunciNama, status, waktu, waktuMs, catatan }]
 function abBaca_(idMapel) {
   if (typeof abUtama_ === 'function' && abUtama_()) return abBacaSb_(idMapel);   // Rancangan 05c
-  var v = abSheet_().getDataRange().getValues(), out = [];
+  var t0 = Date.now(), v = abSheet_().getDataRange().getValues(), out = [];
+  if (typeof opsRinci_ === 'function') opsRinci_('sh:Absensi', t0);   // 06c: bacaan tab Absensi ikut diukur
   for (var i = 1; i < v.length; i++) {
     var r = v[i];
     if (idMapel !== null && String(r[1]).trim() !== String(idMapel)) continue;
