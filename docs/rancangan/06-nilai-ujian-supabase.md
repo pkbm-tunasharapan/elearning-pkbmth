@@ -139,3 +139,12 @@ Bagian 2 (v1.176.2): ukur dulu, lalu pangkas.
   dari bacaan sheet utuh yang belum diukur (`getSheetData`: Jawaban, Absensi, Siswa) dan tab Materi.
 - `getSheetData` kini mencatat `sh:<nama>` di ops rinci, sehingga sumber lambat berikutnya terlihat dengan data.
 - `hdrMulaiMapel_` membaca dua kolom tab Materi (ID Mapel, Dibuat Pada), bukan seluruh tab beserta isi materinya.
+
+Bagian 3 (tinjauan 23 Des 2026): pembanding tersimpan, RPC ringan, konversi tanggal.
+- `ops_catat` membuang sumber `banding` karena tidak terdaftar, jadi `nld_sama`/`nld_beda` tidak pernah tersimpan. Diperbaiki di
+  `supabase/rancangan/21_nilai06c_ukur.sql`. Hitungan hari pantau `nld` dimulai setelah SQL ini diterapkan.
+- `nl_diskusi` ±2,1 detik lewat API (batas anon 3 detik), karena pola angka lengkap diperiksa di ±20,8 ribu baris. Kini bilangan bulat
+  diperiksa dengan pola ringan dulu; hasil sama di 1.264 kelompok, waktu query ±1,5 detik menjadi ±0,1 detik.
+- `absTgl_` menghitung tanggal WIB sendiri (sejak 1970), tidak lagi memanggil `Utilities.formatDate` per baris. Dugaan: ini bagian besar
+  dari ±30 detik Leger yang tidak terukur. Dibuktikan lewat ukuran baru `h:diskusi`, `h:nilKtx`, `h:hdrOnline`, `h:rekapKelas`, `sh:Absensi`.
+- SQL 21 sudah diterapkan 23 Des 2026 pukul 17.16 WIB (migrasi `rancangan06c_ukur`); Apps Script menyusul saat merge. Sakelar `nld` tetap mati sampai `nld_sama` bertambah beberapa hari sekolah tanpa `nld_beda`.

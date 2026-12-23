@@ -6275,5 +6275,49 @@ tes('06c bagian 2: waktu materi pertama tiap mapel cukup membaca dua kolom tab M
   } finally { g.kmMateri_ = asli; g.HDR_MEMO_ = {}; }
 });
 
+tes('06c bagian 3: absTgl_ menghitung tanggal WIB sendiri, sama dengan formatDate; di luar rentang/zona lain tetap formatDate', () => {
+  const g = konteks, asli = g.Utilities.formatDate, tz = g.ABS_TZ_;
+  const tgl = (ms) => vm.runInContext('new Date(' + ms + ')', g);   // Date milik konteks Apps Script (instanceof)
+  let panggil = 0;
+  try {
+    g.ABS_TZ_ = '';
+    const uji = [0, Date.UTC(2026, 11, 31, 16, 59, 59, 999), Date.UTC(2026, 11, 31, 17), Date.UTC(2028, 1, 28, 17), Date.UTC(2010, 4, 3, 17), Date.UTC(2099, 11, 31, 23)];
+    for (let i = 0; i < 400; i++) uji.push(Date.UTC(2026, 0, 1) + i * 79199999);
+    const harap = uji.map((ms) => asli(new Date(ms), 'Asia/Jakarta', 'yyyy-MM-dd'));
+    g.Utilities.formatDate = (d, z, f) => { panggil++; return z + '|' + f; };
+    sama(uji.map((ms) => g.absTgl_(tgl(ms))), harap);
+    sama(panggil, 0, 'tanpa layanan Google per baris');
+    sama(harap.slice(1, 3), ['2026-12-31', '2027-01-01'], 'batas hari pukul 00.00 WIB');
+    sama([g.absTgl_(tgl(-1)), panggil], ['Asia/Jakarta|yyyy-MM-dd', 1], 'sebelum 1970 (offset WIB pernah berbeda)');
+    g.absTgl_(tgl(NaN)); sama(panggil, 2, 'tanggal tidak sah: perilaku lama');
+    g.ABS_TZ_ = 'Asia/Makassar';
+    sama(g.absTgl_(tgl(0)), 'Asia/Makassar|yyyy-MM-dd');
+    sama([g.absTgl_('2026-8-1'), g.absTgl_('8/1/2026'), g.absTgl_('')], ['2026-08-01', '2026-08-01', ''], 'teks seperti dulu');
+  } finally { g.Utilities.formatDate = asli; g.ABS_TZ_ = tz; }
+});
+
+tes('06c bagian 3: semua sumber telemetri di apps_script diterima daftar ops_catat (yang tidak terdaftar dibuang diam-diam)', () => {
+  const rancangan = path.join(akar, 'supabase', 'rancangan');
+  const sql = fs.readdirSync(rancangan).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(path.join(rancangan, f), 'utf8'))
+    .filter((s) => /create or replace function public\.ops_catat\(/i.test(s)).pop();
+  const daftar = /where s in \(([^)]*)\)/.exec(sql)[1].match(/[a-z]+/g), pakai = new Set();
+  berkas.forEach((f) => { for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/opsCatat_\('([^']+)'/g)) pakai.add(m[1]); });
+  sama([...pakai].filter((s) => !daftar.includes(s)), []);
+  sama([pakai.has('banding'), daftar.includes('gas'), daftar.includes('sb')], [true, true, true]);
+});
+
+tes('06c bagian 3: hitungan nilai diskusi & pembanding ikut tercatat di telemetri', () => {
+  const g = konteks, asli = { sd: g.getSheetData, rpc: g.bljRpc_, catat: g.opsCatat_, mode: g.in2Mode_ }, catat = [];
+  try {
+    g.in2Mode_ = () => ({});
+    g.opsCatat_ = (s, f, n, k) => catat.push([s, k || f]);
+    g.getSheetData = () => [['ID Mapel', 'Jenis', 'Nama Siswa', 'Nilai', 'Waktu Kirim'], ['M1', 'Diskusi', 'Budi', '80', vm.runInContext('new Date(1785500000000)', g)]];
+    g.bljRpc_ = () => ({ kode: 200, data: [['M1', 'Budi', 80, 1]] });
+    cache.remove('nld_banding');
+    sama(g.nilDiskusi_({ tahun: '2026/2027', semester: 'Ganjil', dari: '2026-07-01', sampai: '2026-12-31' }), { 'M1|budi': { sum: 80, jml: 1 } });
+    sama(catat, [['rinci', 'h:diskusi'], ['banding', 'nld_sama']]);
+  } finally { g.getSheetData = asli.sd; g.bljRpc_ = asli.rpc; g.opsCatat_ = asli.catat; g.in2Mode_ = asli.mode; cache.remove('nld_banding'); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
