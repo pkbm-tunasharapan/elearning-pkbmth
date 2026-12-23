@@ -452,17 +452,24 @@ Future<void> cetakDaftarSerah(BuildContext context, Map<String, dynamic> d, Stri
     return x.toString();
   }
   // v1.175.1: halaman dibagi sendiri (konverter PDF tidak mengulang judul kolom dan bisa memotong baris):
-  // halaman 1 = 20 baris, berikutnya 26; halaman terakhir paling banyak 18 baris agar ringkasan + tanda tangan muat.
+  // halaman 1 = 22 baris, berikutnya 28; halaman terakhir paling banyak 23 baris agar ringkasan + tanda tangan muat
+  // (ukuran dari cetakan nyata). Bila lebih, 8 baris terakhir pindah ke halaman baru (tidak ada halaman berisi 1 baris).
   final baris = [...wb, <String, dynamic>{}];
   final potong = <List<Map<String, dynamic>>>[];
   for (var i = 0; i < baris.length;) {
-    final n = potong.isEmpty ? 20 : 26;
+    final n = potong.isEmpty ? 22 : 28;
     potong.add(baris.sublist(i, (i + n).clamp(0, baris.length)));
     i += n;
   }
-  if (potong.last.length > 18) {
+  // halaman terakhir = halaman 1 (ada kop & identitas) -> paling banyak 17 baris
+  if (potong.last.length > (potong.length == 1 ? 17 : 23)) {
     final akhir = potong.removeLast();
-    potong..add(akhir.sublist(0, akhir.length - 1))..add(akhir.sublist(akhir.length - 1));
+    potong..add(akhir.sublist(0, akhir.length - 8))..add(akhir.sublist(akhir.length - 8));
+  } else if (potong.length > 1 && potong.last.length < 4) {
+    // hindari halaman terakhir hampir kosong: pinjam baris dari halaman sebelumnya
+    final pinjam = 4 - potong.last.length, sebelum = potong[potong.length - 2];
+    potong[potong.length - 1] = [...sebelum.sublist(sebelum.length - pinjam), ...potong.last];
+    potong[potong.length - 2] = sebelum.sublist(0, sebelum.length - pinjam);
   }
   var no = 0;
   for (var h = 0; h < potong.length; h++) {
