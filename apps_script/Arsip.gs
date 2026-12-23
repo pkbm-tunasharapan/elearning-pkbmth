@@ -245,7 +245,8 @@ function arsDaftarSalin_() {
   return out;
 }
 function arsBacaTab_(nama) {
-  var sh = simTab_(nama);
+  // Rancangan 05/06: tab yang sudah utama di Supabase dibaca & dibersihkan lewat lembar tiruan (baris lama ikut terhapus dari Supabase)
+  var sh = (typeof in2LembarUntuk_ === 'function' && in2LembarUntuk_(nama)) || simTab_(nama);
   if (!sh) return null;
   return { sh: sh, v: sh.getDataRange().getValues() };
 }

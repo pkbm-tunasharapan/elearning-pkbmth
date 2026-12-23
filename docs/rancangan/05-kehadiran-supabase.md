@@ -44,3 +44,14 @@ Disetujui semua (urutan 05a → 05b → 05c, `bl_absensi` jadi utama di 05c, sak
   impor bertahap seperti 06a/06b).
 - Tab **Kehadiran** (status online chat lama, ditulis tiap poll) **tidak** dipindah: bukan data kehadiran, dan tulisannya terlalu sering.
 - Sakelar: `update private.konfig set nilai = nilai || ',sbl,pwb,pks,kdd' where kunci='induk2_sumber_tabel'`.
+- Sakelar 05a dinyalakan 23 Des 13:05 WIB (di luar sesi belajar); cek 13:25: tanpa galat, jumlah baris cocok.
+
+## 6. Catatan pelaksanaan 05b
+- Tabel `khd_harian` (PRESENSI HARIAN, jenis IN2 `ahr`, kunci ID); migrasi `rancangan05b_harian`
+  (`supabase/rancangan/18_kehadiran05b.sql`). Masuk IN2.HADIR (tulisan langsung, impor bertahap).
+- `ah_hadir` tetap jalur cepat hari ini. Antrean `ah_tulis` **dipertahankan**: penanganannya (`ahsTerapkan_`) kini menulis lewat lembar
+  tiruan langsung ke `khd_harian`, sehingga tidak ada lagi salinan ke Sheet di jalur itu. Fungsi SQL pindai/catat tidak diubah (risiko
+  lebih kecil; antrean juga menjaga uid pindaian agar tidak tercatat ganda).
+- Arsip semester (`arsBacaTab_`): tab yang sudah utama dibaca & dibersihkan lewat lembar tiruan, sehingga baris semester lama juga
+  terhapus dari Supabase (berlaku juga untuk 05a dan 06).
+- Sakelar: `update private.konfig set nilai = nilai || ',ahr' where kunci='induk2_sumber_tabel'`.

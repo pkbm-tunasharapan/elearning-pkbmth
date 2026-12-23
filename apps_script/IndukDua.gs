@@ -237,11 +237,15 @@ var IN2 = {
     pks: { tab: 'PRESENSI KS', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', jam: 'jam', tgl_mulai: 'tanggal', tgl_selesai: 'tanggal', diputus_pada: 'waktu', dicatat_pada: 'waktu' },
       kol: [['ID', 'id'], ['TANGGAL', 'tanggal'], ['JENIS', 'jenis'], ['JAM', 'jam'], ['PENGGUNA', 'pengguna'], ['NAMA', 'nama'], ['LAT', 'lat'], ['LNG', 'lng'], ['AKURASI', 'akurasi'], ['JARAK', 'jarak'], ['FOTO', 'foto'], ['CEK AI', 'cek_ai'], ['TGL MULAI', 'tgl_mulai'], ['TGL SELESAI', 'tgl_selesai'], ['TUJUAN', 'tujuan'], ['KETERANGAN', 'keterangan'], ['STATUS', 'status'], ['DIPUTUS OLEH', 'diputus_oleh'], ['DIPUTUS PADA', 'diputus_pada'], ['CATATAN', 'catatan'], ['DICATAT PADA', 'dicatat_pada']] },
     kdd: { tab: 'KODE DARURAT', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', dibuat_pada: 'waktu', dipakai_pada: 'waktu' },
-      kol: [['ID', 'id'], ['KODE', 'kode'], ['TUTOR', 'tutor'], ['NAMA TUTOR', 'nama_tutor'], ['TANGGAL', 'tanggal'], ['BERLAKU SAMPAI', 'berlaku_sampai'], ['DIBUAT OLEH', 'dibuat_oleh'], ['DIBUAT PADA', 'dibuat_pada'], ['DIPAKAI OLEH', 'dipakai_oleh'], ['DIPAKAI PADA', 'dipakai_pada'], ['SESI', 'sesi']] }
+      kol: [['ID', 'id'], ['KODE', 'kode'], ['TUTOR', 'tutor'], ['NAMA TUTOR', 'nama_tutor'], ['TANGGAL', 'tanggal'], ['BERLAKU SAMPAI', 'berlaku_sampai'], ['DIBUAT OLEH', 'dibuat_oleh'], ['DIBUAT PADA', 'dibuat_pada'], ['DIPAKAI OLEH', 'dipakai_oleh'], ['DIPAKAI PADA', 'dipakai_pada'], ['SESI', 'sesi']] },
+    // Rancangan 05b: absen harian (riwayat semester berjalan). ah_hadir tetap jalur cepat hari ini; antrean ah_tulis menulis ke sini.
+    ahr: { tab: 'PRESENSI HARIAN', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', jam_datang: 'jam', jam_pulang: 'jam', diubah_pada: 'waktu' },
+      kol: [['ID', 'id'], ['TANGGAL', 'tanggal'], ['WARGA BELAJAR', 'warga_belajar'], ['NAMA', 'nama'], ['ROMBEL', 'rombel'], ['STATUS', 'status'], ['JAM DATANG', 'jam_datang'],
+        ['JAM PULANG', 'jam_pulang'], ['KETERANGAN', 'keterangan'], ['DICATAT OLEH', 'dicatat_oleh'], ['DIUBAH PADA', 'diubah_pada']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
     'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw',
-    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj', 'sbl', 'pwb', 'pks', 'kdd'],
+    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj', 'sbl', 'pwb', 'pks', 'kdd', 'ahr'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
@@ -252,7 +256,7 @@ var IN2 = {
   SIS: ['sis', 'spin', 'prof', 'snon'],
   NIL: ['nil', 'nu', 'ndis', 'rr', 'knk'],   // Rancangan 06a
   UJ: ['ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj'],   // Rancangan 06b (bagian 1 + 2)
-  HADIR: ['sbl', 'pwb', 'pks', 'kdd'],   // Rancangan 05a
+  HADIR: ['sbl', 'pwb', 'pks', 'kdd', 'ahr'],   // Rancangan 05a + 05b
   PROP_SIDIK_NIL: 'IN2_SIDIK_NIL', IMPOR_BAGIAN: 1000,
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
