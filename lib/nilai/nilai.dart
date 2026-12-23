@@ -759,6 +759,7 @@ class RaporRombelScreen extends StatelessWidget {
                     label: const Text('Rekap Excel')),
                 FilledButton.tonalIcon(onPressed: () => cetakCoverBiodata(context, idRombel: idRombel, namaRombel: nama), icon: const Icon(Icons.badge_outlined), label: const Text('Cover & biodata')),
                 FilledButton.tonalIcon(onPressed: () => cetakBeritaAcara(context, d, _idRombelKini(d)), icon: const Icon(Icons.description_outlined), label: const Text('Berita acara')),
+                FilledButton.tonalIcon(onPressed: () => cetakDaftarSerah(context, d, _idRombelKini(d), akhir: _kelasAkhirKini(d)), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('Daftar hadir & serah terima')),
                 if (_kelasAkhirKini(d) && teks(peta(d['periode'])['semester']) == 'Genap')
                   FilledButton.tonalIcon(onPressed: () => cetakSkl(context, d, _idRombelKini(d)), icon: const Icon(Icons.verified_outlined), label: const Text('SKL')),
                 if (_kelasAkhirKini(d))
