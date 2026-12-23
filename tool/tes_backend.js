@@ -6263,5 +6263,17 @@ tes('Rancangan 06c: nilai diskusi dari bl_jawaban (sakelar nld), cadangan tab Ja
   } finally { g.bljRpc_ = asli.rpc; g.bljKunci_ = asli.kunci; g.getSheetData = asli.sd; g.pmlCatatGalat_ = asli.galat; g.IN2_MEMO_.mode = null; cache.remove('in2_mode2'); }
 });
 
+tes('06c bagian 2: waktu materi pertama tiap mapel cukup membaca dua kolom tab Materi', () => {
+  const g = konteks, asli = g.kmMateri_, baca = [];
+  const kol = { 2: ['M1', 'M1', 'M2', ''], 5: ['2026-08-03 10:00', '2026-08-01 09:00', '2026-01-01', '2026-09-01'] };
+  try {
+    g.kmMateri_ = () => ({ c: { idMapel: 2, dibuatPada: 5 }, sheet: { getLastRow: () => 5, getDataRange: () => { throw new Error('jangan baca utuh'); },
+      getRange: (r, c, n, w) => { baca.push([r, c, n, w]); return { getValues: () => kol[c].slice(0, n).map((x) => [x]) }; } } });
+    g.HDR_MEMO_ = {};
+    const out = g.hdrMulaiMapel_(new Date(2026, 6, 1).getTime());
+    sama([Object.keys(out), out.M1 === new Date(2026, 7, 1, 9, 0).getTime(), baca], [['M1'], true, [[2, 2, 4, 1], [2, 5, 4, 1]]]);
+  } finally { g.kmMateri_ = asli; g.HDR_MEMO_ = {}; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

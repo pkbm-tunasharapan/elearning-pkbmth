@@ -48,10 +48,17 @@ function getSheetMentah_(name) {
 }
 
 function getSheetData(name) {
-  if (!SHEET_MEMO_) return getSheetMentah_(name).getDataRange().getValues();
+  if (!SHEET_MEMO_) return getSheetBaca_(name);
   var v = SHEET_MEMO_[name];
-  if (!v) v = SHEET_MEMO_[name] = getSheetMentah_(name).getDataRange().getValues();
+  if (!v) v = SHEET_MEMO_[name] = getSheetBaca_(name);
   return v.map(function(r) { return r.slice(); });   // salinan: pemanggil boleh mengubah isinya tanpa memengaruhi yang lain
+}
+
+// v1.176.2 (06c): bacaan sheet utuh ikut diukur (ops rinci 'sh:<nama>'), seperti absBaca_ ('tab:<nama>').
+function getSheetBaca_(name) {
+  var t0 = Date.now();
+  try { return getSheetMentah_(name).getDataRange().getValues(); }
+  finally { if (typeof opsRinci_ === 'function') opsRinci_('sh:' + name, t0); }
 }
 
 function getSheetHeaders(name) {
