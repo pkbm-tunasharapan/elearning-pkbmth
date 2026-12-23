@@ -35,3 +35,12 @@ Status: **usulan, menunggu persetujuan**. Prasyarat 06c (hitungan rapor/leger me
 1. Setuju urutan **05a → 05b → 05c**?
 2. Setuju `bl_absensi` dijadikan sumber utama Absensi di 05c (tanpa tabel baru)?
 3. Sakelar 05a/05b dinyalakan langsung setelah salinan cocok; sakelar 05c di luar jam belajar (mis. malam)?
+
+Disetujui semua (urutan 05a → 05b → 05c, `bl_absensi` jadi utama di 05c, sakelar 05c di luar jam belajar).
+
+## 5. Catatan pelaksanaan 05a
+- Tabel `khd_sesi` (SESI BELAJAR), `khd_presensi` (PRESENSI WB), `khd_ks` (PRESENSI KS), `khd_kode` (KODE DARURAT); migrasi
+  `rancangan05a_kehadiran` (`supabase/rancangan/17_kehadiran05a.sql`). Jenis IN2 `sbl/pwb/pks/kdd` (IN2.HADIR: tulisan langsung,
+  impor bertahap seperti 06a/06b).
+- Tab **Kehadiran** (status online chat lama, ditulis tiap poll) **tidak** dipindah: bukan data kehadiran, dan tulisannya terlalu sering.
+- Sakelar: `update private.konfig set nilai = nilai || ',sbl,pwb,pks,kdd' where kunci='induk2_sumber_tabel'`.
