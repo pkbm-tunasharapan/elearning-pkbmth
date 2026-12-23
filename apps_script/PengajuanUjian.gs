@@ -1979,7 +1979,7 @@ function waStafProfil(token) {
 
 // ---------- reset data uji coba ----------
 function resetBarisData_(nama) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nama);
+  var ss0 = SpreadsheetApp.getActiveSpreadsheet(), sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss0, nama) : ss0.getSheetByName(nama);   // 06b
   return sh ? Math.max(0, sh.getLastRow() - 1) : 0;
 }
 
@@ -2003,11 +2003,11 @@ function waAdminResetData(token, frasa, pilihan) {
     var daftarN = Array.isArray(pilihan) ? RESET.BERSIH.filter(function(n) { return pilihan.indexOf(n) >= 0; }) : RESET.BERSIH;
     if (Array.isArray(pilihan) && !daftarN.length) throw new Error('Tidak ada data yang dipilih.');
     daftarN.forEach(function(n) {
-      var sh = ss.getSheetByName(n);   // sengaja tidak memakai getSheet(): sheet yang belum ada tidak dibuat
+      var sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, n) : ss.getSheetByName(n);   // sengaja tidak memakai getSheet(): sheet yang belum ada tidak dibuat; 06b: tab ujian di Supabase
       if (!sh) return;
       var akhir = sh.getLastRow(), kolom = Math.max(1, sh.getLastColumn());
       if (akhir < 2) return;
-      sh.getRange(2, 1, akhir - 1, kolom).clearContent();
+      if (sh._in2) sh.deleteRows(2, akhir - 1); else sh.getRange(2, 1, akhir - 1, kolom).clearContent();
       total += akhir - 1;
       ringkas.push({ nama: n, baris: akhir - 1 });
     });

@@ -641,7 +641,7 @@ function waStafTahunBaruPratinjau(token) {
   });
   var bawaan = tbTujuanBawaan_(rom);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var arsip = tbSheetArsip_().map(function(n) { return { nama: n, baris: tbBarisIsi_(ss.getSheetByName(n)) }; });
+  var arsip = tbSheetArsip_().map(function(n) { return { nama: n, baris: tbBarisIsi_(typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, n) : ss.getSheetByName(n)) }; });
   var h = CONFIG.HEADERS.MATERI, iSt = h.indexOf('Status');
   var materi = 0;
   materiTanpaKonten_().slice(1).forEach(function(r) {   // v1.88.5
@@ -662,7 +662,7 @@ function waStafTahunBaruPratinjau(token) {
 }
 
 function tbArsipkan_(ss, nama, label) {
-  var sh = ss.getSheetByName(nama);
+  var sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, nama) : ss.getSheetByName(nama);   // 06b: tab ujian di Supabase
   if (!sh) return 0;
   var lr = sh.getLastRow(), lc = sh.getLastColumn();
   if (lr < 2 || lc < 1) return 0;
@@ -676,7 +676,7 @@ function tbArsipkan_(ss, nama, label) {
     ar.setFrozenRows(1);
   }
   ar.getRange(ar.getLastRow() + 1, 1, v.length, lc).setValues(v);
-  sh.getRange(2, 1, lr - 1, lc).clearContent();
+  if (sh._in2) sh.deleteRows(2, lr - 1); else sh.getRange(2, 1, lr - 1, lc).clearContent();
   return v.length;
 }
 

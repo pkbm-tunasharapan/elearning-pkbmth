@@ -37,6 +37,8 @@ var UJ = {
 // ---------------- sheet ----------------
 function ujTabel_(kunci) {
   var nama = UJ.SH[kunci], head = UJ.H[kunci];
+  var tiruan = typeof in2LembarUntuk_ === 'function' ? in2LembarUntuk_(nama) : null;   // Rancangan 06b: Supabase bila utama
+  if (tiruan) return tiruan;
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(nama);
   if (!sh) {

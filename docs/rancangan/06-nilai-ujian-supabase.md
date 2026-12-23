@@ -98,3 +98,14 @@ Disetujui semua (urutan 06a → 06b → 05 → 06c, pembaca lintas semester = ar
 
 Langkah nyala: merge → pemicu mengisi bayangan → hitungan & `in2Paritas_` dicocokkan → `nil,nu,ndis,rr,knk`
 ditambahkan ke `induk2_sumber_tabel` (di luar jam input nilai) → periksa salinan Sheet & Log Galat.
+
+## 9. Catatan pelaksanaan 06b bagian 1 (lima tab ujTabel_)
+- Tabel `ujd_jadwal` (kunci = kolom Kunci), `ujd_aju`, `ujd_perm`, `ujd_akses` (kunci ID), `ujd_hasil` (kunci turunan
+  ID Ujian|ID Rombel|Nama Siswa|Ronde|Jenis|Waktu). Migrasi `rancangan06b_ujian` (`supabase/rancangan/15_ujian06b.sql`).
+- Jenis IN2 `ujj/uja/ujp/ujk/ujh`. Bayangan diisi `induk2_impor` bertahap, sama seperti 06a.
+- Tulisan ujian **tidak** ikut antrean atomik: tiap tulisan langsung satu RPC, jadi bagian ber-LockService (±47 tempat)
+  tetap benar tanpa diubah. `getRangeList(...).setValue` dikumpulkan jadi satu RPC.
+- Pintu yang memakai `ss.getSheetByName` langsung: `in2SheetAtau_` (ganti identitas siswa, arsip tahun ajaran, atur ulang).
+- Sakelar: `update private.konfig set nilai = nilai || ',ujj,uja,ujp,ujk,ujh' where kunci='induk2_sumber_tabel'`,
+  **hanya di luar masa ujian**. Batal: hapus `,ujj,uja,ujp,ujk,ujh`.
+- Bagian 2 (berikutnya): Soal/Percobaan Ujian, tab masa ujian, `uj_hasil` ditulis langsung.
