@@ -122,7 +122,10 @@ const fb = { foto: 'data:image/png;base64,AAAA', kk: 'data:image/png;base64,AAAA
 harus('email wajib', () => k.waRlDaftar(link.kode, Object.assign({}, data, { email: '' }), fb), /email/);
 const h = k.waRlDaftar(link.kode, data, fb);
 cek('daftar sukses', h.sukses, true);
-harus('NIK dobel', () => k.waRlDaftar(link.kode, data, fb), /sudah terdaftar/);
+// kiriman ulang (NIK, kode promotor & email sama, < 30 menit) = pendaftaran yang sama; email lain tetap ditolak
+const ulang = k.waRlDaftar(link.kode, data, fb);
+cek('kiriman ulang = pendaftaran yang sama', [ulang.sukses, ulang.id, ulang.kodeStatus, ulang.ulang], [true, h.id, h.kodeStatus, true]);
+harus('NIK dobel (email lain)', () => k.waRlDaftar(link.kode, Object.assign({}, data, { email: 'lain@contoh.id' }), fb), /sudah terdaftar/);
 cek('status awal', k.waRlStatus(h.kodeStatus).tahap, 'Menunggu Promotor');
 cek('biaya tidak tampil ke pendaftar', k.waRlStatus(h.kodeStatus).tagihan, undefined);
 // 3. promotor tinjau
