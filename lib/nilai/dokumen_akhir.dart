@@ -40,10 +40,13 @@ String _kota(String alamat) {
   return bag.last.replaceFirst(RegExp(r'^(Kab\.?|Kabupaten|Kota)\s*', caseSensitive: false), '');
 }
 
-String _ttd(String kota, String tanggal, String kiri, String namaKiri, String kanan, String namaKanan, {String nipKanan = ''}) =>
+String _ttd(String kota, String tanggal, String kiri, String namaKiri, String kanan, String namaKanan, {String nipKanan = '', bool cap = true}) =>
     '<table class="ttd"><tr><td>${kiri.isEmpty ? '' : '$kiri<br><br><br><br><br><b><u>${escHtml(namaKiri.isEmpty ? '..............................' : namaKiri)}</u></b>'}</td>'
-    '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tanggal)}<br>$kanan<br><br><br><br>${namaKanan.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(namaKanan)}</u></b>')}'
+    '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${escHtml(tanggal)}<br>$kanan<br><br><br><br>${namaKanan.isEmpty ? '<b><u>..............................</u></b>' : _cap(cap, '<b><u>${escHtml(namaKanan)}</u></b>')}'
     '${nipKanan.isEmpty ? '' : '<br>NIP. ${escHtml(nipKanan)}'}</td></tr></table>';
+
+/// v1.174.0: cap & tanda tangan Kepala tercetak (ttdKs) atau tidak (tanda tangan basah).
+String _cap(bool cap, String namaHtml) => cap ? ttdKs(namaHtml) : namaHtml;
 
 bool kelasAkhir(String namaRombel) => RegExp(r'^\s*(A\s*6|B\s*9|C\s*12)\b', caseSensitive: false).hasMatch(namaRombel);
 
@@ -56,7 +59,8 @@ String _programPanjang(String p) => switch (p.toUpperCase()) {
 
 // ───────────────────────── dialog isian dokumen ─────────────────────────
 class _Isian {
-  _Isian(this.nomor, this.tanggal, this.kepala, this.nip, this.bobotUjian, [this.otomatis = false]);
+  _Isian(this.nomor, this.tanggal, this.kepala, this.nip, this.bobotUjian, [this.otomatis = false, this.capTtd = true]);
+  final bool capTtd;   // v1.174.0
   final String nomor;
   final bool otomatis;   // v1.172.0: nomor per dokumen dari Agenda Surat
   final DateTime tanggal;
@@ -71,7 +75,7 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
   final nomor = TextEditingController(), kepala = TextEditingController(text: kepalaAwal), nip = TextEditingController();
   var tanggal = DateTime.now();
   var bobotUjian = 0;
-  var otomatis = otomatisBanyak;
+  var otomatis = otomatisBanyak, capTtd = true;
   return showDialog<_Isian>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -86,6 +90,14 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
             if (!otomatis) TextField(controller: nomor, decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027')),
             TextField(controller: kepala, decoration: const InputDecoration(labelText: 'Kepala satuan pendidikan')),
             TextField(controller: nip, decoration: const InputDecoration(labelText: 'NIP (opsional)')),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: capTtd,
+              onChanged: (v) => atur(() => capTtd = v ?? true),
+              title: const Text('Cetak cap & tanda tangan Kepala'),
+              subtitle: const Text('Hapus centang bila akan ditandatangani basah.'),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () async {
@@ -116,7 +128,7 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
           FilledButton(
-            onPressed: () => Navigator.pop(c, _Isian(otomatis ? '' : nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian, otomatis)),
+            onPressed: () => Navigator.pop(c, _Isian(otomatis ? '' : nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian, otomatis, capTtd)),
             child: const Text('Cetak'),
           ),
         ],
@@ -221,7 +233,7 @@ Future<void> cetakBeritaAcara(BuildContext context, Map<String, dynamic> d, Stri
   }
   b.write('</table>');
   b.write('<p class="isi">Demikian berita acara ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>');
-  b.write(_ttd(kota, _tgl(isi.tanggal), 'Wali Kelas', teks(peta(d['wali'])['nama']), 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip));
+  b.write(_ttd(kota, _tgl(isi.tanggal), 'Wali Kelas', teks(peta(d['wali'])['nama']), 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip, cap: isi.capTtd));
   b.write('</div>');
   // lampiran daftar keputusan (Genap)
   if (genap) {
@@ -234,7 +246,7 @@ Future<void> cetakBeritaAcara(BuildContext context, Map<String, dynamic> d, Stri
           '<td class="c">${escHtml(teks(peta(bio[teks(w['idWb'])])['jk']))}</td><td class="c">${nilT(w['rata'])}</td>'
           '<td class="c">${escHtml(teks(kep[teks(w['idWb'])], 'belum ditetapkan'))}</td></tr>');
     }
-    b.write('</table>${_ttd(kota, _tgl(isi.tanggal), '', '', 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip)}</div>');
+    b.write('</table>${_ttd(kota, _tgl(isi.tanggal), '', '', 'Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}', isi.kepala, nipKanan: isi.nip, cap: isi.capTtd)}</div>');
   }
   if (!context.mounted) return;
   await htmlKePdf(context,
@@ -291,7 +303,7 @@ Future<void> cetakSkl(BuildContext context, Map<String, dynamic> d, String idRom
         'Surat keterangan ini berlaku sementara sampai diterbitkannya ijazah.</p>');
     b.write('<table class="ttd"><tr><td style="width:45%"><table style="width:auto;margin:auto"><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br>'
-        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
+        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : _cap(isi.capTtd, '<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
   }
   await htmlKePdf(context,
       nama: lulus.length == 1 ? 'SKL_${teks(lulus.first['nama']).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf' : 'SKL_${teks(rb['nama'])}_${teks(per['tahun']).replaceAll('/', '-')}.pdf',
@@ -368,7 +380,7 @@ Future<void> cetakTranskrip(BuildContext context, String idRombelKini, {String? 
         'dari ${periode.length} semester (${escHtml(periode.isEmpty ? '-' : '${periode.first} s.d. ${periode.last}')}).</p>');
     b.write('<table class="ttd"><tr><td style="width:45%"><table style="width:auto;margin:auto"><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
         '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${_tgl(isi.tanggal)}<br>Kepala ${escHtml(teks(l['nama'], kNamaSekolah))}<br><br><br><br>'
-        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : ttdKs('<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
+        '${isi.kepala.isEmpty ? '<b><u>..............................</u></b>' : _cap(isi.capTtd, '<b><u>${escHtml(isi.kepala)}</u></b>')}${isi.nip.isEmpty ? '' : '<br>NIP. ${escHtml(isi.nip)}'}</td></tr></table></div>');
   }
   if (!context.mounted) return;
   await htmlKePdf(context,
