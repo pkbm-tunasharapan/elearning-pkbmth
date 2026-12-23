@@ -228,11 +228,20 @@ var IN2 = {
     pcu: { tab: 'Percobaan Ujian', jenisBawaan: 'panjang', turunan: { kol: ['id_ujian',  'id_rombel',  'nama_siswa'] }, bool: { terkunci: 1 }, jenis: { waktu_mulai: 'waktu', waktu_selesai: 'waktu' },
       kol: [['ID UJIAN', 'id_ujian', 'ID Ujian'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA SISWA', 'nama_siswa', 'Nama Siswa'], ['STATUS', 'status', 'Status'], ['PERCOBAAN PINDAH TAB', 'percobaan_pindah_tab', 'Percobaan Pindah Tab'], ['TERKUNCI', 'terkunci', 'Terkunci'], ['NILAI TOTAL', 'nilai_total', 'Nilai Total'], ['WAKTU MULAI', 'waktu_mulai', 'Waktu Mulai'], ['WAKTU SELESAI', 'waktu_selesai', 'Waktu Selesai']] },
     slj: { tab: 'Soal Ujian', jenisBawaan: 'panjang',
-      kol: [['ID SOAL', 'id', 'ID Soal'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['PERTANYAAN', 'pertanyaan', 'Pertanyaan'], ['OPSI A', 'opsi_a', 'Opsi A'], ['OPSI B', 'opsi_b', 'Opsi B'], ['OPSI C', 'opsi_c', 'Opsi C'], ['OPSI D', 'opsi_d', 'Opsi D'], ['OPSI E', 'opsi_e', 'Opsi E'], ['KUNCI JAWABAN (A/B/C/D/E)', 'kunci_jawaban', 'Kunci Jawaban (A/B/C/D/E)'], ['POIN', 'poin', 'Poin']] }
+      kol: [['ID SOAL', 'id', 'ID Soal'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['PERTANYAAN', 'pertanyaan', 'Pertanyaan'], ['OPSI A', 'opsi_a', 'Opsi A'], ['OPSI B', 'opsi_b', 'Opsi B'], ['OPSI C', 'opsi_c', 'Opsi C'], ['OPSI D', 'opsi_d', 'Opsi D'], ['OPSI E', 'opsi_e', 'Opsi E'], ['KUNCI JAWABAN (A/B/C/D/E)', 'kunci_jawaban', 'Kunci Jawaban (A/B/C/D/E)'], ['POIN', 'poin', 'Poin']] },
+    // Rancangan 05a: kehadiran tatap muka & presensi KS (lewat absBaca_). Tulisan langsung (IN2.HADIR).
+    sbl: { tab: 'SESI BELAJAR', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', dicatat_pada: 'waktu', jam_hadir: 'jam' },
+      kol: [['ID SESI', 'id'], ['TANGGAL', 'tanggal'], ['ROMBEL', 'rombel'], ['MAPEL', 'mapel'], ['TUTOR', 'tutor'], ['KEGIATAN', 'kegiatan'], ['JENIS ASESMEN', 'jenis_asesmen'], ['MATERI', 'materi'], ['TAHUN PELAJARAN', 'tahun_pelajaran'], ['SEMESTER', 'semester'], ['DICATAT OLEH', 'dicatat_oleh'], ['DICATAT PADA', 'dicatat_pada'], ['JADWAL', 'jadwal'], ['STATUS', 'status'], ['JAM HADIR', 'jam_hadir'], ['KETERANGAN', 'keterangan'], ['LAMPIRAN', 'lampiran'], ['UNIT', 'unit']] },
+    pwb: { tab: 'PRESENSI WB', jenisBawaan: 'panjang', jenis: { jam: 'jam' },
+      kol: [['ID PRESENSI', 'id'], ['JADWAL', 'jadwal'], ['WARGA BELAJAR', 'warga_belajar'], ['STATUS', 'status'], ['KETERANGAN', 'keterangan'], ['JAM', 'jam'], ['DICATAT OLEH', 'dicatat_oleh'], ['LAMPIRAN', 'lampiran']] },
+    pks: { tab: 'PRESENSI KS', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', jam: 'jam', tgl_mulai: 'tanggal', tgl_selesai: 'tanggal', diputus_pada: 'waktu', dicatat_pada: 'waktu' },
+      kol: [['ID', 'id'], ['TANGGAL', 'tanggal'], ['JENIS', 'jenis'], ['JAM', 'jam'], ['PENGGUNA', 'pengguna'], ['NAMA', 'nama'], ['LAT', 'lat'], ['LNG', 'lng'], ['AKURASI', 'akurasi'], ['JARAK', 'jarak'], ['FOTO', 'foto'], ['CEK AI', 'cek_ai'], ['TGL MULAI', 'tgl_mulai'], ['TGL SELESAI', 'tgl_selesai'], ['TUJUAN', 'tujuan'], ['KETERANGAN', 'keterangan'], ['STATUS', 'status'], ['DIPUTUS OLEH', 'diputus_oleh'], ['DIPUTUS PADA', 'diputus_pada'], ['CATATAN', 'catatan'], ['DICATAT PADA', 'dicatat_pada']] },
+    kdd: { tab: 'KODE DARURAT', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal', dibuat_pada: 'waktu', dipakai_pada: 'waktu' },
+      kol: [['ID', 'id'], ['KODE', 'kode'], ['TUTOR', 'tutor'], ['NAMA TUTOR', 'nama_tutor'], ['TANGGAL', 'tanggal'], ['BERLAKU SAMPAI', 'berlaku_sampai'], ['DIBUAT OLEH', 'dibuat_oleh'], ['DIBUAT PADA', 'dibuat_pada'], ['DIPAKAI OLEH', 'dipakai_oleh'], ['DIPAKAI PADA', 'dipakai_pada'], ['SESI', 'sesi']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
     'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw',
-    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj'],
+    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj', 'sbl', 'pwb', 'pks', 'kdd'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
@@ -243,6 +252,7 @@ var IN2 = {
   SIS: ['sis', 'spin', 'prof', 'snon'],
   NIL: ['nil', 'nu', 'ndis', 'rr', 'knk'],   // Rancangan 06a
   UJ: ['ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj'],   // Rancangan 06b (bagian 1 + 2)
+  HADIR: ['sbl', 'pwb', 'pks', 'kdd'],   // Rancangan 05a
   PROP_SIDIK_NIL: 'IN2_SIDIK_NIL', IMPOR_BAGIAN: 1000,
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
@@ -285,11 +295,11 @@ function in2IdTurunan_(j, o) {
 function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
 function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0 || in2Nil_(j); }   // 04b/06a/06b: akun siswa, nilai & ujian diperlakukan sama
 // 06a/06b: tabel besar (impor bertahap, dimuat per jenis)
-function in2Nil_(j) { return IN2.NIL.indexOf(j) >= 0 || IN2.UJ.indexOf(j) >= 0; }
+function in2Nil_(j) { return IN2.NIL.indexOf(j) >= 0 || IN2.UJ.indexOf(j) >= 0 || IN2.HADIR.indexOf(j) >= 0; }
 // Rancangan 04: jenis yang tulisannya ikut antrean atomik (keuangan + referral/pendaftaran)
 // 06b: tab ujian TIDAK ikut antrean atomik: tiap tulisan langsung terkirim (satu RPC), sehingga aman di dalam ±47 bagian LockService
 // kode ujian (kunci dilepas setelah data sudah di database) tanpa perlu in2KunciMulai_ di setiap tempat.
-function in2Uj_(j) { return IN2.UJ.indexOf(j) >= 0; }
+function in2Uj_(j) { return IN2.UJ.indexOf(j) >= 0 || IN2.HADIR.indexOf(j) >= 0; }   // 05a: kehadiran juga langsung
 function in2Atom_(j) { return (in2Keu_(j) || in2Ref_(j)) && !in2Uj_(j); }
 function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF, IN2.SIS, IN2.NIL); }
 function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (IN2.UJ.indexOf(j) >= 0 ? IN2.PESAN_RO_UJ : in2Nil_(j) ? IN2.PESAN_RO_NIL : IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
