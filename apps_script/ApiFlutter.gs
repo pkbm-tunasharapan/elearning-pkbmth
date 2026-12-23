@@ -2751,9 +2751,12 @@ function hdrOnline_(per) {
 function hdrMulaiMapel_(batas) {
   var mk = 'mulai|' + batas;
   if (HDR_MEMO_[mk]) return HDR_MEMO_[mk];
-  var m = kmMateri_(), c = m.c, v = m.sheet.getDataRange().getValues(), out = {};
-  for (var i = 1; i < v.length; i++) {
-    var idM = sTeks_(v[i][c.idMapel - 1]).trim(), x = v[i][c.dibuatPada - 1], ms = NaN;
+  // v1.176.2 (06c): cukup dua kolom (ID Mapel, Dibuat Pada), bukan seluruh tab Materi beserta isinya
+  var m = kmMateri_(), c = m.c, out = {}, t0 = Date.now(), n = m.sheet.getLastRow() - 1;
+  var vM = n > 0 ? m.sheet.getRange(2, c.idMapel, n, 1).getValues() : [], vD = n > 0 ? m.sheet.getRange(2, c.dibuatPada, n, 1).getValues() : [];
+  if (typeof opsRinci_ === 'function') opsRinci_('sh:Materi2kolom', t0);
+  for (var i = 0; i < vM.length; i++) {
+    var idM = sTeks_(vM[i][0]).trim(), x = vD[i][0], ms = NaN;
     if (!idM) continue;
     if (x instanceof Date) ms = x.getTime();
     else {

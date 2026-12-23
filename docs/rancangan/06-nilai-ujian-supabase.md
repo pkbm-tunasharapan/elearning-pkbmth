@@ -133,3 +133,9 @@ Bagian 1 (v1.176.1): nilai diskusi untuk Leger, Rapor, dan Pencapaian.
 - Perbaikan: `in2Mode_` dulu membuang token yang bukan tabel IN2, sehingga sakelar `abo` (05c) tidak pernah terbaca.
   Sekarang `abo` dan `nld` diteruskan (`IN2_SAKELAR_LAIN_`).
 - Sumber lain di `nilKtx_` (sesi/presensi 05a, nilai 06a, ujian 06b, absensi 05c) sudah ikut sakelar masing-masing.
+
+Bagian 2 (v1.176.2): ukur dulu, lalu pangkas.
+- Ops rinci 7 hari: Leger tanpa cache ±40 detik, tetapi bacaan `absBaca_` yang tercatat hanya ±12 detik. Sisanya
+  dari bacaan sheet utuh yang belum diukur (`getSheetData`: Jawaban, Absensi, Siswa) dan tab Materi.
+- `getSheetData` kini mencatat `sh:<nama>` di ops rinci, sehingga sumber lambat berikutnya terlihat dengan data.
+- `hdrMulaiMapel_` membaca dua kolom tab Materi (ID Mapel, Dibuat Pada), bukan seluruh tab beserta isi materinya.
