@@ -59,7 +59,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': jumlah tanpa baris berulang', pd.length === 1500, pd.length);
       cek(exe + ': isi terbaca utuh', JSON.stringify([a.nama, a.nisn, a.nik, a.tgl, a.jk, a.rombel, a.hp, a.ayah, a.kerjaAyah, a.ibu, a.kerjaIbu, a.anakKe, a.sekolahAsal]) ===
         JSON.stringify([rows[0].nama, rows[0].nisn, rows[0].nik, '2010-05-04', 'L', 'B9', '081200000001', 'Ayah', 'Petani', 'Ibu', '', '2', 'SDN 1']), a);
-      cek(exe + ': alamat ditandai tidak ada di file', ['ALAMAT', 'RT', 'KODE POS'].every((k) => a.tanpa.includes(k)) && !a.tanpa.includes('NAMA IBU'), a.tanpa);
+      cek(exe + ': kolom yang tidak disediakan tidak ada di berkas', a.alamat === '' && /Tidak disediakan Web Service[^\n]*Alamat/.test(h.t) && !isi['xl/worksheets/sheet1.xml'].includes('>Alamat<'), h.t.slice(-900));
       cek(exe + ': ringkasan memberi peringatan', /1 peserta didik tanpa NISN/.test(h.t) && /1 peserta didik tanpa Rombel/.test(h.t) && /1 baris berulang/.test(h.t), h.t.slice(-900));
 
       const tanpaNik = siswa(1); delete tanpaNik.nik;

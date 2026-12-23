@@ -6319,7 +6319,7 @@ tes('06c bagian 3: hitungan nilai diskusi & pembanding ikut tercatat di telemetr
   } finally { g.getSheetData = asli.sd; g.bljRpc_ = asli.rpc; g.opsCatat_ = asli.catat; g.in2Mode_ = asli.mode; cache.remove('nld_banding'); }
 });
 
-tes('impor Dapodik: kolom biodata yang tidak ada di file mempertahankan isi lama; kolom yang ada tetapi kosong mengikuti Dapodik', () => {
+tes('impor Dapodik: isian biodata yang kosong atau tidak ada di file tidak menghapus isi lama; yang terisi menimpa', () => {
   const g = konteks, nama = ['dpkDataSim_', 'bioBaca_', 'wbuTunda_', 'wbuKirim_'], asli = {}, tulis = [];
   nama.forEach((n) => { asli[n] = g[n]; });
   const hdr = g.BIO.HDR.slice(), lama = hdr.map((k) => k === 'ID WB' ? 'WB-1' : 'lama ' + k);
@@ -6331,9 +6331,17 @@ tes('impor Dapodik: kolom biodata yang tidak ada di file mempertahankan isi lama
     g.wbuTunda_ = g.wbuKirim_ = () => {};
     let x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Agama', 'Data Ayah'], ['', '', '', '', '', 'Nama'], ['1', 'Budi', '001', 'B9', '', 'Ayah Baru']]);
     sama([tulis[0][0], x('ALAMAT'), x('HP'), x('NAMA IBU'), x('PEKERJAAN AYAH')], [2, 'lama ALAMAT', 'lama HP', 'lama NAMA IBU', 'lama PEKERJAAN AYAH'], 'tidak ada di file');
-    sama([x('AGAMA'), x('NAMA AYAH'), x('NAMA')], ['', 'Ayah Baru', 'Budi'], 'ada di file');
+    sama([x('AGAMA'), x('NAMA AYAH'), x('NAMA'), x('ID WB')], ['lama AGAMA', 'Ayah Baru', 'Budi', 'WB-1'], 'ada di file');
+    sama(x('DIPERBARUI') !== 'lama DIPERBARUI', true, 'waktu diperbarui');
     x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Alamat', 'Telepon'], [], ['1', 'Budi', '001', 'B9', '', '0812']]);
-    sama([x('ALAMAT'), x('HP')], ['', '0812'], 'telepon cukup sebagai pengganti HP');
+    sama([x('ALAMAT'), x('HP')], ['lama ALAMAT', '0812'], 'telepon cukup sebagai pengganti HP');
+    lama[hdr.indexOf('AGAMA')] = '';
+    x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Agama'], [], ['1', 'Budi', '001', 'B9', 'Islam']]);
+    sama([x('AGAMA'), x('ALAMAT')], ['Islam', 'lama ALAMAT'], 'mengisi yang masih kosong');
+    // warga belajar yang belum punya biodata: baris baru, isian kosong tetap kosong
+    g.bioBaca_ = () => ({ v: [hdr], h: Object.fromEntries(hdr.map((k, i) => [k, i])), sh: { getRange: rentang, getLastRow: () => 1 } });
+    x = jalan([['No', 'Nama', 'NISN', 'Rombel Saat Ini', 'Agama'], [], ['1', 'Budi', '001', 'B9', '']]);
+    sama([tulis[0][0], x('ID WB'), x('AGAMA'), x('ALAMAT')], [2, 'WB-1', '', ''], 'biodata baru');
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); }
 });
 
