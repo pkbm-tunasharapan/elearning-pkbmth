@@ -48,7 +48,7 @@ var IZN = {
     ['agendaLembaga', 'Agenda Lembaga (di luar kalender akademik)', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Superadmin', 'Koordinator Kurikulum'], /^waStafAgenda\w*$/],
     ['kalender', 'Kalender Akademik', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Dinas Pendidikan'], null],
     ['nilaiRapor', 'Nilai & Rapor', 'Nilai & Ujian', ['Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'],
-      /^wa(Staf(NilaiKelas|NilaiRekap|NilaiInput|NilaiFormat|NilaiFormatRombel|NilaiUnggah\w*|NilaiSiswa(Daftar|Format|Pratinjau|Terapkan)|NilaiLeger(Format|Pratinjau|Terapkan)|Leger|Rapor|Transkrip|Kenaikan(Daftar|Simpan)|BiodataRombel|KartuPeserta)|AdminNilaiOtomatis)$/],
+      /^wa(Staf(NilaiKelas|NilaiRekap|NilaiInput|NilaiFormat|NilaiFormatRombel|NilaiUnggah\w*|NilaiSiswa(Daftar|Format|Pratinjau|Terapkan)|NilaiLeger(Format|Pratinjau|Terapkan)|Leger|Rapor|Transkrip|RegSuratDokumen|Kenaikan(Daftar|Simpan)|BiodataRombel|KartuPeserta)|AdminNilaiOtomatis)$/],
     ['waliKelas', 'Wali Kelas', 'Nilai & Ujian', ['Admin', 'Kepala Sekolah'], /^waStafWali(Daftar|Simpan)$/],
     ['asesmen', 'Asesmen Tatap Muka', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office'], /^waStafAsesmen\w*$/],
     ['ujianTerpusat', 'Ujian Kertas Tatap Muka', 'Nilai & Ujian', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor'], /^waStafUjt\w*$/],

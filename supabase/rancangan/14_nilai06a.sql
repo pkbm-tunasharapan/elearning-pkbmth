@@ -104,7 +104,7 @@ begin
   select * into t from private.induk2_tabel(p_n);
   perform pg_advisory_xact_lock(hashtext('induk2_impor_' || p_n));
   perform set_config('induk2.tanpa_jejak', '1', true);
-  if p_reset then execute format('delete from public.%I', t.tabel); execute format('alter sequence public.%I restart', t.tabel || '_urut_seq'); end if;
+  if p_reset then execute format('delete from public.%I where true', t.tabel); execute format('alter sequence public.%I restart', t.tabel || '_urut_seq'); end if;
   execute format('insert into public.%I select * from jsonb_populate_recordset(null::public.%I, $1) on conflict (id) do nothing', t.tabel, t.tabel)
     using (select coalesce(jsonb_agg(e || jsonb_build_object('urut', null)), '[]') from jsonb_array_elements(coalesce(p_baris, '[]')) e);
   get diagnostics v_n = row_count;
