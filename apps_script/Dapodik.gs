@@ -11,6 +11,11 @@ var DPK = {
   CACHE_DETIK: 3600,
   POTONG: 90000,
   MAKS_BYTE: 8 * 1048576,
+  // kolom BIODATA WB -> judul kolom di file Dapodik
+  KOLOM_BIO: { 'AGAMA': ['AGAMA'], 'ALAMAT': ['ALAMAT'], 'RT': ['RT'], 'RW': ['RW'], 'DUSUN': ['DUSUN'], 'KELURAHAN': ['KELURAHAN'], 'KECAMATAN': ['KECAMATAN'],
+    'KODE POS': ['KODE POS'], 'HP': ['HP', 'TELEPON'], 'ANAK KE': ['ANAK KE-BERAPA'], 'SEKOLAH ASAL': ['SEKOLAH ASAL'],
+    'NAMA AYAH': ['DATA AYAH|NAMA'], 'PEKERJAAN AYAH': ['DATA AYAH|PEKERJAAN'], 'NAMA IBU': ['DATA IBU|NAMA'], 'PEKERJAAN IBU': ['DATA IBU|PEKERJAAN'],
+    'NAMA WALI': ['DATA WALI|NAMA'], 'PEKERJAAN WALI': ['DATA WALI|PEKERJAAN'] },
   TINGKAT: [1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 6] // kelas 1..12 -> TINGKAT di tab ROMBEL
 };
 
@@ -90,6 +95,9 @@ function dpkPesertaDidik_(baris) {
   var cRombel = col('ROMBEL SAAT INI');
   if (cRombel < 0) throw new Error('Kolom "Rombel Saat Ini" tidak ditemukan di file Dapodik.');
   var ambil = function(r, n) { var c = col(n); return c < 0 ? '' : String(r[c] || '').trim(); };
+  // Kolom biodata yang TIDAK ADA di file (mis. hasil tool/dapodik: Web Service tidak memuat semua kolom).
+  // Dicatat supaya bioSimpanDariDapodik_ mempertahankan isi lama, bukan mengosongkannya.
+  var tanpa = Object.keys(DPK.KOLOM_BIO).filter(function(k) { return DPK.KOLOM_BIO[k].every(function(n) { return col(n) < 0; }); });
   var out = [];
   for (var j = hdr + 1; j < baris.length; j++) {
     var r = baris[j];
@@ -112,6 +120,7 @@ function dpkPesertaDidik_(baris) {
       ibu: ambil(r, 'DATA IBU|NAMA'), kerjaIbu: ambil(r, 'DATA IBU|PEKERJAAN'),
       wali: ambil(r, 'DATA WALI|NAMA'), kerjaWali: ambil(r, 'DATA WALI|PEKERJAAN')
     });
+    if (tanpa.length) out[out.length - 1].tanpa = tanpa;
   }
   if (!out.length) throw new Error('Tidak ada data peserta didik di file ini.');
   return out;
