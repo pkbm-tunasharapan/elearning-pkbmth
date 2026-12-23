@@ -87,7 +87,7 @@ var IZN = {
     // v1.159.0: surat keterangan sekolah (siswa aktif di rombel); nomor, kop, cap & ttd KS sama dengan surat diterima
     ['suratAktif', 'Surat Keterangan Sekolah', 'Warga Belajar', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Front Office'], /^waStafSuratAktif(Daftar)?$/],
     // v1.169.0: agenda & penomoran surat yayasan / lembaga
-    ['agendaSurat', 'Agenda Surat (penomoran)', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafRegSurat(Daftar|Tambah|Ubah|KodeSimpan)$/],
+    ['agendaSurat', 'Agenda Surat (penomoran)', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafRegSurat(Daftar|Tambah|Ubah|KodeSimpan|Batal)$/],
     ['aturSurat', 'Cap & Tanda Tangan Surat', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waAdminSuratGambar(Simpan)?$/],
     ['kartuQr', 'Kartu QR Siswa (ID Card)', 'Warga Belajar', ['Admin', 'Front Office'], /^waAdminKartuQr$/],
     // v1.67.0: centang QR Aktif hanya Admin & KS (diperiksa di fungsinya); Front Office melaporkan pembayaran diterima

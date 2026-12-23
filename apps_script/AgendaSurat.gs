@@ -58,7 +58,8 @@ function srtKode_(kelompok, nama) {
 }
 function srtBaris_(a) {
   return { id: a.id, register: a.register, nomor: a.nomor, tanggal: a.tanggal, jenis: a.jenis, kodeJenis: a.kode_jenis, bagian: a.bagian,
-    urut: a.urut, perihal: a.perihal, tujuan: a.tujuan, sumber: a.sumber, oleh: a.dibuat_oleh };
+    urut: a.urut, perihal: a.perihal, tujuan: a.tujuan, sumber: a.sumber, oleh: a.dibuat_oleh,
+    batal: a.batal === true, batalOleh: a.batal_oleh || '', batalPada: a.batal_pada || '', batalAlasan: a.batal_alasan || '' };
 }
 function srtCadangan_(a) {
   try {
@@ -116,6 +117,17 @@ function waStafRegSuratUbah(token, d) {
   var a = srtRpc_('srt_agenda_ubah', { p_id: Number(d.id), p_perihal: String(d.perihal || '').trim(), p_tujuan: String(d.tujuan || '').trim() });
   if (!a) throw new Error('Surat tidak ditemukan.');
   catat_(p.peran, '', p.nama, 'Agenda surat: ubah perihal/tujuan', a.nomor, 'OK');
+  return srtBaris_(a);
+}
+
+// v1.173.0: Admin membatalkan nomor (mis. tanggal cetak pertama salah). Nomor tetap tercatat (urutan tidak bolong, tidak dipakai ulang);
+// dokumen yang memakai nomor itu mendapat nomor baru saat dicetak lagi. d: {id, alasan}
+function waStafRegSuratBatal(token, d) {
+  var p = srtWajib_(token);
+  if (SRT.PERAN_KODE.indexOf(p.peran) < 0) throw new Error('Pembatalan nomor hanya untuk Admin.');
+  d = d || {};
+  var a = srtRpc_('srt_agenda_batal', { p_id: Number(d.id), p_alasan: String(d.alasan || '').trim(), p_oleh: p.nama });
+  catat_(p.peran, '', p.nama, 'Agenda surat: batalkan nomor', a.nomor + ' · ' + String(d.alasan || '').slice(0, 200), 'OK');
   return srtBaris_(a);
 }
 

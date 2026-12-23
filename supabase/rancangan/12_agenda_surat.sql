@@ -126,3 +126,22 @@ grant execute on function public.srt_agenda_ref(text, text) to anon;
 -- v1.172.0 (migrasi agenda_surat_transkrip): jenis Transkrip Nilai (TN); SKL memakai Surat Keterangan (SKet).
 insert into public.srt_kode (kelompok, nama, kode, aktif, urut, diubah_oleh, diubah)
 values ('jenis', 'Transkrip Nilai', 'TN', true, 15, 'Sistem', now()) on conflict do nothing;
+
+-- v1.173.0 (migrasi agenda_surat_batal): Admin membatalkan nomor. Nomor & urut tetap (tidak dipakai ulang); ref dilepas (+ '#batal-id').
+alter table public.srt_agenda add column batal boolean not null default false, add column batal_oleh text not null default '',
+  add column batal_pada timestamptz, add column batal_alasan text not null default '';
+create or replace function public.srt_agenda_batal(p_rahasia text, p_id bigint, p_alasan text, p_oleh text) returns jsonb
+  language plpgsql security definer set search_path to ''
+as $$
+declare hasil public.srt_agenda;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if btrim(coalesce(p_alasan, '')) = '' then raise exception 'Alasan pembatalan wajib diisi.' using errcode = 'P0001'; end if;
+  update public.srt_agenda set batal = true, batal_oleh = left(coalesce(p_oleh, ''), 100), batal_pada = now(), batal_alasan = left(btrim(p_alasan), 300),
+    ref = case when ref is null or ref = '' then ref else ref || '#batal-' || id end
+  where id = p_id and not batal returning * into hasil;
+  if hasil.id is null then raise exception 'Nomor tidak ditemukan atau sudah dibatalkan.' using errcode = 'P0001'; end if;
+  return to_jsonb(hasil);
+end $$;
+revoke all on function public.srt_agenda_batal(text, bigint, text, text) from public;
+grant execute on function public.srt_agenda_batal(text, bigint, text, text) to anon;

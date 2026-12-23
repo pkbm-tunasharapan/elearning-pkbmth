@@ -38,6 +38,36 @@ class _AgendaSuratScreenState extends State<AgendaSuratScreen> {
     }
   }
 
+  // v1.173.0: Admin membatalkan nomor; dokumen yang memakainya mendapat nomor baru saat dicetak lagi.
+  Future<void> _batal(Map<String, dynamic> s) async {
+    final alasan = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Batalkan nomor?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(teks(s['nomor']), style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          const Text('Nomor tetap tercatat sebagai dibatalkan dan tidak dipakai lagi. Bila nomor ini milik dokumen cetak '
+              '(berita acara, SKL, transkrip), cetakan berikutnya mendapat nomor baru.', style: TextStyle(fontSize: 12.5)),
+          TextField(controller: alasan, autofocus: true, decoration: const InputDecoration(labelText: 'Alasan (wajib)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Tidak')),
+          FilledButton(onPressed: () => Navigator.pop(c, alasan.text.trim().isNotEmpty), child: const Text('Batalkan nomor')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await Api.instance('waStafRegSuratBatal', [_t, {'id': s['id'], 'alasan': alasan.text.trim()}]);
+      if (mounted) kabar(context, 'Nomor dibatalkan');
+      await _muat();
+    } catch (e) {
+      if (mounted) kabar(context, keGalat(e).ramah, galat: true);
+    }
+  }
+
   Future<void> _form([Map<String, dynamic>? lama]) async {
     final d = _d;
     if (d == null) return;
@@ -198,12 +228,23 @@ class _AgendaSuratScreenState extends State<AgendaSuratScreen> {
                           separatorBuilder: (c, i) => const Divider(height: 1),
                           itemBuilder: (_, i) {
                             final s = surat[i];
+                            final batal = s['batal'] == true;
                             return ListTile(
-                              title: SelectableText(teks(s['nomor']), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              title: SelectableText(teks(s['nomor']),
+                                  style: TextStyle(fontWeight: FontWeight.w600, decoration: batal ? TextDecoration.lineThrough : null, color: batal ? Theme.of(context).colorScheme.error : null)),
                               subtitle: Text('${teks(s['tanggal'])} · ${teks(s['jenis'])}\n${teks(s['perihal'])}'
-                                  '${teks(s['tujuan']).isEmpty ? '' : '\nKepada: ${teks(s['tujuan'])}'}'),
+                                  '${teks(s['tujuan']).isEmpty ? '' : '\nKepada: ${teks(s['tujuan'])}'}'
+                                  '${batal ? '\nDIBATALKAN oleh ${teks(s['batalOleh'])}: ${teks(s['batalAlasan'])}' : ''}'),
                               isThreeLine: true,
-                              trailing: IconButton(tooltip: 'Ubah perihal/tujuan', icon: const Icon(Icons.edit_outlined), onPressed: () => _form(s)),
+                              trailing: batal
+                                  ? null
+                                  : PopupMenuButton<String>(
+                                      onSelected: (v) => v == 'ubah' ? _form(s) : _batal(s),
+                                      itemBuilder: (_) => [
+                                        const PopupMenuItem(value: 'ubah', child: Text('Ubah perihal/tujuan')),
+                                        if (_d?['bolehAturKode'] == true) const PopupMenuItem(value: 'batal', child: Text('Batalkan nomor')),
+                                      ],
+                                    ),
                               onLongPress: () {
                                 Clipboard.setData(ClipboardData(text: teks(s['nomor'])));
                                 kabar(context, 'Nomor disalin');
