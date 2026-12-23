@@ -3160,7 +3160,7 @@ function nilInputInti_(p, d) {
   wbRombel.forEach(function(w) { if (!wbs[w.id]) luar[w.id] = w; });   // v1.66.0: siswa unit lain ditolak
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), ada = {};
     for (var i = 1; i < t.v.length; i++) {
       var x = t.v[i];
@@ -3199,7 +3199,8 @@ function nilInputInti_(p, d) {
     });
     tulisSelSekaligus_(t.sh, ed);
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   catat_(p.peran, kelas.idRombel, p.nama, 'Input nilai ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + simpan + ' nilai', 'OK');
   // v1.140.0: unggahan Koordinator Unit yang menunggu untuk siswa ini -> "Diganti pengampu" + pemberitahuan
   try {

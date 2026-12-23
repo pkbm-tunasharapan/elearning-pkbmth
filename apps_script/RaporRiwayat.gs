@@ -178,7 +178,7 @@ function waAdminNilaiOtomatis(token, q, terapkan) {
   if (terapkan !== true || !isi.length) return { kosong: isi.length, terisi: 0, rentang: rentang, periode: per };
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), ada = {};
     for (var i = 1; i < t.v.length; i++) {
       var x = t.v[i];
@@ -200,7 +200,8 @@ function waAdminNilaiOtomatis(token, q, terapkan) {
       }));
     });
     if (baru.length) t.sh.getRange(t.sh.getLastRow() + 1, 1, baru.length, baru[0].length).setValues(baru);
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   try { catat_(p.peran, h.utama, p.nama, 'Nilai otomatis rapor', (h.rk.rombel[h.utama] || {}).nama + ' ' + per.semester + ' ' + per.tahun + ': ' + isi.length + ' nilai (acak ' + rentang.dari + '-' + rentang.sampai + ')', 'OK'); } catch (e) {}
   return { kosong: isi.length, terisi: isi.length, rentang: rentang, periode: per };
 }
@@ -249,7 +250,7 @@ function waAdminTugasNilaiOtomatis(token, terapkan) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   var jml = 0;
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     ndPastikanKolom_(getSheet(CONFIG.SHEETS.JAWABAN));
     var d = nilTugasBelumDinilai_(), oleh = p.nama + ' (otomatis)', kabar = [], waktu = new Date();
     d.baris.forEach(function(b) {
@@ -262,7 +263,8 @@ function waAdminTugasNilaiOtomatis(token, terapkan) {
     });
     nvTulis_('NILAI', kabar);
     kcpTanda_('jwb');
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   try { catat_(p.peran, '', p.nama, 'Nilai otomatis tugas', jml + ' jawaban diskusi (acak ' + rentang.dari + '-' + rentang.sampai + ')', 'OK'); } catch (e) {}
   try { CacheService.getScriptCache().remove('brd_' + p.id); } catch (e2) {}
   return { jumlah: jml, terisi: jml, rentang: rentang };

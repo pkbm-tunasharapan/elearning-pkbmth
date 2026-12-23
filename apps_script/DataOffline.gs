@@ -260,7 +260,7 @@ function waAdminOfflineTerapkan(token, kunci) {
   var per = nilPeriode_({ tahun: d.tahun, semester: d.semester }), hari = absHariIni_(), waktu = absWaktu_();
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  try {
+  try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     // 1) NILAI (upsert per WB|rombel|mapel|jenis untuk periode ini)
     var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), ada = {}, baru = [];
     for (var i = 1; i < t.v.length; i++) {
@@ -308,7 +308,8 @@ function waAdminOfflineTerapkan(token, kunci) {
       });
       if (baruK.length) tk.sh.getRange(tk.sh.getLastRow() + 1, 1, baruK.length, lebar).setNumberFormat('@').setValues(baruK);
     }
-  } finally { lock.releaseLock(); }
+  } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;
+  } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   c.remove('ofl_' + String(kunci));
   try { arsLog_(p, 'Unggah data offline', arsNamaPer_(per), d.nilai.length + ' nilai, ' + d.hadir.length + ' rekap kehadiran, ' + d.naik.length + ' keputusan', '', ''); } catch (e) {}
   // arsip semester itu dibuat / diperbarui otomatis

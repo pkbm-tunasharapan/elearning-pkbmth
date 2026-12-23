@@ -189,11 +189,24 @@ var IN2 = {
     snon: { tab: 'Siswa Nonaktif', jenisBawaan: 'panjang', turunan: { kol: ['dinonaktifkan', 'id_rombel', 'nama'] },
       kol: [['DINONAKTIFKAN PADA', 'dinonaktifkan', 'Dinonaktifkan pada'], ['OLEH', 'oleh', 'Oleh'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'],
         ['NAMA SISWA', 'nama', 'Nama Siswa'], ['TANGGAL LAHIR', 'tanggal_lahir', 'Tanggal Lahir'], ['KODE AKSES', 'kode_akses', 'Kode Akses'],
-        ['EMAIL/NO. HP (OPSIONAL)', 'kontak', 'Email/No. HP (opsional)'], ['TERDAFTAR PADA', 'terdaftar', 'Terdaftar Pada'], ['NISN', 'nisn', 'NISN']] }
+        ['EMAIL/NO. HP (OPSIONAL)', 'kontak', 'Email/No. HP (opsional)'], ['TERDAFTAR PADA', 'terdaftar', 'Terdaftar Pada'], ['NISN', 'nisn', 'NISN']] },
+    // Rancangan 06a: data nilai (IN2.NIL). Semua kolom teks apa adanya; dimuat per jenis; tulisan ikut antrean atomik.
+    // Isi bayangan lewat induk2_impor bertahap (in2ImporNil_), bukan induk2_bayangan_set (NILAI ±5 ribu baris).
+    nil: { tab: 'NILAI', awalan: '', jenisBawaan: 'panjang', jenis: { tanggal: 'tanggal' },
+      kol: [['ID NILAI', 'id'], ['TANGGAL', 'tanggal'], ['ROMBEL', 'rombel'], ['MAPEL', 'mapel'], ['JENIS ASESMEN', 'jenis'], ['WARGA BELAJAR', 'wb'], ['NILAI', 'nilai'], ['KETERANGAN', 'keterangan'], ['TUTOR', 'tutor'], ['TAHUN PELAJARAN', 'tahun'], ['SEMESTER', 'semester'], ['DICATAT OLEH', 'dicatat_oleh']] },
+    nu: { tab: 'NILAI UNIT', awalan: 'NU-', jenisBawaan: 'panjang', jenis: { waktu: 'waktu', diputus_pada: 'waktu' },
+      kol: [['ID', 'id'], ['BATCH', 'batch'], ['WAKTU', 'waktu'], ['TAHUN PELAJARAN', 'tahun'], ['SEMESTER', 'semester'], ['ROMBEL', 'rombel'], ['NAMA ROMBEL', 'nama_rombel'], ['MAPEL', 'mapel'], ['NAMA MAPEL', 'nama_mapel'], ['JENIS', 'jenis'], ['UNIT', 'unit'], ['NAMA UNIT', 'nama_unit'], ['WARGA BELAJAR', 'wb'], ['NAMA WB', 'nama_wb'], ['NILAI', 'nilai'], ['NILAI LAMA', 'nilai_lama'], ['KETERANGAN', 'keterangan'], ['DIISI OLEH', 'diisi_oleh'], ['ID PENGISI', 'id_pengisi'], ['BUKTI', 'bukti'], ['CATATAN', 'catatan'], ['PENGAMPU', 'pengampu'], ['STATUS', 'status'], ['DIPUTUS OLEH', 'diputus_oleh'], ['DIPUTUS PADA', 'diputus_pada'], ['CATATAN PUTUSAN', 'catatan_putusan']] },
+    ndis: { tab: 'DISPENSASI UJIAN', awalan: '', jenisBawaan: 'panjang', bool: { aktif: 1 }, jenis: { diberi_pada: 'waktu' },
+      kol: [['ID', 'id'], ['WARGA BELAJAR', 'wb'], ['NAMA WB', 'nama_wb'], ['ROMBEL', 'rombel'], ['MAPEL', 'mapel'], ['JENIS', 'jenis'], ['TAHUN PELAJARAN', 'tahun'], ['SEMESTER', 'semester'], ['ALASAN', 'alasan'], ['AKTIF', 'aktif'], ['DIBERI OLEH', 'diberi_oleh'], ['DIBERI PADA', 'diberi_pada']] },
+    rr: { tab: 'RENCANA REMEDIAL', awalan: 'RR-', jenisBawaan: 'panjang', jenis: { waktu: 'waktu', diubah_pada: 'waktu' },
+      kol: [['ID', 'id'], ['RENCANA', 'rencana'], ['WAKTU', 'waktu'], ['TAHUN PELAJARAN', 'tahun'], ['SEMESTER', 'semester'], ['MASA', 'masa'], ['NAMA MASA', 'nama_masa'], ['JENIS', 'jenis'], ['ID UJIAN', 'id_ujian'], ['ID ROMBEL', 'id_rombel'], ['ROMBEL', 'rombel'], ['NAMA ROMBEL', 'nama_rombel'], ['MAPEL', 'mapel'], ['NAMA MAPEL', 'nama_mapel'], ['NAMA SISWA', 'nama_siswa'], ['WARGA BELAJAR', 'wb'], ['UNIT', 'unit'], ['NAMA UNIT', 'nama_unit'], ['NILAI', 'nilai'], ['KKM', 'kkm'], ['BENTUK', 'bentuk'], ['JUDUL', 'judul'], ['INSTRUKSI', 'instruksi'], ['CARA', 'cara'], ['TANGGAL', 'tanggal'], ['JAM', 'jam'], ['LOKASI', 'lokasi'], ['AKSES MULAI', 'akses_mulai'], ['AKSES SELESAI', 'akses_selesai'], ['TUTOR', 'tutor'], ['ID TUTOR', 'id_tutor'], ['STATUS', 'status'], ['DIUBAH PADA', 'diubah_pada'], ['CATATAN STATUS', 'catatan_status']] },
+    // KENAIKAN KELAS tidak punya kolom ID: kunci = TAHUN|ID ROMBEL|ID WB (ID WB kosong -> NAMA)
+    knk: { tab: 'KENAIKAN KELAS', jenisBawaan: 'panjang', turunan: { kol: ['tahun', 'id_rombel', 'id_wb'], cadangan: { id_wb: 'nama' } }, jenis: { diubah_pada: 'waktu' },
+      kol: [['TAHUN', 'tahun'], ['ID ROMBEL', 'id_rombel'], ['ID WB', 'id_wb'], ['NAMA', 'nama'], ['KEPUTUSAN', 'keputusan'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
     'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw',
-    'sis', 'spin', 'prof', 'snon'],
+    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
@@ -202,6 +215,8 @@ var IN2 = {
   // Rancangan 04b: akun siswa. Diperlakukan seperti REF (dimuat per jenis, antrean atomik), sehingga mis. persetujuan pendaftaran
   // (PENDAFTARAN MANDIRI + Siswa) atau nonaktifkan akun (Siswa -> Siswa Nonaktif) tersimpan dalam satu kiriman.
   SIS: ['sis', 'spin', 'prof', 'snon'],
+  NIL: ['nil', 'nu', 'ndis', 'rr', 'knk'],   // Rancangan 06a
+  PROP_SIDIK_NIL: 'IN2_SIDIK_NIL', IMPOR_BAGIAN: 1000,
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
   PROP_SIDIK: 'IN2_SIDIK', PROP_GALAT: 'IN2_GALAT_SIDIK', PROP_UJI: 'IN2_UJI_TGL',
@@ -209,7 +224,8 @@ var IN2 = {
   PESAN_RO: 'Data induk sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
-  PESAN_RO_SIS: 'Data akun siswa sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
+  PESAN_RO_SIS: 'Data akun siswa sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
+  PESAN_RO_NIL: 'Data nilai sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
 var IN2_MEMO_ = { semua: false, mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
 
@@ -236,11 +252,12 @@ function in2IdTurunan_(j, o) {
   return tr.kecil ? id.toLowerCase() : id;
 }
 function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
-function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0; }   // 04b: akun siswa diperlakukan sama
+function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0 || IN2.NIL.indexOf(j) >= 0; }   // 04b/06a: akun siswa & nilai diperlakukan sama
+function in2Nil_(j) { return IN2.NIL.indexOf(j) >= 0; }
 // Rancangan 04: jenis yang tulisannya ikut antrean atomik (keuangan + referral/pendaftaran)
 function in2Atom_(j) { return in2Keu_(j) || in2Ref_(j); }
-function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF, IN2.SIS); }
-function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
+function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF, IN2.SIS, IN2.NIL); }
+function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (in2Nil_(j) ? IN2.PESAN_RO_NIL : IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
@@ -399,8 +416,11 @@ function in2Jumlah_(d) { return Object.keys(d).reduce(function(n, j) { return n 
 // ---------- bayangan (sakelar mati) ----------
 function in2Kirim_(paksa) {
   if (!bljKunci_()) return null;
-  var js = in2Daftar_(false);
+  var js = in2Daftar_(false), jsNil = js.filter(in2Nil_), nil = null;
   if (!js.length) return 'utama';
+  if (jsNil.length) nil = in2ImporNil_(jsNil, paksa);   // Rancangan 06a
+  js = js.filter(function(j) { return !in2Nil_(j); });
+  if (!js.length) return { nilai: nil };
   var sp = PropertiesService.getScriptProperties(), d = in2Data_(null, js), sd = aisSidik_(JSON.stringify(d));
   if (!paksa && sp.getProperty(IN2.PROP_SIDIK) === sd) return 'sama';
   var r = bljRpc_('induk2_bayangan_set', { p_data: d });
@@ -434,6 +454,33 @@ function in2Paritas_(d, js) {
   bljRpc_('induk2_paritas_catat', { p_isi: hasil });
   return hasil;
 }
+// Rancangan 06a: bayangan tabel nilai = isi ulang bertahap (induk2_impor; reset di bagian pertama) bila isi tab berubah.
+// Baris tanpa ID / ID ganda tidak terkirim (in2Data_) dan dilaporkan ke Log Galat agar tidak hilang saat sakelar dinyalakan.
+function in2ImporNil_(js, paksa) {
+  var sp = PropertiesService.getScriptProperties(), peta = in2PetaProp_(sp, IN2.PROP_SIDIK_NIL), hasil = {};
+  js.forEach(function(j) {
+    var t = in2BacaSheet_(j), d = in2Data_({ [j]: t }, [j])[j], sd = aisSidik_(JSON.stringify(d));
+    if (!paksa && peta[j] === sd) { hasil[j] = 'sama'; return; }
+    var isi = 0;
+    for (var i = 1; i < t.v.length; i++) if (t.v[i].some(function(x) { return String(x === null || x === undefined ? '' : x).trim() !== ''; })) isi++;
+    for (var k = 0; k === 0 || k < d.length; k += IN2.IMPOR_BAGIAN) {
+      var r = bljRpc_('induk2_impor', { p_n: j, p_baris: d.slice(k, k + IN2.IMPOR_BAGIAN), p_reset: k === 0 });
+      if (!r || r.kode !== 200) {
+        try { pmlCatatGalat_('pemicu', 'in2ImporNil_', IN2.TABEL[j].tab + ' gagal diimpor (HTTP ' + (r && r.kode) + '): ' + JSON.stringify(r && r.data).slice(0, 300), '', '', ''); } catch (eL) {}
+        hasil[j] = 'gagal';
+        return;
+      }
+    }
+    if (isi > d.length) {
+      try { pmlCatatGalat_('pemicu', 'in2ImporNil_', (isi - d.length) + ' baris ' + IN2.TABEL[j].tab + ' tanpa ID / ID ganda tidak ikut ke Supabase', '', '', ''); } catch (eL2) {}
+    }
+    peta[j] = sd;
+    sp.setProperty(IN2.PROP_SIDIK_NIL, JSON.stringify(peta));
+    hasil[j] = { baris: d.length, terlewat: Math.max(0, isi - d.length) };
+  });
+  return hasil;
+}
+
 // Dipanggil iksPemicu_
 function in2Pemicu_() {
   var h = {};
@@ -473,7 +520,7 @@ function in2Muat_(jenis) {
     in2IsiMemo_(r.data, js);
     return;
   } else {
-    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
+    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : in2Nil_(jenis) ? 'nilai' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
   IN2_MEMO_.data = data;
