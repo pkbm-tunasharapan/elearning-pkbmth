@@ -202,11 +202,18 @@ var IN2 = {
       kol: [['ID', 'id'], ['RENCANA', 'rencana'], ['WAKTU', 'waktu'], ['TAHUN PELAJARAN', 'tahun'], ['SEMESTER', 'semester'], ['MASA', 'masa'], ['NAMA MASA', 'nama_masa'], ['JENIS', 'jenis'], ['ID UJIAN', 'id_ujian'], ['ID ROMBEL', 'id_rombel'], ['ROMBEL', 'rombel'], ['NAMA ROMBEL', 'nama_rombel'], ['MAPEL', 'mapel'], ['NAMA MAPEL', 'nama_mapel'], ['NAMA SISWA', 'nama_siswa'], ['WARGA BELAJAR', 'wb'], ['UNIT', 'unit'], ['NAMA UNIT', 'nama_unit'], ['NILAI', 'nilai'], ['KKM', 'kkm'], ['BENTUK', 'bentuk'], ['JUDUL', 'judul'], ['INSTRUKSI', 'instruksi'], ['CARA', 'cara'], ['TANGGAL', 'tanggal'], ['JAM', 'jam'], ['LOKASI', 'lokasi'], ['AKSES MULAI', 'akses_mulai'], ['AKSES SELESAI', 'akses_selesai'], ['TUTOR', 'tutor'], ['ID TUTOR', 'id_tutor'], ['STATUS', 'status'], ['DIUBAH PADA', 'diubah_pada'], ['CATATAN STATUS', 'catatan_status']] },
     // KENAIKAN KELAS tidak punya kolom ID: kunci = TAHUN|ID ROMBEL|ID WB (ID WB kosong -> NAMA)
     knk: { tab: 'KENAIKAN KELAS', jenisBawaan: 'panjang', turunan: { kol: ['tahun', 'id_rombel', 'id_wb'], cadangan: { id_wb: 'nama' } }, jenis: { diubah_pada: 'waktu' },
-      kol: [['TAHUN', 'tahun'], ['ID ROMBEL', 'id_rombel'], ['ID WB', 'id_wb'], ['NAMA', 'nama'], ['KEPUTUSAN', 'keputusan'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] }
+      kol: [['TAHUN', 'tahun'], ['ID ROMBEL', 'id_rombel'], ['ID WB', 'id_wb'], ['NAMA', 'nama'], ['KEPUTUSAN', 'keputusan'], ['DIUBAH OLEH', 'diubah_oleh'], ['DIUBAH PADA', 'diubah_pada']] },
+    // Rancangan 06b: tab ujian (ujTabel_; judul asli huruf besar-kecil di kolom ketiga). Diperlakukan seperti nilai (IN2.UJ).
+    ujj: { tab: 'Jadwal Ujian', awalan: 'UJJ-', jenisBawaan: 'panjang', kol: [['KUNCI', 'id', 'Kunci'], ['ID MAPEL', 'id_mapel', 'ID Mapel'], ['SEMESTER', 'semester', 'Semester'], ['JENIS', 'jenis', 'Jenis'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['TANGGAL', 'tanggal', 'Tanggal'], ['JAM MULAI', 'jam_mulai', 'Jam Mulai'], ['DURASI MENIT', 'durasi_menit', 'Durasi Menit'], ['KKM', 'kkm', 'KKM'], ['JUMLAH SOAL', 'jumlah_soal', 'Jumlah Soal'], ['MUDAH', 'mudah', 'Mudah'], ['SEDANG', 'sedang', 'Sedang'], ['SULIT', 'sulit', 'Sulit'], ['DIBUAT OLEH', 'dibuat_oleh', 'Dibuat Oleh'], ['DIBUAT PADA', 'dibuat_pada', 'Dibuat Pada'], ['DIUBAH OLEH', 'diubah_oleh', 'Diubah Oleh'], ['DIUBAH PADA', 'diubah_pada', 'Diubah Pada'], ['CATATAN', 'catatan', 'Catatan'], ['MODE', 'mode', 'Mode'], ['TERPUSAT', 'terpusat', 'Terpusat'], ['JUDUL', 'judul', 'Judul'], ['MASA', 'masa', 'Masa'], ['CAKUPAN', 'cakupan', 'Cakupan'], ['SLOT', 'slot', 'Slot']] },
+    uja: { tab: 'Pengajuan Ujian', awalan: 'AJU-', jenisBawaan: 'panjang', kol: [['ID', 'id', 'ID'], ['WAKTU', 'waktu', 'Waktu'], ['JENIS', 'jenis', 'Jenis'], ['ID MAPEL', 'id_mapel', 'ID Mapel'], ['SEMESTER', 'semester', 'Semester'], ['JENIS UJIAN', 'jenis_ujian', 'Jenis Ujian'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA SISWA', 'nama_siswa', 'Nama Siswa'], ['ALASAN', 'alasan', 'Alasan'], ['STATUS', 'status', 'Status'], ['TUTOR', 'tutor', 'Tutor'], ['WAKTU TUTOR', 'waktu_tutor', 'Waktu Tutor'], ['CATATAN TUTOR', 'catatan_tutor', 'Catatan Tutor'], ['ID PERMOHONAN', 'id_permohonan', 'ID Permohonan']] },
+    ujp: { tab: 'Permohonan Ujian', awalan: 'PRM-', jenisBawaan: 'panjang', kol: [['ID', 'id', 'ID'], ['WAKTU', 'waktu', 'Waktu'], ['JENIS', 'jenis', 'Jenis'], ['ID MAPEL', 'id_mapel', 'ID Mapel'], ['SEMESTER', 'semester', 'Semester'], ['JENIS UJIAN', 'jenis_ujian', 'Jenis Ujian'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['DIAJUKAN OLEH', 'diajukan_oleh', 'Diajukan Oleh'], ['SISWA', 'siswa', 'Siswa'], ['ALASAN', 'alasan', 'Alasan'], ['USULAN TANGGAL', 'usulan_tanggal', 'Usulan Tanggal'], ['USULAN JAM', 'usulan_jam', 'Usulan Jam'], ['STATUS', 'status', 'Status'], ['TUJUAN', 'tujuan', 'Tujuan'], ['WAKTU DISPOSISI', 'waktu_disposisi', 'Waktu Disposisi'], ['PUTUSAN', 'putusan', 'Putusan'], ['PEMUTUS', 'pemutus', 'Pemutus'], ['WAKTU PUTUSAN', 'waktu_putusan', 'Waktu Putusan'], ['CATATAN PUTUSAN', 'catatan_putusan', 'Catatan Putusan'], ['AKSES MULAI', 'akses_mulai', 'Akses Mulai'], ['AKSES SELESAI', 'akses_selesai', 'Akses Selesai'], ['DIBUKA OLEH', 'dibuka_oleh', 'Dibuka Oleh'], ['WAKTU DIBUKA', 'waktu_dibuka', 'Waktu Dibuka'], ['CATATAN ADMIN', 'catatan_admin', 'Catatan Admin']] },
+    ujk: { tab: 'Akses Ujian', awalan: 'AKS-', jenisBawaan: 'panjang', kol: [['ID', 'id', 'ID'], ['ID UJIAN', 'id_ujian', 'ID Ujian'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA SISWA', 'nama_siswa', 'Nama Siswa'], ['JENIS', 'jenis', 'Jenis'], ['MULAI', 'mulai', 'Mulai'], ['SELESAI', 'selesai', 'Selesai'], ['STATUS', 'status', 'Status'], ['ID PERMOHONAN', 'id_permohonan', 'ID Permohonan'], ['DIBUKA OLEH', 'dibuka_oleh', 'Dibuka Oleh'], ['WAKTU DIBUKA', 'waktu_dibuka', 'Waktu Dibuka'], ['RONDE', 'ronde', 'Ronde']] },
+    // Hasil Ujian tidak punya kolom ID: kunci = ID Ujian|ID Rombel|Nama Siswa|Ronde|Jenis|Waktu
+    ujh: { tab: 'Hasil Ujian', jenisBawaan: 'panjang', turunan: { kol: ['id_ujian', 'id_rombel', 'nama_siswa', 'ronde', 'jenis', 'waktu'] }, kol: [['ID UJIAN', 'id_ujian', 'ID Ujian'], ['ID ROMBEL', 'id_rombel', 'ID Rombel'], ['NAMA SISWA', 'nama_siswa', 'Nama Siswa'], ['RONDE', 'ronde', 'Ronde'], ['JENIS', 'jenis', 'Jenis'], ['NILAI', 'nilai', 'Nilai'], ['MAKS', 'maks', 'Maks'], ['PERSEN', 'persen', 'Persen'], ['BENAR', 'benar', 'Benar'], ['TOTAL', 'total', 'Total'], ['WAKTU', 'waktu', 'Waktu']] }
   },
   URUT: ['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'kat', 'tag', 'ker', 'tf', 'trx',
     'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis', 'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw',
-    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk'],
+    'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh'],
   // Rancangan 03a/03b: dimuat terpisah dari data induk (induk2_semua p_jenis)
   KEU: ['kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis'],
   // Rancangan 04: referral & pendaftaran. Dimuat per jenis (tabel-tabelnya saling lepas); tulisannya ikut antrean atomik keuangan,
@@ -216,6 +223,7 @@ var IN2 = {
   // (PENDAFTARAN MANDIRI + Siswa) atau nonaktifkan akun (Siswa -> Siswa Nonaktif) tersimpan dalam satu kiriman.
   SIS: ['sis', 'spin', 'prof', 'snon'],
   NIL: ['nil', 'nu', 'ndis', 'rr', 'knk'],   // Rancangan 06a
+  UJ: ['ujj', 'uja', 'ujp', 'ujk', 'ujh'],   // Rancangan 06b
   PROP_SIDIK_NIL: 'IN2_SIDIK_NIL', IMPOR_BAGIAN: 1000,
   LAMA: ['program', 'tutor', 'mapel', 'rombel', 'enroll'],   // jenis utama bila Supabase belum pernah menjawab induk2_mode
   CACHE_MODE: 'in2_mode2', PROP_MODE: 'IN2_MODE2', PROP_MODE_LAMA: 'IN2_MODE', DETIK_MODE: 60,
@@ -225,7 +233,8 @@ var IN2 = {
   PESAN_RO_KEU: 'Data keuangan sedang tidak bisa diubah: Supabase tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_REF: 'Data pendaftaran sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
   PESAN_RO_SIS: 'Data akun siswa sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
-  PESAN_RO_NIL: 'Data nilai sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
+  PESAN_RO_NIL: 'Data nilai sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.',
+  PESAN_RO_UJ: 'Data ujian sedang tidak bisa diubah: server data tidak terjangkau. Coba lagi beberapa menit lagi.'
 };
 var IN2_MEMO_ = { semua: false, mode: null, data: null, tunda: null, tundaKeu: null, oleh: '', nomor: null };
 
@@ -234,6 +243,9 @@ function in2LembarUntuk_(nama) {
   var j = in2Jenis_(nama);
   return j && in2Utama_(j) ? in2Baca_(nama).sh : null;
 }
+
+// 06b: tab Sheet atau lembar tiruan (jenis utama) untuk kode yang memakai ss.getSheetByName langsung.
+function in2SheetAtau_(ss, nama) { var t = in2LembarUntuk_(nama); return t || ss.getSheetByName(nama); }
 
 // Nama tab (seperti dipakai absBaca_/simTab_) -> jenis ('rombel', ...) atau ''.
 function in2Jenis_(nama) {
@@ -252,12 +264,16 @@ function in2IdTurunan_(j, o) {
   return tr.kecil ? id.toLowerCase() : id;
 }
 function in2Keu_(j) { return IN2.KEU.indexOf(j) >= 0; }
-function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0 || IN2.NIL.indexOf(j) >= 0; }   // 04b/06a: akun siswa & nilai diperlakukan sama
-function in2Nil_(j) { return IN2.NIL.indexOf(j) >= 0; }
+function in2Ref_(j) { return IN2.REF.indexOf(j) >= 0 || IN2.SIS.indexOf(j) >= 0 || in2Nil_(j); }   // 04b/06a/06b: akun siswa, nilai & ujian diperlakukan sama
+// 06a/06b: tabel besar (impor bertahap, dimuat per jenis)
+function in2Nil_(j) { return IN2.NIL.indexOf(j) >= 0 || IN2.UJ.indexOf(j) >= 0; }
 // Rancangan 04: jenis yang tulisannya ikut antrean atomik (keuangan + referral/pendaftaran)
-function in2Atom_(j) { return in2Keu_(j) || in2Ref_(j); }
+// 06b: tab ujian TIDAK ikut antrean atomik: tiap tulisan langsung terkirim (satu RPC), sehingga aman di dalam ±47 bagian LockService
+// kode ujian (kunci dilepas setelah data sudah di database) tanpa perlu in2KunciMulai_ di setiap tempat.
+function in2Uj_(j) { return IN2.UJ.indexOf(j) >= 0; }
+function in2Atom_(j) { return (in2Keu_(j) || in2Ref_(j)) && !in2Uj_(j); }
 function in2AtomSemua_() { return IN2.KEU.concat(IN2.REF, IN2.SIS, IN2.NIL); }
-function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (in2Nil_(j) ? IN2.PESAN_RO_NIL : IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
+function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (IN2.UJ.indexOf(j) >= 0 ? IN2.PESAN_RO_UJ : in2Nil_(j) ? IN2.PESAN_RO_NIL : IN2.SIS.indexOf(j) >= 0 ? IN2.PESAN_RO_SIS : (in2Ref_(j) ? IN2.PESAN_RO_REF : IN2.PESAN_RO)); }
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
@@ -520,7 +536,7 @@ function in2Muat_(jenis) {
     in2IsiMemo_(r.data, js);
     return;
   } else {
-    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : in2Nil_(jenis) ? 'nilai' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
+    try { pmlCatatGalat_('server', 'in2Muat_', 'induk2_semua gagal (HTTP ' + (r && r.kode) + '): ' + (keu ? 'keuangan' : IN2.UJ.indexOf(jenis) >= 0 ? 'ujian' : in2Nil_(jenis) ? 'nilai' : (IN2.SIS.indexOf(jenis) >= 0 ? 'akun siswa' : (in2Ref_(jenis) ? 'referral/pendaftaran' : 'data induk'))) + ' (' + js.join('/') + ') dibaca dari salinan Sheet, penulisan ditolak', '', '', ''); } catch (eL) {}
     js.forEach(function(j) { data[j] = in2DariSheet_(j, true); });
   }
   IN2_MEMO_.data = data;
@@ -566,6 +582,23 @@ function in2Lembar_(j, t, ro) {
     },
     appendRow: function(row) { in2Tulis_(j, t, ro, t.v.length + 1, 1, [row]); return sh; },
     deleteRow: function(n) { in2Hapus_(j, t, ro, [n]); return sh; },
+    // 06b: RangeList sel A1 (mis. ['H12', 'H15']) -> setValue per sel
+    getRangeList: function(daftar) {
+      return { setValue: function(x) {
+        var q = IN2_MEMO_.ujSekaligus = [];   // semua sel -> satu RPC
+        try {
+          (daftar || []).forEach(function(a1) {
+            var m = /^([A-Z]+)(\d+)$/.exec(String(a1)), c = 0;
+            if (!m) throw new Error('RangeList: hanya sel tunggal A1.');
+            for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64);
+            in2Tulis_(j, t, ro, Number(m[2]), c, [[x]]);
+          });
+        } finally { IN2_MEMO_.ujSekaligus = null; }
+        var galat = q.length ? in2KirimOp_(q).filter(function(h) { return !h.ok; }).map(function(h) { return h.galat || 'gagal'; }) : [];
+        if (galat.length) { IN2_MEMO_.data && delete IN2_MEMO_.data[j]; throw new Error(galat.join(' · ')); }
+        return this;
+      } };
+    },
     deleteRows: function(n, k) { var a = []; for (var i = 0; i < k; i++) a.push(n + i); in2Hapus_(j, t, ro, a); return sh; },
     insertColumnAfter: function() { throw new Error('Kolom ' + nama + ' tidak bisa ditambah: data tersimpan di Supabase.'); },
     clear: function() { throw new Error(nama + ' tidak bisa dikosongkan.'); }
@@ -655,6 +688,7 @@ function in2Operasi_(j, t, lama, row) {
 }
 // Antrean untuk jenis j: keuangan -> antrean keuangan (in2KeuAtomik_) bila aktif; selain itu antrean data induk (in2Tunda_).
 function in2AntreanUntuk_(j) {
+  if (in2Uj_(j)) return IN2_MEMO_.ujSekaligus || null;   // 06b: langsung (kecuali RangeList: dikumpulkan)
   if (IN2_MEMO_.tundaKeu && in2Atom_(j)) return IN2_MEMO_.tundaKeu;
   return IN2_MEMO_.tunda || null;
 }

@@ -91,7 +91,7 @@ function idsPindahJejak_(dari, ke) {
   var nnD = normNama_(dari.nama), hasil = {}, ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!nnD || (nnD === normNama_(ke.nama) && String(dari.rombel) === String(ke.rombel))) return hasil;
   IDS.JEJAK.forEach(function(tab) {
-    var sh = ss.getSheetByName(tab);
+    var sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, tab) : ss.getSheetByName(tab);   // 06b
     if (!sh || sh.getLastRow() < 2) return;
     var v = sh.getDataRange().getValues(), hd = v[0].map(function(x) { return String(x).trim(); });
     var kN = hd.indexOf('Nama Siswa'), kR = hd.indexOf('ID Rombel'), n = 0;
