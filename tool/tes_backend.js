@@ -6239,5 +6239,29 @@ tes('v1.176.1 akun aktif: pendaftar lewat tautan promotor diberi tahu sekali saa
   } finally { g.rfBaca_ = asli.baca; g.rlEmail_ = asli.email; g.rfNotif_ = asli.notif; }
 });
 
+tes('Rancangan 06c: nilai diskusi dari bl_jawaban (sakelar nld), cadangan tab Jawaban + pembanding; sakelar abo/nld tidak dibuang in2Mode_', () => {
+  const g = konteks, asli = { rpc: g.bljRpc_, kunci: g.bljKunci_, sd: g.getSheetData, galat: g.pmlCatatGalat_ }, galat = [];
+  const sb = [['M1', 'Budi  Santoso', 170, 2], ['M1', 'budi santoso', 90, 1], ['M2', 'Sari', 80, 1]];
+  try {
+    g.bljKunci_ = () => true;
+    g.pmlCatatGalat_ = (s, f, p) => galat.push(f + ':' + p);
+    let utama = ['nl', 'abo', 'nld', 'bukan'];
+    g.bljRpc_ = (fn, isi) => fn === 'induk2_mode' ? { kode: 200, data: { utama } } : fn === 'nl_diskusi' ? { kode: 200, data: sb, isi } : { kode: 200, data: {} };
+    const ulang = () => { g.IN2_MEMO_.mode = null; cache.remove('in2_mode2'); cache.remove('nld_banding'); };
+    ulang();
+    sama(Object.keys(g.in2Mode_()).filter((x) => ['abo', 'nld', 'bukan'].includes(x)), ['abo', 'nld']);
+    const per = { tahun: '2026/2027', semester: 'Ganjil', dari: '2026-07-01', sampai: '2026-12-31' };
+    sama(g.nilDiskusi_(per), { 'M1|budi santoso': { sum: 260, jml: 3 }, 'M2|sari': { sum: 80, jml: 1 } }, 'sakelar menyala: dari Supabase, nama dinormalkan & digabung');
+    g.getSheetData = () => [['ID Mapel', 'Jenis', 'Nama Siswa', 'Nilai', 'Waktu Kirim'],
+      ['M1', 'Diskusi', 'Budi Santoso', '85', '2026-08-01'], ['M1', 'Diskusi', 'Budi Santoso', '8,5', '2026-08-02'], ['M1', 'Tugas', 'Budi Santoso', '90', ''],
+      ['M2', 'Diskusi', 'Sari', '', ''], ['M2', 'Diskusi', 'Sari', '70', '2025-01-01']];
+    utama = ['nl']; ulang();
+    sama(g.nilDiskusi_(per), { 'M1|budi santoso': { sum: 93.5, jml: 2 } }, 'sakelar mati: tab Jawaban seperti dulu');
+    sama([galat.length, /2 kunci beda/.test(galat[0])], [1, true], 'pembanding mencatat selisih');
+    g.nilDiskusi_(per);
+    sama(galat.length, 1, 'pembanding paling sering 30 menit sekali');
+  } finally { g.bljRpc_ = asli.rpc; g.bljKunci_ = asli.kunci; g.getSheetData = asli.sd; g.pmlCatatGalat_ = asli.galat; g.IN2_MEMO_.mode = null; cache.remove('in2_mode2'); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

@@ -119,3 +119,17 @@ ditambahkan ke `induk2_sumber_tabel` (di luar jam input nilai) → periksa salin
 - `uj_hasil` → Hasil Ujian (ujsPemicu_) tetap seperti sekarang; setelah sakelar menyala tulisannya otomatis ke `ujd_hasil`.
   Penyederhanaan (tulis langsung tanpa pemicu) menyusul di 06c.
 - Sakelar (di luar masa ujian): `update private.konfig set nilai = nilai || ',ujj,uja,ujp,ujk,ujh,muj,slu,jun,pwu,twu,plu,bau,pcu,slj' where kunci='induk2_sumber_tabel'`.
+
+## 06c — jalur hemat (disetujui: bahan sekali ambil, rumus tetap di Apps Script)
+
+Bagian 1 (v1.176.1): nilai diskusi untuk Leger, Rapor, dan Pencapaian.
+- `public.nl_diskusi(p_rahasia, p_dari, p_sampai)` (`supabase/rancangan/20_nilai06c.sql`) mengembalikan `[id_mapel, nama, jumlah, banyak]`
+  dari `bl_jawaban` (±1.300 baris, bukan 21 ribu baris tab Jawaban beserta teks jawabannya). Aturannya sama dengan `nilKtx_`.
+- `nilDiskusi_(per)`: bila sakelar `nld` menyala, data diambil dari Supabase; bila gagal, kembali ke tab Jawaban dan dicatat ke Log Galat.
+  Selama sakelar mati, tab Jawaban tetap dipakai dan paling sering 30 menit sekali dibandingkan dengan Supabase
+  (selisih → Log Galat `nilDiskusiBanding_`, jumlahnya → ops `banding|nld_sama/nld_beda`).
+- Sakelar dinyalakan setelah pembanding nol selisih beberapa hari:
+  `update private.konfig set nilai = nilai || ',nld' where kunci='induk2_sumber_tabel'`.
+- Perbaikan: `in2Mode_` dulu membuang token yang bukan tabel IN2, sehingga sakelar `abo` (05c) tidak pernah terbaca.
+  Sekarang `abo` dan `nld` diteruskan (`IN2_SAKELAR_LAIN_`).
+- Sumber lain di `nilKtx_` (sesi/presensi 05a, nilai 06a, ujian 06b, absensi 05c) sudah ikut sakelar masing-masing.
