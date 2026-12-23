@@ -16,7 +16,7 @@ var SRT = {
   REGISTER: [{ kode: 'YSA', nama: 'Yayasan' }, { kode: 'PKBM-TH', nama: 'Lembaga (PKBM)' }],
   JENIS: [['Undangan', 'UND'], ['Surat Permohonan', 'SPR'], ['Surat Keputusan', 'SK'], ['Surat Edaran', 'SE'], ['Surat Tugas', 'ST'],
     ['Surat Keterangan', 'SKet'], ['Nota Pengantar', 'NP'], ['Memo', 'MO'], ['Perjanjian / Kerja Sama', 'PJ-PKS'], ['Laporan', 'LPM'],
-    ['Surat Peringatan', 'SP'], ['Surat Teguran', 'STG'], ['Surat Perintah Perjalanan Dinas', 'SPPD']],
+    ['Surat Peringatan', 'SP'], ['Surat Teguran', 'STG'], ['Surat Perintah Perjalanan Dinas', 'SPPD'], ['Berita Acara', 'BA']],
   // bagian "umum" tiap register memakai kode register sendiri (tanpa akhiran -KODE)
   BAGIAN: [['Yayasan (Umum)', 'YSA'], ['Lembaga (PKBM)', 'PKBM-TH'], ['Sekretariat', 'SEK'], ['Keuangan', 'KEU'], ['SDM / Kepegawaian', 'HRD'],
     ['Kurikulum', 'KUR'], ['Humas', 'HUM']]
@@ -132,4 +132,20 @@ function waStafRegSuratKodeSimpan(token, d) {
   } finally { try { CacheService.getScriptCache().remove('srt_kode'); } catch (e) {} }
   catat_(p.peran, '', p.nama, 'Agenda surat: atur kode ' + d.kelompok, (d.namaLama ? d.namaLama + ' -> ' : '') + r.nama + ' (' + r.kode + ')' + (r.aktif ? '' : ' nonaktif'), 'OK');
   return r;
+}
+
+// v1.171.0: nomor dokumen cetak diambil langsung dari halaman dokumennya (tanpa pindah ke Agenda Surat).
+// Rujukan (ref) unik per dokumen: cetak ulang = nomor yang sama. d.cek = hanya lihat; d.nomor = nomor khusus (format sendiri, tetap dicatat).
+SRT.DOKUMEN = { ba: { jenis: 'Berita Acara', awalan: 'ba|' } };
+function waStafRegSuratDokumen(token, d) {
+  var p = stafDariToken_(token);
+  d = d || {};
+  var dok = SRT.DOKUMEN[String(d.dokumen || '')], ref = String(d.ref || '').trim();
+  if (!dok || ref.indexOf(dok.awalan) !== 0 || ref.length > 200) throw new Error('Dokumen tidak dikenal.');
+  var ada = srtRpc_('srt_agenda_ref', { p_ref: ref });
+  if (ada && ada.nomor) return { nomor: ada.nomor, baru: false };
+  if (d.cek) return { nomor: '', baru: false };
+  var a = srtTambah_({ register: 'PKBM-TH', jenis: dok.jenis, bagian: 'Lembaga (PKBM)', tanggal: d.tanggal, nomor: d.nomor || '',
+    sumber: d.nomor ? 'khusus' : 'aplikasi', ref: ref, perihal: String(d.perihal || '').slice(0, 300), tujuan: String(d.tujuan || '').slice(0, 200) }, p.nama);
+  return { nomor: a.nomor, baru: true };
 }

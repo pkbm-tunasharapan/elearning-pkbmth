@@ -64,10 +64,27 @@ class _Isian {
   final int bobotUjian;
 }
 
-Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, required String kepalaAwal, String labelNomor = 'Nomor surat', bool bobot = false}) {
-  final nomor = TextEditingController(), kepala = TextEditingController(text: kepalaAwal), nip = TextEditingController();
+/// [catatNomor] (v1.171.0): nomor dari Agenda Surat. Dipanggil dengan '' = ambil nomor otomatis; dengan isian = nomor khusus
+/// dicatat saat Cetak. [nomorAwal] = nomor yang sudah tercatat untuk dokumen ini (cetak ulang).
+Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, required String kepalaAwal, String labelNomor = 'Nomor surat', bool bobot = false,
+    String nomorAwal = '', Future<String> Function(String khusus, DateTime tanggal)? catatNomor}) {
+  final nomor = TextEditingController(text: nomorAwal), kepala = TextEditingController(text: kepalaAwal), nip = TextEditingController();
   var tanggal = DateTime.now();
   var bobotUjian = 0;
+  var tercatat = nomorAwal, sibuk = false;
+  Future<bool> catat(BuildContext c, StateSetter atur, String khusus) async {
+    atur(() => sibuk = true);
+    try {
+      final n = await catatNomor!(khusus, tanggal);
+      atur(() { nomor.text = n; tercatat = n; });
+      return true;
+    } catch (e) {
+      if (c.mounted) kabar(c, keGalat(e).ramah, galat: true);
+      return false;
+    } finally {
+      if (c.mounted) atur(() => sibuk = false);
+    }
+  }
   return showDialog<_Isian>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -75,7 +92,13 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
         title: Text(judul),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: nomor, decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027')),
+            TextField(controller: nomor, readOnly: catatNomor != null && tercatat.isNotEmpty,
+                decoration: InputDecoration(labelText: labelNomor, hintText: 'mis. 421.9/012/PKBM-TH/VI/2027',
+                    helperText: catatNomor == null ? null : tercatat.isNotEmpty ? 'Tercatat di Agenda Surat' : 'Kosongkan lalu ambil otomatis, atau ketik nomor sendiri (tetap dicatat)')),
+            if (catatNomor != null && tercatat.isEmpty)
+              Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                onPressed: sibuk ? null : () => catat(c, atur, ''),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18), label: const Text('Ambil nomor otomatis'))),
             TextField(controller: kepala, decoration: const InputDecoration(labelText: 'Kepala satuan pendidikan')),
             TextField(controller: nip, decoration: const InputDecoration(labelText: 'NIP (opsional)')),
             const SizedBox(height: 8),
@@ -108,7 +131,10 @@ Future<_Isian?> _dialogIsian(BuildContext context, {required String judul, requi
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
           FilledButton(
-            onPressed: () => Navigator.pop(c, _Isian(nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian)),
+            onPressed: sibuk ? null : () async {
+              if (catatNomor != null && nomor.text.trim().isNotEmpty && tercatat.isEmpty && !await catat(c, atur, nomor.text.trim())) return;
+              if (c.mounted) Navigator.pop(c, _Isian(nomor.text.trim(), tanggal, kepala.text.trim(), nip.text.trim(), bobotUjian));
+            },
             child: const Text('Cetak'),
           ),
         ],
@@ -138,7 +164,18 @@ Future<void> cetakBeritaAcara(BuildContext context, Map<String, dynamic> d, Stri
       : akhir
           ? 'BERITA ACARA KELULUSAN DAN PEMBAGIAN LAPORAN HASIL BELAJAR'
           : 'BERITA ACARA KENAIKAN KELAS DAN PEMBAGIAN LAPORAN HASIL BELAJAR';
-  final isi = await _dialogIsian(context, judul: 'Berita acara', kepalaAwal: teks(l['kepala']));
+  // v1.171.0: nomor dari Agenda Surat (satu nomor per rombel per semester; cetak ulang = nomor sama)
+  final ref = 'ba|${teks(rb['id'], idRombelKini)}|${teks(per['tahun'])}|${teks(per['semester'])}';
+  Future<Map<String, dynamic>> nomorSurat(Map<String, dynamic> x) async =>
+      peta(await Api.instance('waStafRegSuratDokumen', [_t, {'dokumen': 'ba', 'ref': ref, ...x}], const Duration(seconds: 40)));
+  var nomorAwal = '';
+  try { nomorAwal = teks((await nomorSurat({'cek': true}))['nomor']); } catch (_) {}
+  if (!context.mounted) return;
+  final isi = await _dialogIsian(context, judul: 'Berita acara', kepalaAwal: teks(l['kepala']), nomorAwal: nomorAwal,
+      catatNomor: (khusus, tgl) async => teks((await nomorSurat({
+            'nomor': khusus, 'tanggal': '${tgl.year}-${tgl.month.toString().padLeft(2, '0')}-${tgl.day.toString().padLeft(2, '0')}',
+            'perihal': '${judul[0]}${judul.substring(1).toLowerCase()} ${teks(rb['nama'])} ${teks(per['semester'])} ${teks(per['tahun'])}',
+            'tujuan': teks(rb['nama'])}))['nomor']));
   if (isi == null || !context.mounted) return;
   final r = await jalankan(context, () => _biodata(idRombelKini), teksProses: 'Menyiapkan berita acara...');
   if (!r.ok || r.data == null || !context.mounted) return;

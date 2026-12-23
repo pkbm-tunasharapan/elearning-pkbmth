@@ -109,3 +109,16 @@ revoke all on function public.srt_agenda_tambah(text, jsonb), public.srt_agenda_
   public.srt_agenda_daftar(text, text, int), public.srt_agenda_ubah(text, bigint, text, text) from public;
 grant execute on function public.srt_agenda_tambah(text, jsonb), public.srt_agenda_impor(text, jsonb),
   public.srt_agenda_daftar(text, text, int), public.srt_agenda_ubah(text, bigint, text, text) to anon;
+
+-- v1.171.0 (migrasi agenda_surat_dokumen): jenis Berita Acara (BA) + nomor dokumen cetak per rujukan (cetak ulang = nomor sama).
+insert into public.srt_kode (kelompok, nama, kode, aktif, urut, diubah_oleh, diubah)
+values ('jenis', 'Berita Acara', 'BA', true, 14, 'Sistem', now()) on conflict do nothing;
+create or replace function public.srt_agenda_ref(p_rahasia text, p_ref text) returns jsonb
+  language plpgsql stable security definer set search_path to ''
+as $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return (select to_jsonb(a) from public.srt_agenda a where a.ref = p_ref and coalesce(p_ref, '') <> '');
+end $$;
+revoke all on function public.srt_agenda_ref(text, text) from public;
+grant execute on function public.srt_agenda_ref(text, text) to anon;
