@@ -2897,7 +2897,32 @@ function nilKtx_(per) {
   }
   k.peta = nilPetaBm_();
   k.siswaBm = nilSiswaBm_();
-  var v = getSheetData(CONFIG.SHEETS.JAWABAN);
+  k.disk = nilDiskusi_(per);   // v1.176.1 (06c): dari Supabase bila sakelar 'nld' menyala
+  ujJadwalSemua_().forEach(function(jj) { if (jj.smt === per.smt && jj.idUjian) k.ujian[jj.idMapel + '|' + jj.jenis] = jj.idUjian; });
+  ujBaca_('HASIL').forEach(function(h) {
+    var hk = h['ID Ujian'] + '|' + h['ID Rombel'] + '|' + normNama_(h['Nama Siswa']), ps = parseFloat(h['Persen']) || 0;
+    k.hasil[hk] = ps; k.tglH[hk] = absTgl_(h['Waktu']);   // v1.161.0: sitting terakhir menggantikan
+  });
+  return k;
+}
+// ---------- 06c: nilai diskusi per mapel e-learning + siswa ----------
+// Hasil: { 'idMapel|normNama': { sum, jml } }. Sakelar 'nld' -> bl_jawaban (Supabase, sumber penilaian terbaru);
+// selain itu tab Jawaban seperti dulu, dan sesekali (paling sering 30 menit sekali) dibandingkan dengan Supabase.
+function nilDiskusi_(per) {
+  if (typeof in2Mode_ === 'function') {
+    var utama = false;
+    try { utama = !!in2Mode_().nld; } catch (eM) {}
+    if (utama) {
+      try { return nilDiskusiSb_(per); }
+      catch (e) { try { pmlCatatGalat_('server', 'nilDiskusiSb_', e.message, 'kembali ke tab Jawaban'); } catch (eG) {} }
+    }
+  }
+  var d = nilDiskusiSheet_(per);
+  try { nilDiskusiBanding_(per, d); } catch (eB) {}
+  return d;
+}
+function nilDiskusiSheet_(per) {
+  var disk = {}, v = getSheetData(CONFIG.SHEETS.JAWABAN);
   if (v.length) {
     var hd = v[0].map(function(z) { return String(z).trim(); });
     var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iS = hd.indexOf('Nama Siswa'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Waktu Kirim');
@@ -2908,16 +2933,33 @@ function nilKtx_(per) {
       var tgl = absTgl_(v[a][iW]);
       if (tgl && (tgl < per.dari || tgl > per.sampai)) continue;
       var dk = sTeks_(v[a][iM]).trim() + '|' + normNama_(v[a][iS]);
-      var o = k.disk[dk] || (k.disk[dk] = { sum: 0, jml: 0 });
+      var o = disk[dk] || (disk[dk] = { sum: 0, jml: 0 });
       o.sum += Number(nil.replace(',', '.')); o.jml++;
     }
   }
-  ujJadwalSemua_().forEach(function(jj) { if (jj.smt === per.smt && jj.idUjian) k.ujian[jj.idMapel + '|' + jj.jenis] = jj.idUjian; });
-  ujBaca_('HASIL').forEach(function(h) {
-    var hk = h['ID Ujian'] + '|' + h['ID Rombel'] + '|' + normNama_(h['Nama Siswa']), ps = parseFloat(h['Persen']) || 0;
-    k.hasil[hk] = ps; k.tglH[hk] = absTgl_(h['Waktu']);   // v1.161.0: sitting terakhir menggantikan
+  return disk;
+}
+function nilDiskusiSb_(per) {
+  var r = bljRpc_('nl_diskusi', { p_dari: per.dari || null, p_sampai: per.sampai || null });
+  if (!r || r.kode !== 200 || !Array.isArray(r.data)) throw new Error('Nilai diskusi Supabase tidak terbaca (HTTP ' + (r && r.kode) + ').');
+  var out = {};
+  r.data.forEach(function(x) {   // [id_mapel, nama, jumlah, banyak]
+    var dk = String(x[0]).trim() + '|' + normNama_(x[1]), o = out[dk] || (out[dk] = { sum: 0, jml: 0 });
+    o.sum += Number(x[2]) || 0; o.jml += Number(x[3]) || 0;
   });
-  return k;
+  return out;
+}
+function nilDiskusiBanding_(per, d) {
+  var c = CacheService.getScriptCache(), kk = 'nld_banding';
+  if (c.get(kk)) return;
+  c.put(kk, '1', 1800);
+  var s = nilDiskusiSb_(per), beda = [];
+  Object.keys(d).concat(Object.keys(s).filter(function(x) { return !d[x]; })).forEach(function(x) {
+    var a = d[x] || { sum: 0, jml: 0 }, b = s[x] || { sum: 0, jml: 0 };
+    if (a.jml !== b.jml || Math.abs(a.sum - b.sum) > 0.001) beda.push(x + ' sheet ' + a.sum + '/' + a.jml + ' sb ' + b.sum + '/' + b.jml);
+  });
+  try { opsCatat_('banding', beda.length ? 'nld_beda' : 'nld_sama', beda.length); } catch (eO) {}
+  if (beda.length) pmlCatatGalat_('server', 'nilDiskusiBanding_', beda.length + ' kunci beda (' + per.tahun + ' ' + per.semester + ')', beda.slice(0, 5).join('; '));
 }
 function nilWbRombelK_(k, idRombel) { return k.wb[idRombel] || (k.wb[idRombel] = absWbRombel_(idRombel)); }
 function nilBulat_(x) { return Math.round(x * 10) / 10; }
