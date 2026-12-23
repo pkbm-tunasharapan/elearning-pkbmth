@@ -151,7 +151,8 @@ function bljMentah_() {
     };
   }
   try {
-    if (typeof abBaca_ === 'function') abBaca_(null).forEach(function(r) {
+    // Rancangan 05c: bila Absensi utama di Supabase, absensi tidak lagi disinkronkan dari Sheet
+    if (typeof abBaca_ === 'function' && !(typeof abUtama_ === 'function' && abUtama_())) abBaca_(null).forEach(function(r) {
       if (!r.idMapel) return;
       var e = ambil(r.idMapel, r.nama);
       e.d[abIdItem_(r.smt, r.n)] = { jawaban: r.status, nilai: '', waktu: r.waktu, waktuMs: r.waktuMs, catatan: r.catatan };

@@ -583,6 +583,7 @@ var AB = {
 };
 
 function abSheet_() {
+  if (typeof abUtama_ === 'function' && abUtama_()) return abTiruan_();   // Rancangan 05c
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(AB.SHEET);
   if (!sh) {
@@ -614,6 +615,7 @@ function abWaktuTeks_(v) {
 
 // Semua baris absensi satu mapel: [{ idRombel, smt, n, nama, kunciNama, status, waktu, waktuMs, catatan }]
 function abBaca_(idMapel) {
+  if (typeof abUtama_ === 'function' && abUtama_()) return abBacaSb_(idMapel);   // Rancangan 05c
   var v = abSheet_().getDataRange().getValues(), out = [];
   for (var i = 1; i < v.length; i++) {
     var r = v[i];
