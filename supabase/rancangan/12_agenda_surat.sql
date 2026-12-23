@@ -122,3 +122,7 @@ begin
 end $$;
 revoke all on function public.srt_agenda_ref(text, text) from public;
 grant execute on function public.srt_agenda_ref(text, text) to anon;
+
+-- v1.172.0 (migrasi agenda_surat_transkrip): jenis Transkrip Nilai (TN); SKL memakai Surat Keterangan (SKet).
+insert into public.srt_kode (kelompok, nama, kode, aktif, urut, diubah_oleh, diubah)
+values ('jenis', 'Transkrip Nilai', 'TN', true, 15, 'Sistem', now()) on conflict do nothing;
