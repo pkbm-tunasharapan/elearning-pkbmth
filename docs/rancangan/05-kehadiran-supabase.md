@@ -55,3 +55,16 @@ Disetujui semua (urutan 05a → 05b → 05c, `bl_absensi` jadi utama di 05c, sak
 - Arsip semester (`arsBacaTab_`): tab yang sudah utama dibaca & dibersihkan lewat lembar tiruan, sehingga baris semester lama juga
   terhapus dari Supabase (berlaku juga untuk 05a dan 06).
 - Sakelar: `update private.konfig set nilai = nilai || ',ahr' where kunci='induk2_sumber_tabel'`.
+
+## 7. Catatan pelaksanaan 05c (disetujui: jalur khusus, bukan mesin IN2)
+- Alasan: `bl_absensi` ditulis siswa setiap saat (impor bayangan IN2 mengosongkan tabel dulu), dan lembar tiruan IN2 memuat
+  seluruh ±21,6 rb baris di setiap pembacaan.
+- RPC `ab_baca(p_mapel)` (semua / satu mapel) dan `ab_ubah(p_tulis, p_hapus, p_semua)` (satu transaksi, upsert asal `supabase`);
+  migrasi `rancangan05c_absensi` (`supabase/rancangan/19_absensi05c.sql`).
+- `AbsensiSupabase.gs`: `abBaca_` → `abBacaSb_`; `abSheet_` dan `in2LembarUntuk_('Absensi')` → `abTiruan_` (lembar tiruan:
+  setValues/appendRow/deleteRows/clearContent jadi satu `ab_ubah`; ganti nama/rombel = hapus kunci lama + tulis kunci baru;
+  kosongkan semua = `p_semua`). Penulis staf, ganti nama siswa, reset data dan arsip semester ikut lewat jalur ini.
+- Sinkron dua arah berhenti: `bljMentah_` tidak membaca Absensi, `bl_sinkron` melewati bagian absensi bila `abo` utama.
+- Cadangan: `abSalin_` dari pemicu menulis ulang tab Absensi (kolom Nama Mapel diisi saat menyalin) bila isinya berubah.
+- Sebelum sakelar: jalankan `abCocokkan` dari editor (kunci yang hanya ada di Sheet / hanya di Supabase harus 0).
+- Sakelar (malam, di luar jam belajar): `update private.konfig set nilai = nilai || ',abo' where kunci='induk2_sumber_tabel'`.

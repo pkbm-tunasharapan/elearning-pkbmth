@@ -283,6 +283,14 @@ Future<void> bukaPdfB64(BuildContext context, String b64, String nama) async {
   }
 }
 
+/// v1.176.0: simpan/unduh berkas ZIP (web: unduh; HP: menu Bagikan).
+Future<void> bukaZipBytes(BuildContext context, List<int> bytes, String nama) async {
+  if (_tolakDinas(context)) return;
+  if (kIsWeb) return _unduhWeb(context, bytes, nama, 'application/zip');
+  final path = await _simpan(bytes, nama);
+  await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'application/zip')], title: nama));
+}
+
 /// Membuka PDF yang dibuat di HP (bytes) dengan penampil PDF; bila gagal, lewat menu Bagikan.
 Future<void> bukaPdfBytes(BuildContext context, List<int> bytes, String nama) async {
   if (_tolakDinas(context)) return;

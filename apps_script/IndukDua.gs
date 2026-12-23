@@ -273,6 +273,7 @@ var IN2_MEMO_ = { semua: false, mode: null, data: null, tunda: null, tundaKeu: n
 
 // Rancangan 04: kaitan untuk tab yang dibuka langsung (getSheetByName). Jenis utama -> lembar tiruan; selain itu null (pakai Sheet).
 function in2LembarUntuk_(nama) {
+  if (nama === 'Absensi' && typeof abUtama_ === 'function' && abUtama_()) return abTiruan_();   // Rancangan 05c
   var j = in2Jenis_(nama);
   return j && in2Utama_(j) ? in2Baca_(nama).sh : null;
 }
@@ -536,6 +537,8 @@ function in2Pemicu_() {
   if (in2Utama_()) {
     try { h.salin = in2Salin_(false); } catch (eS) { try { pmlCatatGalat_('pemicu', 'in2Salin_', String(eS && eS.message || eS), eS && eS.stack, '', ''); } catch (eL) {} h.salin = 'gagal'; }
   }
+  // Rancangan 05c: cadangan tab Absensi dari bl_absensi
+  if (typeof abSalin_ === 'function') { try { h.absensi = abSalin_(); } catch (eA) { try { pmlCatatGalat_('pemicu', 'abSalin_', String(eA && eA.message || eA), eA && eA.stack, '', ''); } catch (eL2) {} } }
   if (!in2Daftar_(false).length) return h;
   h.kirim = in2Kirim_(false);
   try {

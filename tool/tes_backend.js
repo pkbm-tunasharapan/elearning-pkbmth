@@ -6191,5 +6191,41 @@ tes('Rancangan 06b: lima tab ujian (judul = UJ.H, kunci turunan Hasil Ujian, tul
   g.IN2_MEMO_.ujSekaligus = simpan;
 });
 
+tes('Rancangan 05c: Absensi dari bl_absensi (lembar tiruan: tulis = upsert, ganti kunci = hapus + tulis, kosongkan = p_semua, sinkron Sheet berhenti)', () => {
+  const g = konteks, asli = { rpc: g.bljRpc_, mode: g.in2Mode_, nm: g.getNamaMapel_ }, panggil = [];
+  const db = [['R1', 'M1', 1, 2, 'Budi', 'Hadir', '2026-12-01 08:00:00', '', 'budi'], ['R1', 'M2', 1, 3, 'Sari', 'Hadir', '2026-12-02 09:00:00', 'Dibuka tutor', 'sari']];
+  try {
+    g.in2Mode_ = () => ({ abo: true });
+    g.getNamaMapel_ = (id) => 'Mapel ' + id;
+    g.bljRpc_ = (fn, isi) => {
+      panggil.push([fn, JSON.parse(JSON.stringify(isi))]);
+      if (fn === 'ab_baca') return { kode: 200, data: isi.p_mapel ? db.filter((x) => x[1] === isi.p_mapel) : db };
+      return { kode: 200, data: {} };
+    };
+    g.abLupakan_();
+    sama([g.abUtama_(), g.abBaca_('M2').map((r) => [r.nama, r.n, r.kunciNama, r.catatan]), panggil[0][1].p_mapel], [true, [['Sari', 3, 'sari', 'Dibuka tutor']], 'M2']);
+    const sh = g.abSheet_();
+    sama([sh._abo, sh.getLastRow(), sh.getDataRange().getValues()[1][2], g.in2LembarUntuk_('Absensi') === sh], [true, 3, 'Mapel M1', true]);
+    panggil.length = 0;
+    const r0 = sh.getLastRow() + 1;
+    sh.getRange(r0, 8, 1, 1).setNumberFormat('@');
+    sh.getRange(r0, 1, 1, 9).setValues([['R2', 'M1', 'x', 1, 4, 'Andi ', 'Hadir', '2026-12-03 10:00:00', '']]);
+    sama([panggil.length, panggil[0][0], panggil[0][1].p_tulis[0].k, panggil[0][1].p_tulis[0].nama, panggil[0][1].p_hapus.length], [1, 'ab_ubah', g.normNama_('Andi'), 'Andi', 0]);
+    panggil.length = 0;
+    sh.getRange(2, 6).setValue('Budi Santoso');   // ganti nama = hapus kunci lama + tulis kunci baru
+    sama([panggil[0][1].p_hapus[0].k, panggil[0][1].p_tulis[0].k], ['budi', g.normNama_('Budi Santoso')]);
+    panggil.length = 0;
+    sh.deleteRows(3, 1);
+    sama([panggil[0][1].p_hapus[0].m, panggil[0][1].p_semua, sh.getLastRow()], ['M2', false, 3]);
+    panggil.length = 0;
+    sh.deleteRows(2, sh.getLastRow() - 1);
+    sama([panggil[0][1].p_semua, sh.getLastRow()], [true, 1]);
+    // sinkron Sheet -> Supabase tidak lagi membawa absensi
+    sama(/abUtama_\(\)\)\) abBaca_\(null\)/.test(fs.readFileSync(path.join(dir, 'Belajar.gs'), 'utf8')), true);
+  } finally {
+    g.bljRpc_ = asli.rpc; g.in2Mode_ = asli.mode; g.getNamaMapel_ = asli.nm; g.abLupakan_();
+  }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
