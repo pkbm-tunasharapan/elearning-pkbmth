@@ -77,7 +77,7 @@ class ProfilAkun extends ChangeNotifier {
   bool get siswa => SesiSiswa.instance.masuk;
   String get foto => teks(data['foto']);
 
-  String get _identitas => siswa ? 'S|${SesiSiswa.instance.token}' : (Sesi.instance.masuk ? 'P|${Sesi.instance.token}' : '');
+  String get _identitas => siswa ? 'S|${SesiSiswa.instance.akun}' : (Sesi.instance.masuk ? 'P|${Sesi.instance.token}' : '');
 
   /// Memuat profil bila akun berganti. Galat diabaikan (avatar memakai inisial).
   Future<void> pastikan({bool paksa = false}) async {

@@ -172,7 +172,8 @@ class _AplikasiStafState extends State<AplikasiStaf> {
             // v1.114.0: masa tenggang email habis -> wajib menambahkan email (verifikasi OTP)
             if (ss.wajibEmail && !ModeLihat.instance.aktif) return const EmailAkunScreen(wajib: true);
             // v1.153.0: izin lokasi wajib (APK & web); siswa mengirim lokasi terakhir selama aplikasi dibuka
-            return GerbangLokasi(key: ValueKey('gs${ss.token}'), siswa: true, child: BerandaSiswa(key: ValueKey('s${ss.token}')));
+            // v1.179.0: kunci per akun, bukan token (token diperbarui di belakang layar; beranda tidak boleh dimuat ulang)
+            return GerbangLokasi(key: ValueKey('gs${ss.akun}'), siswa: true, child: BerandaSiswa(key: ValueKey('s${ss.akun}')));
           }
           if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}')); // v1.104.0
           return s.masuk ? GerbangLokasi(key: ValueKey('gh${s.token}'), child: HomeScreen(key: ValueKey('h${s.token}'))) : const LoginScreen(); // v1.83.1: ganti akun (mode lihat) -> beranda baru

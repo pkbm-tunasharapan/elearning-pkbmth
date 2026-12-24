@@ -124,6 +124,12 @@ class Api {
   /// Dipanggil setiap kali backend menyatakan sesi habis.
   void Function()? onSesiHabis;
 
+  /// v1.179.0: sesi siswa yang token Apps Script-nya sudah / hampir pasti habis. [siapkanArgs] menunggu token baru sebelum
+  /// permintaan dikirim; [pulihkanArgs] dipanggil sesudah server menjawab sesi habis (null = tidak bisa dipulihkan).
+  /// Dipasang SesiSiswa. Server memeriksa sesi sebelum menulis apa pun, jadi mengulang sekali aman.
+  Future<List<dynamic>> Function(String fn, List<dynamic> args)? siapkanArgs;
+  Future<List<dynamic>?> Function(String fn, List<dynamic> args)? pulihkanArgs;
+
   /// v1.81.0: kunci mode "Lihat sebagai" (Admin, hanya baca). Bila terisi, dikirim di setiap permintaan;
   /// server hanya mengizinkan fungsi baca.
   String? intip;
@@ -249,8 +255,9 @@ class Api {
   }
 
   Future<dynamic> call(String fn, [List<dynamic> args = const [], Duration batas = const Duration(seconds: 120)]) async {
-    final body = jsonEncode({'fn': fn, 'args': args, 'v': kVersi, 'pf': kIsWeb ? 'web' : 'android', if (intip != null) 'intip': intip});
-    final kunciCache = bolehCache(fn) ? '$fn|${jsonEncode(args)}' : null;
+    String isi(List<dynamic> a) => jsonEncode({'fn': fn, 'args': a, 'v': kVersi, 'pf': kIsWeb ? 'web' : 'android', if (intip != null) 'intip': intip});
+    String? kunci(List<dynamic> a) => bolehCache(fn) ? '$fn|${jsonEncode(a)}' : null;
+    final kunciCache = kunci(args);
     if (kunciCache != null && Zone.current[zonaMode] == 'cache') {
       final c = _cache[kunciCache];
       if (c != null) {
@@ -259,6 +266,20 @@ class Api {
         return jsonDecode(c);
       }
     }
+    final siapkan = siapkanArgs;
+    if (siapkan != null && intip == null) args = await siapkan(fn, args);
+    try {
+      return await _ukur(fn, isi(args), kunci(args), batas);
+    } on ApiException catch (e) {
+      final pulihkan = pulihkanArgs;
+      if (!e.sesiHabis || pulihkan == null || intip != null) rethrow;
+      final baru = await pulihkan(fn, args);
+      if (baru == null) rethrow;
+      return await _ukur(fn, isi(baru), kunci(baru), batas);
+    }
+  }
+
+  Future<dynamic> _ukur(String fn, String body, String? kunciCache, Duration batas) async {
     // Fase 0.2: waktu ujung-ke-ujung tiap panggilan Apps Script (cache lokal tidak dihitung)
     final jam = Stopwatch()..start();
     try {

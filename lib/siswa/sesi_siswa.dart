@@ -89,74 +89,164 @@ class SesiSiswa extends ChangeNotifier {
   /// Kode akses ujian disimpan di HP agar tidak perlu diketik ulang tiap ujian.
   String kodeAkses = '';
 
+  /// v1.179.0: sesi tersimpan langsung dipakai (dulu layar pembuka menunggu waPulihSesiSiswa +-8 detik); data sesi
+  /// diperbarui dari Supabase dan token Apps Script diperpanjang di belakang layar.
   Future<void> muat() async {
+    Api.instance.siapkanArgs = _siapkanArgs;
+    Api.instance.pulihkanArgs = _pulihkanArgs;
     try {
       final sp = await SharedPreferences.getInstance();
       kodeAkses = sp.getString('siswaKode') ?? '';
+      _apsMs = sp.getInt(_kunciAps) ?? 0;
       final mentah = sp.getString(_kunci);
-      if (mentah != null) {
-        data = peta(jsonDecode(mentah));
-        await segarkan(paksa: true);
-        unawaited(cekEmail());   // v1.114.0
-      }
+      if (mentah != null) data = peta(jsonDecode(mentah));
     } finally {
       siap = true;
       notifyListeners();
     }
+    if (masuk) unawaited(_perbaruiSaatBuka());
+  }
+
+  Future<void> _perbaruiSaatBuka() async {
+    if (ModeLihat.instance.aktif) return;
+    _terakhirSegar = DateTime.now();
+    final perlu = token.isEmpty || _umurToken >= _tokenPerpanjang;
+    final aps = perlu ? _perpanjang() : Future<void>.value();
+    await _segarkanSb(lewati: () => perlu && _perpanjangJalan == null);   // token selesai lebih dulu = datanya lebih baru
+    await aps;
+    await cekEmail();   // v1.114.0
   }
 
   DateTime? _terakhirSegar;
 
-  /// v1.38.7: perbarui sesi & daftar mapel dari server. Dipanggil saat aplikasi dibuka dan setiap kembali ke depan
-  /// (maks. sekali per 10 menit kecuali [paksa]). Bila token sesi 6 jam sudah habis, kunci perangkat jangka panjang
-  /// (bc_kunci, dari pendaftaran notifikasi) dipakai untuk menerbitkan token baru tanpa login ulang.
+  // ---------- token sesi Apps Script (berlaku 6 jam sejak terakhir diperpanjang) ----------
+  static const _kunciAps = 'siswaPulihAps';
+  static const _tokenPerpanjang = 4 * 3600000, _tokenHabis = 6 * 3600000 - 5 * 60000;
+  static const _tanpaPulih = {'waPulihSesiSiswa', 'waSesiDariTanda', 'waKeluarSiswa', 'waLogin'};
+  int _apsMs = 0;
+  final Set<String> _tokenLama = {};
+  Future<void>? _perpanjangJalan;
+  DateTime? _perpanjangTerakhir;
+
+  /// Umur token (ms). Jam HP yang mundur dianggap habis agar token diperiksa ulang.
+  int get _umurToken {
+    final u = DateTime.now().millisecondsSinceEpoch - _apsMs;
+    return u < 0 ? _tokenHabis : u;
+  }
+
+  /// Penanda akun yang sedang masuk (tetap sama walau token diperbarui).
+  String get akun => '$idRombel|$nama';
+
+  Future<void> _catatAps(SharedPreferences sp) async {
+    _apsMs = DateTime.now().millisecondsSinceEpoch;
+    await sp.setInt(_kunciAps, _apsMs);
+  }
+
+  Future<void> _pasangData(Map<String, dynamic> d) async {
+    final lama = token;
+    data = d;
+    if (lama.isNotEmpty && lama != token) _tokenLama.add(lama);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(_kunci, jsonEncode(d));
+    notifyListeners();
+  }
+
+  /// Data sesi & daftar mapel dari Supabase; false bila tidak tersedia.
+  Future<bool> _segarkanSb({bool Function()? lewati}) async {
+    final awal = akun;
+    final sb = await rpcBelajar('br_sesi_pulih', {'p_tanda': teks(data['tandaBelajar']), 'p_nama': nama});
+    if (sb == null || sb['sukses'] != true) return false;
+    if (!masuk || awal != akun || ModeLihat.instance.aktif || (lewati?.call() ?? false)) return true;
+    // Salinan bisa berumur beberapa jam: PIN yang baru dibuat di HP ini jangan dianggap belum ada (kecuali direset admin).
+    final pinSb = peta(sb['pin']);
+    if (punyaPin && pinSb['ada'] != true && pinSb['reset'] != true) sb.remove('pin');
+    await _pasangData({...data, ...sb});
+    return true;
+  }
+
+  /// Perpanjang / terbitkan ulang token Apps Script. Panggilan bersamaan memakai satu permintaan yang sama.
+  Future<void> _perpanjang() => _perpanjangJalan ??= _perpanjang0().whenComplete(() {
+        _perpanjangJalan = null;
+        _perpanjangTerakhir = DateTime.now();
+      });
+
+  Future<void> _perpanjang0() async {
+    final awal = akun;
+    bool berubah() => !masuk || awal != akun || ModeLihat.instance.aktif;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final kunci = sp.getString('bc_kunci') ?? '';
+      if (token.isEmpty) await _ambilTokenAps();   // login lewat Supabase: token Apps Script belum ada
+      if (berubah()) return;
+      final r = peta(await Api.instance('waPulihSesiSiswa', [token, kunci]));
+      if (berubah()) return;
+      if (r['sukses'] == true && teks(r['nama']).isNotEmpty) {
+        await _pasangData(r);
+        await _catatAps(sp);
+      } else {
+        await _ambilTokenAps(ganti: true);   // token habis dan perangkat tanpa kunci notifikasi: tukar tanda belajar
+      }
+    } catch (_) {}
+  }
+
+  static List<dynamic> _tukar(List<dynamic> args, int i, String baru) => [...args]..[i] = baru;
+
+  int _posisiToken(List<dynamic> args) {
+    final i = args.indexWhere((a) => a is String && a.isNotEmpty && (a == token || _tokenLama.contains(a)));
+    return i >= 0 ? i : (args.isNotEmpty && args.first == '' && teks(data['tandaBelajar']).isNotEmpty ? 0 : -1);
+  }
+
+  Future<List<dynamic>> _siapkanArgs(String fn, List<dynamic> args) async {
+    if (!masuk || ModeLihat.instance.aktif || _tanpaPulih.contains(fn)) return args;
+    final i = _posisiToken(args);
+    if (i < 0) return args;
+    if (token.isNotEmpty && _umurToken >= _tokenHabis) {
+      final t = _perpanjangTerakhir;   // gagal barusan (mis. tanpa sinyal): jangan menunggu lagi di setiap panggilan
+      if (_perpanjangJalan != null || t == null || DateTime.now().difference(t) > const Duration(minutes: 1)) await _perpanjang();
+    }
+    return token.isEmpty || args[i] == token ? args : _tukar(args, i, token);
+  }
+
+  Future<List<dynamic>?> _pulihkanArgs(String fn, List<dynamic> args) async {
+    if (!masuk || ModeLihat.instance.aktif || _tanpaPulih.contains(fn)) return null;
+    final i = _posisiToken(args);
+    if (i < 0) return null;
+    if (args[i] == token) await _perpanjang();
+    return !masuk || token.isEmpty || args[i] == token ? null : _tukar(args, i, token);
+  }
+
+  /// v1.38.7: perbarui sesi & daftar mapel dari server. Dipanggil setiap kembali ke depan (maks. sekali per 10 menit
+  /// kecuali [paksa]). Bila token sesi 6 jam sudah habis, kunci perangkat jangka panjang (bc_kunci, dari pendaftaran
+  /// notifikasi) atau tanda belajar dipakai untuk menerbitkan token baru tanpa login ulang.
   Future<void> segarkan({bool paksa = false}) async {
     if (!masuk || ModeLihat.instance.aktif) return;   // v1.81.0: sesi mode lihat tidak diperbarui/disimpan
     final kini = DateTime.now();
     if (!paksa && _terakhirSegar != null && kini.difference(_terakhirSegar!) < const Duration(minutes: 10)) return;
     _terakhirSegar = kini;
+    // v1.92.8: data sesi dari Supabase; token Apps Script tetap diperpanjang lewat waPulihSesiSiswa tiap 4 jam
     try {
-      final sp = await SharedPreferences.getInstance();
-      final kunci = sp.getString('bc_kunci') ?? '';
-      if (token.isEmpty) await _ambilTokenAps();   // login lewat Supabase: token Apps Script belum ada
-      // v1.92.8: data sesi dari Supabase; token Apps Script tetap diperpanjang lewat waPulihSesiSiswa tiap 4 jam
-      final kiniMs = kini.millisecondsSinceEpoch, apsMs = sp.getInt('siswaPulihAps') ?? 0;
-      if (!paksa && kiniMs - apsMs < 4 * 3600000) {
-        final sb = await rpcBelajar('br_sesi_pulih', {'p_tanda': teks(data['tandaBelajar']), 'p_nama': nama});
-        if (sb != null && sb['sukses'] == true) {
-          data = {...data, ...sb};
-          await sp.setString(_kunci, jsonEncode(data));
-          notifyListeners();
-          return;
-        }
-      }
-      final r = peta(await Api.instance('waPulihSesiSiswa', [token, kunci]));
-      if (r['sukses'] == true && teks(r['nama']).isNotEmpty) {
-        data = r;
-        await sp.setString(_kunci, jsonEncode(r));
-        await sp.setInt('siswaPulihAps', kiniMs);
-        notifyListeners();
-      }
+      if (!paksa && token.isNotEmpty && _umurToken < _tokenPerpanjang && await _segarkanSb()) return;
     } catch (_) {}
+    await _perpanjang();
   }
 
-  bool _ambilToken = false;
+  Future<void>? _ambilTokenJalan;
 
   /// Tukar tanda belajar dengan token sesi Apps Script (dipakai menu yang masih di Apps Script).
-  Future<void> _ambilTokenAps() async {
-    if (_ambilToken || !masuk || token.isNotEmpty || teks(data['tandaBelajar']).isEmpty) return;
-    _ambilToken = true;
+  Future<void> _ambilTokenAps({bool ganti = false}) async {
+    if (!masuk || (token.isNotEmpty && !ganti) || teks(data['tandaBelajar']).isEmpty) return;
+    await (_ambilTokenJalan ??= _ambilTokenAps0().whenComplete(() => _ambilTokenJalan = null));
+  }
+
+  Future<void> _ambilTokenAps0() async {
+    final awal = akun;
     try {
       final r = peta(await Api.instance('waSesiDariTanda', [teks(data['tandaBelajar'])]));
-      if (r['sukses'] == true && teks(r['sesi']).isNotEmpty && masuk) {
-        data = {...data, 'sesi': teks(r['sesi'])};
-        final sp = await SharedPreferences.getInstance();
-        await sp.setString(_kunci, jsonEncode(data));
+      if (r['sukses'] == true && teks(r['sesi']).isNotEmpty && masuk && awal == akun && !ModeLihat.instance.aktif) {
+        await _pasangData({...data, 'sesi': teks(r['sesi'])});
+        await _catatAps(await SharedPreferences.getInstance());
       }
-    } catch (_) {
-    } finally {
-      _ambilToken = false;
-    }
+    } catch (_) {}
   }
 
   /// v1.40.2: saran nama dari server bila nama salah ketik tetapi tanggal lahir cocok ("Maksud Anda: ...?").
@@ -175,7 +265,7 @@ class SesiSiswa extends ChangeNotifier {
       data = sb;
       final sp = await SharedPreferences.getInstance();
       await sp.setString(_kunci, jsonEncode(sb));
-      await sp.setInt('siswaPulihAps', DateTime.now().millisecondsSinceEpoch);
+      await _catatAps(sp);
       notifyListeners();
       // token Apps Script (menu yang belum pindah) diambil di latar belakang, tersebar 0-60 detik agar login
       // serentak tidak menumpuk di Apps Script
@@ -192,7 +282,7 @@ class SesiSiswa extends ChangeNotifier {
     data = r;
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_kunci, jsonEncode(r));
-    await sp.setInt('siswaPulihAps', DateTime.now().millisecondsSinceEpoch);   // token baru: perpanjangan berikutnya 4 jam lagi
+    await _catatAps(sp);   // token baru: perpanjangan berikutnya 4 jam lagi
     notifyListeners();
     unawaited(cekEmail());   // v1.114.0
     return null;
@@ -219,6 +309,7 @@ class SesiSiswa extends ChangeNotifier {
     Api.instance.bersihkanCache();   // v1.65.0
     data = {};
     email = {};
+    _tokenLama.clear();
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_kunci);
     notifyListeners();
