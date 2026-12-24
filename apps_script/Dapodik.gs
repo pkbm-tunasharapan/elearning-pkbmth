@@ -282,15 +282,16 @@ function dpkRencanaElearning_(pd) {
 // ---------- API ----------
 function waAdminDapodikPratinjau(token, b64, namaFile) {
   var p = wajibAdmin_(token);
-  var pd = dpkBacaXlsx_(b64);
+  var sumber = dpkSumber_(b64, namaFile), pd = sumber.pd;   // b64 null = kiriman terakhir (DapodikKirim.gs)
   var d = dpkDataSim_();
   var h = dpkBandingkan_(pd, d.sim, d.rombelSim);
   var el = dpkRencanaElearning_(pd);
   var id = 'dpk_' + p.id + '_' + absId_();
-  dpkCacheSimpan_(id, { pd: pd, namaFile: String(namaFile || '').slice(0, 120), oleh: p.id });
+  dpkCacheSimpan_(id, { pd: pd, namaFile: sumber.namaFile.slice(0, 120), oleh: p.id });
   var potong = function(a) { return a.slice(0, 400); };
   return {
     idPratinjau: id,
+    namaFile: sumber.namaFile,
     jumlahDapodik: pd.length,
     jumlahSim: d.sim.filter(function(s) { return s.status === 'Aktif' || !s.status; }).length,
     sama: h.sama,

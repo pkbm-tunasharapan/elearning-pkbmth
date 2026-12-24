@@ -13,6 +13,8 @@ var API_FLUTTER = {
   TAMBAHAN: {
     // antrean Supabase -> Spreadsheet, dibangunkan pg_net (Belajar.gs; tanpa data, antrean ditarik dengan rahasia)
     waSbAntrean: true,
+    // alat Tarik-Dapodik di komputer sekolah; hanya menyimpan kiriman, diperiksa dengan kunci perangkat (DapodikKirim.gs)
+    waDapodikKirim: true,
     // staf
     waUrlStaf: true, waPimpinanUjianPutusan: true,
     // pemberitahuan / broadcast (siswa & staf; Broadcast.gs)

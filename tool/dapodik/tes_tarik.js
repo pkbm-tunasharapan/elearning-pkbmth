@@ -23,36 +23,47 @@ const TOKEN = 'token-uji';
 const siswa = (i, x) => Object.assign({ peserta_didik_id: 'pd-' + i, nama: 'Siswa ' + i, nipd: String(i), jenis_kelamin: i % 2 ? 'L' : 'P', nisn: '00' + (10000000 + i),
   nik: '32090' + (10000000000 + i), tempat_lahir: 'Cirebon', tanggal_lahir: '2010-05-04', agama_id_str: 'Islam', nomor_telepon_seluler: '081200000001', nomor_telepon_rumah: null,
   nama_ayah: 'Ayah', pekerjaan_ayah_id_str: 'Petani', nama_ibu: 'Ibu', pekerjaan_ibu_id_str: '', nama_wali: null, pekerjaan_wali_id_str: null, sekolah_asal: 'SDN 1', anak_keberapa: 2, nama_rombel: 'B 9' }, x || {});
-let jawab, minta;
-const srv = http.createServer((q, r) => { minta.push([q.method, q.url, q.headers.authorization]); jawab(q, r); });
+const KUNCI = 'dpk1_' + 'ab'.repeat(32);
+let jawab, minta, terima, balas;   // balas: jawaban server TH.E-Course tiruan
+const srv = http.createServer((q, r) => {
+  if (q.url.startsWith('/exec') || q.url.startsWith('/hasil')) {
+    let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { terima.push([q.method, q.url, b, q.headers.authorization]); balas(q, r, b); });
+    return;
+  }
+  minta.push([q.method, q.url, q.headers.authorization]); jawab(q, r);
+});
+// seperti Apps Script: POST -> 302 -> GET jawaban
+const course = (isi) => (q, r) => { if (q.method === 'POST') { r.statusCode = 302; r.setHeader('Location', '/hasil?x=1'); r.end(); } else r.end(JSON.stringify(isi)); };
 const json = (rows, hasil) => (q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ results: hasil === undefined ? rows.length : hasil, rows })); };
 
-function jalan(exe, folder, alamat) {
+function jalan(exe, folder, alamat, kirim) {
   return new Promise((ok, tolak) => {
-    const c = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tarik_dapodik.ps1'), '-Alamat', alamat || 'http://localhost:' + srv.address().port, '-Folder', folder, '-TanpaBuka'],
-      { env: Object.assign({}, process.env, { DAPODIK_TOKEN: TOKEN }) });
+    const c = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tarik_dapodik.ps1'), '-Alamat', alamat || 'http://localhost:' + srv.address().port, '-Folder', folder, '-TanpaBuka'].concat(kirim || ['-Excel']),
+      { env: Object.assign({}, process.env, { DAPODIK_TOKEN: TOKEN, DAPODIK_KUNCI_KIRIM: KUNCI, TEMP: sementara, TMP: sementara }) });
     let t = ''; c.stdout.on('data', (d) => { t += d; }); c.stderr.on('data', (d) => { t += d; });
     c.on('error', tolak); c.on('close', (kode) => ok({ kode, t, berkas: fs.existsSync(folder) ? fs.readdirSync(folder) : [] }));
   });
 }
-let gagal = 0;
+let gagal = 0, sementara = os.tmpdir();
 const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '  ok    ' : '  GAGAL ') + nama + (benar ? '' : ' -> ' + JSON.stringify(info))); };
 
 (async () => {
   await new Promise((ok) => srv.listen(0, 'localhost', ok));
   const dasar = fs.mkdtempSync(path.join(os.tmpdir(), 'dapodik-'));
+  sementara = path.join(dasar, 'temp'); fs.mkdirSync(sementara);
   try {
     for (const exe of process.argv[2] ? [process.argv[2]] : ['powershell', 'pwsh']) {
       let n = 0; const folder = () => path.join(dasar, exe + (++n));
       const rows = Array.from({ length: 1500 }, (_, i) => siswa(i + 1));
       rows[0].nama = 'Nur\u2019aini <A> & "B" \u00e9'; rows[1].nisn = null; rows[2].nama_rombel = null; rows.push(siswa(1, { nama_rombel: 'B 8' }));
-      minta = []; jawab = json(rows);
+      minta = []; jawab = json(rows); terima = [];
       let h;
       try { h = await jalan(exe, folder()); } catch (e) { console.log('  lewat ' + exe + ' tidak terpasang'); continue; }
       cek(exe + ': selesai, satu berkas', h.kode === 0 && h.berkas.length === 1, h);
       if (h.kode) continue;
       cek(exe + ': hanya satu GET dengan token Bearer', JSON.stringify(minta) === JSON.stringify([['GET', '/WebService/getPesertaDidik?npsn=P9908207', 'Bearer ' + TOKEN]]), minta);
       cek(exe + ': token tidak tercetak', !h.t.includes(TOKEN), h.t);
+      cek(exe + ': -Excel tidak mengirim apa pun', !terima.length, terima.length);
       const isi = unzip(fs.readFileSync(path.join(dasar, exe + n, h.berkas[0])));
       const pd = g.dpkPesertaDidik_(g.dpkBacaSheet_(isi['xl/worksheets/sheet1.xml'], []));
       const a = pd[0];
@@ -61,6 +72,29 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         JSON.stringify([rows[0].nama, rows[0].nisn, rows[0].nik, '2010-05-04', 'L', 'B9', '081200000001', 'Ayah', 'Petani', 'Ibu', '', '2', 'SDN 1']), a);
       cek(exe + ': kolom yang tidak disediakan tidak ada di berkas', a.alamat === '' && /Tidak disediakan Web Service[^\n]*Alamat/.test(h.t) && !isi['xl/worksheets/sheet1.xml'].includes('>Alamat<'), h.t.slice(-900));
       cek(exe + ': ringkasan memberi peringatan', /1 peserta didik tanpa NISN/.test(h.t) && /1 peserta didik tanpa Rombel/.test(h.t) && /1 baris berulang/.test(h.t), h.t.slice(-900));
+
+      // pengiriman langsung
+      const tujuan = ['-Server', 'http://localhost:' + srv.address().port + '/exec'];
+      minta = []; terima = []; balas = course({ ok: true, data: { jumlah: 1500, waktu: '2026-12-24 08:00:00' } });
+      h = await jalan(exe, folder(), null, tujuan);
+      const kirim = JSON.parse((terima[0] || [, , '{}'])[2]);
+      cek(exe + ': terkirim tanpa meninggalkan berkas', h.kode === 0 && /TERKIRIM/.test(h.t) && !h.berkas.length && !fs.readdirSync(sementara).filter((x) => /^dapodik-/.test(x)).length, h);
+      cek(exe + ': satu POST berisi kunci, jawaban diambil dengan GET tanpa kunci', terima.length === 2 && terima[0][0] === 'POST' && kirim.fn === 'waDapodikKirim' && kirim.args[0] === KUNCI &&
+        terima[1][0] === 'GET' && terima[1][2] === '' && !terima[1][1].includes(KUNCI), terima.map((x) => x.slice(0, 2)));
+      cek(exe + ': token Dapodik tidak ikut terkirim; rahasia tidak tercetak', !JSON.stringify(terima).includes(TOKEN) && !h.t.includes(TOKEN) && !h.t.includes(KUNCI), h.t);
+      const pk = g.dpkPesertaDidik_(g.dpkBacaSheet_(unzip(Buffer.from((kirim.args || [])[1] || '', 'base64'))['xl/worksheets/sheet1.xml'], []));
+      cek(exe + ': isi kiriman sama dengan berkas Excel', JSON.stringify(pk) === JSON.stringify(pd), pk.length);
+      const gagalKirim = [['kunci ditolak', course({ ok: false, error: 'Kunci pengiriman Dapodik tidak berlaku.' }), /tidak berlaku/], ['server lama', course({ ok: false, error: 'Fungsi tidak diizinkan: waDapodikKirim' }), /belum mendukung/],
+        ['jumlah tidak cocok', course({ ok: true, data: { jumlah: 3 } }), /mencatat 3/], ['jawaban bukan JSON', (q, r) => r.end('<html>'), /tidak dikenali/],
+        ['HTTP 500', (q, r) => { r.statusCode = 500; r.end(); }, /HTTP 500/], ['dialihkan ke luar', (q, r) => { r.statusCode = 302; r.setHeader('Location', 'https://contoh.test/x'); r.end(); }, /alamat yang tidak dikenali/]];
+      for (const [nama, b, pola] of gagalKirim) {
+        terima = []; balas = b; h = await jalan(exe, folder(), null, tujuan);
+        cek(exe + ': kirim gagal (' + nama + ') -> kode 1, berkas cadangan ada', h.kode === 1 && h.berkas.length === 1 && pola.test(h.t) && !/TERKIRIM/.test(h.t) && terima.filter((x) => x[0] === 'POST').length === 1, [h, terima.length]);
+      }
+      for (const luar of ['http://script.google.com/exec', 'https://script.google.com.contoh.test/exec', 'https://contoh.test/exec']) {
+        h = await jalan(exe, folder(), null, ['-Server', luar]);
+        cek(exe + ': server ' + luar + ' ditolak', h.kode === 1 && /Alamat server/.test(h.t), h);
+      }
 
       const tanpaNik = siswa(1); delete tanpaNik.nik;
       const tolak = [['akses ditolak', (q, r) => r.end('Access denied - You are not authorized'), /menolak akses/], ['data tidak lengkap', json([siswa(1)], 5), /tidak lengkap/],

@@ -22,7 +22,7 @@ var PERF = {
   // Dulu setiap panggilannya mengosongkan semua cache, sehingga beranda siswa/staf terus dihitung ulang.
   TANPA_HAPUS: {
     waAdminAiStatus: 1, waAdminAiUji: 1, waAdminBroadcastDaftar: 1, waAdminCekData: 1, waAdminCekDataJadwal: 1, waAdminCekDataRinci: 1,
-    waAdminDaftarMapel: 1, waAdminDaftarPendaftaran: 1, waAdminDapodikPratinjau: 1, waAdminGandaDaftar: 1, waAdminImporPratinjau: 1,
+    waAdminDaftarMapel: 1, waAdminDaftarPendaftaran: 1, waAdminDapodikPratinjau: 1, waAdminDapodikTerkirim: 1, waAdminGandaDaftar: 1, waAdminImporPratinjau: 1,
     waAdminIntipDaftar: 1, waAdminKerangkaBaca: 1, waAdminKerangkaDaftar: 1, waAdminKerangkaPromptManual: 1, waAdminLog: 1, waAdminLogGalat: 1,
     waAdminNotifAturan: 1, waAdminOfflinePratinjau: 1, waAdminOtoNilaiPratinjau: 1, waAdminPeranDaftar: 1, waAdminPeranIzin: 1,
     waAdminPerforma: 1, waAdminRefGatewayTes: 1, waAdminResetRencana: 1, waAdminRilisStatus: 1, waAdminSinkronSiswaPratinjau: 1,

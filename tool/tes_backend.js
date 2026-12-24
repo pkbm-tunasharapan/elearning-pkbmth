@@ -6345,5 +6345,65 @@ tes('impor Dapodik: isian biodata yang kosong atau tidak ada di file tidak mengh
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); }
 });
 
+tes('kiriman Dapodik: kunci hanya bisa mengirim, kiriman disimpan tanpa mengubah data induk, lalu dipakai pratinjau & laporan', () => {
+  const g = konteks, nama = ['dpkBacaXlsx_', 'dpkDataSim_', 'dpkRencanaElearning_', 'wajibAdmin_', 'catat_', 'bioBaca_', 'dlXlsx_', 'DriveApp'], asli = {};
+  nama.forEach((n) => { asli[n] = g[n]; });
+  const gagal = (f, pola) => { let e = ''; try { f(); } catch (x) { e = x.message; } if (!pola.test(e)) throw new Error('galat ' + pola + ', didapat "' + e + '"'); };
+  const berkas = {}; let baca = 0, buang = true, jejak = '';
+  const siswa = (n) => ({ nama: n, nisn: '00' + n.length, nik: '', tgl: '2010-05-04', rombel: 'B9', jk: '', tempat: '', hp: '' });
+  try {
+    props.deleteProperty(g.DPKK.PROP);
+    g.catat_ = (...a) => { jejak += JSON.stringify(a); };
+    g.wajibAdmin_ = (t) => { if (t !== 'ADM') throw new Error('Fitur ini khusus admin.'); return { id: 'U1', nama: 'Admin Uji', peran: 'Admin' }; };
+    g.dpkBacaXlsx_ = (b) => { baca++; if (!b) throw new Error('File kosong.'); return b.split(',').map(siswa); };
+    g.dpkDataSim_ = () => ({ t: { v: [] }, sim: [{ baris: 2, id: 'WB-1', nisn: '004', nik: '', nama: 'Budi', tgl: '2010-05-04', rombel: 'R9', hp: '', status: 'Aktif' }], rombelSim: { R9: 'B9' } });
+    g.dpkRencanaElearning_ = () => [];
+    g.bioBaca_ = () => ({ v: [[]] });
+    g.dlXlsx_ = () => ({ getName: () => 'x.xlsx', getBytes: () => [1] });
+    g.DriveApp = {
+      createFile: (n, isi) => { const id = 'F' + (Object.keys(berkas).length + 1), f = berkas[id] = { isi, sampah: false, getId: () => id, isTrashed: () => f.sampah, setContent: (x) => { f.isi = x; },
+        setTrashed: (x) => { if (!buang) throw new Error('drive'); f.sampah = x; }, getBlob: () => ({ getDataAsString: () => f.isi }) }; return f; },
+      getFileById: (id) => { if (!berkas[id]) throw new Error('tidak ada'); return berkas[id]; },
+    };
+    sama(g.API_FLUTTER.TAMBAHAN.waDapodikKirim, true);
+    gagal(() => g.waDapodikKirim('', 'Budi'), /tidak berlaku/);
+    gagal(() => g.waDapodikKirim(undefined, 'Budi'), /tidak berlaku/);
+    ['waAdminDapodikTerkirim', 'waAdminDapodikKunciBuat', 'waAdminDapodikKunciCabut'].forEach((f) => gagal(() => g[f]('SISWA'), /khusus admin/));
+    const h = g.waAdminDapodikKunciBuat('ADM'), k = h.kunci;
+    sama([g.DPKK.POLA.test(k), h.kunciAktif, h.ada], [true, true, false]);
+    sama(props.getProperty(g.DPKK.PROP).includes(k), false, 'kunci asli tidak disimpan');
+    sama('kunci' in g.waAdminDapodikTerkirim('ADM'), false, 'kunci hanya tampil sekali');
+    gagal(() => g.waDapodikKirim('dpk1_' + '0'.repeat(64), 'Budi'), /tidak berlaku/);
+    sama(baca, 0, 'kunci salah: isi tidak dibaca');
+    gagal(() => g.waAdminDapodikTerkirim(k), /khusus admin/);
+    gagal(() => g.waAdminDapodikPratinjau('ADM', null, ''), /Belum ada kiriman/);
+    gagal(() => g.waDapodikKirim(k, 'x'.repeat(12 * 1048576)), /terlalu besar/);
+    sama(g.waDapodikKirim(k, 'Budi,Siti Aminah').jumlah, 2);
+    sama(g.waDapodikKirim(k, 'Budi,Siti Aminah,Joko Susilo').jumlah, 3);
+    sama(Object.keys(berkas), ['F1'], 'berkas ditimpa, tidak menumpuk');
+    gagal(() => g.waDapodikKirim(k, ''), /File kosong/);
+    const info = g.waAdminDapodikTerkirim('ADM');
+    sama([info.ada, info.jumlah], [true, 3], 'kiriman rusak tidak menimpa yang lama');
+    const p = g.waAdminDapodikPratinjau('ADM', null, '');
+    sama([p.jumlahDapodik, p.sama, p.jumlah.baru, p.namaFile], [3, 1, 2, 'Kiriman Dapodik ' + info.waktu]);
+    sama(g.dpkCacheAmbil_(p.idPratinjau).pd.length, 3, 'pratinjau siap diterapkan');
+    const l = g.waAdminDapodikLaporan('ADM', null, '');
+    sama([l.ringkas.dapodik, l.ringkas.hanyaDapodik, l.namaFile], [3, 2, 'Kiriman Dapodik ' + info.waktu]);
+    sama([g.waAdminDapodikPratinjau('ADM', 'Budi', 'a.xlsx').jumlahDapodik, g.waAdminDapodikLaporan('ADM', 'Budi', 'a.xlsx').namaFile], [1, 'a.xlsx'], 'unggah manual tetap jalan');
+    gagal(() => g.waAdminDapodikPratinjau('ADM', '', 'a.xlsx'), /File kosong/);
+    const k2 = g.waAdminDapodikKunciBuat('ADM');
+    sama([k2.ada, k2.jumlah], [true, 3], 'ganti kunci tidak membuang kiriman');
+    gagal(() => g.waDapodikKirim(k, 'Budi'), /tidak berlaku/);
+    sama(g.waDapodikKirim(k2.kunci, 'Budi').jumlah, 1);
+    const c = g.waAdminDapodikKunciCabut('ADM');
+    sama([c.kunciAktif, c.ada, c.gagalBuang, berkas.F1.sampah], [false, false, undefined, true]);
+    gagal(() => g.waDapodikKirim(k2.kunci, 'Budi'), /tidak berlaku/);
+    gagal(() => g.waAdminDapodikPratinjau('ADM', null, ''), /Belum ada kiriman/);
+    g.waDapodikKirim(g.waAdminDapodikKunciBuat('ADM').kunci, 'Budi'); buang = false;
+    sama([g.waAdminDapodikKunciCabut('ADM').gagalBuang, g.waAdminDapodikTerkirim('ADM').kunciAktif], [g.DPKK.NAMA, false], 'kunci tetap mati walau berkas gagal dibuang');
+    sama(/dpk1_|Siti/.test(jejak), false, 'log tanpa kunci dan nama siswa');
+  } finally { nama.forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

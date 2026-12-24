@@ -9,6 +9,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'kiriman_dapodik.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -34,7 +35,12 @@ class _LaporanDapodikScreenState extends State<LaporanDapodikScreen> {
       kabar(context, 'File tidak bisa dibaca.', galat: true);
       return;
     }
-    final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikLaporan', [_t, base64Encode(b), f.name], const Duration(minutes: 5))),
+    await _bandingkan(base64Encode(b), f.name);
+  }
+
+  /// [b64] null = kiriman terakhir dari komputer Dapodik.
+  Future<void> _bandingkan(String? b64, String nama) async {
+    final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikLaporan', [_t, b64, nama], const Duration(minutes: 5))),
         teksProses: 'Membandingkan Data Induk dengan Dapodik...');
     if (!h.ok || !mounted) return;
     setState(() => _d = h.data);
@@ -67,14 +73,16 @@ class _LaporanDapodikScreenState extends State<LaporanDapodikScreen> {
             child: const Padding(
               padding: EdgeInsets.all(14),
               child: Text('Laporan ini hanya membaca, tidak mengubah data apa pun. Dapodik dipakai sebagai acuan.\n\n'
-                  'Unduh "Daftar Peserta Didik" (.xlsx) dari Dapodik, lalu pilih file itu. Hasilnya:\n'
+                  'Pakai kiriman dari komputer Dapodik, atau unduh "Daftar Peserta Didik" (.xlsx) dari Dapodik lalu pilih file itu. Hasilnya:\n'
                   'A. Ada di Data Induk tetapi belum ada di Dapodik\n'
                   'B. Ada di Dapodik tetapi tidak ada di Data Induk\n'
                   'C. Ada di keduanya tetapi datanya berbeda (nama, NISN, NIK, tanggal lahir, rombel, dll.)'),
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(onPressed: _pilih, icon: const Icon(Icons.upload_file_rounded), label: const Text('Pilih file Dapodik (.xlsx)')),
+          KartuKirimanDapodik(onPakai: () => _bandingkan(null, '')),
+          const SizedBox(height: 4),
+          OutlinedButton.icon(onPressed: _pilih, icon: const Icon(Icons.upload_file_rounded), label: const Text('Pilih file Dapodik (.xlsx)')),
         ]),
       );
     }
@@ -100,7 +108,7 @@ class _LaporanDapodikScreenState extends State<LaporanDapodikScreen> {
           actions: [
             IconButton(tooltip: 'Unduh Excel', onPressed: _unduh, icon: const Icon(Icons.table_view_rounded)),
             IconButton(tooltip: 'Cetak PDF', onPressed: _pdf, icon: const Icon(Icons.picture_as_pdf_outlined)),
-            IconButton(tooltip: 'File lain', onPressed: _pilih, icon: const Icon(Icons.upload_file_rounded)),
+            IconButton(tooltip: 'Kembali ke pilihan sumber data', onPressed: () => setState(() => _d = null), icon: const Icon(Icons.swap_horiz_rounded)),
           ],
           bottom: TabBar(isScrollable: true, tabs: [
             Tab(text: 'A. Belum di Dapodik (${rk['hanyaInduk'] ?? 0})'),
