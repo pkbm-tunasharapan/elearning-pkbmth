@@ -711,3 +711,14 @@ Migrasi Supabase (sudah diterapkan): `fase0_antrean_batas_percobaan`, `fase0_keu
 - **Telemetri** `ops_harian` (RPC `ops_catat`, anon, tanpa data pribadi): waktu panggilan dari aplikasi, alasan jalur cadangan, durasi pemicu, UrlFetch, sisa kuota email.
 - **Webhook Midtrans** `refWebhook_` memakai kunci skrip.
 - **Skema Supabase ke git**: workflow `skema-supabase.yml` (butuh secret `SUPABASE_DB_URL`).
+
+## v1.180.0 — Leger/rapor dari salinan Supabase
+
+SQL: `supabase/rancangan/22_leger_salinan.sql`. Terapkan **sebelum** aplikasi 1.180.0 terbit: SQL lama menolak kunci `basi`, sehingga rekap kelas selalu jatuh ke Apps Script.
+
+- `nsbData_` ikut menyimpan `leger:<idRombel>` (semester berjalan) ke `nl_tampil`. Rekap kelas dari putaran yang sama dipakai lagi, jadi rumusnya sama dengan `waStafLeger`.
+- `nl_staf_leger(p_tanda, {idRombel, basi?})`: hanya untuk rombel di `rombelRapor` staf itu (Wali Kelas, Kepala Sekolah, Admin).
+- `basi: true` (hanya pembukaan pertama layar): salinan basi sampai 12 jam boleh tampil dulu, lalu aplikasi mengambil yang terbaru. Cetak dan input dikunci sampai data terbaru datang. Aplikasi lama tidak terpengaruh.
+- Salinan segar bisa tertinggal sampai 45 menit untuk nilai ujian online dan penilaian diskusi lewat Supabase. Layar menampilkan "Data per jam"; tarik ke bawah pada leger menghitung ulang di Apps Script.
+- Semester lampau tetap Apps Script, kini disimpan di cache 30 menit.
+- Tanda basi kini juga dipasang oleh impor diskusi (rombel/siswa/templat), nilai offline, Dapodik dan kenaikan kelas.

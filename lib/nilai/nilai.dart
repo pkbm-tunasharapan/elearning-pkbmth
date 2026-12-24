@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -10,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../absensi/umum.dart';
 import '../api.dart';
 import '../berkas.dart';
-import '../penanda.dart' show keuBaca, keuTulisNilai;
+import '../penanda.dart' show keuBaca, keuTulisNilai, nilaiSalinan;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -199,6 +200,29 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
   }
 }
 
+/// v1.180.0: jam hitungan salinan nilai. Salinan basi: cetak & input menunggu data terbaru (rapor tidak boleh memakai nilai lama).
+class InfoSalinan extends StatelessWidget {
+  const InfoSalinan(this.d, {super.key});
+  final Map<String, dynamic> d;
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = d['dihitung'];
+    if (ms is! num) return const SizedBox.shrink();
+    final w = DateTime.fromMillisecondsSinceEpoch(ms.toInt()), kini = DateTime.now();
+    String dua(int n) => n.toString().padLeft(2, '0');
+    final hari = w.year == kini.year && w.month == kini.month && w.day == kini.day ? '' : '${dua(w.day)}/${dua(w.month)} ';
+    final basi = d['basi'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+          'Data per $hari${dua(w.hour)}.${dua(w.minute)}'
+          '${basi ? ' · yang terbaru sedang diambil. Cetak dan input aktif sesudahnya; bila lama tidak berganti, tarik layar ke bawah.' : ''}',
+          style: TextStyle(fontSize: 12, color: basi ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurfaceVariant)),
+    );
+  }
+}
+
 // ───────────────────────── rekap nilai per kelas ─────────────────────────
 
 class RekapNilaiScreen extends StatefulWidget {
@@ -218,7 +242,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
 
   Future<void> _ekspor(bool excel) async {
     final d = _data;
-    if (d == null) return kabar(context, 'Tunggu data selesai dimuat.');
+    if (d == null || d['basi'] == true) return kabar(context, 'Tunggu data terbaru selesai dimuat.');
     final k = widget.kelas;
     final nama = 'Leger_${teks(k['namaMapel'])}_${teks(k['namaRombel'])}'.replaceAll(RegExp(r'[^A-Za-z0-9_]+'), '_');
     final pilihan = await _pilihTtd(d);
@@ -342,7 +366,8 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
         key: ValueKey('$_v|$_unit'),
         muat: () async {
           final q = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), if (_unit.isNotEmpty) 'unit': _unit, ...?widget.per};
-          final d = await keuBaca(_t, 'nl_staf_rekap', {'p_q': q}) ?? peta(await Api.instance('waStafNilaiRekap', [_t, q])); // Tahap 3
+          // sesudah menyimpan (_v > 0) salinan lama tidak ditampilkan: akan tampak seperti gagal tersimpan
+          final d = await nilaiSalinan(_t, 'nl_staf_rekap', q, bolehBasi: _v == 0) ?? peta(await Api.instance('waStafNilaiRekap', [_t, q])); // Tahap 3
           _data = d;
           return d;
         },
@@ -355,6 +380,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 32), children: [
               Text(_periodeTeks(peta(d['periode'])), style: const TextStyle(fontWeight: FontWeight.w700)),
+              InfoSalinan(d),
               if (daftar(d['unitPilihan']).length > 1)
                 Wrap(spacing: 6, children: [
                   ChoiceChip(label: const Text('Semua unit'), selected: _unit.isEmpty, onSelected: (_) => setState(() => _unit = '')),
@@ -369,7 +395,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
                 Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text('$kurang warga belajar belum memenuhi syarat kehadiran ${nilT(at['syaratHadir'])}%.', style: TextStyle(color: cs.error, fontSize: 12.5))),
-              if (d['bolehInput'] == true && widget.per == null) ...[
+              if (d['bolehInput'] == true && widget.per == null && d['basi'] != true) ...[
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: FilledButton.tonalIcon(onPressed: () => _input(d, 'UTS'), icon: const Icon(Icons.edit_note_rounded), label: const Text('Input UTS'))),
@@ -839,13 +865,16 @@ class RaporRombelScreen extends StatelessWidget {
       appBar: AppBar(title: Text('Rapor $nama')),
       body: Muatan<Map<String, dynamic>>(
         muat: () async {
-          final d = peta(await Api.instance(
-              'waStafLeger',
-              [
-                _t,
-                {'idRombel': idRombel, ...?per}
-              ],
-              const Duration(minutes: 3)));
+          // v1.180.0: pembukaan pertama dari salinan Supabase; tarik-untuk-segarkan selalu menghitung ulang di Apps Script
+          final sb = per == null && Zone.current[Api.zonaMode] == 'cache' ? await nilaiSalinan(_t, 'nl_staf_leger', {'idRombel': idRombel}) : null;
+          final d = sb ??
+              peta(await Api.instance(
+                  'waStafLeger',
+                  [
+                    _t,
+                    {'idRombel': idRombel, ...?per}
+                  ],
+                  const Duration(minutes: 3)));
           final pr = peta(d['periode']);
           if (teks(pr['semester']) == 'Genap' && d['kenaikan'] == null) {
             try {
@@ -862,9 +891,11 @@ class RaporRombelScreen extends StatelessWidget {
           final wb = daftar(d['wb']).map(peta).toList();
           final at = peta(d['aturan']);
           final wali = teks(peta(d['wali'])['nama']);
+          final basi = d['basi'] == true;
           return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 32), children: [
             Text('${_periodeTeks(peta(d['periode']))} · ${namaProgram(teks(peta(d['rombel'])['program']))} · KKM ${nilT(at['kkm'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('Wali kelas: ${wali.isEmpty ? 'belum ditetapkan' : wali}', style: const TextStyle(fontSize: 12.5)),
+            InfoSalinan(d),
             // v1.39.2: semester lampau memakai kelas pada semester itu
             if (d['lampau'] == true)
               Padding(
@@ -902,7 +933,7 @@ class RaporRombelScreen extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 6, children: [
+            if (!basi) Wrap(spacing: 8, runSpacing: 6, children: [
               if (bolehUnduh) ...[
                 FilledButton.icon(onPressed: () => _cetakRapor(context, d, wb, 'Rapor_${nama}_${tanggalBerkas()}.pdf'), icon: const Icon(Icons.print_rounded), label: const Text('Cetak rapor semua')),
                 FilledButton.tonalIcon(
@@ -954,7 +985,7 @@ class RaporRombelScreen extends StatelessWidget {
                   rows: [
                     for (final w in wb)
                       DataRow(
-                        onSelectChanged: (_) => _pilihCetak(context, d, w),
+                        onSelectChanged: basi ? null : (_) => _pilihCetak(context, d, w),
                         cells: [
                           DataCell(SizedBox(width: 150, child: Text(teks(w['nama']), overflow: TextOverflow.ellipsis))),
                           for (final m in mapel)

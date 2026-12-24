@@ -3379,7 +3379,10 @@ function waStafLeger(token, q) {
   // v1.39.2: semester lampau memakai kelas WB pada semester itu (RaporRiwayat.gs); semester mendatang ditolak
   var kiniL = nilPeriode_(), perL = nilPeriode_(q);
   if (nilUrutPer_(perL) > nilUrutPer_(kiniL)) throw new Error('Semester ' + perL.semester + ' ' + perL.tahun + ' belum berjalan.');
-  if (nilUrutPer_(perL) < nilUrutPer_(kiniL)) return nilLegerUnit_(nilLegerLampau_(String(q.idRombel), perL, kiniL, r.admin));
+  if (nilUrutPer_(perL) < nilUrutPer_(kiniL)) {
+    return nilLegerUnit_(perfCacheBesar_(nilCacheKunci_('legerl', [String(q.idRombel), perL, kiniL, !!r.admin]), 1800,   // v1.180.0
+      function() { return nilLegerLampau_(String(q.idRombel), perL, kiniL, r.admin); }));
+  }
   // v1.168.0: hasil sama untuk semua yang berhak (akses sudah dicek di atas) -> cache per rombel & periode
   return nilLegerUnit_(perfCacheBesar_(nilCacheKunci_('leger', [String(q.idRombel), q]), 1800, function() { return nilLegerKini_(String(q.idRombel), q); }));
 }
@@ -3409,11 +3412,14 @@ function nilLegerKini_(idRombel, q) {
   q = q || {};
   var kelas = nilKelasRapor_(idRombel);
   if (!kelas.length) throw new Error('Rombel tidak ditemukan atau belum punya mapel.');
-  var per = nilPeriode_(q), k = nilKtx_(per), baris = {};
+  // v1.180.0: di putaran salinan nilai (NSB_MEMO_) bahan & rekap kelas yang sudah dihitung dipakai lagi
+  var per = nilPeriode_(q), memo = typeof NSB_MEMO_ !== 'undefined' && NSB_MEMO_ && !q.tahun && !q.semester ? NSB_MEMO_ : null;
+  var k = memo ? (memo.k || (memo.k = nilKtx_(per))) : nilKtx_(per), baris = {};
+  var rekap = function(kl) { var kr = kl.idRombel + '|' + kl.kodeMapel; return memo ? (memo.rk[kr] || (memo.rk[kr] = nilRekapKelas_(k, kl))) : nilRekapKelas_(k, kl); };
   if (!kelas.length) throw new Error('Rombel ini belum punya mapel aktif.');   // v1.77.0: tanpa saringan status e-learning
   nilWbRombelK_(k, kelas[0].idRombel).forEach(function(w) { baris[w.id] = { idWb: w.id, nisn: w.nisn, nama: w.nama, nilai: {}, predikat: {}, jumlah: 0, n: 0, belumTuntas: 0, kehadiran: k.rekapHadir[w.id] || { Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0 } }; });
   kelas.forEach(function(kl) {
-    nilRekapKelas_(k, kl).forEach(function(x) {
+    rekap(kl).forEach(function(x) {
       var b = baris[x.idWb];
       if (!b) return;
       b.nilai[kl.kodeMapel] = x.akhir; b.predikat[kl.kodeMapel] = x.predikat;
@@ -3426,7 +3432,7 @@ function nilLegerKini_(idRombel, q) {
   out.sort(function(a, b2) { return a.nama.localeCompare(b2.nama); });
   return {
     rombel: { id: kelas[0].idRombel, nama: kelas[0].namaRombel, program: kelas[0].program }, rombelKini: { id: kelas[0].idRombel, nama: kelas[0].namaRombel }, lampau: false,
-    periode: per, periodeKini: nilPeriode_(), aturan: k.at, lembaga: nilLembaga_(),
+    periode: per, periodeKini: nilPeriode_(), aturan: k.at, lembaga: memo ? (memo.lembaga || (memo.lembaga = nilLembaga_())) : nilLembaga_(),
     wali: (function() { var w = nilWaliPeta_()[kelas[0].idRombel] || '', pt = absPetaTutor_(); return { id: w, nama: w && pt[w] ? pt[w].nama : '' }; })(),
     mapel: kelas.map(function(kl) { return { kode: kl.kodeMapel, nama: kl.namaMapel, tutor: kl.namaTutor }; }), wb: out
   };
