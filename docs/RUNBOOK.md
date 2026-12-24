@@ -71,8 +71,24 @@ Sistem berjalan sebagai pemilik (akademik.pkbmtunasharapan@gmail.com). Agar tida
 | `RILIS_UJI_*`, `RILIS_PENGUJI` | rilis uji dan daftar penguji |
 | `MODE_MAINTENANCE`, `MODE_MAINTENANCE_PESAN` | mode pemeliharaan |
 | `NILAI_XLSX_RAHASIA` | kunci tanda tangan format nilai xlsx (jangan dibagikan) |
+| `SSO_RAHASIA` | kunci tiket "Masuk dengan Google" halaman staf lama; kosong = jalur mati (lihat di bawah) |
 | `TA_KONFIG`, `TA_SUSULAN_MASSAL` | tahun ajaran/sesi dan masa susulan |
 | `CADANGAN_FOLDER`, `CADANGAN_TERAKHIR` | folder & waktu cadangan |
+
+### Kunci "Masuk dengan Google" lewat tiket (`SSO_RAHASIA`)
+
+Hanya untuk tombol Google di halaman staf lama (`?halaman=staf`). Login Google di aplikasi dan web TH.E-Course tidak memakainya.
+Selama properti ini kosong, jalur tiket mati dan tombolnya disembunyikan; keadaan ini aman dan boleh dibiarkan.
+Kunci lama pernah tertulis di repo publik, sudah dicabut, dan ditolak walau diisikan kembali.
+
+Bila tombol itu ingin dipakai lagi:
+
+1. Buat kunci acak baru (minimal 32 huruf/angka) di komputer sendiri. Jangan kirim lewat chat, email, atau Git.
+2. Proyek Apps Script TH.E-Course: Project Settings > Script Properties > tambah `SSO_RAHASIA` berisi kunci itu.
+3. Proyek "Masuk Google Staf PKBM": simpan kunci yang sama di Script Properties, ganti kunci lama di kodenya supaya membaca properti itu, lalu Deploy > Manage deployments > Edit > New version.
+4. Buka halaman staf dan coba masuk dengan Google.
+
+Mengosongkan properti di langkah 2 langsung mematikan jalur ini.
 
 ## 8. Pemicu (trigger) yang harus ada
 

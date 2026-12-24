@@ -254,7 +254,7 @@ function wajibMapel_(token, idMapel) {
 // ---------- login / profil ----------
 function waUrlStaf() {
   var url = ScriptApp.getService().getUrl();
-  return { staf: url + '?halaman=staf', siswa: url, daftar: url + '?halaman=daftar', gate: SSO_GATE_URL };
+  return { staf: url + '?halaman=staf', siswa: url, daftar: url + '?halaman=daftar', gate: ssoKunci_() ? SSO_GATE_URL : '' };
 }
 
 function waStafLogin(nama, kode) {
@@ -939,7 +939,22 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
 // Pintu masuk Google ada di proyek terpisah 'Masuk Google Staf PKBM'. Pintu itu membaca email akun Google
 // lalu menerbitkan tiket bertanda tangan (HMAC) berlaku 2 menit. Di sini tiket diperiksa, email dicocokkan
 // dengan tab PENGGUNA (atau TUTOR) di SIM SETARA, dan sesi staf dibuat. Siswa tidak memakai jalur ini.
-var SSO_RAHASIA = '268c2b759eb08a0f1213ecc0fe5e5ab81ec912a0aba830c9';
+// 24 Des 2026: kunci tiket disimpan di Script Properties (SSO_RAHASIA), bukan di kode, karena repo ini publik.
+// Belum diisi, terlalu pendek, atau masih kunci lama yang pernah terbuka = jalur tiket MATI. Cara mengisi: docs/RUNBOOK.md.
+// Login Google di aplikasi (waStafMasukGoogle) tidak memakai kunci ini.
+var SSO = { PROP: 'SSO_RAHASIA', MIN_PANJANG: 32, MAKS_UMUR_MS: 10 * 60000,
+  SIDIK_LAMA: '0831cd1e38bd55690aacc74317017566a2a49bc59209ee2b8ed6be7f44470041' };   // SHA-256 kunci lama (dicabut)
+function ssoKunci_() {
+  var k = String(PropertiesService.getScriptProperties().getProperty(SSO.PROP) || '').trim();
+  return k.length >= SSO.MIN_PANJANG && sha256_(k) !== SSO.SIDIK_LAMA ? k : '';
+}
+// Tanda tangan dibandingkan tanpa berhenti di huruf pertama yang berbeda.
+function ssoSama_(a, b) {
+  a = String(a); b = String(b);
+  var beda = a.length ^ b.length;
+  for (var i = 0; i < a.length; i++) beda |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0);
+  return beda === 0;
+}
 var SSO_GATE_URL = 'https://script.google.com/macros/s/AKfycbwHQsJ00YpWu-_XFCoPGZ4dtg_8j6ltARoQ9Baw8sq79Mcg89iCaniawyWlz5yDIBEX/exec';
 
 function ssoGagal_(pesan) { return { sukses: false, pesan: pesan }; }
@@ -1019,16 +1034,19 @@ function ssoSelaraskan_(email, sim) {
 }
 
 function waStafMasukSso(tiket) {
+  var rahasia = ssoKunci_();
+  if (!rahasia) return ssoGagal_('Masuk dengan Google di halaman ini sedang dinonaktifkan. Gunakan nama dan kode akses, atau aplikasi TH.E-Course.');
   var bag = String(tiket || '').split('.');
   if (bag.length !== 2) return ssoGagal_('Tiket masuk tidak valid. Ulangi dengan tombol Masuk dengan Google.');
   var isi;
   try { isi = Utilities.newBlob(Utilities.base64DecodeWebSafe(bag[0])).getDataAsString(); }
   catch (e) { return ssoGagal_('Tiket masuk tidak valid. Ulangi dengan tombol Masuk dengan Google.'); }
-  var tanda = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(isi, SSO_RAHASIA));
-  if (tanda !== bag[1]) return ssoGagal_('Tiket masuk tidak valid. Ulangi dengan tombol Masuk dengan Google.');
+  var tanda = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(isi, rahasia));
+  if (!ssoSama_(tanda, bag[1])) return ssoGagal_('Tiket masuk tidak valid. Ulangi dengan tombol Masuk dengan Google.');
   var p = isi.split('|');
   var email = String(p[0] || '').trim().toLowerCase();
-  if (!email || !(Number(p[1]) > Date.now())) return ssoGagal_('Tiket masuk sudah kedaluwarsa. Ulangi dengan tombol Masuk dengan Google.');
+  // batas atas: tiket sah hanya berlaku 2 menit, dan penanda sekali pakai di cache disimpan 10 menit
+  if (!email || !(Number(p[1]) > Date.now()) || Number(p[1]) > Date.now() + SSO.MAKS_UMUR_MS) return ssoGagal_('Tiket masuk sudah kedaluwarsa. Ulangi dengan tombol Masuk dengan Google.');
   var cache = CacheService.getScriptCache();
   if (cache.get('sso_' + p[2])) return ssoGagal_('Tiket masuk sudah dipakai. Ulangi dengan tombol Masuk dengan Google.');
   cache.put('sso_' + p[2], '1', 600);
