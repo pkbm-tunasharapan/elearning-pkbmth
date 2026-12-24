@@ -2,7 +2,7 @@
 //   node tool/dapodik/tes_tarik.js [powershell|pwsh]   (tanpa pilihan: keduanya)
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), http = require('http'), zlib = require('zlib');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const g = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../../apps_script/Dapodik.gs'), 'utf8'), g);
@@ -84,6 +84,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': token Dapodik tidak ikut terkirim; rahasia tidak tercetak', !JSON.stringify(terima).includes(TOKEN) && !h.t.includes(TOKEN) && !h.t.includes(KUNCI), h.t);
       const pk = g.dpkPesertaDidik_(g.dpkBacaSheet_(unzip(Buffer.from((kirim.args || [])[1] || '', 'base64'))['xl/worksheets/sheet1.xml'], []));
       cek(exe + ': isi kiriman sama dengan berkas Excel', JSON.stringify(pk) === JSON.stringify(pd), pk.length);
+      jawab = json(rows.slice(0, 30));   // cukup data kecil untuk sisanya
       const gagalKirim = [['kunci ditolak', course({ ok: false, error: 'Kunci pengiriman Dapodik tidak berlaku.' }), /tidak berlaku/], ['server lama', course({ ok: false, error: 'Fungsi tidak diizinkan: waDapodikKirim' }), /belum mendukung/],
         ['jumlah tidak cocok', course({ ok: true, data: { jumlah: 3 } }), /mencatat 3/], ['jawaban bukan JSON', (q, r) => r.end('<html>'), /tidak dikenali/],
         ['HTTP 500', (q, r) => { r.statusCode = 500; r.end(); }, /HTTP 500/], ['dialihkan ke luar', (q, r) => { r.statusCode = 302; r.setHeader('Location', 'https://contoh.test/x'); r.end(); }, /alamat yang tidak dikenali/]];
@@ -95,6 +96,24 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         h = await jalan(exe, folder(), null, ['-Server', luar]);
         cek(exe + ': server ' + luar + ' ditolak', h.kode === 1 && /Alamat server/.test(h.t), h);
       }
+
+      // tombol web: pemasang mendaftarkan tautan tanpa meneruskan isinya, dan bisa dicopot
+      const reg = 'HKCU:\\Software\\TheCourseUji-' + process.pid + '-' + exe, rumah = path.join(dasar, 'pasang ' + exe);
+      const ps = (...a) => { const x = spawnSync(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...a], { encoding: 'utf8' }); return { kode: x.status, t: (x.stdout || '') + (x.stderr || '') }; };
+      const pasang = (...a) => ps('-File', path.join(__dirname, 'pasang.ps1'), '-Folder', rumah, '-Registri', reg, '-TanpaTarik', ...a);
+      try {
+        const p1 = pasang(), p2 = pasang();
+        const isiReg = ps('-Command', `$k = Get-Item -LiteralPath '${reg}\\thecourse-dapodik'; $k.GetValue(''); $k.GetValueNames() -contains 'URL Protocol'; (Get-Item -LiteralPath '${reg}\\thecourse-dapodik\\shell\\open\\command').GetValue('')`).t.trim().split(/\r?\n/);
+        cek(exe + ': alat terpasang (boleh diulang)', p1.kode === 0 && p2.kode === 0 && fs.existsSync(path.join(rumah, 'tarik_dapodik.ps1')) && /^URL:/.test(isiReg[0]) && isiReg[1] === 'True', [p1, p2, isiReg]);
+        cek(exe + ': perintah tautan tetap, isi tautan tidak diteruskan', isiReg[2].endsWith('-File "' + path.join(rumah, 'tarik_dapodik.ps1') + '" -DariWeb') && !isiReg[2].includes('%'), isiReg[2]);
+        fs.writeFileSync(path.join(rumah, 'token.txt'), 'x'); fs.writeFileSync(path.join(rumah, 'milik-lain.txt'), 'x');
+        const c = pasang('-Copot');
+        cek(exe + ': pencopotan membuang alat dan token saja', c.kode === 0 && JSON.stringify(fs.readdirSync(rumah)) === '["milik-lain.txt"]' && /False/.test(ps('-Command', `Test-Path -LiteralPath '${reg}\\thecourse-dapodik'`).t), c);
+      } finally { ps('-Command', `if (Test-Path -LiteralPath '${reg}') { Remove-Item -LiteralPath '${reg}' -Recurse -Force }`); }
+      terima = []; balas = course({ ok: true, data: { jumlah: 30 } });
+      const dua = await Promise.all([jalan(exe, folder(), null, tujuan.concat('-DariWeb')), jalan(exe, folder(), null, tujuan.concat('-DariWeb'))]);
+      cek(exe + ': dari web dibuka dua kali bersamaan -> hanya satu yang mengirim', dua.filter((x) => x.kode === 0 && /TERKIRIM/.test(x.t)).length === 1 && dua.filter((x) => x.kode === 1 && /Tarikan lain/.test(x.t)).length === 1 &&
+        terima.filter((x) => x[0] === 'POST').length === 1, dua);
 
       const tanpaNik = siswa(1); delete tanpaNik.nik;
       const tolak = [['akses ditolak', (q, r) => r.end('Access denied - You are not authorized'), /menolak akses/], ['data tidak lengkap', json([siswa(1)], 5), /tidak lengkap/],

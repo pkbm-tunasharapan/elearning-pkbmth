@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../config.dart';
 import '../session.dart';
 import '../widgets.dart';
 
@@ -22,12 +25,55 @@ class KartuKirimanDapodik extends StatefulWidget {
 class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
   Map<String, dynamic>? _d;
   String _galat = '';
+  bool _menunggu = false, _takKunjung = false;
+  int _urut = 0;
+
+  /// Tombol tarik hanya berguna di web pada komputer Windows (tempat Dapodik terpasang).
+  static bool get _komputer => kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
     super.initState();
     _muat();
   }
+
+  /// Membuka alat lewat tautan thecourse-dapodik: (tool/dapodik/pasang.ps1), lalu menunggu kirimannya sampai di server.
+  Future<void> _tarik() async {
+    final no = ++_urut, sebelum = teks(_d?['waktu']);
+    setState(() {
+      _menunggu = true;
+      _takKunjung = false;
+    });
+    try {
+      // dipanggil sebelum jeda apa pun, supaya browser menganggapnya hasil klik
+      await launchUrl(Uri.parse('thecourse-dapodik://tarik'), webOnlyWindowName: '_self');
+    } catch (_) {}
+    final batas = DateTime.now().add(const Duration(minutes: 3));
+    while (DateTime.now().isBefore(batas)) {
+      await Future<void>.delayed(const Duration(seconds: 6));
+      if (!mounted || no != _urut) return;
+      await _muat();
+      if (!mounted || no != _urut) return;
+      final waktu = teks(_d?['waktu']);
+      if (waktu.isNotEmpty && waktu != sebelum) {
+        setState(() => _menunggu = false);
+        kabar(context, 'Kiriman baru dari Dapodik diterima.');
+        widget.onPakai();
+        return;
+      }
+    }
+    setState(() {
+      _menunggu = false;
+      _takKunjung = true;
+    });
+  }
+
+  void _batalTunggu() {
+    _urut++;
+    setState(() => _menunggu = false);
+  }
+
+  Future<void> _unduhAlat() => launchUrl(Uri.base.resolve('alat-dapodik.zip?v=$kVersi'), webOnlyWindowName: '_blank');
 
   Future<void> _muat() async {
     try {
@@ -60,7 +106,7 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
         title: const Text('Kunci pengiriman Dapodik'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Kunci ini hanya tampil sekali. Di komputer Dapodik, buka Tarik-Dapodik.cmd lalu tempel kunci ini saat diminta. '
+            const Text('Kunci ini hanya tampil sekali. Di komputer Dapodik, tempel kunci ini saat diminta alat Dapodik. '
                 'Kunci hanya bisa mengirim data Dapodik, tidak bisa membaca atau mengubah data lain.'),
             const SizedBox(height: 12),
             SelectableText(kunci, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
@@ -106,10 +152,10 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
     } else if (ada) {
       isi = '${angka(d['jumlah'])} peserta didik, diterima ${teks(d['waktu'])}';
     } else if (kunci) {
-      isi = 'Belum ada kiriman. Jalankan Tarik-Dapodik.cmd di komputer Dapodik.';
+      isi = 'Belum ada kiriman. Tarik data dari komputer Dapodik.';
     } else {
       isi = widget.aturKunci
-          ? 'Belum diaktifkan. Buat kunci pengiriman, lalu tempel di alat Tarik-Dapodik.'
+          ? 'Belum diaktifkan. Buat kunci pengiriman, lalu tempel di alat Dapodik.'
           : 'Belum diaktifkan. Buat kunci pengiriman di menu Impor Dapodik.';
     }
     return Card(
@@ -124,12 +170,36 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
           if (d != null && _galat.isNotEmpty) Text(_galat, style: TextStyle(color: cs.error, fontSize: 12.5)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 4, children: [
-            if (ada) FilledButton.icon(onPressed: widget.onPakai, icon: const Icon(Icons.cloud_done_outlined), label: const Text('Pakai kiriman terakhir')),
+            if (_komputer && kunci && !_menunggu)
+              FilledButton.icon(onPressed: _tarik, icon: const Icon(Icons.sync_rounded), label: const Text('Tarik dari Dapodik')),
+            if (ada && !_menunggu)
+              OutlinedButton.icon(onPressed: widget.onPakai, icon: const Icon(Icons.cloud_done_outlined), label: const Text('Pakai kiriman terakhir')),
+            if (_komputer && kunci && !_menunggu)
+              TextButton.icon(onPressed: _unduhAlat, icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Unduh alat')),
             if (d != null && widget.aturKunci) ...[
               TextButton.icon(onPressed: _buatKunci, icon: const Icon(Icons.key_rounded, size: 18), label: Text(kunci ? 'Ganti kunci' : 'Buat kunci')),
               if (kunci || ada) TextButton.icon(onPressed: _cabut, icon: const Icon(Icons.key_off_rounded, size: 18), label: const Text('Cabut')),
             ],
           ]),
+          if (_menunggu)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const LinearProgressIndicator(),
+                const SizedBox(height: 6),
+                const Text('Bila browser bertanya, izinkan membuka alat Dapodik (Windows PowerShell). Menunggu kiriman...'),
+                TextButton(onPressed: _batalTunggu, child: const Text('Berhenti menunggu')),
+              ]),
+            ),
+          if (_takKunjung)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Kiriman belum diterima. Bila jendela alat menampilkan GAGAL, ikuti pesannya. Bila tidak ada jendela yang terbuka, alat belum terpasang di komputer ini: '
+                'tekan Unduh alat, ekstrak ZIP-nya di komputer Dapodik, lalu klik dua kali Pasang-Alat-Dapodik.cmd (cukup sekali).',
+                style: TextStyle(color: cs.error, fontSize: 12.5),
+              ),
+            ),
           if (widget.aturKunci && kunci)
             Text('Kunci dibuat ${teks(d?['kunciDibuat'])} oleh ${teks(d?['kunciOleh'], '-')}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
         ]),

@@ -1,5 +1,5 @@
 """Dijalankan di GitHub Actions setelah `flutter create`: izin internet Android, nama aplikasi, judul web."""
-import json, os, pathlib, re, shutil
+import json, os, pathlib, re, shutil, subprocess, sys
 
 akar = pathlib.Path(__file__).resolve().parent.parent
 # TH_BETA=1 (workflow build-beta.yml): APK beta pengembangan dengan package & nama terpisah,
@@ -149,6 +149,11 @@ if halaman.exists() and (akar / 'web').exists():
     for f in halaman.glob('*.html'):
         shutil.copyfile(f, akar / 'web' / f.name)
     print('Halaman web tambahan dipasang.')
+
+# Alat Dapodik (Windows) untuk tombol "Unduh alat" di web admin.
+if (akar / 'web').exists():
+    subprocess.run([sys.executable, str(akar / 'tool/dapodik/kemas.py'), str(akar / 'web/alat-dapodik.zip')], check=True)
+    print('Alat Dapodik dikemas.')
 # MainActivity dengan kanal alarm ujian (jalur suara ALARM, tetap berbunyi saat mode senyap).
 tmpl = akar / 'tool/android/MainActivity.kt'
 if tmpl.exists():
