@@ -5,6 +5,7 @@
 // masuk bl_antrean (nl_input) dan disalin ke tab NILAI oleh nsbInput_ (fungsi inti yang sama: nilInputInti_).
 //   kelas:<idStaf>                 -> nilKelasData_(p)
 //   rekap:<idRombel>|<kodeMapel>   -> rekap tampilan staf non-tutor (semua siswa rombel)
+//   leger:<idRombel>               -> leger semester berjalan semua mapel (v1.180.0; dibaca nl_staf_leger)
 //   rekap:<key>:<idStaf>           -> rekap khusus tutor (siswa unit penugasannya, nama tutor & penanda tangan)
 // Staf dengan tugas tambahan Tutor (ganti mode) tidak disalin -> aplikasi memakai Apps Script.
 // =====================================================================
@@ -12,11 +13,12 @@
 var NSB = {
   PROP_AKHIR: 'NSB_AKHIR_MS', PROP_KOTOR: 'NSB_KOTOR_MS',
   SELA_MS: 25 * 60000,
-  POLA_DOMAIN: /^wa(Staf|Admin)(Nilai|OtoNilai|TugasNilai|Dispensasi|Wali|Pemetaan|Unit|DiskusiSimpanNilai|CatatanNilai|Presensi|Sesi|Kelas|Enroll|Tutor|Rombel|Wb|Siswa)/,
+  // v1.180.0: impor diskusi (Rombel/Siswa/Templat), nilai offline, Dapodik & kenaikan kelas ikut menandai salinan basi
+  POLA_DOMAIN: /^wa(Staf|Admin)(Nilai|OtoNilai|TugasNilai|Dispensasi|Wali|Pemetaan|Unit|Diskusi|Offline|Dapodik|Kenaikan|CatatanNilai|Presensi|Sesi|Kelas|Enroll|Tutor|Rombel|Wb|Siswa)/,
   POLA_TULIS: /(Simpan|Hapus|Input|Terapkan|Batal|Beri|Cabut|Tetapkan|Atur|Jalankan|Tambah|Ubah|Catat|Isi|Buat|Tutup|Proses|Pindah|Aktif)/,
   POTONG: 1500000
 };
-var NSB_MEMO_ = null;      // {k, rk}: nilKtx_ & rekap kelas dihitung sekali per putaran
+var NSB_MEMO_ = null;      // {k, rk, lembaga}: nilKtx_, rekap kelas & kop dihitung sekali per putaran
 var NSB_TUNDA_ = false;    // nl_input diterapkan di putaran antrean ini -> hitung ulang setelahnya
 
 function nsbStafDaftar_() {
@@ -34,7 +36,7 @@ function nsbStafDaftar_() {
 }
 
 function nsbData_() {
-  var out = {}, wakil = null;
+  var out = {}, wakil = null, rapor = {};
   NSB_MEMO_ = { rk: {} };
   var memoSendiri = !SHEET_MEMO_;
   if (memoSendiri) SHEET_MEMO_ = {};
@@ -43,6 +45,7 @@ function nsbData_() {
       var kel;
       try { kel = nilKelasData_(p); } catch (e) { return; }   // tidak berhak nilai
       out['kelas:' + p.id] = kel;
+      kel.rombelRapor.forEach(function(r) { rapor[r.id] = true; });
       if (kel.peran.tutor) {
         kel.kelas.forEach(function(k) {
           try { out['rekap:' + k.idRombel + '|' + k.kodeMapel + ':' + p.id] = nilRekapData_(p, { idRombel: k.idRombel, kodeMapel: k.kodeMapel }); } catch (e2) {}
@@ -55,6 +58,10 @@ function nsbData_() {
         delete r.bolehInput; delete r.bolehDispensasi;   // diisi Supabase menurut peran staf yang membuka
         out['rekap:' + k.idRombel + '|' + k.kodeMapel] = r;
       } catch (e3) {}
+    });
+    // v1.180.0: leger/rapor per rombel. Rekap kelasnya sudah ada di NSB_MEMO_, jadi hampir tanpa hitungan tambahan.
+    Object.keys(rapor).forEach(function(id) {
+      try { out['leger:' + id] = nilLegerUnit_(nilLegerKini_(id, {})); } catch (e4) {}   // rombel tanpa mapel -> aplikasi memakai Apps Script
     });
   } finally { NSB_MEMO_ = null; if (memoSendiri) SHEET_MEMO_ = null; }
   return out;

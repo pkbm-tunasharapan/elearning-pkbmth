@@ -6405,5 +6405,46 @@ tes('kiriman Dapodik: kunci hanya bisa mengirim, kiriman disimpan tanpa mengubah
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); }
 });
 
+// v1.180.0: leger per rombel ikut disalin ke Supabase oleh putaran salinan nilai (NilaiSupabase.gs)
+tes('nsbData_: leger tiap rombel sama persis dengan waStafLeger, rekap kelas hanya dihitung sekali', () => {
+  const asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });
+  const wb = { R1: [{ id: 'W1', nisn: '1', nama: 'Budi' }, { id: 'W2', nisn: '2', nama: 'Ani' }, { id: 'W3', nisn: '3', nama: 'Cici' }], R2: [{ id: 'W4', nisn: '4', nama: 'Dodi' }] };
+  const nilai = { 'W1|IPA': 80, 'W1|MTK': 60, 'W2|IPA': 90, 'W2|MTK': 90, 'W4|IPA': 75 };
+  const kelas = [['R1', 'IPA'], ['R1', 'MTK'], ['R2', 'IPA']].map(([r, m]) => ({ idRombel: r, namaRombel: 'Kelas ' + r, program: 'B', kodeMapel: m, namaMapel: m, namaTutor: 'T' }));
+  let ktx = 0, rekap = 0, lembaga = 0, rusak = '';
+  try {
+    ganti({
+      nsbStafDaftar_: () => [{ id: 'ADM' }, { id: 'WALI' }, { id: 'TU' }],
+      nilKelasData_: (p) => {
+        if (p.id === 'TU') throw new Error('tidak berhak');
+        const tutor = p.id === 'WALI';
+        return { kelas: tutor ? [kelas[0]] : kelas, rombelRapor: (tutor ? ['R1'] : ['R1', 'R2', 'R3']).map((id) => ({ id })), peran: { tutor, lihatSemua: !tutor } };
+      },
+      nilRekapData_: (p, q) => { const kr = q.idRombel + '|' + q.kodeMapel, m = g.NSB_MEMO_; if (!m.k) m.k = g.nilKtx_({}); if (!m.rk[kr]) m.rk[kr] = g.nilRekapKelas_(m.k, q); return { wb: m.rk[kr] }; },
+      nilKtx_: () => { ktx++; return { at: { kkm: 70 }, wb: {}, rekapHadir: { W1: { Hadir: 3, Izin: 0, Sakit: 1, Alpa: 0 } } }; },
+      nilRekapKelas_: (k, kl) => { rekap++; return wb[kl.idRombel].map((w) => { const n = nilai[w.id + '|' + kl.kodeMapel]; return { idWb: w.id, akhir: n === undefined ? null : n, predikat: n ? 'B' : '', tuntas: n >= 70 }; }); },
+      nilWbRombelK_: (k, id) => wb[id],
+      nilKelasRapor_: (id) => { if (id === rusak) throw new Error('rusak'); return kelas.filter((k) => k.idRombel === id); },
+      nilPeriode_: () => ({ tahun: '2026/2027', semester: 'Ganjil', smt: 1 }),
+      nilLembaga_: () => { lembaga++; return { nama: 'PKBM' }; },
+      nilWaliPeta_: () => ({ R1: 'T1' }), absPetaTutor_: () => ({ T1: { nama: 'Wali Satu' } }),
+      ubPetaSiswa_: () => ({}), ubPetaUnit_: () => ({ U1: { nama: 'Pusat' } }), ubUnitEf_: () => 'U1',
+    });
+    const d = g.nsbData_();
+    sama([ktx, rekap, lembaga], [1, 3, 1], 'tanpa hitungan tambahan');
+    sama(Object.keys(d).filter((k) => /^leger:/.test(k)), ['leger:R1', 'leger:R2'], 'rombel tanpa mapel dilewati');
+    sama(g.NSB_MEMO_, null);
+    ['R1', 'R2'].forEach((id) => sama(d['leger:' + id], g.nilLegerUnit_(g.nilLegerKini_(id, { idRombel: id })), 'sama dengan jalur Apps Script'));
+    const b = d['leger:R1'];
+    sama(b.wb.map((w) => [w.nama, w.rata, w.peringkat, w.belumTuntas, w.unit]), [['Ani', 90, 1, 0, 'U1'], ['Budi', 70, 2, 1, 'U1'], ['Cici', null, undefined, 0, 'U1']]);
+    sama([b.wali.nama, b.wb[1].kehadiran.Hadir], ['Wali Satu', 3]);
+    rusak = 'R1';
+    sama(Object.keys(g.nsbData_()).filter((k) => /^leger:|^kelas:/.test(k)), ['kelas:ADM', 'kelas:WALI', 'leger:R2'], 'satu rombel galat tidak menggagalkan yang lain');
+  } finally { Object.keys(asli).forEach((k) => { g[k] = asli[k]; }); }
+  const kotor = (f) => g.NSB.POLA_DOMAIN.test(f) && g.NSB.POLA_TULIS.test(f);
+  sama(['waStafNilaiInput', 'waStafNilaiLegerTerapkan', 'waStafDiskusiSimpanNilai', 'waStafDiskusiRombelTerapkan', 'waAdminOfflineTerapkan', 'waAdminDapodikTerapkan', 'waStafKenaikanSimpan'].filter((f) => !kotor(f)), []);
+  sama(['waStafLeger', 'waStafNilaiRekap', 'waAdminDapodikPratinjau', 'waStafKenaikanDaftar', 'waStafDiskusiJawaban'].filter(kotor), []);
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

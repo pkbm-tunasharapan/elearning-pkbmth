@@ -270,6 +270,22 @@ Future<Map<String, dynamic>?> keuBaca(String? token, String fn, Map<String, dyna
   return rpcBelajar(fn, {'p_tanda': tanda, ...args});
 }
 
+/// v1.180.0: rekap kelas / leger rombel dari salinan Supabase. Pada pembukaan pertama layar (zona cache Muatan) salinan
+/// yang sudah basi boleh tampil dulu (`basi: true`); Muatan lalu mengambil yang terbaru di belakang layar.
+/// null -> Apps Script.
+Future<Map<String, dynamic>?> nilaiSalinan(String? token, String fn, Map<String, dynamic> q, {bool bolehBasi = true}) async {
+  final pakai = Zone.current[Api.zonaPakai];
+  final basi = bolehBasi && Zone.current[Api.zonaMode] == 'cache' && pakai is List;
+  final d = await keuBaca(token, fn, {
+    'p_q': {...q, if (basi) 'basi': true}
+  });
+  if (d?['basi'] == true) {
+    if (!basi) return null;
+    pakai.add(fn);
+  }
+  return d;
+}
+
 /// Panggil RPC Supabase tanpa tanda (mis. login siswa); null bila gagal atau `{lama: true}`.
 Future<Map<String, dynamic>?> rpcTanpaTanda(String fn, Map<String, dynamic> args) async {
   if (kSupabaseUrl.isEmpty || kSupabaseKunciPublik.isEmpty) return null;
