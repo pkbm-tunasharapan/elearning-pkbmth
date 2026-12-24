@@ -126,6 +126,9 @@ Mengosongkan properti di langkah 2 langsung mematikan jalur ini.
   WAJIB dipetakan; tes `node tool/tes_backend.js` gagal bila ada fungsi waStaf/waAdmin tanpa fitur.
 - Fitur tambahan (di luar peran dasar) dijalankan sebagai "peran pelaksana" hanya untuk fungsi fitur itu.
   Fitur terkunci (`IZN.KUNCI`) tidak dapat diberikan. Dinas selalu hanya lihat.
+- `capKs` (v1.180.1): cap & tanda tangan KS pada PDF yang disusun aplikasi. Bawaan Admin, Superadmin, Kepala Sekolah.
+  Peran lain: beri tingkat **Ubah** di layar Peran & Izin; tanpa izin, ruang cap dikosongkan. Dinas dan siswa tidak bisa.
+  Pemakaian tercatat di Log Aktivitas sebagai "Cetak dengan cap & ttd KS". Surat buatan server tidak terpengaruh.
 - Darurat (admin terkunci keluar dari sebuah fitur): hapus baris terkait di tab `Izin Peran`, lalu tunggu ≤10 menit
   atau jalankan `izHapusCache_()` dari editor Apps Script. Admin bawaan tidak pernah dibatasi.
 

@@ -1373,14 +1373,14 @@ function waStafRppPdf(token, idMapel, html) {
 
 // ---------- Cetak umum: HTML dari klien -> PDF (laporan kesiapan dll.) ----------
 function waStafHtmlPdf(token, html) {
-  stafDariToken_(token);
+  var p = stafDariToken_(token);
   html = String(html || '');
   if (html.length < 50) throw new Error('Dokumen kosong.');
   html = pdfGambarSekali_(html);   // v1.155.3: watermark per halaman cukup sekali
   if (html.length > 3000000) throw new Error('Dokumen terlalu besar untuk dibuat PDF.');
-  html = ttdKsSisip_(html);   // v1.100.0: cap & tanda tangan KS
-  var pdf = Utilities.newBlob(html, 'text/html', 'dokumen.html').getAs('application/pdf');
-  return { b64: Utilities.base64Encode(pdf.getBytes()) };
+  var h = ttdKsSisipStaf_(p, html);   // v1.180.1: cap & ttd KS hanya untuk staf berizin
+  var pdf = Utilities.newBlob(h.html, 'text/html', 'dokumen.html').getAs('application/pdf');
+  return { b64: Utilities.base64Encode(pdf.getBytes()), tanpaCap: h.tanpaCap };
 }
 
 // ---------- analisa kesiapan semua rombel untuk memulai e-learning ----------

@@ -6481,5 +6481,35 @@ tes('Masuk Google lewat tiket: kunci hanya dari Script Properties, kunci lama di
   }
 });
 
+tes('cap & ttd KS: HTML dari aplikasi hanya dicap untuk staf berizin, siswa tidak pernah', () => {
+  const nama = ['tksGambar_', 'nilLembaga_', 'getIdentitasSekolah_', 'catat_', 'stafDariToken_', 'siswaDariSesi_', 'izData_'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  const U = g.Utilities, blob = U.newBlob; let orang = null, pdf = '', log = [];
+  const dok = '<html><head><style>b{color:red}</style></head><body><p>Surat Keterangan Uji Coba Panjang</p>' + g.ttdKsNama_('<b><u>Kepala Uji, S.Pd</u></b>') + '</body></html>';
+  const cetak = (p) => { orang = p; pdf = ''; const r = g.waStafHtmlPdf('T', dok); return [r.tanpaCap, /class="tks-cap"/.test(pdf), /Kepala Uji/.test(pdf), /data-ttdks/.test(pdf)]; };
+  const dicap = [false, true, true, false], kosong = [true, false, true, false];
+  try {
+    Object.assign(g, { tksGambar_: () => ({ cap: 'QQ==', ttd: '', capU: { w: 100, h: 100 } }), nilLembaga_: () => ({ kepala: 'Kepala Uji, S.Pd' }), getIdentitasSekolah_: () => ({}),
+      catat_: (...a) => { log.push(a); }, stafDariToken_: () => orang, siswaDariSesi_: () => ({}), izData_: () => ({ peran: {}, izin: {} }) });
+    U.newBlob = (h) => { pdf = h; return { getAs: () => ({ getBytes: () => [1] }) }; };
+    ['Admin', 'Superadmin', 'Kepala Sekolah'].forEach((r) => sama(cetak({ id: 'X', nama: 'N', peran: r }), dicap, r));
+    sama([log.length, log[0][3], /^surat keterangan uji coba panjang kepala uji, s\.pd · sidik [0-9a-f]{12}$/.test(log[0][4])], [3, 'Cetak dengan cap & ttd KS', true], 'tercatat');
+    ['Tutor', 'Koordinator Kurikulum', 'Front Office', 'Bendahara', 'Koordinator Unit', 'Dinas Pendidikan'].forEach((r) => sama(cetak({ id: 'X', nama: 'N', peran: r }), kosong, r));
+    sama(cetak({ id: 'X', nama: 'N', peran: 'Kepala Sekolah', peranDasarAsli: 'Tutor', peranKustom: 'Tutor' }), kosong, 'peran pelaksana tidak dihitung');
+    sama(cetak({ id: 'X', nama: 'N', peran: 'Tutor', peranKustom: '', peranUtama: 'Admin' }), kosong, 'mode Tutor');
+    sama(log.length, 3, 'tanpa cap tidak dicatat');
+    g.izData_ = () => ({ peran: { 'wali kelas': { nama: 'Wali Kelas', dasar: 'Tutor', status: 'Aktif' } }, izin: { 'Wali Kelas': { capKs: 'ubah' }, 'Bendahara': { capKs: 'lihat' }, 'Dinas Pendidikan': { capKs: 'ubah' }, 'Kepala Sekolah': { capKs: 'tidak' } } });
+    sama(cetak({ id: 'X', nama: 'N', peran: 'Tutor', peranKustom: 'Wali Kelas' }), dicap, 'diberi izin');
+    sama(cetak({ id: 'X', nama: 'N', peran: 'Tutor' }), kosong, 'Tutor biasa tetap tidak');
+    sama([cetak({ peran: 'Bendahara' }), cetak({ peran: 'Dinas Pendidikan' }), cetak({ peran: 'Kepala Sekolah' })], [kosong, kosong, kosong], 'lihat tidak cukup, Dinas tidak bisa, izin bisa dicabut');
+    pdf = ''; g.waSiswaHtmlPdf('S', dok);
+    sama([/tks-cap/.test(pdf), /data-ttdks/.test(pdf), /Kepala Uji/.test(pdf)], [false, false, true], 'siswa');
+    orang = { peran: 'Tutor' }; sama(g.waStafHtmlPdf('T', '<p>dokumen biasa tanpa tanda tangan kepala sekolah</p>').tanpaCap, false, 'dokumen tanpa penanda');
+    const langsung = berkas.filter((b) => /^function wa\w+\([^)]*\bhtml\b[^)]*\)[^]*?^}/gm.test(fs.readFileSync(path.join(dir, b), 'utf8'))
+      && (fs.readFileSync(path.join(dir, b), 'utf8').match(/^function wa\w+\([^)]*\bhtml\b[^)]*\)[^]*?^}/gm) || []).some((f) => /ttdKsSisip_\(/.test(f)));
+    sama(langsung, [], 'fungsi publik penerima html tidak boleh memakai ttdKsSisip_ langsung');
+  } finally { nama.forEach((k) => { g[k] = asli[k]; }); U.newBlob = blob; }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
