@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../absensi/umum.dart' show lokasiAkurat;
 import '../api.dart';
+import '../pengguna/lihat_sebagai.dart';
 import '../referral/referral.dart' show PadTandaTangan;
 import '../widgets.dart';
 import 'bukti_hadir.dart' show infoPerangkat;
@@ -18,10 +20,27 @@ const teksPakta = 'Saya yang bertandatangan di bawah ini menyatakan bahwa saya a
 /// Status pakta satu ujian untuk siswa ini: {wajib, sudah}. Gagal dibaca -> tidak menghalangi (anggap sudah).
 Future<Map<String, dynamic>> cekPakta(String idUjian) async {
   try {
-    return peta(await Api.instance('waSiswaPaktaCek', [SesiSiswa.instance.token, idUjian], const Duration(seconds: 40)));
+    // v1.179.0: pakta yang sudah ditandatangani tidak ditanyakan lagi ke server (+-8 detik setiap ujian dibuka)
+    final sp = await SharedPreferences.getInstance();
+    if ((sp.getStringList(_simpanPakta) ?? const <String>[]).contains(_kunciPakta(idUjian))) return {'wajib': true, 'sudah': true};
+    final r = peta(await Api.instance('waSiswaPaktaCek', [SesiSiswa.instance.token, idUjian], const Duration(seconds: 40)));
+    if (r['sudah'] == true) await _ingatPakta(idUjian);
+    return r;
   } catch (_) {
     return {'wajib': false, 'sudah': true};
   }
+}
+
+const _simpanPakta = 'paktaSudah';
+String _kunciPakta(String idUjian) => '${SesiSiswa.instance.idRombel}|${SesiSiswa.instance.nama.toLowerCase()}|$idUjian';
+
+Future<void> _ingatPakta(String idUjian) async {
+  if (ModeLihat.instance.aktif) return;
+  try {
+    final sp = await SharedPreferences.getInstance(), k = _kunciPakta(idUjian);
+    final l = [...(sp.getStringList(_simpanPakta) ?? const <String>[]).where((x) => x != k), k];
+    await sp.setStringList(_simpanPakta, l.length > 100 ? l.sublist(l.length - 100) : l);
+  } catch (_) {}
 }
 
 class PaktaIntegritas extends StatefulWidget {
@@ -59,6 +78,7 @@ class _PaktaIntegritasState extends State<PaktaIntegritas> {
         SesiSiswa.instance.token,
         {'idUjian': widget.idUjian, 'idMapel': widget.idMapel, 'mapel': widget.mapel, 'judul': widget.judul, 'setuju': true, 'ttd': ttd.substring(ttd.indexOf(',') + 1), ...lok, ...pr},
       ], const Duration(minutes: 2));
+      await _ingatPakta(widget.idUjian);
       if (!mounted) return;
       kabar(context, 'Pakta integritas tersimpan. Selamat mengerjakan.');
       widget.selesai();

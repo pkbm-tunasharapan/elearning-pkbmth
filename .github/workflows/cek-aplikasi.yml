@@ -1,0 +1,38 @@
+name: Cek Aplikasi (branch)
+
+# Memeriksa kode Flutter pada branch sebelum di-merge ke main. Tidak membuat APK, tidak merilis, tidak mengubah web.
+on:
+  push:
+    branches-ignore: [main, 'beta/**']
+    paths: ['lib/**', 'test/**', 'pubspec.yaml', '.github/workflows/cek-aplikasi.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cek-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Unduh paket
+        run: flutter pub get
+      - name: Periksa kode dan tes
+        run: |
+          set -o pipefail
+          gagal=0
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analisa.txt 2>&1 || gagal=1
+          grep -E '^ *error ' analisa.txt | head -20 | sed 's/^ */::error::/' || true
+          tail -5 analisa.txt
+          flutter test > tes.txt 2>&1 || gagal=1
+          grep -aE '\[E\]|Expected:|Actual:|Error:' tes.txt | head -20 | sed 's/^/::error::/' || true
+          tail -30 tes.txt
+          exit $gagal

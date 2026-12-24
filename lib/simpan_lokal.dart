@@ -44,6 +44,8 @@ class SimpanLokal {
     } catch (_) {}
   }
 
+  static void hapus(String kunci) => _sp?.remove(_awal + kunci);
+
   static Future<void> hapusSemua() async {
     try {
       final sp = _sp ?? await SharedPreferences.getInstance();

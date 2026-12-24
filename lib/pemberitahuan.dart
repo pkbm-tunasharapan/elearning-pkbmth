@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,7 @@ import 'config.dart';
 import 'penanda.dart';
 import 'pengguna/lihat_sebagai.dart';
 import 'session.dart';
+import 'simpan_lokal.dart';
 import 'siswa/sesi_siswa.dart';
 
 /// Broadcast/pemberitahuan dari admin (Broadcast.gs).
@@ -27,6 +30,8 @@ class Pemberitahuan {
   /// v1.50.0: jumlah notifikasi (kejadian) yang belum dibaca, untuk angka di lonceng.
   final belumDibaca = ValueNotifier<int>(0);
 
+  static const _simpanKotak = 'kotakNotif';
+
   /// Kotak masuk: kejadian 30 hari + pengumuman aktif (server: waNotifKotak).
   Future<List<Map<String, dynamic>>> kotak() async {
     final sp = await SharedPreferences.getInstance();
@@ -36,7 +41,17 @@ class Pemberitahuan {
       kunci = sp.getString('bc_kunci') ?? '';
     }
     if (kunci.isEmpty) return [];
-    final h = peta(await Api.instance('waNotifKotak', [kunci], const Duration(minutes: 1)));
+    // v1.179.0: isi terakhir tampil seketika; Muatan (zona cache) lalu mengambil yang terbaru di belakang layar
+    await SimpanLokal.siapkan();
+    final id = _identitas, simpan = SimpanLokal.baca(_simpanKotak), pakai = Zone.current[Api.zonaPakai];
+    final Map<String, dynamic> h;
+    if (Zone.current[Api.zonaMode] == 'cache' && pakai is List && simpan != null && simpan['id'] == id) {
+      pakai.add('waNotifKotak');
+      h = simpan;
+    } else {
+      h = peta(await Api.instance('waNotifKotak', [kunci], const Duration(minutes: 1)));
+      if (h['sah'] == true && id == _identitas && !ModeLihat.instance.aktif) SimpanLokal.tulis(_simpanKotak, {'id': id, 'pesan': daftar(h['pesan'])});
+    }
     final dib = await dibaca();
     // v1.70.1: pengumuman "tampil sekali" yang sudah dibuka tidak ditampilkan lagi
     final dilihat = (sp.getStringList('bc_dilihat') ?? <String>[]).toSet();
@@ -116,6 +131,7 @@ class Pemberitahuan {
 
   /// Saat keluar: perangkat berhenti menerima pemberitahuan akun ini.
   Future<void> keluar() async {
+    SimpanLokal.hapus(_simpanKotak);
     try {
       final sp = await SharedPreferences.getInstance();
       final kunci = sp.getString('bc_kunci') ?? '';
