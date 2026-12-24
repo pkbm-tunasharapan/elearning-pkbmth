@@ -8,11 +8,12 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'kiriman_dapodik.dart';
 
 String? get _t => Sesi.instance.token;
 
 /// Impor Dapodik (khusus admin): pengganti fitur impor di aplikasi SIM SETARA.
-/// Unggah file ekspor "Daftar Peserta Didik" (.xlsx) → pratinjau perbedaan → terapkan ke
+/// Kiriman alat Tarik-Dapodik atau file ekspor "Daftar Peserta Didik" (.xlsx) → pratinjau perbedaan → terapkan ke
 /// tab WARGA BELAJAR & ROMBEL (spreadsheet MENU), lalu sheet Siswa e-learning ikut disinkronkan.
 class ImporDapodikScreen extends StatefulWidget {
   const ImporDapodikScreen({super.key});
@@ -34,16 +35,21 @@ class _ImporDapodikScreenState extends State<ImporDapodikScreen> {
     if (f.size > 8 * 1048576) return kabar(context, 'File terlalu besar (maksimal 8 MB).', galat: true);
     final Uint8List b = f.bytes ?? (f.path != null ? await File(f.path!).readAsBytes() : Uint8List(0));
     if (b.isEmpty || !mounted) return kabar(context, 'File tidak bisa dibaca.', galat: true);
+    await _pratinjau(base64Encode(b), f.name);
+  }
+
+  /// [b64] null = kiriman terakhir dari komputer Dapodik.
+  Future<void> _pratinjau(String? b64, String nama) async {
     final h = await jalankan(
       context,
-      () async => peta(await Api.instance('waAdminDapodikPratinjau', [_t, base64Encode(b), f.name], const Duration(minutes: 5))),
-      teksProses: 'Membaca file dan membandingkan dengan data induk...',
+      () async => peta(await Api.instance('waAdminDapodikPratinjau', [_t, b64, nama], const Duration(minutes: 5))),
+      teksProses: 'Membaca data dan membandingkan dengan data induk...',
     );
     if (!h.ok || !mounted) return;
     setState(() {
       _p = h.data;
       _hasil = null;
-      _namaFile = f.name;
+      _namaFile = teks(h.data!['namaFile'], nama);
       _buatRombel = daftar(h.data!['rombelBaru']).isNotEmpty;
       _nonaktif = false;
     });
@@ -84,11 +90,13 @@ class _ImporDapodikScreenState extends State<ImporDapodikScreen> {
         color: cs.primaryContainer,
         child: const Padding(
           padding: EdgeInsets.all(14),
-          child: Text('Unduh "Daftar Peserta Didik" dari Dapodik (format .xlsx), lalu pilih file itu di sini. '
+          child: Text('Pakai kiriman dari komputer Dapodik, atau unduh "Daftar Peserta Didik" dari Dapodik (format .xlsx) lalu pilih file itu di sini. '
               'Sistem menampilkan perbedaannya dulu; data baru berubah setelah Anda menekan Terapkan.'),
         ),
       ),
-      FilledButton.icon(
+      KartuKirimanDapodik(aturKunci: true, onPakai: () => _pratinjau(null, '')),
+      const SizedBox(height: 4),
+      OutlinedButton.icon(
         onPressed: _pilih,
         icon: const Icon(Icons.upload_file_rounded),
         label: Text(p == null ? 'Pilih file Dapodik (.xlsx)' : 'Pilih file lain'),

@@ -9,7 +9,8 @@
 // ============================================================================
 function waAdminDapodikLaporan(token, b64, namaFile) {
   var p = wajibAdmin_(token);
-  var pd = dpkBacaXlsx_(b64);
+  var sumber = dpkSumber_(b64, namaFile), pd = sumber.pd;   // b64 null = kiriman terakhir (DapodikKirim.gs)
+  namaFile = sumber.namaFile;
   var d = dpkDataSim_();
   var h = dpkBandingkan_(pd, d.sim, d.rombelSim);
   var perId = {};
