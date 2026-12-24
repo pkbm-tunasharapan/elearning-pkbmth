@@ -714,7 +714,7 @@ Migrasi Supabase (sudah diterapkan): `fase0_antrean_batas_percobaan`, `fase0_keu
 
 ## v1.180.0 — Leger/rapor dari salinan Supabase
 
-SQL: `supabase/rancangan/22_leger_salinan.sql`. Terapkan **sebelum** aplikasi 1.180.0 terbit: SQL lama menolak kunci `basi`, sehingga rekap kelas selalu jatuh ke Apps Script.
+SQL: `supabase/rancangan/22_leger_salinan.sql` (diterapkan 24 Des 2026) lalu `23_antrean_mati.sql` (input nilai yang mati tidak menahan salinan). Terapkan **sebelum** aplikasi 1.180.0 terbit: SQL lama menolak kunci `basi`, sehingga rekap kelas selalu jatuh ke Apps Script.
 
 - `nsbData_` ikut menyimpan `leger:<idRombel>` (semester berjalan) ke `nl_tampil`. Rekap kelas dari putaran yang sama dipakai lagi, jadi rumusnya sama dengan `waStafLeger`.
 - `nl_staf_leger(p_tanda, {idRombel, basi?})`: hanya untuk rombel di `rombelRapor` staf itu (Wali Kelas, Kepala Sekolah, Admin).
