@@ -6481,6 +6481,34 @@ tes('Masuk Google lewat tiket: kunci hanya dari Script Properties, kunci lama di
   }
 });
 
+tes('waNotifDaftar: mengulang dengan kunci usulan yang sama tidak menambah baris perangkat', () => {
+  const nama = ['bcSheet_', 'stafDariToken_', 'siswaDariSesi_', 'bcPeranKini_', 'pinPengingat_', 'ntProfilKirim_'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  const baris = [g.BC.H_PR.slice()], salin = [];
+  const sh = {
+    getLastRow: () => baris.length,
+    getRange: (r, c, n, m) => ({
+      setNumberFormat() {}, setValues: (v) => { v.forEach((x, i) => { baris[r - 1 + i] = x.slice(); }); },
+      getValues: () => baris.slice(r - 1, r - 1 + n).map((x) => x.slice(c - 1, c - 1 + m)),
+      createTextFinder: (t) => ({ matchEntireCell: () => ({ findNext: () => { const i = baris.findIndex((x) => x[0] === t); return i < 0 ? null : { getRow: () => i + 1 }; } }) }),
+    }),
+  };
+  try {
+    Object.assign(g, { bcSheet_: () => sh, bcPeranKini_: (a) => a, pinPengingat_: () => null, ntProfilKirim_: (k, a, p, paksa) => { salin.push([k, paksa]); },
+      stafDariToken_: (t) => ({ id: t, nama: 'Staf ' + t, peran: 'Tutor' }), siswaDariSesi_: () => ({ nama: 'Siswa Uji', idRombel: 'R1' }) });
+    const u = 'ab'.repeat(32);
+    sama([g.waNotifDaftar('staf', 'S1', 'web', u).kunci, g.waNotifDaftar('staf', 'S1', 'web', u).kunci, baris.length], [u, u, 2], 'diulang = satu baris');
+    sama(salin, [[u, true], [u, true]], 'profil disalin supaya nt_cek mengenalinya');
+    const lain = g.waNotifDaftar('staf', 'S2', 'web', u).kunci;
+    sama([lain !== u, lain.length, baris.length], [true, 64, 3], 'kunci milik akun lain tidak dipakai');
+    const w = 'cd'.repeat(32);
+    sama([g.waNotifDaftar('siswa', 'x', 'android', w).kunci, g.waNotifDaftar('siswa', 'x', 'android', w).kunci, baris.length], [w, w, 4], 'siswa');
+    salin.length = 0;
+    ['', undefined, 'pendek', 'Z'.repeat(64)].forEach((x) => sama(/^[0-9a-f]{64}$/.test(g.waNotifDaftar('staf', 'S1', 'web', x).kunci), true, 'aplikasi lama'));
+    sama([baris.length, salin.length], [8, 0], 'aplikasi lama tetap seperti semula');
+  } finally { nama.forEach((k) => { g[k] = asli[k]; }); }
+});
+
 tes('cap & ttd KS: HTML dari aplikasi hanya dicap untuk staf berizin, siswa tidak pernah', () => {
   const nama = ['tksGambar_', 'nilLembaga_', 'getIdentitasSekolah_', 'catat_', 'stafDariToken_', 'siswaDariSesi_', 'izData_'], asli = {};
   nama.forEach((k) => { asli[k] = g[k]; });

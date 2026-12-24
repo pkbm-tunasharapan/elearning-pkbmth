@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,7 @@ class Pemberitahuan {
     final sp = await SharedPreferences.getInstance();
     var kunci = sp.getString('bc_kunci') ?? '';
     if (kunci.isEmpty) {
-      await mulai();
+      await mulai(paksa: true);
       kunci = sp.getString('bc_kunci') ?? '';
     }
     if (kunci.isEmpty) return [];
@@ -89,8 +90,38 @@ class Pemberitahuan {
     return '';
   }
 
+  // v1.180.2: pendaftaran gagal -> jeda makin panjang (4, 8, 16, 32, lalu 60 menit), bukan tiap 2 menit tanpa batas
+  int _gagal = 0;
+  String _gagalId = '';
+  DateTime? _cobaLagi;
+
+  static String _kunciBaru() {
+    final r = Random.secure();
+    return [for (var i = 0; i < 32; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  /// Kunci dibuat dan disimpan di perangkat SEBELUM dikirim, jadi pengulangan memakai kunci yang sama dan server tidak
+  /// menambah baris. Bila jawaban Apps Script tidak sampai, pendaftaran dipastikan lewat Supabase (nt_cek).
+  Future<String> _daftar(SharedPreferences sp, String id, bool siswa, String token) async {
+    var usul = sp.getString('bc_usul') ?? '';
+    if (usul.isEmpty || sp.getString('bc_usul_id') != id) {
+      usul = _kunciBaru();
+      await sp.setString('bc_usul', usul);
+      await sp.setString('bc_usul_id', id);
+    }
+    try {
+      return teks(peta(await Api.instance('waNotifDaftar', [siswa ? 'siswa' : 'staf', token, kIsWeb ? 'web' : 'android', usul]))['kunci']);
+    } on ApiException catch (e) {
+      if (!const {'E101', 'E102', 'E103', 'E104', 'E105'}.contains(e.kode)) rethrow;
+      final h = await rpcTanpaTanda('nt_cek', {'p_kunci': usul});
+      if (h == null || h['sah'] == false) rethrow;
+      return usul;
+    }
+  }
+
   /// Daftarkan perangkat ini (sekali per akun) dan nyalakan pemeriksaan latar belakang.
-  Future<void> mulai() async {
+  /// [paksa]: abaikan jeda sesudah gagal (pengguna membuka kotak notifikasi).
+  Future<void> mulai({bool paksa = false}) async {
     if (_daftarJalan || ModeLihat.instance.aktif) return;   // v1.81.0: mode lihat tidak mendaftarkan perangkat ke akun yang dilihat
     _daftarJalan = true;
     try {
@@ -99,6 +130,8 @@ class Pemberitahuan {
       final sp = await SharedPreferences.getInstance();
       var kunci = sp.getString('bc_kunci') ?? '';
       if (kunci.isEmpty || sp.getString('bc_id') != id) {
+        final tunggu = _cobaLagi;
+        if (!paksa && _gagalId == id && tunggu != null && DateTime.now().isBefore(tunggu)) return;
         if (kunci.isNotEmpty) {
           try {
             await Api.instance('waNotifKeluar', [kunci]);
@@ -107,11 +140,21 @@ class Pemberitahuan {
         final siswa = SesiSiswa.instance.masuk;
         final token = siswa ? SesiSiswa.instance.token : (Sesi.instance.token ?? '');
         if (token.isEmpty) return;
-        final r = peta(await Api.instance('waNotifDaftar', [siswa ? 'siswa' : 'staf', token, kIsWeb ? 'web' : 'android']));
-        kunci = teks(r['kunci']);
+        try {
+          kunci = await _daftar(sp, id, siswa, token);
+        } catch (_) {
+          _gagal = _gagalId == id ? min(_gagal + 1, 5) : 1;
+          _gagalId = id;
+          _cobaLagi = DateTime.now().add(Duration(minutes: min(60, 2 << _gagal)));
+          rethrow;
+        }
+        _gagal = 0;
+        _cobaLagi = null;
         if (kunci.isEmpty || id != _identitas) return;
         await sp.setString('bc_kunci', kunci);
         await sp.setString('bc_id', id);
+        await sp.remove('bc_usul');
+        await sp.remove('bc_usul_id');
       }
       await sp.setString('bc_url', kApiUrl);
       // v1.104.7: pemeriksa latar Android memeriksa lewat Supabase dulu (nt_cek), Apps Script hanya cadangan
@@ -134,9 +177,12 @@ class Pemberitahuan {
     SimpanLokal.hapus(_simpanKotak);
     try {
       final sp = await SharedPreferences.getInstance();
-      final kunci = sp.getString('bc_kunci') ?? '';
-      await sp.remove('bc_kunci');
-      await sp.remove('bc_id');
+      // v1.180.2: pendaftaran yang belum pasti (bc_usul) mungkin sudah tercatat di server, jadi ikut dihapus
+      final kunci = sp.getString('bc_kunci') ?? sp.getString('bc_usul') ?? '';
+      _cobaLagi = null;
+      for (final k in const ['bc_kunci', 'bc_id', 'bc_usul', 'bc_usul_id']) {
+        await sp.remove(k);
+      }
       if (_android) {
         try {
           await _kanal.invokeMethod<bool>('jadwalkan', {'aktif': false});

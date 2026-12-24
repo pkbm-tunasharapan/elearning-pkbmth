@@ -110,7 +110,10 @@ function bcPeranKini_(a) {
 }
 
 // Dipanggil aplikasi setelah login. jenis: 'staf' (token staf) | 'siswa' (token sesi siswa).
-function waNotifDaftar(jenis, token, platform) {
+// v1.180.2: usul = kunci buatan perangkat (64 heksadesimal). Bila jawaban pendaftaran hilang di jalan, perangkat mengulang dengan
+// kunci yang sama: barisnya sudah ada, jadi tidak bertambah. Profilnya langsung disalin ke Supabase supaya perangkat bisa
+// memastikan pendaftarannya lewat nt_cek walau jawaban Apps Script tidak pernah sampai.
+function waNotifDaftar(jenis, token, platform, usul) {
   var a;
   if (jenis === 'staf') {
     var p = stafDariToken_(token);
@@ -121,12 +124,34 @@ function waNotifDaftar(jenis, token, platform) {
   } else {
     throw new Error('Jenis akun tidak dikenal.');
   }
-  var kunci = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  var sh = bcSheet_(BC.SH_PR, BC.H_PR), r0 = sh.getLastRow() + 1;
+  var sh = bcSheet_(BC.SH_PR, BC.H_PR), diusulkan = /^[0-9a-f]{64}$/.test(String(usul || '')), kunci = diusulkan ? String(usul) : '';
+  if (diusulkan) {
+    var f = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).createTextFinder(kunci).matchEntireCell(true).findNext();
+    if (f && f.getRow() > 1) {
+      var r = sh.getRange(f.getRow(), 1, 1, BC.H_PR.length).getValues()[0];
+      if (sTeks_(r[1]) === a.jenis && sTeks_(r[2]) === a.id && sTeks_(r[3]) === a.nama && sTeks_(r[4]) === a.rombel) {
+        bcProfilAwal_(kunci, a);
+        return { kunci: kunci };
+      }
+      kunci = '';   // kunci milik akun lain: jangan dipakai
+    }
+  }
+  if (!kunci) kunci = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var r0 = sh.getLastRow() + 1;
   sh.getRange(r0, 1, 1, BC.H_PR.length).setNumberFormat('@');
   sh.getRange(r0, 1, 1, BC.H_PR.length).setValues([[kunci, a.jenis, a.id, a.nama, a.rombel, a.peran, String(platform || '').slice(0, 20), Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss')]]);
   try { CacheService.getScriptCache().put('pn_' + kunci.slice(0, 60), JSON.stringify(a), 21600); } catch (e) {}
+  if (diusulkan) bcProfilAwal_(kunci, a);
   return { kunci: kunci };
+}
+// Profil perangkat yang baru didaftarkan -> Supabase. Gagal = dibiarkan; waNotifCek pertama menyalinnya lagi.
+function bcProfilAwal_(kunci, a) {
+  try {
+    var kini = bcPeranKini_(a), pin = null;
+    if (!kini) return;
+    try { pin = pinPengingat_(kini); } catch (eP) {}
+    ntProfilKirim_(kunci, kini, pin, true);
+  } catch (e) {}
 }
 
 // Dipanggil aplikasi (terbuka) dan pemeriksa latar belakang Android.
