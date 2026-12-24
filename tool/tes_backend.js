@@ -6446,5 +6446,40 @@ tes('nsbData_: leger tiap rombel sama persis dengan waStafLeger, rekap kelas han
   sama(['waStafLeger', 'waStafNilaiRekap', 'waAdminDapodikPratinjau', 'waStafKenaikanDaftar', 'waStafDiskusiJawaban'].filter(kotor), []);
 });
 
+tes('Masuk Google lewat tiket: kunci hanya dari Script Properties, kunci lama ditolak', () => {
+  const kunci = 'kunci-uji-'.repeat(5), nama = ['ssoCariDiSim_', 'pastikanSheetPeran_', 'ssoSelaraskan_', 'ssoSelarasEnroll_', 'mtAktif_', 'stafTandaBaru_', 'catat_'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  const U = g.Utilities, uji = { newBlob: U.newBlob, base64DecodeWebSafe: U.base64DecodeWebSafe }, sidik = g.SSO.SIDIK_LAMA;
+  let token = 0, no = 0;
+  const tiket = (k, umur, nonce) => {
+    const isi = ['admin@contoh.id', Date.now() + umur, nonce || 'n' + (++no)].join('|');
+    return U.base64EncodeWebSafe(Buffer.from(isi)) + '.' + U.base64EncodeWebSafe(U.computeHmacSha256Signature(isi, k));
+  };
+  const masuk = (t) => g.waStafMasukSso(t).sukses;
+  try {
+    U.base64DecodeWebSafe = (t) => Buffer.from(t, 'base64url');
+    U.newBlob = (b) => ({ getDataAsString: () => Buffer.from(b).toString('utf8') });
+    Object.assign(g, { ssoCariDiSim_: () => ({ nama: 'Admin', peran: 'Admin' }), pastikanSheetPeran_: () => {}, ssoSelarasEnroll_: () => 0, mtAktif_: () => false, catat_: () => {},
+      ssoSelaraskan_: () => ({ id: 'A1', nama: 'Admin', peran: 'Admin', status: 'Aktif' }), stafTandaBaru_: () => 'T' + (++token) });
+    props.deleteProperty('SSO_RAHASIA');
+    sama([masuk(tiket('', 60000)), masuk(tiket(kunci, 60000))], [false, false], 'belum diisi = mati');
+    props.setProperty('SSO_RAHASIA', 'pendek');
+    sama(masuk(tiket('pendek', 60000)), false, 'kunci pendek ditolak');
+    props.setProperty('SSO_RAHASIA', kunci);
+    g.SSO.SIDIK_LAMA = g.sha256_(kunci);
+    sama(masuk(tiket(kunci, 60000)), false, 'kunci lama yang terbuka ditolak');
+    g.SSO.SIDIK_LAMA = sidik;
+    sama(token, 0, 'belum ada sesi dibuat');
+    const sah = tiket(kunci, 120000);
+    sama(masuk(sah), true, 'tiket sah');
+    sama(masuk(sah), false, 'tiket hanya sekali pakai');
+    sama([masuk(tiket('x'.repeat(48), 60000)), masuk(tiket(kunci, -1)), masuk(tiket(kunci, 3600000)), masuk(sah.slice(0, -2)), masuk('')], [false, false, false, false, false], 'palsu, kedaluwarsa, terlalu lama, terpotong, kosong');
+    sama(token, 1);
+    sama(berkas.filter((b) => /SSO_RAHASIA\s*=\s*['"]/.test(fs.readFileSync(path.join(dir, b), 'utf8'))), [], 'kunci tidak boleh tertulis di kode');
+  } finally {
+    nama.forEach((k) => { g[k] = asli[k]; }); Object.assign(U, uji); g.SSO.SIDIK_LAMA = sidik; props.deleteProperty('SSO_RAHASIA');
+  }
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
