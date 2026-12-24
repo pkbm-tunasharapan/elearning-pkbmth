@@ -16,6 +16,16 @@ dibuat bila pengiriman gagal. Hapus berkasnya setelah selesai, karena berisi NIK
 
 Pilihan lain: `-GantiToken`, `-GantiKunci`, `-Npsn 12345678`.
 
+## Tombol di web
+
+1. Di web TH.E-Course (Admin, komputer Windows), buka **Impor Dapodik**, buat kunci, lalu tekan **Unduh alat**.
+2. Di komputer Dapodik, ekstrak ZIP-nya dan klik dua kali `Pasang-Alat-Dapodik.cmd`. Cukup sekali per pengguna Windows, tanpa hak administrator.
+   Windows bisa memperingatkan bahwa penerbitnya tidak dikenal karena alat ini tidak bertanda tangan digital.
+3. Setelah itu tekan **Tarik dari Dapodik** di web dan izinkan browser membuka alatnya. Pratinjau terbuka sendiri setelah kiriman diterima.
+
+Pemasang mendaftarkan tautan `thecourse-dapodik:` di HKCU. Isi tautan tidak diteruskan ke alat, jadi situs lain paling jauh hanya memicu
+tarikan biasa. Setelah alat diperbarui, unduh dan pasang lagi. Mencopot beserta token dan kuncinya: `Pasang-Alat-Dapodik.cmd -Copot`.
+
 ## Terjadwal
 
 Jalankan sekali secara manual dulu supaya token dan kunci tersimpan, lalu buat tugas di **Penjadwal Tugas** Windows dengan pengguna yang sama:

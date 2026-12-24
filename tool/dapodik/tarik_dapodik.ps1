@@ -15,6 +15,7 @@ param(
   [switch]$GantiKunci,
   [switch]$Excel,      # hanya membuat berkas, tidak mengirim
   [switch]$Otomatis,   # untuk Penjadwal Tugas: tidak bertanya, wajib terkirim, hasil dicatat di log.txt
+  [switch]$DariWeb,    # dibuka tombol "Tarik dari Dapodik" di web (pasang.ps1)
   [switch]$TanpaBuka
 )
 $ErrorActionPreference = 'Stop'
@@ -220,7 +221,19 @@ function Save-Xlsx([string]$Berkas, $Tabel) {
   } finally { $fs.Dispose() }
 }
 
+# Tombol web: jendela menutup sendiri bila berhasil, dan menunggu dibaca bila gagal
+function Wait-Baca([bool]$Berhasil) {
+  if (-not $DariWeb) { return }
+  if ($Berhasil) { Start-Sleep -Seconds 4 } else { [void](Read-Host 'Tekan Enter untuk menutup') }
+}
+
+$satu = $null
 try {
+  if ($DariWeb) {
+    $baru = $false
+    $satu = New-Object System.Threading.Mutex($true, 'Local\TheCourseDapodik', [ref]$baru)
+    if (-not $baru) { Write-Host 'Tarikan lain masih berjalan.'; Start-Sleep -Seconds 2; exit 1 }
+  }
   $token = Get-TokenDapodik
   $kunci = Get-KunciKirim
   Write-Host 'Mengambil data peserta didik dari Dapodik...'
@@ -302,9 +315,11 @@ try {
     Write-Host 'TERKIRIM ke TH.E-Course. Data Induk belum berubah: buka menu Laporan atau Impor Dapodik untuk memeriksa dan menerapkan.'
     Write-Log ('Terkirim: {0} peserta didik.' -f $jumlah)
   }
+  Wait-Baca (-not $berkas)
   exit 0
 } catch {
   Write-Host ('GAGAL: ' + $_.Exception.Message)
   Write-Log ('GAGAL: ' + $_.Exception.Message)
+  Wait-Baca $false
   exit 1
 }
