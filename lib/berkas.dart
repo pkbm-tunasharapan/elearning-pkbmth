@@ -377,8 +377,12 @@ Future<void> htmlKePdf(BuildContext context, {required String nama, String fn = 
   }
   final r = await jalankan(context, () => Api.instance(fn, a, const Duration(minutes: 3)), teksProses: 'Membuat PDF...');
   if (!r.ok || !context.mounted) return;
+  if (peta(r.data)['tanpaCap'] == true) kabar(context, pesanTanpaCap);
   await bukaPdfB64(context, teks(peta(r.data)['b64']), nama);
 }
+
+/// v1.180.1: server hanya menempel cap & ttd KS untuk staf berizin; dokumen tetap jadi dengan ruang tanda tangan kosong.
+const pesanTanpaCap = 'Dicetak tanpa cap dan tanda tangan Kepala Sekolah karena akun Anda belum berizin. Ruangnya dikosongkan untuk tanda tangan basah.';
 
 /// v1.100.0: tandai nama Kepala Sekolah di berkas cetak HTML; saat dibuat PDF di server, cap & tanda tangan KS
 /// (diatur di Pengaturan > Cap & Tanda Tangan Surat) ditempel otomatis di atas nama. [namaHtml] sudah di-escape.

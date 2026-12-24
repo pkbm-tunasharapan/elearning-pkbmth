@@ -363,6 +363,28 @@ function ttdKsSisip_(html) {
   var gaya = '<style>' + tksGaya_(g) + '</style>';
   return html.indexOf('</head>') >= 0 ? html.replace('</head>', gaya + '</head>') : gaya + html;
 }
+// v1.180.1: HTML kiriman APLIKASI staf tidak dapat dipastikan isinya, jadi cap & ttd KS hanya ditempel untuk staf yang
+// berizin "ubah" pada fitur capKs (bawaan: Admin, Superadmin, Kepala Sekolah; peran lain lewat Peran & Izin).
+// Tanpa izin: dokumen tetap jadi, ruang cap kosong untuk tanda tangan basah. Setiap pemakaian dicatat di Log Aktivitas.
+// Berkas yang HTML-nya disusun server memakai ttdKsSisip_ langsung.
+function ttdKsBoleh_(p) {
+  // peran asli, bukan peran pelaksana fitur tambahan (izTerapkanProksi_)
+  var peta = izPetaPengguna_({ peran: p.peranDasarAsli || p.peranAsli || p.peran, peranKustom: p.peranKustom || '' });
+  return peta.capKs === 'ubah';
+}
+function ttdKsLepas_(html) { return String(html || '').replace(TKS.PENANDA, '<span>'); }
+function ttdKsRingkas_(html) {
+  return tksNorm_(String(html || '').replace(/<(style|title)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')).slice(0, 120);
+}
+// -> { html, tanpaCap }: tanpaCap = dokumen meminta cap tetapi staf ini tidak berizin.
+function ttdKsSisipStaf_(p, html) {
+  html = String(html || '');
+  if (html.indexOf('data-ttdks="1"') < 0) return { html: pdfBening_(html), tanpaCap: false };
+  if (!ttdKsBoleh_(p)) return { html: pdfBening_(ttdKsLepas_(html)), tanpaCap: true };
+  var jadi = ttdKsSisip_(html);
+  if (/class="tks-(cap|ttdw)"/.test(jadi)) catat_(p.peran, p.id, p.nama, 'Cetak dengan cap & ttd KS', ttdKsRingkas_(html) + ' · sidik ' + sha256_(html).slice(0, 12), 'OK');
+  return { html: jadi, tanpaCap: false };
+}
 function tksNorm_(s) {
   return String(s || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 }

@@ -119,7 +119,7 @@ function waSiswaHtmlPdf(token, html) {
   if (html.length < 50) throw new Error('Dokumen kosong.');
   html = pdfGambarSekali_(html);   // v1.155.3: watermark per halaman cukup sekali
   if (html.length > 2000000) throw new Error('Dokumen terlalu besar untuk dibuat PDF.');
-  html = ttdKsSisip_(html);   // v1.100.0
+  html = ttdKsLepas_(html);   // v1.180.1: dokumen buatan siswa tidak pernah diberi cap & ttd KS
   var pdf = Utilities.newBlob(pdfBening_(html), 'text/html', 'dokumen.html').getAs('application/pdf');
   return { b64: Utilities.base64Encode(pdf.getBytes()) };
 }

@@ -89,6 +89,9 @@ var IZN = {
     // v1.169.0: agenda & penomoran surat yayasan / lembaga
     ['agendaSurat', 'Agenda Surat (penomoran)', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafRegSurat(Daftar|Tambah|Ubah|KodeSimpan|Batal)$/],
     ['aturSurat', 'Cap & Tanda Tangan Surat', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waAdminSuratGambar(Simpan)?$/],
+    // v1.180.1: cap & ttd KS pada PDF yang disusun aplikasi (rapor, leger, SKL, laporan). Tanpa fungsi sendiri: diperiksa
+    // ttdKsSisipStaf_; pola di bawah hanya supaya izin ini dapat diberikan ke peran lain.
+    ['capKs', 'Cetak dengan cap & tanda tangan KS (perlu tingkat Ubah)', 'Sistem', ['Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafCapKs$/],
     ['kartuQr', 'Kartu QR Siswa (ID Card)', 'Warga Belajar', ['Admin', 'Front Office'], /^waAdminKartuQr$/],
     // v1.67.0: centang QR Aktif hanya Admin & KS (diperiksa di fungsinya); Front Office melaporkan pembayaran diterima
     ['aktivasiQr', 'Aktivasi QR Siswa', 'Warga Belajar', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAqr(Daftar|Atur|AturMassal|Lapor|LaporMassal)$/],
