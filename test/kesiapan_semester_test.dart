@@ -43,6 +43,17 @@ void main() {
     expect(_hal(m, 'ujian').jumlah, 3);
   });
 
+  test('input gagal: kosong wajib, koreksi yang hilang perlu diperiksa', () {
+    HalSemester g(Object? kini) => _hal(
+        susunHal(_data(gagal: [
+          {'kelas': _kelas('C10', 'BIND'), 'jenis': 'UAS', 'tanggal': '2026-12-22', 'siswa': [{'nama': 'Ani', 'nilai': '79', 'kini': kini}]}
+        ])),
+        'gagal');
+    expect(g(null).status, StatusHal.belum);
+    expect(g('75').status, StatusHal.periksa);
+    expect(g('75').baris.single.ket, 'Ani: diisi 79, tercatat 75\nDiisi 22 Desember 2026');
+  });
+
   test('persiapan semester berikutnya hanya pada semester ganjil', () {
     final l = susunHal(
         _data(hari: null, materi: [

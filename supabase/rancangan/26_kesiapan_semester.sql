@@ -28,15 +28,23 @@ begin
            coalesce(jsonb_agg(nama order by nama) filter (where (bobot ->> 'diskusi')::numeric > 0 and x ->> 'diskusi' is null and not coalesce((x ->> 'akhirManual')::boolean, false)), '[]') diskusi,
            coalesce(jsonb_agg(nama order by nama) filter (where (x ->> 'lengkap')::boolean and not (x ->> 'tuntas')::boolean), '[]') kkm
       from w group by kelas),
-  -- input nilai yang ditolak saat disalin dan sampai sekarang nilainya masih kosong
-  g as (
-    select w.kelas, a.data ->> 'jenis' jenis, max(a.dibuat) dibuat, jsonb_agg(distinct w.nama || ': ' || (e ->> 'nilai')) siswa
+  -- input nilai yang ditolak saat disalin (terakhir per siswa) dan nilainya sekarang masih kosong atau berbeda
+  -- (koreksi yang hilang), kecuali sesudahnya ada input lain yang berhasil
+  f as (
+    select distinct on (a.data ->> 'idRombel', a.data ->> 'kodeMapel', a.data ->> 'jenis', e ->> 'idWb')
+           w.kelas, a.data ->> 'jenis' jenis, a.dibuat, w.nama, e ->> 'nilai' nilai, w.x -> lower(a.data ->> 'jenis') ->> 'nilai' kini, e ->> 'idWb' wb
       from public.bl_antrean a cross join lateral jsonb_array_elements(a.data -> 'nilai') e
       join w on w.kelas ->> 'idRombel' = a.data ->> 'idRombel' and w.kelas ->> 'kodeMapel' = a.data ->> 'kodeMapel' and w.x ->> 'idWb' = e ->> 'idWb'
-     where a.jenis = 'nl_input' and a.mati is not null and a.selesai is null and btrim(coalesce(e ->> 'nilai', '')) <> ''
-       and a.data ->> 'jenis' in ('UTS', 'UAS') and w.x -> lower(a.data ->> 'jenis') ->> 'nilai' is null
-       and (a.dibuat at time zone 'Asia/Jakarta')::date >= (per ->> 'dari')::date
-     group by w.kelas, a.data ->> 'jenis')
+     where a.jenis = 'nl_input' and a.mati is not null and a.selesai is null and a.data ->> 'jenis' in ('UTS', 'UAS')
+       and e ->> 'nilai' ~ '^[0-9]+([.][0-9]+)?$' and (a.dibuat at time zone 'Asia/Jakarta')::date >= (per ->> 'dari')::date
+     order by a.data ->> 'idRombel', a.data ->> 'kodeMapel', a.data ->> 'jenis', e ->> 'idWb', a.dibuat desc),
+  g as (
+    select kelas, jenis, max(dibuat) dibuat, jsonb_agg(jsonb_build_object('nama', nama, 'nilai', nilai, 'kini', kini) order by nama) siswa
+      from f where (kini is null or kini::numeric <> nilai::numeric)
+       and not exists (select 1 from public.bl_antrean b cross join lateral jsonb_array_elements(b.data -> 'nilai') e
+                        where b.jenis = 'nl_input' and b.selesai is not null and b.dibuat > f.dibuat and b.data ->> 'jenis' = f.jenis
+                          and b.data ->> 'idRombel' = f.kelas ->> 'idRombel' and b.data ->> 'kodeMapel' = f.kelas ->> 'kodeMapel' and e ->> 'idWb' = f.wb)
+     group by kelas, jenis)
   select jsonb_build_object(
     'periode', per, 'peran', kl -> 'peran', 'dihitung', v_ms,
     'basi', v_ms <= coalesce((select ms from public.nl_sinkron where tabel = 'kotor'), 0)
