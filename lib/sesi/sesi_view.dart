@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart' show teks, angka, peta;
@@ -18,11 +20,14 @@ const _panduanTutor = [
 
 /// Empat langkah Sesi Interaktif. [onUbah] dipanggil setiap kali kemajuan berubah (langkah = true bila pindah langkah).
 class SesiView extends StatefulWidget {
-  const SesiView({super.key, required this.keadaan, required this.mode, this.onUbah, this.onDiskusi, this.status});
+  const SesiView({super.key, required this.keadaan, required this.mode, this.onUbah, this.onDiskusi, this.onSelesai, this.status});
   final KeadaanSesi keadaan;
   final ModeSesi mode;
   final void Function(bool langkah)? onUbah;
   final VoidCallback? onDiskusi;
+
+  /// Menutup sesi dari langkah terakhir. Selalu ada tombolnya, supaya siswa tahu pekerjaannya sudah selesai.
+  final VoidCallback? onSelesai;
 
   /// Keterangan kecil di bawah langkah, mis. "Tersimpan".
   final Widget? status;
@@ -33,6 +38,7 @@ class SesiView extends StatefulWidget {
 
 class _SesiViewState extends State<SesiView> {
   final _gulir = ScrollController();
+  final _kunciAkibat = GlobalKey();
   late List<TextEditingController> _takar = _buatTakar();
 
   KeadaanSesi get k => widget.keadaan;
@@ -63,6 +69,17 @@ class _SesiViewState extends State<SesiView> {
   void _ubah(VoidCallback f) {
     setState(f);
     widget.onUbah?.call(false);
+  }
+
+  void _putuskan(int i) {
+    final sudah = k.selesai;
+    _ubah(() => k.putuskan(i));
+    if (sudah || !k.selesai) return;
+    // Tanda selesai muncul di bawah pilihan; di HP bisa di luar layar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _kunciAkibat.currentContext;
+      if (c != null && c.mounted) unawaited(Scrollable.ensureVisible(c, alignment: .05, duration: const Duration(milliseconds: 300)));
+    });
   }
 
   void _ke(int s) {
@@ -157,7 +174,7 @@ class _SesiViewState extends State<SesiView> {
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: Text('Langkah ${s + 1} dari 4', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
+        Expanded(child: Text(s == 3 && k.selesai ? 'Semua langkah selesai' : 'Langkah ${s + 1} dari 4', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
         if (widget.status != null) widget.status!,
       ]),
       const SizedBox(height: 4),
@@ -165,12 +182,17 @@ class _SesiViewState extends State<SesiView> {
       const SizedBox(height: 20),
       if (kurang.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(kurang, style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant))),
       Wrap(spacing: 10, runSpacing: 10, children: [
-        if (s > 0) OutlinedButton(key: const ValueKey('kembali'), onPressed: () => _ke(s - 1), child: const Text('Kembali')),
+        if (s > 0 && !(s == 3 && k.selesai)) OutlinedButton(key: const ValueKey('kembali'), onPressed: () => _ke(s - 1), child: const Text('Kembali')),
         // Tombol lanjut baru muncul sesudah langkahnya selesai, jadi hanya ada satu hal yang harus dikerjakan di layar.
         if (s < 3 && kurang.isEmpty)
           FilledButton(key: const ValueKey('lanjut'), onPressed: () => _ke(s + 1), child: Text(const ['Lanjut: pelajari', 'Lanjut: latihan', 'Lanjut: penutup'][s]))
-        else if (s == 3 && kurang.isEmpty && widget.onDiskusi != null)
-          FilledButton.icon(key: const ValueKey('diskusi'), onPressed: widget.onDiskusi, icon: const Icon(Icons.forum_rounded), label: const Text('Tulis tanggapan diskusi')),
+        else if (s == 3 && kurang.isEmpty) ...[
+          if (widget.onDiskusi != null) FilledButton.icon(key: const ValueKey('diskusi'), onPressed: widget.onDiskusi, icon: const Icon(Icons.forum_rounded), label: const Text('Tulis tanggapan diskusi')),
+          if (widget.onSelesai != null)
+            widget.onDiskusi != null
+                ? OutlinedButton(key: const ValueKey('selesai'), onPressed: widget.onSelesai, child: const Text('Nanti saja'))
+                : FilledButton.icon(key: const ValueKey('selesai'), onPressed: widget.onSelesai, icon: const Icon(Icons.check_rounded), label: const Text('Selesai')),
+        ],
       ]),
       if (_kelas) ...[
         const SizedBox(height: 20),
@@ -468,9 +490,9 @@ class _SesiViewState extends State<SesiView> {
     return [
       _judul(context, teks(p['judul'])),
       if (teks(p['isi']).isNotEmpty) _par(teks(p['isi'])),
-      for (final (i, x) in pilih.indexed) _pilihan(context, 'putus$i', teks(x['teks']), k.p == i, () => _ubah(() => k.putuskan(i))),
+      for (final (i, x) in pilih.indexed) _pilihan(context, 'putus$i', teks(x['teks']), k.p == i, () => _putuskan(i)),
       if (k.p >= 0) ...[
-        Semantics(liveRegion: true, child: _par(teks(pilih[k.p]['akibat']))),
+        Semantics(key: _kunciAkibat, liveRegion: true, child: _par(teks(pilih[k.p]['akibat']))),
         if (hasil == 'terbuka') _par('Tidak ada pilihan yang bebas risiko. Anda boleh membuka akibat dari pilihan lain.') else if (hasil == 'tepat') _balikan(context, 'Masalahnya selesai.', true),
       ],
       if (k.selesai || _kelas) ...[
@@ -481,11 +503,26 @@ class _SesiViewState extends State<SesiView> {
         _kartu(context, [
           const Text('Untuk diskusi', style: TextStyle(fontWeight: FontWeight.w800)),
           Text(k.pertanyaanDiskusi),
-          if (widget.mode == ModeSesi.siswa && widget.onDiskusi == null) const Text('Diskusi sesi ini belum dibuka tutor. Hasil Anda sudah tersimpan.'),
-        ], tepi: true),
+        ]),
       ],
+      if (k.selesai) _tandaSelesai(context),
     ];
   }
+
+  Widget _tandaSelesai(BuildContext context) => _kartu(context, [
+        Row(children: [
+          Icon(Icons.check_circle_rounded, size: 28, color: _benar(context)),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Sesi ini selesai', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _benar(context)))),
+        ]),
+        Text(switch (widget.mode) {
+          ModeSesi.siswa => widget.onDiskusi != null
+              ? 'Tinggal satu hal lagi: jawab pertanyaan diskusi di atas.'
+              : 'Anda sudah mengerjakan semua langkah. Diskusinya belum dibuka tutor, jadi tidak ada lagi yang perlu dikerjakan sekarang.',
+          ModeSesi.pratinjau => 'Ini pratinjau. Bila diskusi sudah dibuka, siswa melihat tombol "Tulis tanggapan diskusi" di sini.',
+          ModeSesi.kelas => 'Lanjutkan dengan diskusi kelas.',
+        }),
+      ], tepi: true);
 }
 
 /// Tebakan dan keputusan siswa. Dipakai juga di layar diskusi dan hasil untuk tutor.

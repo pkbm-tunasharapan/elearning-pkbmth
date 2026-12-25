@@ -233,7 +233,7 @@ class _PratinjauSesiScreenState extends State<PratinjauSesiScreen> {
           title: Text(widget.mode == ModeSesi.kelas ? widget.judul : 'Pratinjau: ${widget.judul}', overflow: TextOverflow.ellipsis),
           actions: [IconButton(tooltip: 'Ulangi dari awal', icon: const Icon(Icons.replay_rounded), onPressed: () => setState(() => _k = KeadaanSesi(widget.isi)))],
         ),
-        body: SafeArea(child: SesiView(keadaan: _k, mode: widget.mode)),
+        body: SafeArea(child: SesiView(keadaan: _k, mode: widget.mode, onSelesai: () => Navigator.pop(context))),
       );
 }
 

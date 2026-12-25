@@ -157,6 +157,7 @@ class _SesiSiswaLayarState extends State<SesiSiswaLayar> with WidgetsBindingObse
           mode: ModeSesi.siswa,
           onUbah: _ubah,
           onDiskusi: widget.bukaDiskusi == null ? null : _diskusi,
+          onSelesai: () => Navigator.maybePop(context),
           status: Text(_belum ? 'Tersimpan di perangkat' : (_ubahKe > 0 || _k.maju > 0 ? 'Tersimpan' : ''), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         ),
       ),

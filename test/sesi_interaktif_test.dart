@@ -155,7 +155,7 @@ void main() {
           final k = KeadaanSesi(isi)..maju = 3; // semua langkah boleh dibuka
           await tester.pumpWidget(MaterialApp(
             key: UniqueKey(),
-            home: MediaQuery(data: MediaQueryData(size: ukuran, textScaler: TextScaler.linear(skala)), child: Scaffold(body: SesiView(keadaan: k, mode: mode, onDiskusi: () {}))),
+            home: MediaQuery(data: MediaQueryData(size: ukuran, textScaler: TextScaler.linear(skala)), child: Scaffold(body: SesiView(keadaan: k, mode: mode, onDiskusi: () {}, onSelesai: () {}))),
           ));
           for (var s = 0; s < 4; s++) {
             // sebelum dikerjakan, lalu sesudah (balikan & penjelasan tampil)
@@ -240,6 +240,33 @@ void main() {
     await tekan('soalBerikut');
     expect(find.text('Printer struk'), findsOneWidget);
     expect(find.textContaining('Betul.'), findsNothing); // alasan soal lama tidak terbawa
+  });
+
+  testWidgets('akhir sesi: selalu ada tanda selesai dan tombol penutup', (tester) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (mode, diskusi) in [(ModeSesi.siswa, true), (ModeSesi.siswa, false), (ModeSesi.pratinjau, false)]) {
+      var tutup = 0;
+      final k = KeadaanSesi(salinIsi(contoh[2]))
+        ..maju = 3
+        ..st = 3;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SesiView(key: UniqueKey(), keadaan: k, mode: mode, onUbah: (_) {}, onDiskusi: diskusi ? () {} : null, onSelesai: () => tutup++)),
+      ));
+      expect(find.byKey(const ValueKey('selesai')), findsNothing);
+      final tepat = k.pilihanPutus.indexWhere((x) => teks(x['hasil']) != 'belum');
+      await tester.ensureVisible(find.byKey(ValueKey('putus$tepat')));
+      await tester.tap(find.byKey(ValueKey('putus$tepat')));
+      await tester.pumpAndSettle();
+      expect(find.text('Sesi ini selesai'), findsOneWidget);
+      expect(find.text('Semua langkah selesai'), findsOneWidget);
+      expect(find.byKey(const ValueKey('kembali')), findsNothing);
+      expect(find.byKey(const ValueKey('diskusi')), diskusi ? findsOneWidget : findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('selesai')));
+      await tester.tap(find.byKey(const ValueKey('selesai')));
+      expect(tutup, 1);
+    }
   });
 
   testWidgets('AI: draf selalu diperiksa ulang sekali; otomatis gagal, lanjut dengan salin-tempel', (tester) async {
