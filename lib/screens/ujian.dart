@@ -423,6 +423,9 @@ class _PratinjauSoalState extends State<_PratinjauSoal> {
 
 // ═════════════════════ KOTAK UJIAN (susulan, remedial, perubahan) ═════════════════════
 
+/// Isi Kotak Ujian; dipakai juga oleh Kesiapan Semester.
+Future<Map<String, dynamic>> muatKotakUjian() async => peta(await _ujSb(_t, 'uj_staf_kotak', {}, () => Api.instance('waStafUjianKotak', [_t])));
+
 class KotakUjianScreen extends StatefulWidget {
   const KotakUjianScreen({super.key});
 
@@ -532,7 +535,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
     final cs = Theme.of(context).colorScheme;
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
-      muat: () async => peta(await _ujSb(_t, 'uj_staf_kotak', {}, () => Api.instance('waStafUjianKotak', [_t]))),
+      muat: muatKotakUjian,
       bangun: (context, d, _) {
         final peran = teks(d['peran']);
         final aju = daftar(d['aju']).map(peta).toList();

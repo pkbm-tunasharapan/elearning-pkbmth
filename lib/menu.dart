@@ -25,6 +25,7 @@ import 'keuangan/simulasi_biaya.dart';
 import 'keuangan/keuangan.dart';
 import 'keuangan/kwitansi.dart';
 import 'keuangan/va_custom.dart';
+import 'nilai/kesiapan_semester.dart';
 import 'nilai/laporan_kelulusan.dart';
 import 'nilai/nilai.dart';
 import 'nilai/nilai_unit.dart';
@@ -187,6 +188,8 @@ final List<MenuApp> semuaMenu = [
       peran: {'Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum'},
       native: () => const LaporanKelulusanScreen()),
   MenuApp(id: 'nilaiRapor', judul: 'Nilai & Rapor', ikon: Icons.grading_rounded, peran: {'Admin', 'Kepala Sekolah', 'Tutor', 'Dinas Pendidikan'}, native: () => const NilaiRaporScreen()),
+  // v1.186.0: hal yang belum tuntas sebelum semester berganti, tiap baris membuka layarnya
+  MenuApp(id: 'kesiapanSemester', judul: 'Kesiapan Semester', ikon: Icons.event_available_rounded, peran: {'Admin', 'Kepala Sekolah'}, native: () => const KesiapanSemesterScreen()),
   // v1.140.0: nilai manual Koordinator Unit (siswa unitnya) + konfirmasi Tutor Pengampu
   MenuApp(
       id: 'nilaiUnit',
@@ -404,6 +407,7 @@ const _grupMenu = <String, String>{
   'asesmen': 'Ujian',
   'ujianTerpusat': 'Ujian',
   'nilaiRapor': 'Nilai & Rapor',
+  'kesiapanSemester': 'Nilai & Rapor',
   'nilaiUnit': 'Nilai & Rapor',
   'rencanaRemedial': 'Nilai & Rapor',
   'kelulusan': 'Nilai & Rapor',
@@ -505,6 +509,7 @@ const _kataKunci = <String, String>{
   'ruangStaf': 'chat obrolan pesan',
   'jadwal': 'jam pelajaran roster',
   'nilai': 'diskusi tugas koreksi',
+  'kesiapanSemester': 'tutup semester akhir ganti semester analisa belum tuntas nilai kosong cek periksa persiapan',
   'kotakUjian': 'ujian soal pts pas',
   'referral': 'cashback promotor daftar siswa baru ajak teman saldo tarik',
   'daftarSetuju': 'persetujuan pendaftaran mandiri siswa baru daftar sendiri aktifkan akun data ganda',

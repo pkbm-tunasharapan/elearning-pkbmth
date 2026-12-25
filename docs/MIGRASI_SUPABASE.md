@@ -730,3 +730,11 @@ SQL: `supabase/rancangan/25_satu_diskusi.sql` (satu fungsi baca baru, `si_siswa_
 - Bila Sesi Interaktif sebuah sesi terbuka, siswa yang membuka Diskusi diarahkan menyelesaikan sesinya dulu. Pertanyaan dan syaratnya (50 kata) dari Sesi Interaktif.
 - Aturan ini di aplikasi, bukan di server: aplikasi lama masih menampilkan diskusi biasa (150 kata, 3 tautan), dan server tetap menerimanya.
 - Mematikan sakelar mapel mengembalikan diskusi biasa. Bila server tidak menjawab, diskusi biasa yang tampil supaya siswa tidak terhalang.
+
+## v1.186.0 — Kesiapan Semester
+
+SQL: `supabase/rancangan/26_kesiapan_semester.sql` (satu fungsi baca baru, `nl_staf_semester`). **Terapkan sebelum aplikasi terbit**; tanpa fungsi ini halamannya hanya menampilkan "belum bisa diperiksa".
+
+- Menu Nilai & Rapor > Kesiapan Semester (Admin, Kepala Sekolah), dan kartu di beranda 30 hari menjelang semester berikutnya.
+- Nilai kosong, input gagal, dan nilai di bawah KKM dihitung dari salinan nilai (`nl_tampil`), sama dengan leger. Diskusi belum dinilai, nilai unit, dan permohonan ujian memakai pemeriksaan yang sudah ada.
+- Pemeriksaan yang gagal dimuat tampil "Belum bisa diperiksa", tidak pernah "Tuntas".
