@@ -310,6 +310,12 @@ function arsBelumTersalin_(ss, nama, baris) {
   if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(function(r) { var k = arsKunciBaris_(r); ada[k] = (ada[k] || 0) + 1; });
   return baris.filter(function(r) { var k = arsKunciBaris_(r); if (ada[k]) { ada[k]--; return false; } return true; });
 }
+// Perluas lembar bila kurang baris/kolom.
+function arsMuat_(sh, baris, kolom) {
+  var r = sh.getMaxRows(), c = sh.getMaxColumns();
+  if (r < baris) sh.insertRowsAfter(r, baris - r);
+  if (c < kolom) sh.insertColumnsAfter(c, kolom - c);
+}
 // Isi sel teks yang tampak seperti rumus / berawalan petik disimpan harfiah.
 function arsHarfiah_(baris) { return baris.map(function(r) { return r.map(function(s) { return /^[=+']/.test(s) ? "'" + s : s; }); }); }
 function arsTulisTab_(ss, nama, baris, teks) {
@@ -318,7 +324,7 @@ function arsTulisTab_(ss, nama, baris, teks) {
   if (!baris.length) return sh;
   var lebar = baris.reduce(function(m, r) { return Math.max(m, r.length); }, 1);
   var isi = baris.map(function(r) { var x = r.slice(); while (x.length < lebar) x.push(''); return x.map(function(v) { return typeof v === 'string' && v.length > 49000 ? v.slice(0, 49000) : v; }); });
-  if (teks) { sh.getRange(1, 1, isi.length, lebar).setNumberFormat('@'); isi = arsHarfiah_(isi); }
+  if (teks) { arsMuat_(sh, isi.length, lebar); sh.getRange(1, 1, isi.length, lebar).setNumberFormat('@'); isi = arsHarfiah_(isi); }
   for (var i = 0; i < isi.length; i += 2000) sh.getRange(i + 1, 1, Math.min(2000, isi.length - i), lebar).setValues(isi.slice(i, i + 2000));
   sh.setFrozenRows(1);
   try { sh.getRange(1, 1, 1, lebar).setFontWeight('bold'); } catch (e) {}
@@ -494,8 +500,7 @@ function arsBersihTab_(ss, nama, per, a) {
       var isi = kurang.map(arsTeksBaris_), lebar = isi.reduce(function(m, r) { return Math.max(m, r.length); }, 1);
       isi.forEach(function(r) { while (r.length < lebar) r.push(''); });
       var akhirB = sh.getLastRow();
-      if (sh.getMaxRows() < akhirB + isi.length) sh.insertRowsAfter(sh.getMaxRows(), akhirB + isi.length - sh.getMaxRows());
-      if (sh.getMaxColumns() < lebar) sh.insertColumnsAfter(sh.getMaxColumns(), lebar - sh.getMaxColumns());
+      arsMuat_(sh, akhirB + isi.length, lebar);
       sh.getRange(akhirB + 1, 1, isi.length, lebar).setNumberFormat('@').setValues(arsHarfiah_(isi));
     }
     SpreadsheetApp.flush();
