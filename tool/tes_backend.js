@@ -2090,6 +2090,43 @@ tes('diskusi: pertanyaan Sesi Interaktif ikut ke penilai AI, gagal ambil diabaik
   } finally { g.bljRpc_ = asli; }
 });
 
+// 48c. Sesi Interaktif: prompt, jawaban Gemini (rapi, dari chat, terpotong, berantakan) menjadi bentuk isi aplikasi (v1.183.0)
+tes('sesi interaktif: jawaban Gemini dibersihkan, izin dan prompt', () => {
+  const contoh = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'sesi', 'contoh.json'), 'utf8')).map((x) => x.isi);
+  contoh.forEach((c) => {   // contoh siap pakai harus lolos utuh lewat pembersih
+    const h = g.siUrai_('Tentu, ini hasilnya:\n```json\n' + JSON.stringify(c, null, 1) + '\n```\nSemoga membantu {ya}.').isi;
+    sama([h.masalah, h.tebak, h.simpul, h.diskusi], [c.masalah, c.tebak, c.simpul, c.diskusi]);
+    sama([h.jelajah.jenis, h.coba.jenis], [c.jelajah.jenis, c.coba.jenis]);
+    sama(h.putus.pilihan.map((p) => [p.teks, p.akibat, p.hasil]), c.putus.pilihan.map((p) => [p.teks, p.akibat, p.hasil]));
+    if (c.coba.benda) sama(h.coba.benda, c.coba.benda);
+    if (c.coba.urutan) sama(h.coba.urutan, c.coba.urutan);
+    if (c.coba.pesanan) sama([h.coba.pesanan, h.takaran.acuanB, h.takaran.maksB], [c.coba.pesanan, 6, 24]);
+    if (c.jelajah.titik) sama(new Set(h.jelajah.titik.map((t) => t.id)).size, c.jelajah.titik.length);
+  });
+  const kotor = g.siSusun_({ sesi: { masalah: { judul: '**Air keruh**', isi: 'Satu.\n\nDua.' }, coba: { jenis: 'Kelompok', kelompok: ['Padat', 'Cair'], benda: [{ nama: 'Es', kelompok: 'padat', alasan: 'x' }, null] },
+    putus: { pilihan: [{ teks: 'A', akibat: 'B', hasil: 'BENAR' }] }, diskusi: 'Apa?', periksa: ['Tahun 1500'], tutor: 'T', jahat: 1 } });
+  sama([kotor.isi.masalah, kotor.isi.coba.benda, kotor.isi.putus.pilihan[0].hasil, kotor.isi.diskusi.tanya, kotor.isi.jahat, kotor.isi.tutor],
+    [{ judul: 'Air keruh', isi: ['Satu.', 'Dua.'] }, [{ nama: 'Es', kelompok: 'Padat', alasan: 'x' }], 'belum', 'Apa?', undefined, 'T\nPerlu diperiksa: Tahun 1500']);
+  sama(['masalah', 'tebak', 'jelajah', 'coba', 'putus', 'simpul', 'diskusi'].every((k) => typeof kotor.isi[k] === 'object'), true, 'ketujuh bagian selalu ada');
+  const penuh = JSON.stringify(contoh[2]);
+  const potong = g.siUrai_(penuh.slice(0, penuh.indexOf('"simpul"') + 30));
+  sama([potong.terpotong, potong.isi.masalah.judul, potong.isi.simpul.rangkuman], [true, contoh[2].masalah.judul, []]);
+  ['', 'halo', '{"a":1}', '[1,2]'].forEach((t) => { let e = ''; try { g.siUrai_(t); } catch (x) { e = x.message; } sama(e.includes('tidak berisi sesi'), true, t); });
+
+  const sv = ['wajibMapel_', 'ndAdalahPengampu_'], simpan = {};
+  sv.forEach((k) => { simpan[k] = g[k]; });
+  try {
+    let peran = 'Tutor', ampu = false;
+    g.wajibMapel_ = () => ({ p: { id: 'U', peran }, m: { namaMapel: 'IPA', namaRombel: 'B7' } }); g.ndAdalahPengampu_ = () => ampu;
+    const boleh = () => { try { g.siWajibPenyusun_('T', 'M'); return true; } catch (e) { return false; } };
+    sama(boleh(), false); ampu = true; sama(boleh(), true);
+    peran = 'Dinas Pendidikan'; sama(boleh(), false);
+    ampu = false; peran = 'Koordinator Kurikulum'; sama(boleh(), true);
+  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+  const p = g.siPrompt_({ namaMapel: 'IPA', namaRombel: 'B7' }, { judul: 'Zat', konten: 'ISI BACAAN' }, 'contoh pasar', true);
+  sama([/Fase D, kelas 7/.test(p), p.includes('ISI BACAAN'), p.includes('contoh pasar'), p.includes('blok kode')], [true, true, true, true]);
+});
+
 // 49. sinkron SIM tidak menimpa peran & status dari aplikasi (v1.75.1)
 tes('sinkron SIM: peran & status di tab Pengguna tidak ditimpa, peran kosong diisi, tutor aktif di Data Induk diaktifkan', () => {
   const sv = ['getSheet', 'izPeranKustom_'];

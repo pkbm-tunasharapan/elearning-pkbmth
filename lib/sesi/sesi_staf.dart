@@ -7,6 +7,7 @@ import '../api.dart';
 import '../penanda.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'buat_sesi_ai.dart';
 import 'isi_sesi.dart';
 import 'penyunting_sesi.dart';
 import 'sesi_view.dart';
@@ -44,12 +45,26 @@ class _SesiStafScreenState extends State<SesiStafScreen> {
     setState(() => _v++);
   }
 
-  Future<void> _sunting(Map<String, dynamic> isi, int ubahKe) async {
+  /// Hasil AI langsung disimpan sebagai draf supaya tidak hilang, lalu dibuka di penyunting. Yang sudah terbit tidak berubah.
+  Future<void> _buatAi(int ubahKe) async {
+    if (ubahKe > 0 && !await konfirmasi(context, 'Buat ulang draf?', 'Draf yang sekarang akan diganti. Isi yang sudah terbit tidak berubah sampai Anda menerbitkannya lagi.', ya: 'Buat ulang')) return;
+    if (!mounted) return;
+    final h = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => BuatSesiAiScreen(idMapel: widget.idMapel, item: widget.item)));
+    if (h == null || !mounted) return;
+    final isi = peta(h['isi']);
+    final r = await jalankan(context, () => _panggil('si_staf_simpan', {..._arg, 'p_isi': isi, 'p_ubah_ke': ubahKe}), teksProses: 'Menyimpan draf...');
+    if (!mounted) return;
+    // Gagal menyimpan (mis. jaringan): tetap buka di penyunting supaya hasilnya bisa disimpan lagi.
+    await _sunting(isi, r.ok ? angka(peta(r.data)['ubahKe']) : ubahKe, periksa: daftarTeks(h['periksa']), belumTersimpan: !r.ok);
+  }
+
+  Future<void> _sunting(Map<String, dynamic> isi, int ubahKe, {List<String> periksa = const [], bool belumTersimpan = false}) async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PenyuntingSesiScreen(
         judul: teks(widget.item['judul']),
         isi: isi,
-        baru: ubahKe == 0,
+        baru: ubahKe == 0 || belumTersimpan,
+        periksa: periksa,
         simpan: (d, ke) async => angka((await _panggil('si_staf_simpan', {..._arg, 'p_isi': d, 'p_ubah_ke': ke}))['ubahKe']),
         ubahKe: ubahKe,
       ),
@@ -143,6 +158,7 @@ class _SesiStafScreenState extends State<SesiStafScreen> {
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HasilSesiScreen(arg: _arg))),
                       ),
                       if (ubah) ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Ubah isi'), onTap: () => _sunting(draf, angka(d['ubahKe']))),
+                      if (ubah) ListTile(leading: const Icon(Icons.auto_awesome_rounded), title: const Text('Buat ulang draf dengan AI'), onTap: () => _buatAi(angka(d['ubahKe']))),
                     ]),
                   ),
                   if (ubah) ...[
@@ -166,7 +182,16 @@ class _SesiStafScreenState extends State<SesiStafScreen> {
         if (!ubah)
           const Kosong(pesan: 'Sesi ini belum dibuat. Tutor pengampu atau penyusun materi dapat membuatnya.', ikon: Icons.touch_app_rounded)
         else ...[
-          const JudulBagian('Mulai dari', sub: 'Pilih yang kegiatannya paling dekat, lalu ganti isinya sesuai materi ini.'),
+          const JudulBagian('Dengan AI', sub: 'Otomatis, atau lewat Gemini langsung bila otomatis gagal.'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome_rounded),
+              title: const Text('Buat draf dengan AI'),
+              subtitle: const Text('Disusun dari bacaan sesi ini, lalu Anda periksa'),
+              onTap: () => _buatAi(0),
+            ),
+          ),
+          const JudulBagian('Manual', sub: 'Pilih contoh yang kegiatannya paling dekat, lalu ganti isinya sesuai materi ini.'),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _contoh,
             builder: (context, s) => Card(
