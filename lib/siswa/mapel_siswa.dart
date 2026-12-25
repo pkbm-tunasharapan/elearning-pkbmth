@@ -18,7 +18,7 @@ import '../widgets.dart';
 import '../ruang.dart';
 import '../sesi/isi_sesi.dart';
 import '../sesi/sesi_siswa_layar.dart';
-import '../sesi/sesi_view.dart' show JejakSesi;
+import '../sesi/sesi_view.dart' show GerbangSesi, JejakSesi;
 import 'bukti_hadir.dart';
 import 'pakta_integritas.dart';
 import 'sesi_siswa.dart';
@@ -74,6 +74,23 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
   int _versi = 0;
   bool _sudahBukaUjian = false;
 
+  /// v1.185.0: materi yang Sesi Interaktifnya terbuka -> sudah selesai. Diskusi pada sesi yang sama menjadi langkah terakhirnya.
+  /// Null = belum diketahui (server lama atau tidak menjawab).
+  Map<String, bool>? _interaktif;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatInteraktif();
+  }
+
+  Future<void> _muatInteraktif() async {
+    final d = await daftarSesiSiswa(widget.idMapel);
+    if (mounted && d != null) setState(() => _interaktif = d);
+  }
+
+  bool _bagianSesi(Map<String, dynamic> diskusi, List<Map<String, dynamic>> semua) => _interaktif != null && materiPasangan(diskusi, semua, _interaktif).isNotEmpty;
+
   void _muatUlang() => setState(() => _versi++);
 
   Future<bool> _buka(Map<String, dynamic> item, Map<String, dynamic> riwayat, [List<Map<String, dynamic>> semua = const []]) async {
@@ -85,7 +102,7 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
     if ((jenis == 'Diskusi' || jenis == 'Ujian') && terkunci && rw == null) {
       layar = SesiTerkunciScreen(item: item);
     } else if (jenis == 'Diskusi') {
-      layar = DiskusiSiswaScreen(idMapel: widget.idMapel, item: item, riwayat: rw, terkunci: terkunci);
+      layar = DiskusiSiswaScreen(idMapel: widget.idMapel, item: item, riwayat: rw, terkunci: terkunci, materi: materiPasangan(item, semua, _interaktif));
     } else if (jenis == 'Ujian') {
       layar = UjianSiswaScreen(idMapel: widget.idMapel, item: item, namaMapel: widget.namaMapel);
     } else if (jenis == 'Absensi') {
@@ -93,10 +110,12 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
     } else {
       // v1.182.0: Sesi Interaktif berakhir di diskusi pada sesi yang sama
       final diskusi = semua.where((x) => teks(x['jenis']) == 'Diskusi' && teks(x['sesiKey']).isNotEmpty && teks(x['sesiKey']) == teks(item['sesiKey'])).toList();
-      layar = MateriSiswaScreen(idMapel: widget.idMapel, item: item, bukaDiskusi: diskusi.isEmpty ? null : () => _buka(diskusi.first, riwayat));
+      layar = MateriSiswaScreen(idMapel: widget.idMapel, item: item,
+          bukaDiskusi: diskusi.isEmpty ? null : () => _buka(diskusi.first, riwayat, semua), sudahDiskusi: diskusi.isNotEmpty && riwayat[teks(diskusi.first['id'])] != null);
     }
     final ubah = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => layar));
     if (ubah == true && mounted) _muatUlang();
+    if (jenis == 'Materi' || jenis == 'Diskusi') unawaited(_muatInteraktif());
     return ubah == true;
   }
 
@@ -165,7 +184,11 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
               onTap: () => _buka(x, riwayat, items),
               leading: IkonBulat(_ikon(j), warna: cs.primary, ukuran: 40, sudut: 12),
               title: Text(teks(x['judul']), maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text([j, if (teks(x['batasWaktu']).isNotEmpty) 'batas ${teks(x['batasWaktu'])}'].join(' · ')),
+              subtitle: Text([
+                if (j == 'Diskusi' && _bagianSesi(x, items)) 'Langkah terakhir Sesi Interaktif' else j,
+                if (_interaktif?[teks(x['id'])] case final bool tuntas) tuntas ? 'Sesi Interaktif selesai' : 'Sesi Interaktif',
+                if (teks(x['batasWaktu']).isNotEmpty) 'batas ${teks(x['batasWaktu'])}',
+              ].join(' · ')),
               trailing: rw == null
                   ? belum
                   : (nilai.isNotEmpty ? Lencana('Nilai $nilai', warna: Colors.green) : const Lencana('Selesai', warna: Colors.green)),
@@ -234,10 +257,11 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
 // ───────────────────────── MATERI ─────────────────────────
 
 class MateriSiswaScreen extends StatefulWidget {
-  const MateriSiswaScreen({super.key, required this.idMapel, required this.item, this.bukaDiskusi});
+  const MateriSiswaScreen({super.key, required this.idMapel, required this.item, this.bukaDiskusi, this.sudahDiskusi = false});
   final String idMapel;
   final Map<String, dynamic> item;
   final Future<bool> Function()? bukaDiskusi;
+  final bool sudahDiskusi;
 
   @override
   State<MateriSiswaScreen> createState() => _MateriSiswaScreenState();
@@ -249,7 +273,7 @@ class _MateriSiswaScreenState extends State<MateriSiswaScreen> {
 
   Future<void> _mulaiSesi(Map<String, dynamic> data) async {
     final selesai = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => SesiSiswaLayar(idMateri: teks(widget.item['id']), judul: teks(widget.item['judul']), data: data, bukaDiskusi: widget.bukaDiskusi),
+      builder: (_) => SesiSiswaLayar(idMateri: teks(widget.item['id']), judul: teks(widget.item['judul']), data: data, bukaDiskusi: widget.bukaDiskusi, sudahDiskusi: widget.sudahDiskusi),
     ));
     if (!mounted) return;
     if (selesai == true) return Navigator.pop(context, true);
@@ -443,11 +467,14 @@ class SesiTerkunciScreen extends StatelessWidget {
 // ───────────────────────── DISKUSI ─────────────────────────
 
 class DiskusiSiswaScreen extends StatefulWidget {
-  const DiskusiSiswaScreen({super.key, required this.idMapel, required this.item, this.riwayat, this.terkunci = false});
+  const DiskusiSiswaScreen({super.key, required this.idMapel, required this.item, this.riwayat, this.terkunci = false, this.materi = const []});
   final String idMapel;
   final Map<String, dynamic> item;
   final Map<String, dynamic>? riwayat;
   final bool terkunci;
+
+  /// Materi pada sesi yang sama ([materiPasangan]). Bila Sesi Interaktifnya terbuka, sesi itu dikerjakan dulu; diskusi ini langkah terakhirnya.
+  final List<Map<String, dynamic>> materi;
 
   @override
   State<DiskusiSiswaScreen> createState() => _DiskusiSiswaScreenState();
@@ -462,6 +489,11 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
   /// v1.182.0: terisi bila siswa sudah menjalani Sesi Interaktif pada sesi ini. Syaratnya lebih ringan dan pertanyaannya memakai pilihan siswa.
   KeadaanSesi? _sesi;
   int _minKata = syaratDiskusiKata;
+
+  /// v1.185.0: Sesi Interaktif yang belum diselesaikan siswa (materi, data), supaya satu sesi hanya punya satu pertanyaan diskusi.
+  (Map<String, dynamic>, Map<String, dynamic>)? _wajib;
+  late bool _memeriksa = _perluSesi;
+  bool get _perluSesi => widget.materi.isNotEmpty && !_terkirim && !widget.terkunci;
   int get _minTautan => _sesi == null ? syaratDiskusiTautan : 0;
 
   String get _idMateri => teks(widget.item['id']);
@@ -472,13 +504,7 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
   @override
   void initState() {
     super.initState();
-    rpcBelajar('si_diskusi', {'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_materi': _idMateri}).then((r) {
-      if (!mounted || r?['ringan'] != true) return;
-      setState(() {
-        _sesi = KeadaanSesi.dari(peta(r!['isi']), peta(r['keadaan']));
-        _minKata = angka(r['minKata'], syaratDiskusiKata);
-      });
-    });
+    unawaited(_periksaSesi());
     if (_terkirim) {
       _isi(teks(widget.riwayat?['jawaban']));
     } else {
@@ -493,6 +519,51 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
     }
   }
 
+  /// Sudah menjalani sesinya: pertanyaan dan syarat Sesi Interaktif. Belum: arahkan ke sesinya. Tidak ada sesi terbuka, atau server
+  /// tidak menjawab: diskusi biasa, supaya siswa tidak pernah terhalang.
+  Future<void> _periksaSesi() async {
+    final r = await rpcBelajar('si_diskusi', {'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_materi': _idMateri});
+    (Map<String, dynamic>, Map<String, dynamic>)? wajib;
+    if (r?['ringan'] != true && _perluSesi) {
+      for (final m in widget.materi) {
+        final d = await muatSesiSiswa(teks(m['id']));
+        if (d == null) continue;
+        wajib = (m, d);
+        break;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _memeriksa = false;
+      _wajib = wajib;
+      if (r?['ringan'] == true) {
+        _sesi = KeadaanSesi.dari(peta(r!['isi']), peta(r['keadaan']));
+        _minKata = angka(r['minKata'], syaratDiskusiKata);
+        _rapikanTautan();
+      }
+    });
+  }
+
+  Future<void> _kerjakanSesi() async {
+    final (m, d) = _wajib!;
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SesiSiswaLayar(idMateri: teks(m['id']), judul: teks(m['judul']), data: d, bukaDiskusi: () async => true),
+    ));
+    if (!mounted) return;
+    setState(() => _memeriksa = true);
+    await _periksaSesi();
+  }
+
+  /// Sesudah Sesi Interaktif tautan tidak wajib: kolom kosong tidak ditampilkan, siswa menambah sendiri bila perlu.
+  void _rapikanTautan() {
+    if (_sesi == null) return;
+    for (final c in _tautan.where((c) => c.text.trim().isEmpty).toList()) {
+      _tautan.remove(c);
+      // dibuang sesudah kolomnya hilang dari layar
+      WidgetsBinding.instance.addPostFrameCallback((_) => c.dispose());
+    }
+  }
+
   void _isi(String teksJawaban) {
     final p = pisahJawabanDiskusi(teksJawaban);
     _uraian.text = p.uraian;
@@ -504,6 +575,7 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
     for (var i = 0; i < n; i++) {
       _tautan.add(TextEditingController(text: i < p.tautan.length ? p.tautan[i] : ''));
     }
+    _rapikanTautan();
   }
 
   List<String> _ambilTautan() {
@@ -581,6 +653,20 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
     final kata = hitungKataDiskusi(_uraian.text);
     final jmlTautan = _ambilTautan().length;
     final cukup = kata >= _minKata && jmlTautan >= _minTautan;
+    if (_memeriksa || _wajib != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(teks(widget.item['judul']), overflow: TextOverflow.ellipsis)),
+        body: _memeriksa
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+                GerbangSesi(
+                  keadaan: KeadaanSesi.dari(peta(_wajib!.$2['isi']), peta(_wajib!.$2['keadaan'])),
+                  batas: teks(widget.item['batasWaktu']),
+                  onMulai: _kerjakanSesi,
+                ),
+              ]),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(teks(widget.item['judul']), overflow: TextOverflow.ellipsis)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [

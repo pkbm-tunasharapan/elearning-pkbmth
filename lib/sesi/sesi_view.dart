@@ -20,7 +20,7 @@ const _panduanTutor = [
 
 /// Empat langkah Sesi Interaktif. [onUbah] dipanggil setiap kali kemajuan berubah (langkah = true bila pindah langkah).
 class SesiView extends StatefulWidget {
-  const SesiView({super.key, required this.keadaan, required this.mode, this.onUbah, this.onDiskusi, this.onSelesai, this.status});
+  const SesiView({super.key, required this.keadaan, required this.mode, this.onUbah, this.onDiskusi, this.onSelesai, this.sudahDiskusi = false, this.status});
   final KeadaanSesi keadaan;
   final ModeSesi mode;
   final void Function(bool langkah)? onUbah;
@@ -28,6 +28,7 @@ class SesiView extends StatefulWidget {
 
   /// Menutup sesi dari langkah terakhir. Selalu ada tombolnya, supaya siswa tahu pekerjaannya sudah selesai.
   final VoidCallback? onSelesai;
+  final bool sudahDiskusi;
 
   /// Keterangan kecil di bawah langkah, mis. "Tersimpan".
   final Widget? status;
@@ -187,10 +188,10 @@ class _SesiViewState extends State<SesiView> {
         if (s < 3 && kurang.isEmpty)
           FilledButton(key: const ValueKey('lanjut'), onPressed: () => _ke(s + 1), child: Text(const ['Lanjut: pelajari', 'Lanjut: latihan', 'Lanjut: penutup'][s]))
         else if (s == 3 && kurang.isEmpty) ...[
-          if (widget.onDiskusi != null) FilledButton.icon(key: const ValueKey('diskusi'), onPressed: widget.onDiskusi, icon: const Icon(Icons.forum_rounded), label: const Text('Tulis tanggapan diskusi')),
+          if (widget.onDiskusi != null) FilledButton.icon(key: const ValueKey('diskusi'), onPressed: widget.onDiskusi, icon: const Icon(Icons.forum_rounded), label: Text(widget.sudahDiskusi ? 'Lihat tanggapan diskusi' : 'Tulis tanggapan diskusi')),
           if (widget.onSelesai != null)
             widget.onDiskusi != null
-                ? OutlinedButton(key: const ValueKey('selesai'), onPressed: widget.onSelesai, child: const Text('Nanti saja'))
+                ? OutlinedButton(key: const ValueKey('selesai'), onPressed: widget.onSelesai, child: Text(widget.sudahDiskusi ? 'Selesai' : 'Nanti saja'))
                 : FilledButton.icon(key: const ValueKey('selesai'), onPressed: widget.onSelesai, icon: const Icon(Icons.check_rounded), label: const Text('Selesai')),
         ],
       ]),
@@ -516,6 +517,7 @@ class _SesiViewState extends State<SesiView> {
           Expanded(child: Text('Sesi ini selesai', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _benar(context)))),
         ]),
         Text(switch (widget.mode) {
+          ModeSesi.siswa when widget.sudahDiskusi => 'Tanggapan diskusi Anda juga sudah terkirim.',
           ModeSesi.siswa => widget.onDiskusi != null
               ? 'Tinggal satu hal lagi: jawab pertanyaan diskusi di atas.'
               : 'Anda sudah mengerjakan semua langkah. Diskusinya belum dibuka tutor, jadi tidak ada lagi yang perlu dikerjakan sekarang.',
@@ -523,6 +525,46 @@ class _SesiViewState extends State<SesiView> {
           ModeSesi.kelas => 'Lanjutkan dengan diskusi kelas.',
         }),
       ], tepi: true);
+}
+
+/// Diskusi yang menjadi langkah terakhir Sesi Interaktif, dibuka sebelum sesinya selesai.
+class GerbangSesi extends StatelessWidget {
+  const GerbangSesi({super.key, required this.keadaan, required this.batas, required this.onMulai});
+  final KeadaanSesi keadaan;
+  final String batas;
+  final VoidCallback onMulai;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final mulai = keadaan.maju > 0 || keadaan.tebak >= 0;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Kerjakan Sesi Interaktif dulu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(
+            'Diskusi ini adalah langkah terakhir dari Sesi Interaktif "${teks(peta(keadaan.isi['masalah'])['judul'])}". '
+            'Setelah sesinya selesai, Anda menulis tanggapan di sini.',
+            style: const TextStyle(height: 1.5),
+          ),
+          if (mulai) ...[
+            const SizedBox(height: 8),
+            Text(keadaan.selesai ? 'Semua langkah sudah selesai. Buka sesinya untuk lanjut ke diskusi.' : 'Anda sampai di langkah ${keadaan.maju + 1} dari 4.', style: TextStyle(color: cs.onSurfaceVariant)),
+          ],
+          if (batas.isNotEmpty) ...[const SizedBox(height: 8), Text('Batas: $batas', style: TextStyle(fontSize: 12.5, color: cs.error))],
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const ValueKey('kerjakanSesi'),
+            onPressed: onMulai,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(mulai ? 'Lanjutkan Sesi Interaktif' : 'Kerjakan Sesi Interaktif'),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Tebakan dan keputusan siswa. Dipakai juga di layar diskusi dan hasil untuk tutor.

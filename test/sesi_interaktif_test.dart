@@ -242,6 +242,32 @@ void main() {
     expect(find.textContaining('Betul.'), findsNothing); // alasan soal lama tidak terbawa
   });
 
+  test('satu diskusi per sesi: materi pasangan diskusi', () {
+    Map<String, dynamic> x(String id, String jenis, String sesi) => {'id': id, 'jenis': jenis, 'sesiKey': sesi};
+    final semua = [x('B', 'Materi', 'S1'), x('A', 'Materi', 'S1'), x('D', 'Diskusi', 'S1'), x('C', 'Materi', 'S2')];
+    List<String> id(Map<String, dynamic> d, Map<String, bool>? terbuka) => [for (final m in materiPasangan(d, semua, terbuka)) teks(m['id'])];
+    expect(id(semua[2], null), ['A', 'B']); // daftar tidak tersedia: layar diskusi yang memeriksa
+    expect(id(semua[2], {}), isEmpty);
+    expect(id(semua[2], {'B': false}), ['B']);
+    expect(id(semua[2], {'C': true}), isEmpty);
+    expect(id(x('E', 'Diskusi', ''), null), isEmpty);
+  });
+
+  testWidgets('diskusi sebelum sesi selesai: hanya ada satu ajakan', (tester) async {
+    var tekan = 0;
+    final k = KeadaanSesi(salinIsi(contoh[2]));
+    Future<void> tampil() => tester.pumpWidget(MaterialApp(home: Scaffold(body: GerbangSesi(key: UniqueKey(), keadaan: k, batas: '2027-01-17 23:59', onMulai: () => tekan++))));
+    await tampil();
+    expect(find.text('Kerjakan Sesi Interaktif'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('kerjakanSesi')));
+    expect(tekan, 1);
+    k.maju = 2;
+    await tampil();
+    expect(find.text('Anda sampai di langkah 3 dari 4.'), findsOneWidget);
+    expect(find.text('Lanjutkan Sesi Interaktif'), findsOneWidget);
+  });
+
   testWidgets('akhir sesi: selalu ada tanda selesai dan tombol penutup', (tester) async {
     tester.view.physicalSize = const Size(390, 700);
     tester.view.devicePixelRatio = 1;

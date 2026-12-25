@@ -32,8 +32,15 @@ Future<Map<String, dynamic>?> muatSesiSiswa(String idMateri) async {
   return d;
 }
 
+/// Materi di mapel ini yang Sesi Interaktifnya terbuka: idMateri -> sudah selesai. Null bila server tidak menjawab.
+Future<Map<String, bool>?> daftarSesiSiswa(String idMapel) async {
+  final r = await rpcBelajar('si_siswa_daftar', {'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_mapel': idMapel});
+  if (r == null) return null;
+  return {for (final e in peta(r['sesi']).entries) e.key: e.value == true};
+}
+
 class SesiSiswaLayar extends StatefulWidget {
-  const SesiSiswaLayar({super.key, required this.idMateri, required this.judul, required this.data, this.bukaDiskusi});
+  const SesiSiswaLayar({super.key, required this.idMateri, required this.judul, required this.data, this.bukaDiskusi, this.sudahDiskusi = false});
   final String idMateri, judul;
 
   /// Hasil [muatSesiSiswa].
@@ -41,6 +48,9 @@ class SesiSiswaLayar extends StatefulWidget {
 
   /// Membuka diskusi sesi yang sama; true bila tanggapan terkirim. Null bila tidak ada diskusinya.
   final Future<bool> Function()? bukaDiskusi;
+
+  /// Tanggapan diskusinya sudah terkirim.
+  final bool sudahDiskusi;
 
   @override
   State<SesiSiswaLayar> createState() => _SesiSiswaLayarState();
@@ -157,6 +167,7 @@ class _SesiSiswaLayarState extends State<SesiSiswaLayar> with WidgetsBindingObse
           mode: ModeSesi.siswa,
           onUbah: _ubah,
           onDiskusi: widget.bukaDiskusi == null ? null : _diskusi,
+          sudahDiskusi: widget.sudahDiskusi,
           onSelesai: () => Navigator.maybePop(context),
           status: Text(_belum ? 'Tersimpan di perangkat' : (_ubahKe > 0 || _k.maju > 0 ? 'Tersimpan' : ''), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         ),
