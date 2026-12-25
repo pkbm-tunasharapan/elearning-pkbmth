@@ -37,6 +37,30 @@ const _bulanPanjang = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', '
 
 String tglPanjang(DateTime d) => '${d.day} ${_bulanPanjang[d.month - 1]} ${d.year}';
 
+/// v1.190.0: tombol pilih tanggal yang dicetak (rapor, cover & biodata). [tgl] null = tanggal hari ini.
+class PilihTanggalCetak extends StatelessWidget {
+  const PilihTanggalCetak({super.key, required this.label, required this.tgl, required this.ubah});
+  final String label;
+  final DateTime? tgl;
+  final ValueChanged<DateTime?> ubah;
+
+  Future<void> _pilih(BuildContext context) async {
+    final n = DateTime.now();
+    final d = await showDatePicker(context: context, firstDate: DateTime(n.year - 5), lastDate: DateTime(n.year + 1), initialDate: tgl ?? n);
+    if (d != null) ubah(d);
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        OutlinedButton.icon(
+          onPressed: () => _pilih(context),
+          icon: const Icon(Icons.event_rounded, size: 18),
+          label: Text('$label: ${tgl == null ? 'hari ini' : tglPanjang(tgl!)}'),
+        ),
+        if (tgl != null) TextButton(onPressed: () => ubah(null), child: const Text('Pakai tanggal hari ini')),
+      ]);
+}
+
 /// Semester berjalan lalu mundur sampai tiga tahun pelajaran ke belakang (terbaru di atas).
 /// Contoh dari Ganjil 2026/2027: Ganjil 26/27, Genap 25/26, Ganjil 25/26, ..., Ganjil 2023/2024.
 List<Map<String, String>> semesterRapor(Map<String, dynamic> kini) {
@@ -106,12 +130,6 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
     _nip.dispose();
     _alamat.dispose();
     super.dispose();
-  }
-
-  Future<void> _pilihTanggal() async {
-    final n = DateTime.now();
-    final d = await showDatePicker(context: context, firstDate: DateTime(n.year - 5), lastDate: DateTime(n.year + 1), initialDate: _tgl ?? n);
-    if (d != null) setState(() => _tgl = d);
   }
 
   void _ok() {
@@ -214,12 +232,7 @@ class _DialogOpsiRaporState extends State<_DialogOpsiRapor> {
             subtitle: const Text('Hapus centang bila akan ditandatangani basah.'),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _pilihTanggal,
-            icon: const Icon(Icons.event_rounded, size: 18),
-            label: Text(_tgl == null ? 'Tanggal rapor: hari ini' : 'Tanggal rapor: ${tglPanjang(_tgl!)}'),
-          ),
-          if (_tgl != null) TextButton(onPressed: () => setState(() => _tgl = null), child: const Text('Pakai tanggal hari ini')),
+          PilihTanggalCetak(label: 'Tanggal rapor', tgl: _tgl, ubah: (d) => setState(() => _tgl = d)),
           Text('Untuk rapor tahun ajaran lalu, pilih tanggal pembagian rapor periode tersebut.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         ]),
       ),
