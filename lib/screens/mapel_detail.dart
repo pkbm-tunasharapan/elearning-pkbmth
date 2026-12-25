@@ -11,6 +11,7 @@ import 'soal_ujian.dart';
 import 'ujian.dart';
 import '../kalender.dart';
 import '../ruang.dart';
+import '../sesi/sesi_staf.dart';
 import 'admin_lain.dart';
 import 'buat_otomatis.dart';
 import 'kurikulum.dart';
@@ -255,6 +256,17 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
             ),
           if (jenis == 'Materi')
             ListTile(
+              leading: const Icon(Icons.touch_app_rounded),
+              title: const Text('Sesi Interaktif'),
+              subtitle: Text(switch (teks(item['interaktif'])) { '' => 'Belum dibuat', 'Terbit' => 'Terbit', final s => s }),
+              onTap: () async {
+                Navigator.pop(c);
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SesiStafScreen(idMapel: widget.idMapel, item: item)));
+                if (mounted) _muatUlang();
+              },
+            ),
+          if (jenis == 'Materi')
+            ListTile(
               leading: const Icon(Icons.visibility_rounded),
               title: const Text('Siapa yang sudah membaca'),
               onTap: () {
@@ -310,11 +322,15 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_versi),
       // Tahap 1 migrasi: daftar materi dari Supabase; {lama} -> Apps Script.
-      muat: () async =>
-          await rpcBelajar('km_staf_materi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel}) ??
-          peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel])),
+      muat: () async {
+        final arg = {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel};
+        final si = rpcBelajar('si_staf_daftar', arg);
+        final d = await rpcBelajar('km_staf_materi', arg) ?? peta(await Api.instance('waStafMateriLengkap', [_t, widget.idMapel]));
+        return {...d, 'si': await si};
+      },
       bangun: (context, d, segarkan) {
-        final semua = daftar(d['items']).map(peta).toList();
+        final si = peta(d['si']), siSesi = peta(si['sesi']), siTanya = peta(si['tanya']);
+        final semua = daftar(d['items']).map(peta).map((x) => {...x, 'interaktif': teks(siSesi[teks(x['id'])]), 'tanyaSesi': teks(siTanya[teks(x['id'])])}).toList();
         final paket = peta(d['sesiPaket']);
         final sesi = daftar(paket['sesi']).map((s) => teks(peta(s)['nama'])).where((s) => s.isNotEmpty).toList();
         final list = semua.where((x) => _saring == 'Semua' || teks(x['jenis']) == _saring).toList();
@@ -437,6 +453,7 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
                           teks(x['jenis']),
                           if (teks(x['jenis']) == 'Ujian') '${angka(x['jumlahSoal'])} soal${angka(x['durasi']) > 0 ? ' · ${angka(x['durasi'])} mnt' : ''}',
                           if (teks(x['batas']).isNotEmpty) 'batas ${teks(x['batas'])}',
+                          if (teks(x['interaktif']).isNotEmpty) 'Interaktif: ${teks(x['interaktif'])}',
                         ].join(' · ')),
                         trailing: Lencana(teks(x['status']), warna: _warnaStatus(context, teks(x['status']))),
                       ),
@@ -700,7 +717,7 @@ class _DiskusiScreenState extends State<DiskusiScreen> {
       // v1.92.7 (B3): jawaban diskusi dari Supabase (pertanyaan dari daftar materi staf); jalur lama bila tidak tersedia
       final sb = await rpcBelajar('bl_staf_diskusi', {'p_tanda': await TandaStaf.ambil(_t), 'p_id_mapel': widget.idMapel, 'p_id_materi': _idMateri});
       final d = sb != null
-          ? <String, dynamic>{...sb, 'pertanyaan': teks(widget.item['konten'])}
+          ? <String, dynamic>{...sb, 'pertanyaan': [teks(widget.item['konten']), if (teks(widget.item['tanyaSesi']).isNotEmpty) 'Untuk siswa Sesi Interaktif: ${teks(widget.item['tanyaSesi'])}'].join('\n\n')}
           : peta(await Api.instance('waStafSesiDiskusi', [_t, widget.idMapel, _idMateri]));
       for (final j in daftar(d['jawaban']).map(peta)) {
         final s = teks(j['siswa']);

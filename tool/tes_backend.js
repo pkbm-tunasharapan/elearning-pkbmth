@@ -2075,6 +2075,21 @@ tes('diskusi: siswa unit lain ditandai tidak dinilai, saran AI mengikuti pilihan
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// 48b. penilai AI mengenal pertanyaan Sesi Interaktif; gangguan Supabase tidak menghentikan penilaian (v1.182.0)
+tes('diskusi: pertanyaan Sesi Interaktif ikut ke penilai AI, gagal ambil diabaikan', () => {
+  const asli = g.bljRpc_;
+  try {
+    let fn = '';
+    g.bljRpc_ = (f, isi) => { fn = f + ':' + isi.p_id_materi; return { kode: 200, data: 'Berapa perbandingannya?' }; };
+    sama(g.ndTanyaInteraktif_('X1').includes('Berapa perbandingannya?'), true);
+    sama(fn, 'si_tanya_diskusi:X1');
+    [{ kode: 0 }, { kode: 404, data: { message: 'x' } }, { kode: 200, data: '' }, { kode: 200, data: null }].forEach((r) => {
+      g.bljRpc_ = () => r;
+      sama(g.ndTanyaInteraktif_('X1'), '');
+    });
+  } finally { g.bljRpc_ = asli; }
+});
+
 // 49. sinkron SIM tidak menimpa peran & status dari aplikasi (v1.75.1)
 tes('sinkron SIM: peran & status di tab Pengguna tidak ditimpa, peran kosong diisi, tutor aktif di Data Induk diaktifkan', () => {
   const sv = ['getSheet', 'izPeranKustom_'];

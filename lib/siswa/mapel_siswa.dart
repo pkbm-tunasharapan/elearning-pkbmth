@@ -16,6 +16,9 @@ import '../ujian_aman.dart';
 import '../ujian/jaga_web_stub.dart' if (dart.library.js_interop) '../ujian/jaga_web_web.dart';
 import '../widgets.dart';
 import '../ruang.dart';
+import '../sesi/isi_sesi.dart';
+import '../sesi/sesi_siswa_layar.dart';
+import '../sesi/sesi_view.dart' show JejakSesi;
 import 'bukti_hadir.dart';
 import 'pakta_integritas.dart';
 import 'sesi_siswa.dart';
@@ -73,7 +76,7 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
 
   void _muatUlang() => setState(() => _versi++);
 
-  Future<void> _buka(Map<String, dynamic> item, Map<String, dynamic> riwayat) async {
+  Future<bool> _buka(Map<String, dynamic> item, Map<String, dynamic> riwayat, [List<Map<String, dynamic>> semua = const []]) async {
     final jenis = teks(item['jenis']);
     final rw = riwayat[teks(item['id'])] == null ? null : peta(riwayat[teks(item['id'])]);
     Widget layar;
@@ -88,10 +91,13 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
     } else if (jenis == 'Absensi') {
       layar = AbsensiSiswaScreen(idMapel: widget.idMapel, item: {...item, 'namaMapel': widget.namaMapel}, riwayat: rw, dibuka: buka);
     } else {
-      layar = MateriSiswaScreen(idMapel: widget.idMapel, item: item);
+      // v1.182.0: Sesi Interaktif berakhir di diskusi pada sesi yang sama
+      final diskusi = semua.where((x) => teks(x['jenis']) == 'Diskusi' && teks(x['sesiKey']).isNotEmpty && teks(x['sesiKey']) == teks(item['sesiKey'])).toList();
+      layar = MateriSiswaScreen(idMapel: widget.idMapel, item: item, bukaDiskusi: diskusi.isEmpty ? null : () => _buka(diskusi.first, riwayat));
     }
     final ubah = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => layar));
-    if (ubah == true) _muatUlang();
+    if (ubah == true && mounted) _muatUlang();
+    return ubah == true;
   }
 
   @override
@@ -156,7 +162,7 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
               belum = const Lencana('Belum', warna: Color(0xFFB4651A));
             }
             return ListTile(
-              onTap: () => _buka(x, riwayat),
+              onTap: () => _buka(x, riwayat, items),
               leading: IkonBulat(_ikon(j), warna: cs.primary, ukuran: 40, sudut: 12),
               title: Text(teks(x['judul']), maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text([j, if (teks(x['batasWaktu']).isNotEmpty) 'batas ${teks(x['batasWaktu'])}'].join(' · ')),
@@ -228,9 +234,10 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
 // ───────────────────────── MATERI ─────────────────────────
 
 class MateriSiswaScreen extends StatefulWidget {
-  const MateriSiswaScreen({super.key, required this.idMapel, required this.item});
+  const MateriSiswaScreen({super.key, required this.idMapel, required this.item, this.bukaDiskusi});
   final String idMapel;
   final Map<String, dynamic> item;
+  final Future<bool> Function()? bukaDiskusi;
 
   @override
   State<MateriSiswaScreen> createState() => _MateriSiswaScreenState();
@@ -238,6 +245,16 @@ class MateriSiswaScreen extends StatefulWidget {
 
 class _MateriSiswaScreenState extends State<MateriSiswaScreen> {
   late final Future<dynamic> _media = Api.instance('waMediaAjarSiswa', [_s.nama, _s.idRombel, widget.idMapel, teks(widget.item['id'])]).catchError((_) => null);
+  late Future<Map<String, dynamic>?> _sesi = muatSesiSiswa(teks(widget.item['id']));
+
+  Future<void> _mulaiSesi(Map<String, dynamic> data) async {
+    final selesai = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SesiSiswaLayar(idMateri: teks(widget.item['id']), judul: teks(widget.item['judul']), data: data, bukaDiskusi: widget.bukaDiskusi),
+    ));
+    if (!mounted) return;
+    if (selesai == true) return Navigator.pop(context, true);
+    setState(() => _sesi = muatSesiSiswa(teks(widget.item['id'])));
+  }
 
   @override
   void initState() {
@@ -261,6 +278,36 @@ class _MateriSiswaScreenState extends State<MateriSiswaScreen> {
         const SizedBox(height: 4),
         Text(teks(it['sesi']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
+        FutureBuilder<Map<String, dynamic>?>(
+          future: _sesi,
+          builder: (context, snap) {
+            final d = snap.data;
+            if (d == null) return const SizedBox.shrink();
+            final cs = Theme.of(context).colorScheme;
+            final k = KeadaanSesi.dari(peta(d['isi']), peta(d['keadaan']));
+            final mulai = k.maju > 0 || k.tebak >= 0;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 16),
+              color: cs.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Sesi Interaktif', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onPrimaryContainer)),
+                  const SizedBox(height: 4),
+                  Text(teks(peta(k.isi['masalah'])['judul']), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: cs.onPrimaryContainer)),
+                  const SizedBox(height: 4),
+                  Text(k.maju == 6 ? 'Ketujuh langkah sudah Anda jalani.' : (mulai ? 'Anda sampai di langkah ${k.maju + 1} dari 7.' : 'Tujuh langkah singkat, lalu diskusi.'), style: TextStyle(color: cs.onPrimaryContainer)),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => _mulaiSesi(d),
+                    icon: Icon(k.maju == 6 ? Icons.replay_rounded : Icons.play_arrow_rounded),
+                    label: Text(k.maju == 6 ? 'Buka lagi' : (mulai ? 'Lanjutkan' : 'Mulai')),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
         if (yt.isNotEmpty || file.isNotEmpty)
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (yt.isNotEmpty) FilledButton.icon(onPressed: () => _buka(yt), icon: const Icon(Icons.smart_display_rounded), label: const Text('Tonton video')),
@@ -412,6 +459,11 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
   bool _sibuk = false;
   bool _edit = false;
 
+  /// v1.182.0: terisi bila siswa sudah menjalani Sesi Interaktif pada sesi ini. Syaratnya lebih ringan dan pertanyaannya memakai pilihan siswa.
+  KeadaanSesi? _sesi;
+  int _minKata = syaratDiskusiKata;
+  int get _minTautan => _sesi == null ? syaratDiskusiTautan : 0;
+
   String get _idMateri => teks(widget.item['id']);
   bool get _sudahDinilai => teks(widget.riwayat?['nilai']).isNotEmpty;
   bool get _terkirim => widget.riwayat != null;
@@ -420,6 +472,13 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
   @override
   void initState() {
     super.initState();
+    rpcBelajar('si_diskusi', {'p_tanda': teks(_s.data['tandaBelajar']), 'p_nama': _s.nama, 'p_id_materi': _idMateri}).then((r) {
+      if (!mounted || r?['ringan'] != true) return;
+      setState(() {
+        _sesi = KeadaanSesi.dari(peta(r!['isi']), peta(r['keadaan']));
+        _minKata = angka(r['minKata'], syaratDiskusiKata);
+      });
+    });
     if (_terkirim) {
       _isi(teks(widget.riwayat?['jawaban']));
     } else {
@@ -483,8 +542,8 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
     final uraian = _uraian.text.trim();
     if (uraian.isEmpty) return kabar(context, 'Jawaban tidak boleh kosong.', galat: true);
     final k = hitungKataDiskusi(uraian);
-    if (k < syaratDiskusiKata) {
-      return kabar(context, 'Tanggapan baru $k kata. Minimal $syaratDiskusiKata kata (tautan tidak dihitung).', galat: true);
+    if (k < _minKata) {
+      return kabar(context, 'Tanggapan baru $k kata. Minimal $_minKata kata (tautan tidak dihitung).', galat: true);
     }
     for (var j = 0; j < _tautan.length; j++) {
       final v = _tautan[j].text.trim();
@@ -493,12 +552,12 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
       }
     }
     final tautan = _ambilTautan();
-    if (tautan.length < syaratDiskusiTautan) {
-      return kabar(context, 'Baru ${tautan.length} tautan sumber berita yang berbeda. Minimal $syaratDiskusiTautan tautan.', galat: true);
+    if (tautan.length < _minTautan) {
+      return kabar(context, 'Baru ${tautan.length} tautan sumber berita yang berbeda. Minimal $_minTautan tautan.', galat: true);
     }
     setState(() => _sibuk = true);
     try {
-      final isi = _gabung(uraian, tautan);
+      final isi = tautan.isEmpty ? uraian : _gabung(uraian, tautan);
       // v1.92.6: langsung ke Supabase (aturan sama dengan server); jalur lama bila Supabase tidak menanganinya
       final d = peta(await tulisBelajar('bl_jawaban_kirim', {..._argSb, 'p_jawaban': isi}, () => Api.instance('waSubmitJawaban', [{..._dasar, 'jawaban': isi}])));
       if (!mounted) return;
@@ -521,7 +580,7 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
     final rw = widget.riwayat;
     final kata = hitungKataDiskusi(_uraian.text);
     final jmlTautan = _ambilTautan().length;
-    final cukup = kata >= syaratDiskusiKata && jmlTautan >= syaratDiskusiTautan;
+    final cukup = kata >= _minKata && jmlTautan >= _minTautan;
     return Scaffold(
       appBar: AppBar(title: Text(teks(widget.item['judul']), overflow: TextOverflow.ellipsis)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
@@ -535,7 +594,12 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
                 const Text('Pertanyaan diskusi', style: TextStyle(fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 10),
-              SelectableText(_teksHtml(teks(widget.item['konten'])), style: const TextStyle(height: 1.5)),
+              if (_sesi != null) ...[
+                SelectableText(_sesi!.pertanyaanDiskusi, style: const TextStyle(height: 1.5)),
+                const SizedBox(height: 12),
+                JejakSesi(jejak: _sesi!.jejak, judul: 'Jejak Anda di Sesi Interaktif'),
+              ] else
+                SelectableText(_teksHtml(teks(widget.item['konten'])), style: const TextStyle(height: 1.5)),
               if (teks(widget.item['batasWaktu']).isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text('Batas: ${teks(widget.item['batasWaktu'])}', style: TextStyle(fontSize: 12.5, color: cs.error)),
@@ -560,18 +624,18 @@ class _DiskusiSiswaScreenState extends State<DiskusiSiswaScreen> {
           maxLines: 16,
           readOnly: !_bolehTulis,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(hintText: _bolehTulis ? 'Tulis pendapat Anda dengan kalimat sendiri (minimal $syaratDiskusiKata kata)...' : ''),
+          decoration: InputDecoration(hintText: _bolehTulis ? 'Tulis pendapat Anda dengan kalimat sendiri (minimal $_minKata kata)...' : ''),
         ),
         if (_bolehTulis)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('$kata / $syaratDiskusiKata kata · $jmlTautan / $syaratDiskusiTautan tautan',
+            child: Text(_sesi == null ? '$kata / $_minKata kata · $jmlTautan / $_minTautan tautan' : '$kata / $_minKata kata',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cukup ? Colors.green.shade700 : const Color(0xFFB45309))),
           ),
         const SizedBox(height: 14),
-        Text('Sumber berita (minimal $syaratDiskusiTautan tautan berbeda)', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(_sesi == null ? 'Sumber berita (minimal $_minTautan tautan berbeda)' : 'Sumber (tidak wajib)', style: const TextStyle(fontWeight: FontWeight.w800)),
         if (_bolehTulis)
-          Text('Cantumkan tautan berita yang relevan dengan topik. Boleh menambah lebih dari $syaratDiskusiTautan.',
+          Text(_sesi == null ? 'Cantumkan tautan berita yang relevan dengan topik. Boleh menambah lebih dari $_minTautan.' : 'Cantumkan tautan bila Anda memakai informasi dari sumber lain.',
               style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
         const SizedBox(height: 6),
         for (var i = 0; i < _tautan.length; i++)

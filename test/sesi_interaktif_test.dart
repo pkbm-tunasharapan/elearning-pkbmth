@@ -1,0 +1,238 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:elearning_staf/api.dart' show teks, peta, daftar;
+import 'package:elearning_staf/sesi/gambar_sesi.dart';
+import 'package:elearning_staf/sesi/isi_sesi.dart';
+import 'package:elearning_staf/sesi/penyunting_sesi.dart';
+import 'package:elearning_staf/sesi/sesi_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final contoh = daftar(jsonDecode(File('assets/sesi/contoh.json').readAsStringSync())).map((x) => peta(peta(x)['isi'])).toList();
+
+/// Jawaban benar untuk satu langkah, langsung pada model.
+void kerjakan(KeadaanSesi k) {
+  switch (k.st) {
+    case 1:
+      k.tebak = 0;
+    case 2:
+      if (k.jelajah == 'takaran') {
+        k.geser(a: 4, b: 4);
+        k.geser(a: 1, b: 24);
+        k.geser(a: 1, b: 3);
+      } else {
+        for (final t in k.titik) {
+          k.bukaTitik(teks(t['id']));
+        }
+      }
+    case 3:
+      for (var i = 0; i < k.pesanan.length; i++) {
+        k.isiTakar(i, k.takaran.jawaban(k.pesanan[i]));
+      }
+      k.cek = true;
+      for (var i = 0; i < k.urutan.length; i++) {
+        k.pilihUrut(i);
+      }
+      while (k.benda < k.bendaBenda.length) {
+        k.pilihKelompok(teks(k.bendaBenda[k.benda]['kelompok']));
+      }
+    case 4:
+      k.putuskan(k.pilihanPutus.indexWhere((x) => teks(x['hasil']) != 'belum'));
+    case 5:
+      k.simpulan = 'Kedua bagian dikali bilangan yang sama';
+      k.banding = true;
+  }
+}
+
+void main() {
+  test('tiga contoh sah dan kerangka kosong tidak bisa diterbitkan', () {
+    expect(contoh.length, 3);
+    for (final isi in contoh) {
+      expect(periksaIsi(isi), isEmpty);
+    }
+    expect(periksaIsi(kerangkaSesi()).length, greaterThan(8));
+    expect(periksaIsi({}), isNotEmpty);
+  });
+
+  test('pemeriksa menangkap isi yang membuat siswa buntu', () {
+    final a = salinIsi(contoh[0]);
+    (a['takaran'] as Map)['maksB'] = 6;
+    (a['takaran'] as Map)['awalB'] = 6;
+    (a['takaran'] as Map)['maksA'] = 2;
+    (a['takaran'] as Map)['awalA'] = 2;
+    (a['takaran'] as Map)['acuanB'] = 5;
+    expect(periksaIsi(a).join(), allOf(contains('Naikkan batasnya'), contains('bukan bilangan bulat')));
+    final b = salinIsi(contoh[2]);
+    for (final p in (b['putus'] as Map)['pilihan'] as List) {
+      (p as Map)['hasil'] = 'belum';
+    }
+    ((b['coba'] as Map)['benda'] as List).first['kelompok'] = 'Lain';
+    expect(periksaIsi(b).join(), allOf(contains('menyelesaikan masalah'), contains('kelompok yang tersedia')));
+  });
+
+  test('setiap langkah terkunci sampai dikerjakan, lalu terbuka', () {
+    for (final isi in contoh) {
+      final k = KeadaanSesi(isi);
+      for (var s = 0; s < 6; s++) {
+        if (s > 0) expect(k.kurang(s), isNotEmpty, reason: 'langkah $s');
+        kerjakan(k);
+        expect(k.kurang(s), '', reason: 'langkah $s');
+        k.ke(s + 1);
+      }
+      expect(k.maju, 6);
+      expect(k.jejak.length, 3);
+      // simpan -> baca kembali tidak mengubah apa pun
+      final ulang = KeadaanSesi.dari(isi, peta(jsonDecode(jsonEncode(k.toJson()))));
+      expect(ulang.toJson(), k.toJson());
+    }
+  });
+
+  test('umpan balik menunjukkan kekeliruan selisih dan keputusan pertama dipertahankan', () {
+    final k = KeadaanSesi(contoh[0])..isiTakar(0, 7);
+    expect(k.takarBenar(0), isFalse);
+    expect(k.petunjukTakar(0), contains('selisih'));
+    k.isiTakar(0, 8);
+    expect(k.petunjukTakar(0), contains('Lebih manis'));
+    k.putuskan(0);
+    expect(k.kurang(4), isNotEmpty);
+    k.putuskan(1);
+    expect(k.p1, 0);
+    expect(k.kurang(4), '');
+    final u = KeadaanSesi(contoh[1])..pilihUrut(3);
+    expect(u.urut, isEmpty);
+    expect(u.pesan, startsWith('-'));
+    expect(u.acak.toSet().length, 6);
+    expect(u.acak.first, isNot(0));
+  });
+
+  test('simpanan yang tidak cocok lagi dengan isi baru tidak merusak sesi', () {
+    final isi = salinIsi(contoh[2]);
+    (isi['tebak'] as Map)['pilihan'] = ['A', 'B'];
+    ((isi['coba'] as Map)['benda'] as List).removeRange(3, 7);
+    final k = KeadaanSesi.dari(isi, {'st': 9, 'maju': 5, 'tebak': 2, 'benda': 7, 'p': 8, 'buka': ['ram', 'hilang'], 'urut': [0, 1], 'takar': [1, 2], 'simpulan': 'tetap ada'});
+    expect([k.st, k.maju, k.tebak, k.benda, k.p, k.buka.length, k.urut.length, k.takar.length], [5, 5, -1, 3, -1, 1, 0, 0]);
+    expect(k.simpulan, 'tetap ada');
+  });
+
+  test('kemajuan di HP dipakai hanya bila belum terkirim dan tidak tertinggal', () {
+    expect(pilihKeadaan({'maju': 2}, {'maju': 3}, lokalBelumTerkirim: true)['maju'], 3);
+    expect(pilihKeadaan({'maju': 4}, {'maju': 3}, lokalBelumTerkirim: true)['maju'], 4);
+    expect(pilihKeadaan({'maju': 2}, {'maju': 3}, lokalBelumTerkirim: false)['maju'], 2);
+  });
+
+  testWidgets('semua gambar pada semua keadaan dapat dibaca flutter_svg', (tester) async {
+    await tester.runAsync(() async {
+      for (final isi in contoh) {
+        final k = KeadaanSesi(isi);
+        for (var s = 0; s < 7; s++) {
+          for (var p = 0; p < 3; p++) {
+            if (s >= 4) k.p = p;
+            final svg = svgSesi(teks(isi['gambar']), k);
+            expect(svg, isNotEmpty);
+            expect(svg, isNot(contains('NaN')));
+            (await vg.loadPicture(SvgStringLoader(svg), null)).picture.dispose();
+          }
+          kerjakan(k);
+          if (s < 6) k.ke(s + 1);
+        }
+      }
+    });
+  });
+
+  for (final (nama, ukuran, skala) in const [('HP kecil', Size(320, 640), 1.0), ('HP huruf besar', Size(390, 800), 1.6), ('laptop', Size(1280, 720), 1.0)]) {
+    testWidgets('tujuh langkah tampil tanpa meluber: $nama', (tester) async {
+      tester.view.physicalSize = ukuran;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final mode in ModeSesi.values) {
+        for (final isi in contoh) {
+          final k = KeadaanSesi(isi)..maju = 6; // semua langkah boleh dibuka
+          await tester.pumpWidget(MaterialApp(
+            key: UniqueKey(),
+            home: MediaQuery(data: MediaQueryData(size: ukuran, textScaler: TextScaler.linear(skala)), child: Scaffold(body: SesiView(keadaan: k, mode: mode, onDiskusi: () {}))),
+          ));
+          for (var s = 0; s < 7; s++) {
+            // sebelum dikerjakan, lalu sesudah (balikan & penjelasan tampil)
+            for (final sudah in [false, true]) {
+              if (sudah) kerjakan(k);
+              await tester.tap(find.byKey(ValueKey('langkah$s')));
+              await tester.pumpAndSettle();
+              expect(k.st, s);
+              expect(tester.takeException(), isNull, reason: '$nama $mode ${teks(isi['gambar'])} langkah $s sudah=$sudah');
+            }
+          }
+          expect(find.byKey(const ValueKey('diskusi')), findsOneWidget);
+        }
+      }
+    });
+  }
+
+  testWidgets('siswa menjalani Matematika lewat layar', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final k = KeadaanSesi(contoh[0]);
+    var pindah = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SesiView(keadaan: k, mode: ModeSesi.siswa, onUbah: (l) => pindah += l ? 1 : 0))));
+    Future<void> tekan(String kunci) async {
+      final f = find.byKey(ValueKey(kunci));
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await tekan('lanjut');
+    await tekan('lanjut'); // masih terkunci
+    expect(k.st, 1);
+    await tekan('tebak0');
+    await tekan('lanjut');
+    expect(k.st, 2);
+    kerjakan(k);
+    await tekan('langkah2');
+    expect(find.textContaining('Kenyataannya lebih manis'), findsOneWidget);
+    await tekan('lanjut');
+    for (final (i, n) in ['7', '15', '8'].indexed) {
+      await tester.ensureVisible(find.byKey(ValueKey('takar$i')));
+      await tester.enterText(find.byKey(ValueKey('takar$i')), n);
+      await tester.pumpAndSettle();
+    }
+    await tekan('periksa');
+    expect(find.textContaining('selisih yang sama'), findsOneWidget);
+    await tekan('lanjut');
+    expect(k.st, 3);
+    await tekan('tambah0');
+    await tekan('tambah0');
+    await tekan('periksa');
+    await tekan('lanjut');
+    expect(k.st, 4);
+    expect(pindah, 5); // 4 langkah maju + menekan langkah 3 lagi
+  });
+
+  testWidgets('penyunting membuka contoh, mengubah, dan menyimpan', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final isi in [...contoh, kerangkaSesi()]) {
+      Map<String, dynamic>? hasil;
+      await tester.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: PenyuntingSesiScreen(judul: 'Uji', isi: isi, baru: false, ubahKe: 4, simpan: (d, ke) async {
+          hasil = {'isi': d, 'ke': ke};
+          return ke + 1;
+        }),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Judul').first, 'Judul baru');
+      await tester.pump();
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(hasil?['ke'], 4);
+      expect(teks(peta(peta(hasil?['isi'])['masalah'])['judul']), 'Judul baru');
+      expect(teks(peta(isi['masalah'])['judul']), isNot('Judul baru')); // isi asal tidak ikut berubah
+    }
+  });
+}
