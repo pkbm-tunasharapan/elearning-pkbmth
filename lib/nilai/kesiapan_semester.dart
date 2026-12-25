@@ -42,7 +42,8 @@ String namaSemester(Object? per) => 'Semester ${teks(peta(per)['semester'])} ${t
 
 /// Satu baris di dalam pemeriksaan. [kelas] -> leger mapel; [idMapel] -> konten mapel; [tujuan] -> layar lain.
 class BarisHal {
-  const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = '', this.tujuan = ''});
+  const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = '', this.tujuan = '', this.data = const {}});
+  final Map<String, dynamic> data;
   final String judul, ket, tujuan, angkaTeks, idMapel, namaMapel, namaRombel;
   final Map<String, dynamic>? kelas;
 }
@@ -128,16 +129,18 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
         satuan: 'siswa',
         tanda: peta(kecuali['rombel']),
         memuat: d['rombel'] == null && memuat.contains('rombel'),
-        saran: 'Pastikan rombel yang benar lebih dulu, karena nilai dan rapor mengikuti rombel. Bila akunnya yang tertinggal, tekan Samakan di Sinkron & Data Ganda. Bila rombelnya memang benar, tandai sudah diperiksa.',
+        saran: 'Pastikan rombel yang benar lebih dulu, karena nilai dan rapor mengikuti rombel. Bila akunnya yang tertinggal, tekan Samakan di Sinkron & Data Ganda. Bila riwayatnya yang tertinggal, ketuk namanya untuk memindahkan. Bila rombelnya memang benar, tandai sudah diperiksa.',
         baris: [
           for (final s in beda ?? const <Map<String, dynamic>>[])
             BarisHal(
                 teks(s['nama']),
                 [
                   'Data Induk ${teks(s['induk'])}, akun belajar ${teks(s['akun'])}',
+                  for (final r in daftar(s['riwayat']).map(peta)) '${angka(r['jumlah'])} absensi dan diskusi masih tercatat di ${teks(r['nama'])}',
                   if (teks(s['aktif']).isNotEmpty) 'Terakhir belajar di mapel ${teks(s['aktif'])} (${angka(s['jumlahAktif'])} absensi)',
                 ].join('\n'),
-                tujuan: s['bedaAkun'] == true ? 'ganda' : 'induk'),
+                data: s,
+                tujuan: s['bedaAkun'] == true ? 'ganda' : daftar(s['riwayat']).isNotEmpty ? 'riwayat' : 'induk'),
         ]),
     HalSemester('gagal', 'Input nilai yang gagal tersimpan', Icons.sync_problem_rounded,
         jumlah: gagal.fold<int>(0, (a, g) => a + daftar(g['siswa']).length),
@@ -261,6 +264,10 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
   }
 
   void _bukaBaris(BarisHal b) {
+    if (b.tujuan == 'riwayat' && Sesi.instance.isAdmin) {
+      unawaited(_pindahRiwayat(b.data));
+      return;
+    }
     if (b.tujuan.isNotEmpty) return _bukaTujuan(b.tujuan);
     final k = b.kelas;
     if (k != null) {
@@ -269,6 +276,17 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
           kelas: k, peran: peta(_d?['peran']), per: _status?['lampau'] == true ? {'tahun': teks(per['tahun']), 'semester': teks(per['semester'])} : null));
     } else {
       _buka(MapelDetailScreen(idMapel: b.idMapel, namaMapel: b.namaMapel, namaRombel: b.namaRombel));
+    }
+  }
+
+  Future<void> _pindahRiwayat(Map<String, dynamic> s) async {
+    final nama = teks(s['nama']), dari = daftar(s['riwayat']).map((r) => teks(peta(r)['nama'])).join(', '), ke = teks(s['akun']);
+    if (!await konfirmasi(context, 'Pindahkan riwayat $nama?', 'Absensi, diskusi, dan hasil ujian yang tercatat di $dari menjadi $ke. Nilai rapor tidak ikut dipindah.', ya: 'Pindahkan') || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waAdminSemesterRiwayat', [_t, {'nama': nama, 'idRombel': teks(s['idRombel'])}], const Duration(minutes: 4)),
+        teksProses: 'Memindahkan riwayat...');
+    if (r.ok && mounted) {
+      kabar(context, 'Riwayat $nama sudah dipindahkan ke $ke.');
+      await _periksa();
     }
   }
 
@@ -326,7 +344,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         _buka(const KotakUjianScreen(), 'Kotak Ujian');
       case 'ganda' when Sesi.instance.isAdmin:
         _buka(const GandaScreen(), 'Sinkron & Data Ganda');
-      case 'ganda' || 'induk':
+      case 'ganda' || 'riwayat' || 'induk':
         _buka(const DataIndukScreen(), 'Data Induk');
       case 'wali':
         _buka(const WaliKelasScreen(), 'Wali Kelas');

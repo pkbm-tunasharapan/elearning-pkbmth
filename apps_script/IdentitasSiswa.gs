@@ -91,6 +91,17 @@ function idsPindahJejak_(dari, ke) {
   var nnD = normNama_(dari.nama), hasil = {}, ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!nnD || (nnD === normNama_(ke.nama) && String(dari.rombel) === String(ke.rombel))) return hasil;
   IDS.JEJAK.forEach(function(tab) {
+    if (tab === 'Absensi' && typeof abUtama_ === 'function' && abUtama_()) {   // v1.189.0: satu kiriman, bukan satu per sel
+      var kena = abSemua_().filter(function(x) { return normNama_(x[4]) === nnD && String(x[0]).trim() === String(dari.rombel); });
+      if (!kena.length) return;
+      var nnK = normNama_(ke.nama);
+      abRpc_('ab_ubah', {
+        p_tulis: kena.map(function(x) { return { m: String(x[1]).trim(), smt: Number(x[2]) || 0, n: Number(x[3]) || 0, k: nnK, r: String(ke.rombel), nama: ke.nama, st: String(x[5] || AB.HADIR).trim(), w: String(x[6] || ''), c: String(x[7] || '') }; }),
+        p_hapus: nnK === nnD ? [] : kena.map(function(x) { return { m: String(x[1]).trim(), smt: Number(x[2]) || 0, n: Number(x[3]) || 0, k: nnD }; }), p_semua: false });
+      ABO_MEMO_.semua = null; ABO_MEMO_.tiruan = null;
+      hasil[tab] = kena.length;
+      return;
+    }
     var sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, tab) : ss.getSheetByName(tab);   // 06b
     if (!sh || sh.getLastRow() < 2) return;
     var v = sh.getDataRange().getValues(), hd = v[0].map(function(x) { return String(x).trim(); });

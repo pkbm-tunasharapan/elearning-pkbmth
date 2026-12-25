@@ -304,6 +304,7 @@ function waAdminDapodikPratinjau(token, b64, namaFile) {
   };
 }
 
+var DPK_PINDAH_MAKS = 5;
 // opsi: {tambahBaru, perbarui, nonaktifkanHilang, buatRombel, sinkronElearning, biodata} (boolean; biodata bawaan true)
 function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   var p = wajibAdmin_(token);
@@ -312,7 +313,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   if (!simpan || simpan.oleh !== p.id) throw new Error('Pratinjau sudah kedaluwarsa (lebih dari 1 jam). Unggah ulang file Dapodik.');
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, biodata: 0 };
+  var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, riwayat: 0, biodata: 0 };
   try { in2KunciMulai_();
     wbuTunda_(); wbuOleh_(p.nama);   // Tahap 2: perubahan Data Induk dikirim ke Supabase sekaligus
     var d = dpkDataSim_();
@@ -380,18 +381,25 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
     absLupakan_();
     // 5. sheet Siswa e-learning mengikuti Dapodik (rombel + NISN yang kosong)
     if (opsi.sinkronElearning === true) {
-      var shEl = getSheet(CONFIG.SHEETS.SISWA);
+      var shEl = getSheet(CONFIG.SHEETS.SISWA), pindah = [], nNama = {};
+      getSheetData(CONFIG.SHEETS.SISWA).slice(1).forEach(function(r) { var k = normNama_(r[1]); nNama[k] = (nNama[k] || 0) + 1; });
       dpkRencanaElearning_(simpan.pd).forEach(function(x) {
-        if (x.rombelBaru) shEl.getRange(x.baris, 1).setValue(x.rombelBaru);
+        if (x.rombelBaru) { shEl.getRange(x.baris, 1).setValue(x.rombelBaru); if (nNama[normNama_(x.nama)] === 1) pindah.push(x); }
         if (x.nisnBaru) shEl.getRange(x.baris, 7).setNumberFormat('@').setValue(x.nisnBaru);
         hasil.elearning++;
+      });
+      // v1.189.0: salah rombel yang dibetulkan -> absensi, diskusi, dan ujiannya ikut pindah. Pindah massal (kenaikan kelas) tidak:
+      // riwayatnya memang milik rombel lama. Sisanya terlihat di Kesiapan Semester.
+      if (pindah.length <= DPK_PINDAH_MAKS) pindah.forEach(function(x) {
+        idsPindahJejak_({ nama: x.nama, rombel: x.rombelLama }, { nama: x.nama, rombel: x.rombelBaru });
+        hasil.riwayat++;
       });
     }
     // 6. biodata lengkap (agama, alamat, orang tua/wali) untuk halaman biodata rapor
     if (opsi.biodata !== false && typeof bioSimpanDariDapodik_ === 'function') hasil.biodata = bioSimpanDariDapodik_(simpan.pd);
     try {
       catat_(p.peran, '', p.nama, 'Impor Dapodik', simpan.namaFile + ': +' + hasil.ditambah + ' baru, ' + hasil.diperbarui + ' diperbarui, ' +
-        hasil.dinonaktifkan + ' nonaktif, ' + hasil.rombelDibuat + ' rombel baru, ' + hasil.elearning + ' siswa e-learning, ' + hasil.biodata + ' biodata', 'OK');
+        hasil.dinonaktifkan + ' nonaktif, ' + hasil.rombelDibuat + ' rombel baru, ' + hasil.elearning + ' siswa e-learning (' + hasil.riwayat + ' riwayat dipindah), ' + hasil.biodata + ' biodata', 'OK');
     } catch (e) {}
   } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     wbuBatal_();
