@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elearning_staf/api.dart' show teks, peta, daftar;
+import 'package:elearning_staf/api.dart' show ApiException;
+import 'package:elearning_staf/sesi/buat_sesi_ai.dart';
 import 'package:elearning_staf/sesi/gambar_sesi.dart';
 import 'package:elearning_staf/sesi/isi_sesi.dart';
 import 'package:elearning_staf/sesi/penyunting_sesi.dart';
@@ -209,6 +211,60 @@ void main() {
     await tekan('lanjut');
     expect(k.st, 4);
     expect(pindah, 5); // 4 langkah maju + menekan langkah 3 lagi
+  });
+
+  testWidgets('AI: draf kurang diperbaiki sekali; otomatis gagal, lanjut dengan salin-tempel', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final kurang = salinIsi(contoh[2])..['diskusi'] = {'tanya': ''};
+    final panggilan = <String>[];
+    var gagal = false;
+    Map<String, dynamic>? hasil;
+    Future<dynamic> server(String fn, List<dynamic> a) async {
+      if (fn == 'waStafAiStatus') return {'siap': true};
+      panggilan.add(fn);
+      if (fn == 'waStafSesiDrafAi') {
+        if (gagal) throw ApiException('Kuota AI habis.', kode: 'E300', fn: fn);
+        return {'isi': peta(a[3]).containsKey('kurang') ? contoh[2] : kurang, 'periksa': ['Tahun 1500']};
+      }
+      return {'isi': contoh[1], 'periksa': []};
+    }
+
+    Future<void> buka() async {
+      await tester.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () async => hasil = await Navigator.of(c).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => BuatSesiAiScreen(idMapel: 'M', item: const {'id': 'X', 'judul': 'Uji'}, panggil: server))),
+            child: const Text('buka'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+    }
+
+    await buka();
+    await tester.tap(find.text('Buat otomatis'));
+    await tester.pumpAndSettle();
+    expect(panggilan, ['waStafSesiDrafAi', 'waStafSesiDrafAi']);
+    expect(periksaIsi(peta(hasil?['isi'])), isEmpty);
+
+    gagal = true;
+    hasil = null;
+    panggilan.clear();
+    await buka();
+    await tester.tap(find.text('Buat otomatis'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kuota AI habis'), findsOneWidget);
+    expect(hasil, isNull);
+    await tester.enterText(find.byKey(const ValueKey('tempel')), '{"masalah":{}}');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pakai hasil ini'));
+    await tester.pumpAndSettle();
+    expect(panggilan.last, 'waStafSesiTempelProses');
+    expect(teks(peta(peta(hasil?['isi'])['masalah'])['judul']), contains('Biji kecil'));
   });
 
   testWidgets('penyunting membuka contoh, mengubah, dan menyimpan', (tester) async {

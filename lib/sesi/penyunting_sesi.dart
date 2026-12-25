@@ -21,11 +21,14 @@ Map<String, dynamic> kerangkaSesi() => salinIsi({
 
 /// Formulir isi tujuh langkah. [simpan] mengembalikan nomor perubahan yang baru.
 class PenyuntingSesiScreen extends StatefulWidget {
-  const PenyuntingSesiScreen({super.key, required this.judul, required this.isi, required this.baru, required this.simpan, required this.ubahKe});
+  const PenyuntingSesiScreen({super.key, required this.judul, required this.isi, required this.baru, required this.simpan, required this.ubahKe, this.periksa = const []});
   final String judul;
   final Map<String, dynamic> isi;
   final bool baru;
   final int ubahKe;
+
+  /// Fakta dari AI yang harus diperiksa tutor.
+  final List<String> periksa;
   final Future<int> Function(Map<String, dynamic> isi, int ubahKe) simpan;
 
   @override
@@ -36,6 +39,7 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
   late final Map<String, dynamic> _isi = salinIsi(widget.isi);
   late int _ke = widget.ubahKe;
   late bool _berubah = widget.baru;
+  late final List<String> _awalKurang = widget.periksa.isEmpty ? const [] : periksaIsi(_isi);
 
   /// Naik setiap susunan daftar berubah, supaya kolom isian dibuat ulang dengan nilai yang benar.
   int _susunan = 0;
@@ -221,6 +225,19 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (widget.periksa.isNotEmpty)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Periksa dulu sebelum diterbitkan', style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        const Text('Hal berikut tidak ada di bacaan atau diragukan AI. AI bisa keliru, jadi periksa juga hitungan dan urutannya.'),
+                        for (final x in [...widget.periksa, ..._awalKurang]) Padding(padding: const EdgeInsets.only(top: 6), child: Text('• $x')),
+                      ]),
+                    ),
+                  ),
                 _pilih('Gambar', teks(_isi['gambar'], '-'), {'-': 'Tanpa gambar', for (final e in gambarSesi.entries) e.key: e.value.nama}, (v) => _isi['gambar'] = v == '-' ? '' : v),
                 _langkah(1, '1. Masalah', 'Kejadian nyata yang membuat siswa bertanya-tanya', [
                   _kolom(_bagian('masalah'), 'judul', 'Judul'),
