@@ -309,6 +309,15 @@ class KeadaanSesi {
   String get pertanyaanDiskusi => teks(peta(isi['diskusi'])['tanya']);
 }
 
+/// Materi pada sesi yang sama dengan sebuah diskusi, yang mungkin punya Sesi Interaktif. [terbuka] = hasil daftarSesiSiswa; bila null
+/// (server lama atau tidak menjawab) semua materi sesi itu dikembalikan dan layar diskusi yang memeriksanya.
+List<Map<String, dynamic>> materiPasangan(Map<String, dynamic> diskusi, List<Map<String, dynamic>> semua, Map<String, bool>? terbuka) {
+  final kunci = teks(diskusi['sesiKey']);
+  if (kunci.isEmpty) return const [];
+  return semua.where((x) => teks(x['jenis']) == 'Materi' && teks(x['sesiKey']) == kunci && (terbuka == null || terbuka.containsKey(teks(x['id'])))).toList()
+    ..sort((a, b) => teks(a['id']).compareTo(teks(b['id'])));
+}
+
 /// Memilih antara kemajuan di server dan yang tersimpan di HP (bila jaringan sempat putus). Yang lebih maju menang.
 Map<String, dynamic> pilihKeadaan(Map<String, dynamic> server, Map<String, dynamic> lokal, {required bool lokalBelumTerkirim}) =>
     lokalBelumTerkirim && lokal.isNotEmpty && angka(lokal['maju']) >= angka(server['maju']) ? lokal : server;

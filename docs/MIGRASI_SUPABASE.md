@@ -722,3 +722,11 @@ SQL: `supabase/rancangan/22_leger_salinan.sql` (diterapkan 24 Des 2026) lalu `23
 - Salinan segar bisa tertinggal sampai 45 menit untuk nilai ujian online dan penilaian diskusi lewat Supabase. Layar menampilkan "Data per jam"; tarik ke bawah pada leger menghitung ulang di Apps Script.
 - Semester lampau tetap Apps Script, kini disimpan di cache 30 menit.
 - Tanda basi kini juga dipasang oleh impor diskusi (rombel/siswa/templat), nilai offline, Dapodik dan kenaikan kelas.
+
+## v1.185.0 — Sesi Interaktif: satu sesi, satu diskusi
+
+SQL: `supabase/rancangan/25_satu_diskusi.sql` (satu fungsi baca baru, `si_siswa_daftar`). Boleh diterapkan sebelum atau sesudah aplikasi terbit; tanpa fungsi ini hanya tanda di daftar sesi yang tidak tampil.
+
+- Bila Sesi Interaktif sebuah sesi terbuka, siswa yang membuka Diskusi diarahkan menyelesaikan sesinya dulu. Pertanyaan dan syaratnya (50 kata) dari Sesi Interaktif.
+- Aturan ini di aplikasi, bukan di server: aplikasi lama masih menampilkan diskusi biasa (150 kata, 3 tautan), dan server tetap menerimanya.
+- Mematikan sakelar mapel mengembalikan diskusi biasa. Bila server tidak menjawab, diskusi biasa yang tampil supaya siswa tidak terhalang.
