@@ -237,7 +237,7 @@ class _PratinjauSesiScreenState extends State<PratinjauSesiScreen> {
       );
 }
 
-/// Sampai mana tiap siswa, beserta tebakan, keputusan, dan simpulannya.
+/// Sampai mana tiap siswa, beserta tebakan dan keputusannya.
 class HasilSesiScreen extends StatelessWidget {
   const HasilSesiScreen({super.key, required this.arg});
   final Map<String, dynamic> arg;
@@ -265,7 +265,7 @@ class HasilSesiScreen extends StatelessWidget {
                         final jejak = KeadaanSesi.dari(isi, peta(s['keadaan'])).jejak;
                         return ExpansionTile(
                           title: Text(teks(s['nama'])),
-                          subtitle: Text('${s['selesai'] == true ? 'Selesai' : 'Langkah ${angka(s['maju']) + 1} dari 7'} · ${teks(s['waktu'])}'),
+                          subtitle: Text('${s['selesai'] == true ? 'Selesai' : 'Langkah ${angka(s['maju']) + 1} dari 4'} · ${teks(s['waktu'])}'),
                           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           children: [jejak.isEmpty ? const Text('Belum ada pilihan yang diambil.') : JejakSesi(jejak: jejak, judul: '')],
                         );

@@ -2106,7 +2106,7 @@ tes('sesi interaktif: jawaban Gemini dibersihkan, izin dan prompt', () => {
   const kotor = g.siSusun_({ sesi: { masalah: { judul: '**Air keruh**', isi: 'Satu.\n\nDua.' }, coba: { jenis: 'Kelompok', kelompok: ['Padat', 'Cair'], benda: [{ nama: 'Es', kelompok: 'padat', alasan: 'x' }, null] },
     putus: { pilihan: [{ teks: 'A', akibat: 'B', hasil: 'BENAR' }] }, diskusi: 'Apa?', periksa: ['Tahun 1500'], tutor: 'T', jahat: 1 } });
   sama([kotor.isi.masalah, kotor.isi.coba.benda, kotor.isi.putus.pilihan[0].hasil, kotor.isi.diskusi.tanya, kotor.isi.jahat, kotor.isi.tutor],
-    [{ judul: 'Air keruh', isi: ['Satu.', 'Dua.'] }, [{ nama: 'Es', kelompok: 'Padat', alasan: 'x' }], 'belum', 'Apa?', undefined, 'T\nPerlu diperiksa: Tahun 1500']);
+    [{ judul: 'Air keruh', isi: ['Satu.', 'Dua.'] }, [{ nama: 'Es', kelompok: 'Padat', alasan: 'x', petunjuk: '' }], 'belum', 'Apa?', undefined, 'T\nPerlu diperiksa: Tahun 1500']);
   sama(['masalah', 'tebak', 'jelajah', 'coba', 'putus', 'simpul', 'diskusi'].every((k) => typeof kotor.isi[k] === 'object'), true, 'ketujuh bagian selalu ada');
   const penuh = JSON.stringify(contoh[2]);
   const potong = g.siUrai_(penuh.slice(0, penuh.indexOf('"simpul"') + 30));
