@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../absensi/umum.dart' show mintaTeks;
 import '../api.dart';
 import '../penanda.dart' show keuBaca, muatBelumDinilai;
+import '../induk/induk.dart' show DataIndukScreen;
 import '../screens/belum_dinilai.dart';
+import '../screens/ganda.dart' show GandaScreen;
 import '../screens/mapel_detail.dart';
 import '../screens/tahun_ajaran.dart';
 import '../screens/ujian.dart' show KotakUjianScreen, muatKotakUjian;
@@ -38,10 +40,11 @@ Future<Map<String, dynamic>> muatStatusSemester() async => peta(await Api.instan
 /// Semester Genap 2026/2027 -> "Semester Genap 2026/2027".
 String namaSemester(Object? per) => 'Semester ${teks(peta(per)['semester'])} ${teks(peta(per)['tahun'])}';
 
-/// Satu baris di dalam pemeriksaan. [kelas] -> leger mapel; [idMapel] -> konten mapel.
+/// Satu baris di dalam pemeriksaan. [kelas] -> leger mapel; [idMapel] -> konten mapel; [tujuan] -> layar lain.
 class BarisHal {
-  const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = ''});
-  final String judul, ket, angkaTeks, idMapel, namaMapel, namaRombel;
+  const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = '', this.tujuan = '', this.data = const {}});
+  final Map<String, dynamic> data;
+  final String judul, ket, tujuan, angkaTeks, idMapel, namaMapel, namaRombel;
   final Map<String, dynamic>? kelas;
 }
 
@@ -85,7 +88,7 @@ String namaRingkas(List<String> nama, int siswa) {
 
 /// Susun pemeriksaan dari ringkasan [d] dan tiga pemeriksaan tambahan (null = gagal, kecuali namanya ada di [memuat]).
 List<HalSemester> susunHal(Map<String, dynamic> d,
-    {Map<String, dynamic>? belumDinilai, Map<String, dynamic>? nilaiUnit, Map<String, dynamic>? kotak, Set<String> memuat = const {}, Map<String, String> namaRombel = const {}, Map<String, dynamic> kecuali = const {}}) {
+    {Map<String, dynamic>? belumDinilai, Map<String, dynamic>? nilaiUnit, Map<String, dynamic>? kotak, Map<String, dynamic>? rombel, Set<String> memuat = const {}, Map<String, String> namaRombel = const {}, Map<String, dynamic> kecuali = const {}}) {
   final nilai = daftar(d['nilai']).map(peta).toList();
   List<String> nama(Object? v) => daftar(v).map((x) => teks(x)).toList();
 
@@ -115,8 +118,30 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
   final mulai = teks(d['mulaiBerikut']);
   final ganjil = teks(peta(d['periode'])['semester']) != 'Genap';
   final materi = daftar(d['materi']).map(peta).toList();
+  // semester lama: sudah ikut di [d]; semester berjalan: dimuat terpisah
+  final beda = d['rombel'] != null
+      ? daftar(d['rombel']).map(peta).toList()
+      : rombel == null ? null : daftar(rombel['data']).map(peta).toList();
 
   return [
+    HalSemester('rombel', 'Rombel siswa tidak cocok', Icons.swap_horiz_rounded,
+        jumlah: beda?.length,
+        satuan: 'siswa',
+        tanda: peta(kecuali['rombel']),
+        memuat: d['rombel'] == null && memuat.contains('rombel'),
+        saran: 'Pastikan rombel yang benar lebih dulu, karena nilai dan rapor mengikuti rombel. Bila akunnya yang tertinggal, tekan Samakan di Sinkron & Data Ganda. Bila riwayatnya yang tertinggal, ketuk namanya untuk memindahkan. Bila rombelnya memang benar, tandai sudah diperiksa.',
+        baris: [
+          for (final s in beda ?? const <Map<String, dynamic>>[])
+            BarisHal(
+                teks(s['nama']),
+                [
+                  'Data Induk ${teks(s['induk'])}, akun belajar ${teks(s['akun'])}',
+                  for (final r in daftar(s['riwayat']).map(peta)) '${angka(r['jumlah'])} absensi dan diskusi masih tercatat di ${teks(r['nama'])}',
+                  if (teks(s['aktif']).isNotEmpty) 'Terakhir belajar di mapel ${teks(s['aktif'])} (${angka(s['jumlahAktif'])} absensi)',
+                ].join('\n'),
+                data: s,
+                tujuan: s['bedaAkun'] == true ? 'ganda' : daftar(s['riwayat']).isNotEmpty ? 'riwayat' : 'induk'),
+        ]),
     HalSemester('gagal', 'Input nilai yang gagal tersimpan', Icons.sync_problem_rounded,
         jumlah: gagal.fold<int>(0, (a, g) => a + daftar(g['siswa']).length),
         satuan: 'nilai',
@@ -169,7 +194,7 @@ class KesiapanSemesterScreen extends StatefulWidget {
 }
 
 class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
-  Map<String, dynamic>? _d, _bdn, _unit, _kotak, _status;
+  Map<String, dynamic>? _d, _bdn, _unit, _kotak, _rombel, _status;
   bool _muat = true;
   Set<String> _memuat = {};
   int _urut = 0;
@@ -184,7 +209,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
     final no = ++_urut;
     setState(() {
       _muat = true;
-      _memuat = {'bdn', 'unit', 'ujian'};
+      _memuat = {'bdn', 'unit', 'ujian', 'rombel'};
     });
     Future<void> ambil(String id, Future<Map<String, dynamic>> Function() f, void Function(Map<String, dynamic>?) simpan) async {
       Map<String, dynamic>? h;
@@ -228,6 +253,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
       ambil('bdn', () => muatBelumDinilai(_t), (h) => _bdn = h),
       ambil('unit', () async => peta(await Api.instance('waStafNilaiUnitDaftar', [_t, <String, dynamic>{}])), (h) => _unit = h),
       ambil('ujian', muatKotakUjian, (h) => _kotak = h),
+      ambil('rombel', () async => peta(await Api.instance('waStafSemesterRombel', [_t], const Duration(minutes: 2))), (h) => _rombel = h),
     ]);
   }
 
@@ -238,6 +264,11 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
   }
 
   void _bukaBaris(BarisHal b) {
+    if (b.tujuan == 'riwayat' && Sesi.instance.isAdmin) {
+      unawaited(_pindahRiwayat(b.data));
+      return;
+    }
+    if (b.tujuan.isNotEmpty) return _bukaTujuan(b.tujuan);
     final k = b.kelas;
     if (k != null) {
       final per = peta(_d?['periode']);
@@ -245,6 +276,17 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
           kelas: k, peran: peta(_d?['peran']), per: _status?['lampau'] == true ? {'tahun': teks(per['tahun']), 'semester': teks(per['semester'])} : null));
     } else {
       _buka(MapelDetailScreen(idMapel: b.idMapel, namaMapel: b.namaMapel, namaRombel: b.namaRombel));
+    }
+  }
+
+  Future<void> _pindahRiwayat(Map<String, dynamic> s) async {
+    final nama = teks(s['nama']), dari = daftar(s['riwayat']).map((r) => teks(peta(r)['nama'])).join(', '), ke = teks(s['akun']);
+    if (!await konfirmasi(context, 'Pindahkan riwayat $nama?', 'Absensi, diskusi, dan hasil ujian yang tercatat di $dari menjadi $ke. Nilai rapor tidak ikut dipindah.', ya: 'Pindahkan') || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waAdminSemesterRiwayat', [_t, {'nama': nama, 'idRombel': teks(s['idRombel'])}], const Duration(minutes: 4)),
+        teksProses: 'Memindahkan riwayat...');
+    if (r.ok && mounted) {
+      kabar(context, 'Riwayat $nama sudah dipindahkan ke $ke.');
+      await _periksa();
     }
   }
 
@@ -300,6 +342,10 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         _buka(const NilaiUnitScreen());
       case 'ujian':
         _buka(const KotakUjianScreen(), 'Kotak Ujian');
+      case 'ganda' when Sesi.instance.isAdmin:
+        _buka(const GandaScreen(), 'Sinkron & Data Ganda');
+      case 'ganda' || 'riwayat' || 'induk':
+        _buka(const DataIndukScreen(), 'Data Induk');
       case 'wali':
         _buka(const WaliKelasScreen(), 'Wali Kelas');
       case 'ta':
@@ -324,6 +370,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         belumDinilai: _bdn,
         nilaiUnit: _unit,
         kotak: _kotak,
+        rombel: _rombel,
         memuat: _memuat,
         kecuali: peta(_status?['kecuali']),
         namaRombel: {for (final m in Sesi.instance.mapel) teks(m['idRombel']): teks(m['namaRombel'])});
@@ -611,7 +658,7 @@ class KartuKesiapanSemester extends StatefulWidget {
     if (d == null || d['hariLagi'] == null || peta(status?['tutup']).isNotEmpty) return '';
     final hari = angka(d['hariLagi']);
     if (hari < 0 || hari > 30) return '';
-    // tiga pemeriksaan lain hanya dimuat di halamannya
+    // empat pemeriksaan lain hanya dimuat di halamannya
     final n = susunHal(d, kecuali: peta(status?['kecuali'])).where((h) => h.status == StatusHal.belum).length;
     return '${hari == 0 ? 'Semester Genap mulai hari ini' : 'Semester Genap mulai $hari hari lagi'}. ${n == 0 ? '${namaSemester(d['periode'])} belum ditutup.' : 'Sedikitnya $n hal belum tuntas.'}';
   }

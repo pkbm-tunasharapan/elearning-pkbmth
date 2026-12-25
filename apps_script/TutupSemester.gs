@@ -10,6 +10,7 @@
 var TS = { PROP: 'TS_TUTUP', PROP_KEC: 'TS_KECUALI', JEDA_HARI: 0 };   // JEDA_HARI: jarak tutup semester -> data dihapus dari database utama
 // Pemeriksaan yang harus nol atau ditandai. server = dihitung ulang di sini saat menutup; lainnya dari layar pemeriksaan.
 TS.HAL = {
+  rombel: { nama: 'Rombel siswa tidak cocok', server: true },
   uas: { nama: 'Nilai UAS kosong', server: true }, uts: { nama: 'Nilai UTS kosong', server: true },
   diskusi: { nama: 'Siswa tanpa nilai diskusi', server: true }, kkm: { nama: 'Nilai akhir di bawah KKM', server: true },
   wali: { nama: 'Rombel tanpa wali kelas', server: true }, kalender: { nama: 'Kalender semester berikutnya', server: true },
@@ -97,7 +98,7 @@ function tsPeriksa_(p, per, kini) {
     }
     var unit = {};
     nuSemua_(per).data.forEach(function(o) { if (o.STATUS === 'Menunggu') unit[o.BATCH] = true; });
-    var d = { periode: per, unit: Object.keys(unit).length, peran: nilKelasData_(p).peran, dihitung: Date.now(), basi: false, mulaiBerikut: null, hariLagi: null,
+    var d = { periode: per, unit: Object.keys(unit).length, peran: nilKelasData_(p).peran, dihitung: Date.now(), basi: false, rombel: tsRombelBeda_(per), mulaiBerikut: null, hariLagi: null,
       jumlahKelas: kelas.length, nilai: nilai, gagal: [], wali: wali.sort(), materi: null };
     if (per.semester === 'Ganjil') {
       var cfg = taBaca_(), j = String(cfg.label || '').trim() === per.tahun ? taJadwal_(cfg) : null;
@@ -107,6 +108,40 @@ function tsPeriksa_(p, per, kini) {
     }
     return d;
   } finally { if (memo) SHEET_MEMO_ = null; }
+}
+// v1.189.0: siswa yang rombelnya patut dicurigai salah. Tiga tanda:
+//   akun      : rombel akun belajar berbeda dari Data Induk (absensi, diskusi, dan ujiannya tercatat di rombel lain);
+//   riwayat   : absensi/diskusinya masih tercatat atas rombel lama (akun dipindah tanpa membawa riwayat, mis. impor Dapodik);
+//   aktivitas : absensi TERAKHIR yang dilakukan sendiri ada di mapel rombel lain. Isian massal (jam 00:01:00) diabaikan, dan
+//               siswa yang pindah lalu belajar di rombel barunya tidak ikut tertandai.
+function tsRombelBeda_(per) {
+  var bm = sswBacaBm_(), out = [], milik = {}, akhir = {}, nAkun = {}, jejak = {};
+  sswCocokkan_(bm, sswBacaMenu_());
+  bm.rows.forEach(function(s) { var k = normNama_(s.nama); nAkun[k] = (nAkun[k] || 0) + 1; });
+  function catatJejak(k, r) { if (nAkun[k] === 1 && r) { var j = jejak[k] || (jejak[k] = {}); j[r] = (j[r] || 0) + 1; } }   // nama ganda tidak bisa dibedakan
+  var vj = getSheetData(CONFIG.SHEETS.JAWABAN), hj = (vj[0] || []).map(function(x) { return String(x).trim(); }), jN = hj.indexOf('Nama Siswa'), jR = hj.indexOf('ID Rombel');
+  if (jN >= 0 && jR >= 0) vj.slice(1).forEach(function(r) { catatJejak(normNama_(r[jN]), String(r[jR]).trim()); });
+  mapelAktifSemua_().forEach(function(m) { milik[String(m.idMapel)] = String(m.idRombel); });
+  abBaca_(null).forEach(function(a) {
+    catatJejak(a.kunciNama, a.idRombel);
+    var r = milik[a.idMapel];
+    if (!r || a.smt !== per.smt || / 00:01(:00)?$/.test(a.waktu)) return;
+    var k = a.idRombel + '|' + a.kunciNama, x = akhir[k] || (akhir[k] = { ms: -1, r: '', n: {} });
+    x.n[r] = (x.n[r] || 0) + 1;
+    if (a.waktuMs > x.ms) { x.ms = a.waktuMs; x.r = r; }
+  });
+  bm.rows.forEach(function(s) {
+    var w = s.wb;
+    if (!w || w.status === 'Nonaktif') return;
+    var akun = !!w.namaRombel && sswKunciKelas_(w.namaRombel) !== sswKunciKelas_(s.namaRombel);
+    var k = normNama_(s.nama), x = akhir[s.rombel + '|' + k], lain = x && x.r !== s.rombel;
+    var sisa = Object.keys(jejak[k] || {}).filter(function(r) { return r !== s.rombel; })
+      .map(function(r) { return { rombel: r, nama: bm.namaRombel[r] || r, jumlah: jejak[k][r] }; });
+    if (!akun && !lain && !sisa.length) return;
+    out.push({ nama: s.nama, idRombel: s.rombel, induk: w.namaRombel || '-', akun: s.namaRombel, bedaAkun: akun, riwayat: sisa,
+      aktif: lain ? (bm.namaRombel[x.r] || x.r) : '', jumlahAktif: lain ? x.n[x.r] : 0 });
+  });
+  return out.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
 }
 // Mapel e-learning aktif tanpa materi aktif di semester 2.
 function tsMateriKosong_(cfg) {
@@ -121,7 +156,7 @@ function tsMateriKosong_(cfg) {
 // Jumlah per pemeriksaan yang dihitung server.
 function tsHitung_(d) {
   var n = function(k) { return d.nilai.reduce(function(a, x) { return a + x[k].length; }, 0); };
-  var out = { uas: n('uas'), uts: n('uts'), diskusi: n('diskusi'), kkm: n('kkm'), wali: d.wali.length, unit: d.unit };
+  var out = { uas: n('uas'), uts: n('uts'), diskusi: n('diskusi'), kkm: n('kkm'), wali: d.wali.length, unit: d.unit, rombel: d.rombel.length };
   if (d.periode.semester === 'Ganjil') { out.kalender = d.mulaiBerikut ? 0 : 1; out.materi = (d.materi || []).length; }
   return out;
 }
@@ -158,6 +193,29 @@ function waStafSemesterStatus(token) {
 function waStafSemesterPeriksa(token) {
   var p = arsWajib_(token), s = tsStatus_();
   return tsPeriksa_(p, s.periode, s.kini);
+}
+// Siswa yang rombelnya tidak cocok (dipisah: tidak ada di ringkasan Supabase).
+function waStafSemesterRombel(token) {
+  arsWajib_(token);
+  return { data: tsRombelBeda_(tsStatus_().periode) };
+}
+// Admin: pindahkan riwayat belajar yang tertinggal di rombel lama ke rombel akun sekarang. Diperiksa ulang di server.
+function waAdminSemesterRiwayat(token, d) {
+  var p = wajibAdmin_(token), lock = LockService.getScriptLock();
+  d = d || {};
+  lock.waitLock(30000);
+  try { in2KunciMulai_();
+    var s = tsRombelBeda_(tsStatus_().periode).filter(function(x) { return x.nama === String(d.nama || '') && x.idRombel === String(d.idRombel || ''); })[0];
+    if (!s || !s.riwayat.length) throw new Error('Tidak ada riwayat yang tertinggal untuk siswa ini. Ketuk Periksa ulang.');
+    if (s.bedaAkun) throw new Error('Rombel akunnya belum sama dengan Data Induk. Samakan dulu di Sinkron & Data Ganda.');
+    var hasil = {};
+    s.riwayat.forEach(function(r) {
+      var h = idsPindahJejak_({ nama: s.nama, rombel: r.rombel }, { nama: s.nama, rombel: s.idRombel });
+      Object.keys(h).forEach(function(k) { hasil[k] = (hasil[k] || 0) + h[k]; });
+    });
+    catat_('Admin', p.id, p.nama, 'Pindahkan riwayat belajar', s.nama + ': ' + s.riwayat.map(function(r) { return r.nama; }).join(', ') + ' → ' + s.akun + ' · ' + JSON.stringify(hasil), 'OK');
+    return { sukses: true, jejak: hasil };
+  } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
 }
 function tsCocokPeriode_(d) {
   var s = tsStatus_();

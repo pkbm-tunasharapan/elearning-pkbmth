@@ -598,7 +598,7 @@ tes('arsKerjakan_: nilai gagal dibekukan -> berhenti sebelum menghapus', () => {
     sama(galatDari(() => gantiG({ nilHitungLampau_: () => { const e = new Error('kelas'); e.tanpaKelas = true; throw e; } }, () => g.arsBeku_('A1', PER_GJ, {}, true))), '', 'rombel baru tanpa riwayat dilewati');
   });
 });
-const DATA_TS = (o) => Object.assign({ periode: PER_GJ, nilai: [{ uts: [], uas: ['Ani'], diskusi: ['Ani', 'Budi'], kkm: [] }], wali: [], unit: 0, mulaiBerikut: '2027-01-11', materi: [] }, o || {});
+const DATA_TS = (o) => Object.assign({ periode: PER_GJ, nilai: [{ uts: [], uas: ['Ani'], diskusi: ['Ani', 'Budi'], kkm: [] }], wali: [], unit: 0, rombel: [], mulaiBerikut: '2027-01-11', materi: [] }, o || {});
 tes('waAdminSemesterTutup: ditolak selama ada yang belum tuntas atau belum diperiksa; tanda gugur bila bertambah', () => {
   let d = DATA_TS(), arsip = 0;
   const q = { tahun: '2026/2027', semester: 'Ganjil', jumlah: { gagal: 0, bdn: 0, unit: 0, ujian: 0 } };
@@ -655,7 +655,7 @@ tes('tsPeriksa_: nilai kosong, di bawah KKM, wali, kalender & materi semester la
   const x = (n, o) => Object.assign({ nama: n, akhirManual: false, uts: { nilai: 80 }, uas: { nilai: 80 }, diskusi: 80, lengkap: true, tuntas: true }, o);
   const kl = { idRombel: 'C10', kodeMapel: 'MTK' }, H = ['ID ROMBEL', 'NAMA ROMBEL', 'AKTIF', 'TUTOR'], h = {};
   H.forEach((k, i) => { h[k] = i; });
-  gantiG(siapTs({ nilKtx_: () => ({ at: { bobot: { uts: 30, uas: 30, diskusi: 40 } }, wb: {} }), nilKelasBoleh_: () => [kl], nilKelasData_: () => ({ peran: { admin: true } }),
+  gantiG(siapTs({ tsRombelBeda_: () => [{ nama: 'Ani' }], nilKtx_: () => ({ at: { bobot: { uts: 30, uas: 30, diskusi: 40 } }, wb: {} }), nilKelasBoleh_: () => [kl], nilKelasData_: () => ({ peran: { admin: true } }),
     nilRekapKelas_: () => [x('Ani', { uas: { nilai: null }, lengkap: false, tuntas: false }), x('Budi', { tuntas: false }), x('Cici', { akhirManual: true, uts: { nilai: null }, diskusi: null })],
     absBaca_: () => ({ v: [H, ['C10', 'C10', true, ''], ['C9', 'C9', false, ''], ['C11', 'C11', true, 'T1']], h }), taBaca_: () => ({ label: '2026/2027' }), taJadwal_: () => ({ 2: [{ a: new Date(2027, 0, 11) }] }),
     nuSemua_: () => ({ data: [{ BATCH: 'B1', STATUS: 'Menunggu' }, { BATCH: 'B1', STATUS: 'Menunggu' }, { BATCH: 'B2', STATUS: 'Dikonfirmasi' }] }),
@@ -664,7 +664,45 @@ tes('tsPeriksa_: nilai kosong, di bawah KKM, wali, kalender & materi semester la
     const d = g.tsPeriksa_({}, PER_GJ, g.nilPeriode_());
     sama([d.nilai.length, d.nilai[0].uas, d.nilai[0].uts, d.nilai[0].diskusi, d.nilai[0].kkm, d.nilai[0].siswa], [1, ['Ani'], [], [], ['Budi'], 3]);
     sama([d.wali, d.mulaiBerikut, d.materi.map((m) => m.idMapel)], [['C10'], '2027-01-11', ['M2']]);
-    sama(g.tsHitung_(d), { uas: 1, uts: 0, diskusi: 0, kkm: 1, wali: 1, unit: 1, kalender: 0, materi: 1 });
+    sama(g.tsHitung_(d), { uas: 1, uts: 0, diskusi: 0, kkm: 1, wali: 1, unit: 1, rombel: 1, kalender: 0, materi: 1 });
+  });
+});
+tes('pemicu per jam: pengajuan yang selesai otomatis langsung dikirim ke Supabase', () => {
+  sama(/naSelesaikanAju_\(\); ulKirim_\(\);/.test(String(g.bljPemicu || '') + fs.readFileSync(path.join(__dirname, '..', 'apps_script', 'Belajar.gs'), 'utf8')), true);
+});
+tes('idsPindahJejak_: absensi pindah rombel dalam satu kiriman, siswa lain tidak tersentuh', () => {
+  const kirim = [];
+  gantiG({ SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => null }) }, in2SheetAtau_: () => null, abUtama_: () => true, idsCatatGanti_: () => {},
+    abSemua_: () => [['R-A5', 'M1', 1, 2, 'YOGI', 'Hadir', '2026-08-01 10:00:00', 'cat'], ['R-C11', 'M2', 1, 1, 'Yogi', 'Hadir', '', ''], ['R-A5', 'M1', 1, 2, 'Ani', 'Hadir', '', '']],
+    abRpc_: (f, x) => { kirim.push([f, x]); return {}; } }, () => {
+    sama(g.idsPindahJejak_({ nama: 'Yogi', rombel: 'R-A5' }, { nama: 'Yogi', rombel: 'R-C11' }).Absensi, 1);
+    sama(kirim, [['ab_ubah', { p_tulis: [{ m: 'M1', smt: 1, n: 2, k: g.normNama_('Yogi'), r: 'R-C11', nama: 'Yogi', st: 'Hadir', w: '2026-08-01 10:00:00', c: 'cat' }], p_hapus: [], p_semua: false }]]);
+  });
+});
+tes('tsRombelBeda_: akun tertinggal & aktivitas di rombel lain tertandai; isian massal dan pindah rombel yang wajar tidak', () => {
+  const s = (nama, rombel, namaRombel, wb) => ({ nama, rombel, namaRombel, wb });
+  const a = (nama, idRombel, idMapel, waktu, smt) => ({ idRombel, idMapel, smt: smt || 1, kunciNama: g.normNama_(nama), waktu, waktuMs: Date.parse(waktu.replace(' ', 'T')) });
+  let akunYogi = ['R-A5', 'Kelas A5'], jejakYogi = 'R-A5', vJwb = [['ID Rombel', 'Nama Siswa']];
+  gantiG({ getSheetData: () => vJwb, sswBacaMenu_: () => ({}), sswCocokkan_: () => {}, mapelAktifSemua_: () => [{ idMapel: 'A', idRombel: 'R-A5' }, { idMapel: 'C', idRombel: 'R-C11' }, { idMapel: 'B7', idRombel: 'R-B7' }, { idMapel: 'B8', idRombel: 'R-B8' }],
+    sswBacaBm_: () => ({ namaRombel: { 'R-A5': 'Kelas A5', 'R-C11': 'Kelas C11', 'R-B7': 'Kelas B7', 'R-B8': 'Kelas B8' }, rows: [
+      s('Yogi', akunYogi[0], akunYogi[1], { namaRombel: 'C11', status: 'Aktif' }), s('Nadin', 'R-B8', 'Kelas B8', { namaRombel: 'B8', status: 'Aktif' }),
+      s('Fachri', 'R-C11', 'Kelas C11', { namaRombel: 'C11', status: 'Aktif' }), s('Keluar', 'R-B8', 'Kelas B8', { namaRombel: 'C11', status: 'Nonaktif' }), s('Baru', 'R-B8', 'Kelas B8', null)] }),
+    abBaca_: () => [a('Yogi', jejakYogi, 'A', '2026-11-16 00:01:00'), a('Yogi', jejakYogi, 'C', '2026-10-25 14:00:00'), a('Yogi', jejakYogi, 'C', '2026-11-10 19:05:12'),
+      a('Nadin', 'R-B8', 'B8', '2026-11-16 00:01:00'), a('Nadin', 'R-B8', 'B7', '2026-11-11 12:00:00'), a('Fachri', 'R-C11', 'B7', '2026-11-17 22:00:00'), a('Fachri', 'R-C11', 'C', '2026-11-21 14:00:00'),
+      a('Fachri', 'R-C11', 'B7', '2027-01-12 09:00:00', 2)] }, () => {
+    sama(g.tsRombelBeda_({ smt: 1 }), [{ nama: 'Nadin', idRombel: 'R-B8', induk: 'B8', akun: 'Kelas B8', bedaAkun: false, riwayat: [], aktif: 'Kelas B7', jumlahAktif: 1 },
+      { nama: 'Yogi', idRombel: 'R-A5', induk: 'C11', akun: 'Kelas A5', bedaAkun: true, riwayat: [], aktif: 'Kelas C11', jumlahAktif: 2 }]);
+    akunYogi = ['R-C11', 'Kelas C11'];   // akun dipindah tanpa riwayat (impor Dapodik lama)
+    vJwb = [['ID Rombel', 'Nama Siswa'], ['R-A5', 'YOGI']];
+    sama(g.tsRombelBeda_({ smt: 1 })[1], { nama: 'Yogi', idRombel: 'R-C11', induk: 'C11', akun: 'Kelas C11', bedaAkun: false, riwayat: [{ rombel: 'R-A5', nama: 'Kelas A5', jumlah: 4 }], aktif: '', jumlahAktif: 0 });
+    const pindah = [];
+    gantiG({ wajibAdmin_: () => ({ id: 'A', nama: 'Admin' }), tsStatus_: () => ({ periode: { smt: 1 } }), in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, catat_: () => {}, idsPindahJejak_: (d, k) => { pindah.push([d.rombel, k.rombel]); return { Absensi: 3 }; } }, () => {
+      sama(g.waAdminSemesterRiwayat('T', { nama: 'Yogi', idRombel: 'R-C11' }).jejak, { Absensi: 3 });
+      sama(pindah, [['R-A5', 'R-C11']]);
+      sama(/Tidak ada riwayat/.test(galatDari(() => g.waAdminSemesterRiwayat('T', { nama: 'Nadin', idRombel: 'R-B8' }))), true);
+    });
+    jejakYogi = 'R-C11'; vJwb = [['ID Rombel', 'Nama Siswa']];   // riwayat sudah dipindah
+    sama(g.tsRombelBeda_({ smt: 1 }).map((x) => x.nama), ['Nadin']);
   });
 });
 tes('taSelaraskanSemester_: Ganjil -> Genap tepat pada Sesi 1 Semester 2, hanya maju', () => {
