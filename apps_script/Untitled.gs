@@ -394,6 +394,7 @@ function ujStatusAju_(a, perm) {
   if (s === 'Ditolak Pimpinan') return 'Tidak disetujui' + (perm && perm['Pemutus'] ? ' oleh ' + perm['Pemutus'] : '') + (perm && perm['Catatan Putusan'] ? ': ' + perm['Catatan Putusan'] : '.');
   if (s === 'Akses Dibuka') return 'Disetujui. Akses ujian dibuka.';
   if (s === 'Dialihkan') return 'Remedial ditentukan tutor lewat rencana remedial. Lihat rinciannya di beranda.';   // v1.141.1
+  if (s === 'Selesai') return 'Selesai. ' + (a['Catatan Tutor'] || 'Nilai sudah memenuhi KKM.');   // v1.188.0
   if (s === 'Diteruskan') {
     var ps = perm ? perm['Status'] : '';
     if (ps === 'Didisposisikan') return 'Diteruskan tutor, sedang ditinjau ' + (perm['Tujuan'] || 'pimpinan') + '.';

@@ -748,3 +748,11 @@ Tanpa SQL. Server: `apps_script/TutupSemester.gs`, `Arsip.gs`.
 - Semester tetap berganti menurut kalender. Semester lama yang belum ditutup tidak diarsipkan dan tidak dihapus; UTS/UAS dan dispensasinya masih bisa diisi dari Kesiapan Semester (ke semester itu, lewat Apps Script).
 - Penutupan bisa dibuka lagi selama datanya belum mulai dipindahkan. Status di Script Properties `TS_TUTUP` dan `TS_KECUALI`. Jeda tutup ke penghapusan: `TS.JEDA_HARI` (0).
 - Arsip: baris dicocokkan isinya sebelum dihapus, salinan tidak pernah ditulis ulang dari database yang sudah dibersihkan, dan nilai yang gagal dibekukan menghentikan proses.
+
+## v1.188.0 — Cek nilai terbaru pada pengajuan remedial
+
+Tanpa SQL. Server: `naSelesaikanAju_` dan `waStafAjuCekNilai` di `apps_script/NilaiAcuan.gs`.
+
+- Pengajuan remedial "Menunggu Tutor" yang nilai acuannya sudah >= KKM menjadi "Selesai" (catatan: nilai dan KKM-nya); siswa diberi tahu. Yang masih di bawah KKM, belum ada nilainya, atau KKM-nya tidak diketahui tetap menunggu tutor.
+- Berjalan lewat tombol "Cek nilai terbaru" di Kotak Ujian, setelah nilai rombel disimpan, dan sekali per jam oleh pemicu.
+- Sebabnya: daftar dari Supabase (`uj_staf_kotak`) memakai nilai ujian online saja, tidak mengenal nilai yang diinput tutor.
