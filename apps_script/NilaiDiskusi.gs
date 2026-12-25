@@ -143,6 +143,15 @@ function ndBangunPrompt_(mapel, pertanyaan, butir) {
   return t;
 }
 
+// v1.182.0: siswa Sesi Interaktif menjawab pertanyaan lain (dan pilihannya sendiri), jadi penilai AI perlu mengetahuinya.
+// '' bila sesi ini tidak interaktif atau Supabase tidak menjawab; penilaian tetap berjalan seperti biasa.
+function ndTanyaInteraktif_(idMateri) {
+  var r = bljRpc_('si_tanya_diskusi', { p_id_materi: String(idMateri) });
+  if (r.kode !== 200 || typeof r.data !== 'string' || !r.data.trim()) return '';
+  return '\n\nPERTANYAAN PENGGANTI untuk siswa yang menjalani Sesi Interaktif: Mengapa Anda mengambil keputusan pertama pada studi kasus sesi ini? ' + r.data.trim() +
+    '\nTanggapan yang menjawab salah satu dari kedua pertanyaan di atas dianggap relevan.';
+}
+
 // Dipanggil berulang oleh klien (ND.PER_PANGGILAN tanggapan per panggilan) supaya tiap panggilan jauh di bawah batas waktu.
 // pilih (opsional, v1.75.0): daftar nama siswa yang dipilih tutor; kosong/tidak dikirim = semua tanggapan.
 function waStafDiskusiNilaiAi(token, idMapel, idMateri, mulai, pilih) {
@@ -153,6 +162,7 @@ function ndNilaiAiInti_(token, idMapel, idMateri, mulai, pilih) {
   var r = wajibPengampu_(token, idMapel);
   aiWajibSiap_();
   var d = ndPastikanDiskusi_(idMapel, idMateri);
+  d.pertanyaan += ndTanyaInteraktif_(idMateri);
   if (!String(d.pertanyaan).trim()) throw new Error('Pertanyaan diskusi masih kosong, tidak bisa dinilai.');
   var data = ndDaftarJawaban_(idMapel, idMateri).baris;
   var srA = typeof pgoSaringSiswaBm_ === 'function' ? pgoSaringSiswaBm_(r.p, r.m) : null;   // v1.73.0

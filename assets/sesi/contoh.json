@@ -1,0 +1,371 @@
+[
+ {
+  "nama": "Matematika kelas 7: Konsep rasio",
+  "isi": {
+   "gambar": "sirup",
+   "masalah": {
+    "judul": "Kok rasanya beda, Bu?",
+    "isi": [
+     "Bu Rini berjualan es sirup. Kemarin ia mencampur 2 gelas sirup dan 6 gelas air. Pelanggan suka.",
+     "Hari ini pembeli lebih banyak. Bu Rini menambah 2 gelas sirup dan 2 gelas air, jadi 4 gelas sirup dan 8 gelas air. Baru sebentar berjualan, seorang pelanggan bertanya, \"Kok rasanya beda, Bu?\""
+    ]
+   },
+   "tebak": {
+    "tanya": "Menurut Anda, bagaimana rasa es sirup hari ini?",
+    "pilihan": [
+     "Sama saja, sirup dan airnya sama-sama ditambah 2",
+     "Lebih manis dari kemarin",
+     "Lebih tawar dari kemarin"
+    ],
+    "jawab": "Kenyataannya lebih manis. Kemarin 1 gelas sirup ditemani 3 gelas air. Hari ini hanya 2 gelas air."
+   },
+   "takaran": {
+    "namaA": "Sirup",
+    "namaB": "Air",
+    "satuan": "gelas",
+    "acuanA": 2,
+    "acuanB": 6,
+    "awalA": 4,
+    "awalB": 8,
+    "maksA": 8,
+    "maksB": 24,
+    "labelAcuan": "Kemarin",
+    "labelAwal": "Hari ini",
+    "lebih": "Lebih manis dari kemarin",
+    "kurang": "Lebih tawar dari kemarin",
+    "sama": "Rasanya sama dengan kemarin"
+   },
+   "jelajah": {
+    "jenis": "takaran",
+    "judul": "Racik sendiri",
+    "petunjuk": "Temukan tiga rasa di bawah dengan mengubah takarannya."
+   },
+   "coba": {
+    "jenis": "takaran",
+    "judul": "Siapkan takaran untuk pesanan",
+    "petunjuk": "Rasanya harus sama dengan resep kemarin, 2 gelas sirup banding 6 gelas air.",
+    "pesanan": [
+     {
+      "a": 3
+     },
+     {
+      "a": 5
+     },
+     {
+      "b": 24
+     }
+    ]
+   },
+   "putus": {
+    "judul": "Teko hari ini terlalu manis. Apa yang Anda lakukan?",
+    "isi": "Isi teko sekarang 4 gelas sirup dan 8 gelas air. Campuran tidak bisa dipisahkan lagi.",
+    "pilihan": [
+     {
+      "teks": "Tambah 2 gelas air",
+      "akibat": "Menjadi 4 banding 10. Tiap 1 gelas sirup ditemani 2,5 gelas air. Masih sedikit lebih manis dari kemarin.",
+      "hasil": "belum",
+      "jadiA": 4,
+      "jadiB": 10
+     },
+     {
+      "teks": "Tambah 4 gelas air",
+      "akibat": "Menjadi 4 banding 12, sama dengan 1 banding 3. Rasanya kembali seperti kemarin, dan es sirupnya malah lebih banyak.",
+      "hasil": "tepat",
+      "jadiA": 4,
+      "jadiB": 12
+     },
+     {
+      "teks": "Tambah 8 gelas air",
+      "akibat": "Menjadi 4 banding 16. Tiap 1 gelas sirup ditemani 4 gelas air. Sekarang terlalu tawar.",
+      "hasil": "belum",
+      "jadiA": 4,
+      "jadiB": 16
+     }
+    ]
+   },
+   "simpul": {
+    "perintah": "Bu Rini ingin membuat teko yang lebih besar besok. Jelaskan kepadanya cara menjaga rasa tetap sama.",
+    "rangkuman": [
+     "Rasio membandingkan dua besaran sejenis, misalnya 2 gelas sirup banding 6 gelas air.",
+     "Rasio 2 : 6 dapat disederhanakan menjadi 1 : 3.",
+     "Rasio tetap sama bila kedua bagian dikali atau dibagi bilangan yang sama, bukan ditambah bilangan yang sama."
+    ]
+   },
+   "diskusi": {
+    "tanya": "Ceritakan satu campuran atau takaran yang pernah Anda buat di rumah atau tempat kerja, misalnya adonan, minuman, pakan, atau semen. Berapa perbandingannya, dan apa akibatnya bila salah?"
+   },
+   "tutor": "Banyak siswa mengira menambah angka yang sama menjaga rasa. Jangan langsung dibetulkan; biarkan langkah Jelajahi yang menunjukkannya. Bila ada, bawa sirup dan air sungguhan."
+  }
+ },
+ {
+  "nama": "Sejarah kelas 11: Jalur rempah",
+  "isi": {
+   "gambar": "rempah",
+   "masalah": {
+    "judul": "Biji kecil yang dicari seluruh dunia",
+    "isi": [
+     "Sekitar tahun 1500, pala tumbuh di kebun-kebun Kepulauan Banda. Bagi warga setempat, pohon itu pemandangan sehari-hari.",
+     "Ribuan kilometer dari sana, orang Eropa membayar sangat mahal untuk biji yang sama. Kebanyakan dari mereka tidak tahu dari mana asalnya."
+    ]
+   },
+   "tebak": {
+    "tanya": "Menurut Anda, apa yang membuat pala begitu mahal di Eropa?",
+    "pilihan": [
+     "Hanya tumbuh di sedikit tempat",
+     "Berpindah tangan berkali-kali",
+     "Perjalanannya jauh dan berbahaya"
+    ],
+    "jawab": "Tebakan Anda benar, tetapi baru sebagian. Ketiganya ikut menaikkan harga, dan semuanya terlihat di sepanjang jalur ini."
+   },
+   "jelajah": {
+    "jenis": "gambar",
+    "judul": "Ikuti perjalanan pala dari Banda",
+    "petunjuk": "Sentuh pelabuhan pada gambar atau pilih namanya. Gambar ini skema, bukan peta berskala.",
+    "titik": [
+     {
+      "id": "banda",
+      "nama": "Banda",
+      "judul": "Asal pala dan fuli",
+      "isi": "Selama berabad-abad, hampir semua pala dunia berasal dari sini. Cengkih datang dari pulau-pulau di Maluku Utara, seperti Ternate dan Tidore.",
+      "catatan": "Yang ikut berpindah: beras dan kain masuk, rempah keluar."
+     },
+     {
+      "id": "gresik",
+      "nama": "Gresik",
+      "judul": "Pelabuhan pantai utara Jawa",
+      "isi": "Saudagar Jawa membawa beras dan kain ke timur, lalu pulang membawa rempah.",
+      "catatan": "Yang ikut berpindah: ajaran Islam, yang berkembang di kota-kota pelabuhan."
+     },
+     {
+      "id": "malaka",
+      "nama": "Malaka",
+      "judul": "Tempat bertemunya pedagang",
+      "isi": "Kapal dari Tiongkok, India, Arab, dan Nusantara berlabuh di sini. Banyak yang harus menunggu angin muson berganti arah.",
+      "catatan": "Yang ikut berpindah: bahasa Melayu, yang dipakai sebagai bahasa dagang."
+     },
+     {
+      "id": "kalikut",
+      "nama": "Kalikut",
+      "judul": "Pelabuhan di pantai barat India",
+      "isi": "Rempah ditukar dengan kain, lada, dan barang lain, lalu dikirim ke arah barat.",
+      "catatan": "Yang ikut berpindah: motif kain India, yang disukai di Nusantara."
+     },
+     {
+      "id": "iskandariyah",
+      "nama": "Iskandariyah",
+      "judul": "Gerbang di Mesir",
+      "isi": "Muatan datang lewat Laut Merah. Penguasa setempat memungut pajak sebelum barang diteruskan.",
+      "catatan": "Yang ikut berpindah: pengetahuan pelayaran dan perbintangan."
+     },
+     {
+      "id": "venesia",
+      "nama": "Venesia",
+      "judul": "Pintu masuk ke Eropa",
+      "isi": "Pedagang Venesia membeli di Iskandariyah dan menjualnya ke banyak kota Eropa.",
+      "catatan": "Yang ikut berpindah: keinginan bangsa Eropa mencari sendiri sumber rempah."
+     }
+    ]
+   },
+   "coba": {
+    "jenis": "urut",
+    "judul": "Susun perjalanan pala dari awal sampai akhir",
+    "petunjuk": "Pilih kejadian yang terjadi lebih dulu, lalu berikutnya.",
+    "urutan": [
+     "Petani memanen pala di Kepulauan Banda",
+     "Saudagar Jawa menukar beras dan kain dengan pala",
+     "Kapal menunggu angin berganti di Malaka",
+     "Saudagar menyeberangi Samudra Hindia menuju India",
+     "Muatan melewati Laut Merah dan dikenai pajak di Mesir",
+     "Pedagang Venesia menjualnya ke kota-kota Eropa"
+    ],
+    "selesai": "Lengkap. Pala berpindah tangan berkali-kali sebelum sampai di dapur orang Eropa."
+   },
+   "putus": {
+    "judul": "Kapal Eropa tiba di pelabuhan Anda",
+    "isi": "Anda memimpin sebuah pelabuhan rempah. Tamu bersenjata ini menawarkan perlindungan. Syaratnya, rempah hanya boleh dijual kepada mereka.",
+    "pilihan": [
+     {
+      "teks": "Terima, demi perlindungan",
+      "akibat": "Ternate pernah menempuh jalan yang mirip. Portugis diizinkan membangun benteng pada 1522. Hubungan memburuk, dan setelah pengepungan bertahun-tahun Portugis pergi dari Ternate pada 1575.",
+      "hasil": "terbuka"
+     },
+     {
+      "teks": "Tolak, pelabuhan terbuka bagi semua",
+      "akibat": "Makassar memilih ini. Pelabuhannya ramai oleh pedagang dari banyak bangsa. VOC memeranginya, lalu memaksakan Perjanjian Bongaya pada 1667.",
+      "hasil": "terbuka"
+     },
+     {
+      "teks": "Janjikan, tetapi diam-diam tetap berdagang bebas",
+      "akibat": "Ini mirip dengan Banda. Warganya tetap berdagang dengan pihak lain. Pada 1621 VOC menaklukkan Banda; sebagian besar penduduknya tewas, diperbudak, atau mengungsi.",
+      "hasil": "terbuka"
+     }
+    ]
+   },
+   "simpul": {
+    "perintah": "Seorang teman berkata, \"Jalur rempah itu cuma soal bumbu dapur.\" Apa jawaban Anda?",
+    "rangkuman": [
+     "Jalur rempah adalah jaringan pelayaran yang menghubungkan Nusantara dengan Asia dan Eropa.",
+     "Yang berpindah bukan hanya barang, tetapi juga bahasa, agama, dan pengetahuan.",
+     "Nilai rempah yang tinggi membuat bangsa Eropa ingin menguasai sumbernya. Dari sinilah masa kolonial bermula."
+    ]
+   },
+   "diskusi": {
+    "tanya": "Komoditas apa yang menjadi andalan daerah Anda sekarang? Siapa yang paling diuntungkan di sepanjang perjalanannya: penghasil, pengepul, atau penjual akhir? Apa yang akan Anda ubah?"
+   },
+   "tutor": "Di langkah Putuskan tidak ada jawaban benar. Bagi kelas menjadi tiga kelompok sesuai pilihannya, lalu minta tiap kelompok membela keputusannya sebelum akibatnya dibuka."
+  }
+ },
+ {
+  "nama": "Informatika kelas 8: Sistem komputer",
+  "isi": {
+   "gambar": "komputer",
+   "masalah": {
+    "judul": "Komputer kasir menyala, layarnya gelap",
+    "isi": [
+     "Anda menjaga toko. Pembeli sudah mengantre. Tombol daya ditekan, kipas komputer berputar, lampunya menyala.",
+     "Tetapi layar tetap gelap. Pemilik toko sedang pergi, dan semua mata tertuju kepada Anda."
+    ]
+   },
+   "tebak": {
+    "tanya": "Apa yang akan Anda periksa lebih dulu?",
+    "pilihan": [
+     "Layar dan kabelnya",
+     "Memori (RAM) di dalam komputer",
+     "Windows, mungkin perlu dipasang ulang"
+    ],
+    "jawab": "Simpan dulu dugaan itu. Setelah mengenal tugas tiap bagian, Anda akan mengujinya di langkah Putuskan."
+   },
+   "jelajah": {
+    "jenis": "gambar",
+    "judul": "Sentuh tiap bagian komputer",
+    "petunjuk": "Sentuh gambar atau pilih namanya.",
+    "titik": [
+     {
+      "id": "keyboard",
+      "nama": "Keyboard",
+      "judul": "Masukan",
+      "isi": "Mengirim ketikan Anda ke komputer. Pemindai barcode dan mouse bertugas serupa.",
+      "catatan": "Ibarat warung makan: pembeli menyebutkan pesanan."
+     },
+     {
+      "id": "prosesor",
+      "nama": "Prosesor",
+      "judul": "Pengolah",
+      "isi": "Menghitung dan menjalankan perintah, misalnya menjumlahkan harga belanja.",
+      "catatan": "Ibarat warung makan: juru masak."
+     },
+     {
+      "id": "ram",
+      "nama": "RAM",
+      "judul": "Memori kerja",
+      "isi": "Menampung data yang sedang dipakai. Isinya hilang ketika komputer dimatikan.",
+      "catatan": "Ibarat warung makan: meja dapur tempat bahan disiapkan."
+     },
+     {
+      "id": "ssd",
+      "nama": "SSD",
+      "judul": "Penyimpanan",
+      "isi": "Menyimpan program dan catatan penjualan, juga saat komputer mati.",
+      "catatan": "Ibarat warung makan: lemari persediaan."
+     },
+     {
+      "id": "layar",
+      "nama": "Layar",
+      "judul": "Keluaran",
+      "isi": "Menampilkan hasil kerja komputer. Layar punya tombol daya dan kabel sendiri.",
+      "catatan": "Ibarat warung makan: makanan tersaji di meja pembeli."
+     },
+     {
+      "id": "sistem",
+      "nama": "Sistem operasi",
+      "judul": "Perangkat lunak",
+      "isi": "Program seperti Windows yang mengatur semua bagian. Tidak bisa disentuh, tetapi tanpa ini aplikasi kasir tidak berjalan.",
+      "catatan": "Ibarat warung makan: pengelola yang membagi tugas."
+     }
+    ]
+   },
+   "coba": {
+    "jenis": "kelompok",
+    "judul": "Apa tugas alat ini?",
+    "petunjuk": "",
+    "kelompok": [
+     "Masukan",
+     "Pengolah",
+     "Keluaran",
+     "Penyimpanan"
+    ],
+    "benda": [
+     {
+      "nama": "Pemindai barcode",
+      "kelompok": "Masukan",
+      "alasan": "Alat ini membaca kode barang, lalu mengirimkannya ke komputer."
+     },
+     {
+      "nama": "Printer struk",
+      "kelompok": "Keluaran",
+      "alasan": "Alat ini menampilkan hasil dari komputer dalam bentuk kertas."
+     },
+     {
+      "nama": "Prosesor",
+      "kelompok": "Pengolah",
+      "alasan": "Bagian ini yang menghitung total belanja."
+     },
+     {
+      "nama": "SSD",
+      "kelompok": "Penyimpanan",
+      "alasan": "Catatan penjualan masih ada di sini walau komputer dimatikan."
+     },
+     {
+      "nama": "Pelantang suara (speaker)",
+      "kelompok": "Keluaran",
+      "alasan": "Bunyi berasal dari komputer menuju Anda."
+     },
+     {
+      "nama": "Flashdisk",
+      "kelompok": "Penyimpanan",
+      "alasan": "Alat ini membawa berkas dari satu komputer ke komputer lain."
+     },
+     {
+      "nama": "Mouse",
+      "kelompok": "Masukan",
+      "alasan": "Gerakan tangan Anda dikirim ke komputer."
+     }
+    ],
+    "selesai": "Semua alat sudah dikelompokkan. Belanjaan masuk lewat pemindai, dihitung prosesor, tampil di layar, dan catatannya tersimpan di SSD."
+   },
+   "putus": {
+    "judul": "Antrean makin panjang. Tindakan pertama Anda?",
+    "isi": "Kipas berputar dan lampu komputer menyala, tetapi layar gelap.",
+    "pilihan": [
+     {
+      "teks": "Periksa tombol daya dan kabel layar",
+      "akibat": "Kabel layar ternyata longgar. Setelah dikencangkan, gambar muncul. Anda memeriksa bagian keluaran lebih dulu, cara yang paling mudah dan paling aman.",
+      "hasil": "tepat"
+     },
+     {
+      "teks": "Buka komputer, lepas lalu pasang RAM",
+      "akibat": "RAM yang longgar memang bisa membuat layar gelap. Kali ini bukan itu penyebabnya, dan antrean menunggu selama Anda membongkar komputer.",
+      "hasil": "belum"
+     },
+     {
+      "teks": "Pasang ulang Windows",
+      "akibat": "Dengan layar gelap, Anda tidak bisa melihat prosesnya. Data penjualan juga berisiko hilang, padahal perangkat lunaknya belum tentu rusak.",
+      "hasil": "belum"
+     }
+    ]
+   },
+   "simpul": {
+    "perintah": "Jelaskan kepada penjaga toko yang baru: bagaimana belanjaan pembeli bisa menjadi angka di layar?",
+    "rangkuman": [
+     "Masukan diterima, diolah, lalu ditampilkan sebagai keluaran. Data yang perlu disimpan masuk ke penyimpanan.",
+     "Perangkat keras dapat disentuh. Perangkat lunak adalah perintah yang menjalankannya.",
+     "Saat ada gangguan, kenali dulu bagian mana yang tidak bekerja, lalu mulai dari pemeriksaan yang paling mudah dan aman."
+    ]
+   },
+   "diskusi": {
+    "tanya": "Ceritakan gangguan pada HP, komputer, atau alat lain yang pernah Anda alami. Bagian mana yang bermasalah: masukan, pengolah, keluaran, penyimpanan, atau perangkat lunaknya? Bagaimana Anda mengetahuinya?"
+   },
+   "tutor": "Bila ada komputer bekas, buka penutupnya dalam keadaan tidak tersambung listrik dan minta siswa mencari bagian yang tadi disentuh di layar."
+  }
+ }
+]
