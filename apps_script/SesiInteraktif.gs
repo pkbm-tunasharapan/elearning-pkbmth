@@ -29,28 +29,28 @@ function siPrompt_(mapel, mat, catatan, web) {
     'EMPAT LANGKAH:\n' +
     '1. CERITA ("masalah" dan "tebak").\n' +
     '   - Satu tokoh bernama yang punya SATU masalah nyata di rumah, pasar, sawah, bengkel, atau tempat kerja. 2 paragraf, masing-masing paling banyak 45 kata. Sebutkan siapa, apa yang terjadi, dan apa yang membuatnya bingung.\n' +
-    '   - Kejadiannya harus masuk akal di dunia nyata, dan masalahnya harus bisa dipecahkan dengan gagasan pokok. Tokoh lain hanya bila perlu. Jangan memakai kata "warga belajar" atau "peserta" di dalam cerita.\n' +
-    '   - "tebak": satu pertanyaan pendek tentang masalah tokoh itu, 3 pilihan pendek yang panjangnya setara. Ketiganya harus benar-benar mungkin dipilih orang yang belum belajar; jangan membuat pilihan yang jelas mustahil. ' +
+    '   - Kejadiannya harus masuk akal di dunia nyata, dan masalahnya harus bisa dipecahkan dengan gagasan pokok. Tokoh lain hanya bila perlu. Jangan memakai kata "warga belajar" atau "peserta" di dalam cerita. Tokoh bingung tentang urusannya sendiri (berapa yang harus dibeli, mengapa rusak, mana yang benar), BUKAN tentang istilah pelajaran. Ucapan tokoh harus seperti ucapan orang sungguhan. Ceritanya memuat semua angka atau keterangan yang diperlukan untuk memecahkan masalahnya.\n' +
+    '   - "tebak": satu pertanyaan pendek tentang masalah tokoh itu, 3 pilihan pendek yang panjangnya setara. Ketiganya harus benar-benar mungkin dipilih orang yang belum belajar; jangan membuat pilihan yang jelas mustahil atau merugikan diri sendiri (menghapus semua catatan, menutup usaha). Pertanyaannya "mengapa" atau "apa penyebabnya", bukan "apa yang harus dilakukan". ' +
     '"jawab": sebut jawabannya lebih dulu, lalu alasannya, paling banyak 3 kalimat.\n' +
-    '2. PELAJARI ("jelajah"). Pilih SATU jenis:\n' +
+    '2. PELAJARI ("jelajah"). Pada jenis "gambar" siswa MENGETUK kartu untuk membukanya; jangan menulis "geser" atau "klik". Pilih SATU jenis:\n' +
     '   - "gambar": 3 atau 4 kartu. Semua kartu harus sejenis dan bisa dibandingkan (misalnya tiga istilah, empat bagian, empat tahap). Tiap kartu: nama (maks 3 kata), isi (1 sampai 2 kalimat, tanpa istilah yang belum dijelaskan), ' +
     'catatan (WAJIB, diawali "Contoh: ", diambil dari cerita di langkah 1 sehingga siswa melihat hubungannya), judul (boleh "").\n' +
     '   - "takaran": HANYA bila materinya tentang perbandingan/rasio dua besaran (campuran, skala, resep). Isi juga objek "takaran".\n' +
     '3. LATIHAN ("coba"). Hanya melatih yang sudah dijelaskan di langkah 2. Pilih SATU jenis:\n' +
     '   - "kelompok": 2 atau 3 kelompok dengan nama yang SAMA seperti kartu di langkah 2, dan 5 contoh baru. Urutkan dari yang mudah. Tiap contoh hanya boleh cocok dengan SATU kelompok; bila orang lain bisa membantah jawabannya, ganti contohnya. ' +
-    'Tulis contoh dengan cukup keterangan untuk dijawab. "petunjuk" tampil saat siswa salah: satu kalimat yang mengarahkan tanpa menyebut nama kelompok. ' +
+    'Tulis contoh dengan cukup keterangan untuk dijawab, tetapi jangan membocorkan jawabannya (bukan "daftar jam tanpa kesimpulan"). "petunjuk" tampil saat siswa salah: satu kalimat yang mengarahkan tanpa menyebut nama kelompok. ' +
     '"alasan" tampil saat siswa benar: satu kalimat berita yang menjelaskan mengapa jawabannya benar, bukan pertanyaan dan bukan perintah.\n' +
     '   - "urut": 4 atau 5 kejadian yang urutannya PASTI (tidak boleh ada dua yang bisa ditukar). Tulis dalam urutan yang benar; aplikasi yang mengacaknya.\n' +
     '   - "takaran": hanya bila langkah 2 juga "takaran". 3 soal; tiap soal diketahui salah satu besaran saja (a atau b) dan jawabannya bilangan bulat.\n' +
     '   "selesai": satu kalimat yang merangkum apa yang baru saja dikuasai siswa.\n' +
     '4. PENUTUP ("putus", "simpul", "diskusi").\n' +
-    '   - "putus": kembali ke tokoh dan masalah di langkah 1. "judul" berupa pertanyaan, misalnya "Apa yang sebaiknya dilakukan Bu Sari?". Tepat 3 tindakan pendek yang masuk akal, tiap tindakan dengan akibat nyata (1 sampai 2 kalimat). ' +
+    '   - "putus": kembali ke tokoh dan masalah di langkah 1. "judul" berupa pertanyaan, misalnya "Apa yang sebaiknya dilakukan Bu Sari?". Pertanyaan dan jawabannya tidak boleh mengulang "tebak"; siswa harus MEMAKAI gagasan pokok untuk mengambil keputusan. Tepat 3 tindakan pendek yang benar-benar mungkin dilakukan orang; dua yang "belum" adalah kekeliruan yang wajar. Akibat menceritakan tokoh itu, bukan "Anda". Tiap tindakan dengan akibat nyata (1 sampai 2 kalimat). ' +
     'hasil: "tepat" untuk tepat satu tindakan, "belum" untuk yang lain; atau "terbuka" untuk SEMUA tindakan bila memang tidak ada yang benar atau salah (misalnya dilema sejarah atau nilai).\n' +
     '   - "simpul": "rangkuman" berisi 3 kalimat pendek.\n' +
     '   - "diskusi": satu pertanyaan terbuka tentang pengalaman siswa sendiri, satu kalimat, tidak bisa dijawab dengan menyalin bacaan.\n\n' +
     'ATURAN BAHASA: bahasa Indonesia baku sehari-hari, seperti menjelaskan kepada tetangga. Sapa siswa dengan "Anda". Paling banyak 18 kata per kalimat, kalimat aktif, satu gagasan per kalimat. ' +
     'Pakai istilah yang sama untuk hal yang sama di semua langkah. Ganti kata kantor dengan kata biasa: bukan "muatan digital", "rujukan", "mengidentifikasi", "berpotensi", "dipertanggungjawabkan". ' +
-    'Judul menyebut isinya dengan jelas. Angka memakai angka. Tanpa markdown, emoji, dan pujian kosong. Jangan memakai nama orang sungguhan yang masih hidup.\n' +
+    'Judul menyebut isinya dengan jelas. Angka memakai angka, dengan titik untuk ribuan (15.000) dan koma untuk desimal (36,5). Tanpa markdown, emoji, dan pujian kosong. Jangan memakai nama orang sungguhan yang masih hidup.\n' +
     'CONTOH MUTU YANG DIHARAPKAN (jangan disalin):\n' +
     '- cerita: "Bu Rini berjualan es sirup. Kemarin ia mencampur 2 gelas sirup dan 6 gelas air. Pelanggan suka. Hari ini ia menambah 2 gelas sirup dan 2 gelas air. Seorang pelanggan bertanya, \'Kok rasanya beda, Bu?\'"\n' +
     '- latihan, contoh "Pemindai barcode" untuk kelompok "Masukan": petunjuk "Alat ini mengirim sesuatu ke komputer, atau menerima hasil dari komputer?"; alasan "Alat ini membaca kode barang, lalu mengirimkannya ke komputer."\n' +
@@ -160,7 +160,7 @@ function waStafSesiDrafAi(token, idMapel, idMateri, opsi) {
     var kurang = (Array.isArray(opsi.kurang) ? opsi.kurang : []).slice(0, 15).map(function(x) { return '- ' + aiBersihCatatan_(x); });
     if (opsi.isi) prompt += '\n\nTUGAS SEKARANG: DRAF di bawah sudah dibuat orang lain. Jalani sebagai siswa yang belum tahu apa-apa, lalu perbaiki. Periksa satu per satu: ' +
       '(1) Apakah ceritanya masuk akal, dan jelas siapa yang bingung tentang apa? (2) Apakah ketiga tebakan sama-sama mungkin? (3) Apakah kartunya sejenis dan contohnya dari cerita? ' +
-      '(4) Apakah tiap soal latihan hanya punya satu jawaban yang tidak bisa dibantah, dengan alasan berupa penjelasan? (5) Apakah penutup menyelesaikan masalah di cerita? (6) Adakah kalimat kaku atau istilah yang belum dijelaskan? ' +
+      '(4) Apakah tiap soal latihan hanya punya satu jawaban yang tidak bisa dibantah, dengan alasan berupa penjelasan? (5) Apakah penutup menyelesaikan masalah di cerita? (6) Adakah kalimat kaku atau istilah yang belum dijelaskan? (7) Apakah cerita dan ucapannya wajar, dan penutupnya berbeda dari tebakan? ' +
       'Pertahankan yang sudah baik dan kirim ulang JSON LENGKAP.' + (kurang.length ? '\nTemuan yang harus diperbaiki:\n' + kurang.join('\n') : '') +
       '\n\nDRAF:\n' + JSON.stringify(opsi.isi).slice(0, 30000);
     if (hitung_('aip|' + r.p.id, 3600) > AI.MAKS_PROSES_PER_JAM) throw new Error('Terlalu banyak proses AI dalam satu jam. Coba lagi nanti, atau pakai "Lewat Gemini langsung".');
