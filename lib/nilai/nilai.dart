@@ -16,6 +16,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'cover_rapor.dart';
+import 'zip_cover_biodata.dart';
 import 'dokumen_akhir.dart';
 import 'nilai_siswa.dart';
 import 'nilai_xlsx.dart';
@@ -129,6 +130,17 @@ class _NilaiRaporScreenState extends State<NilaiRaporScreen> {
                 style: const TextStyle(fontSize: 12.5)),
             if (rapor.isNotEmpty) ...[
               JudulBagian('Rapor', sub: peran['tutor'] == true ? 'Rombel yang Anda walikan' : 'Semua mapel per rombel'),
+              // v1.181.0: cover & biodata per unit (lintas rombel)
+              if (_bolehZipRapor)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.folder_zip_outlined, color: Gaya.ungu),
+                    title: const Text('Unduh cover & biodata per unit (ZIP)'),
+                    subtitle: const Text('Semua rombel satu unit sekaligus, siswa bisa dipilih'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => bukaZipCoverUnit(context),
+                  ),
+                ),
               Card(
                 child: Column(children: [
                   for (final r in rapor)
@@ -736,6 +748,11 @@ class _PilihZipRaporScreenState extends State<_PilihZipRaporScreen> {
       appBar: AppBar(title: Text('Unduh rapor ZIP · ${widget.namaRombel}')),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
         const Text('Pilih unit, lalu centang siswa yang rapornya diunduh. Setiap siswa mendapat satu folder di dalam ZIP.', style: TextStyle(fontSize: 12.5)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+              onPressed: () => bukaZipCoverUnit(context), icon: const Icon(Icons.badge_outlined), label: const Text('Cover & biodata per unit (semua rombel)')),
+        ),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 4, children: [
           ChoiceChip(label: const Text('Semua unit'), selected: _unit.isEmpty, onSelected: (_) => setState(() { _unit = ''; _pilihSemua(true); })),

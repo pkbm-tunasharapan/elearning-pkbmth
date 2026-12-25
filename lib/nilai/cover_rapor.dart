@@ -52,8 +52,9 @@ const _css = '.hal{page-break-after:always}.hal:last-child{page-break-after:auto
 
 /// HTML cover + biodata (dua halaman per warga belajar).
 /// [program] (v1.39.3): jenjang cover yang dipilih (PKT-A/PKT-B/PKT-C); bawaan = program rombel sekarang.
+/// [cover]/[biodata] (v1.181.0): halaman yang disertakan (ZIP per unit memisahkan keduanya).
 /// Data pribadi tetap sama; bila jenjang berbeda dari rombel sekarang, isian "Di Rombel" dikosongkan (diisi tangan).
-String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa, String logoB64, {String? program, bool capTtd = true}) {
+String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa, String logoB64, {String? program, bool capTtd = true, bool cover = true, bool biodata = true}) {
   final l = peta(d['lembaga']);
   final rb = peta(d['rombel']);
   final programKini = teks(rb['program']).toUpperCase();
@@ -66,7 +67,8 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
   for (final s in siswa) {
     // ── cover ──
     // v1.167.4: halaman sampul tanpa watermark (atribut tambahan -> tidak dicocokkan sisipWatermark); halaman biodata diberi watermark
-    b.write('<div class="hal" data-sampul="1"><table class="cover"><tr><td>'
+    if (cover) {
+      b.write('<div class="hal" data-sampul="1"><table class="cover"><tr><td>'
         '<div class="ct1">LAPORAN<br>HASIL BELAJAR PESERTA DIDIK</div>'
         '<div class="ct2">PENDIDIKAN KESETARAAN<br>${escHtml(_programPanjang(prog))}</div>'
         '<div class="logo"><img src="data:image/jpeg;base64,$logoB64"></div>'
@@ -74,7 +76,9 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
         '<div class="lbl">NISN</div><div class="kotak">${escHtml(teks(s['nisn'], '-'))}</div>'
         '</td></tr><tr><td class="bawah"><div class="kaki"><div class="nm">$namaLembaga</div>NPSN ${escHtml(kNpsn)}<br>${escHtml(kAlamatLembaga)}<br>e-Mail: ${escHtml(kEmailLembaga)}</div>'
         '</td></tr></table></div>');
+    }
     // ── biodata ──
+    if (!biodata) continue;
     final jk = switch (teks(s['jk']).toUpperCase()) { 'L' => 'Laki-laki', 'P' => 'Perempuan', _ => teks(s['jk']) };
     final ttl = [teks(s['tempatLahir']), if (teks(s['tglLahir']).isNotEmpty) _tglPanjang(teks(s['tglLahir']))].where((x) => x.isNotEmpty).join(', ');
     String baris(String no, String label, String nilai, {bool sub = false, bool judul = false}) =>
