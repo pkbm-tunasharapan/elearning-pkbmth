@@ -6509,6 +6509,29 @@ tes('waNotifDaftar: mengulang dengan kunci usulan yang sama tidak menambah baris
   } finally { nama.forEach((k) => { g[k] = asli[k]; }); }
 });
 
+tes('cover & biodata per unit: siswa aktif lintas rombel, hanya Admin & KS', () => {
+  const nama = ['stafDariToken_', 'keuWbSemua_', 'ubUnit_', 'ubPetaSiswa_'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  let orang = { id: 'A', peran: 'Admin' };
+  const wb = (id, nm, r, aktif = true) => ({ id, nisn: 'N' + id, nama: nm, idRombel: 'R' + r, namaRombel: r, program: '', aktif });
+  try {
+    Object.assign(g, { stafDariToken_: () => orang,
+      ubUnit_: () => [{ id: 'U2', nama: 'Losari', aktif: true }, { id: 'U1', nama: 'Sampiran', aktif: true, utama: true }, { id: 'U3', nama: 'Kosong', aktif: true }],
+      ubPetaSiswa_: () => ({ 1: { unit: 'U2' }, 2: { unit: 'U2' }, 3: { unit: 'U2' }, 5: { unit: 'U2' } }),
+      keuWbSemua_: () => [wb('1', 'Zaki', 'C10'), wb('2', 'Budi', 'B9'), wb('3', 'Ani', 'C10'), wb('4', 'Tanpa Label', 'B9'), wb('5', 'Keluar', 'B9', false)] });
+    const r = g.waStafRaporUnitDaftar('T');
+    sama(r.unit, [{ id: 'U2', nama: 'Losari', jumlah: 3 }, { id: 'U1', nama: 'Sampiran', jumlah: 1 }], 'unit yang punya siswa');
+    sama(r.siswa.filter((s) => s.unit === 'U2').map((s) => s.idWb), ['2', '3', '1'], 'urut rombel lalu nama, tanpa yang nonaktif');
+    sama(r.siswa.filter((s) => s.unit === 'U1').map((s) => s.idWb), ['4'], 'tanpa label = unit utama');
+    orang = { id: 'K', peran: 'Kepala Sekolah' }; sama(g.waStafRaporUnitDaftar('T').siswa.length, 4, 'KS');
+    ['Tutor', 'Front Office', 'Dinas Pendidikan', 'Koordinator Unit'].forEach((p) => {
+      orang = { id: 'X', peran: p }; let galat = ''; try { g.waStafRaporUnitDaftar('T'); } catch (e) { galat = e.message; }
+      sama(/hanya untuk Admin/.test(galat), true, p);
+    });
+    sama([g.izFitur_('waStafRaporUnitDaftar'), g.izAksi_('waStafRaporUnitDaftar')], ['nilaiRapor', 'lihat'], 'izin');
+  } finally { nama.forEach((k) => { g[k] = asli[k]; }); }
+});
+
 tes('cap & ttd KS: HTML dari aplikasi hanya dicap untuk staf berizin, siswa tidak pernah', () => {
   const nama = ['tksGambar_', 'nilLembaga_', 'getIdentitasSekolah_', 'catat_', 'stafDariToken_', 'siswaDariSesi_', 'izData_'], asli = {};
   nama.forEach((k) => { asli[k] = g[k]; });

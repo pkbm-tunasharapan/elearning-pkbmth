@@ -3407,6 +3407,19 @@ function waStafRaporPdf(token, html) {
   if (!(q.admin || q.ks)) throw new Error('Unduh rapor per siswa (ZIP) hanya untuk Admin dan Kepala Sekolah.');
   return waStafHtmlPdf(token, html);
 }
+// v1.181.0: siswa aktif per unit efektif (lintas rombel) untuk ZIP cover & biodata: hanya Admin & Kepala Sekolah.
+function waStafRaporUnitDaftar(token) {
+  var q = absPeran_(stafDariToken_(token));
+  if (!(q.admin || q.ks)) throw new Error('Unduh cover & biodata per unit hanya untuk Admin dan Kepala Sekolah.');
+  var lab = ubPetaSiswa_(), hit = {};
+  var siswa = keuWbSemua_().filter(function(w) { return w.aktif; }).map(function(w) {
+    var u = ubUnitEf_(w.id, lab) || '';
+    hit[u] = (hit[u] || 0) + 1;
+    return { idWb: w.id, nisn: w.nisn, nama: w.nama, idRombel: w.idRombel, namaRombel: w.namaRombel, unit: u };
+  });
+  siswa.sort(function(a, b) { return a.namaRombel.localeCompare(b.namaRombel, 'id', { numeric: true }) || a.nama.localeCompare(b.nama); });
+  return { unit: ubUnit_().filter(function(u) { return hit[u.id]; }).map(function(u) { return { id: u.id, nama: u.nama, jumlah: hit[u.id] }; }), siswa: siswa };
+}
 // Leger semester berjalan satu rombel (dipakai waStafLeger dan arsip semester).
 function nilLegerKini_(idRombel, q) {
   q = q || {};
