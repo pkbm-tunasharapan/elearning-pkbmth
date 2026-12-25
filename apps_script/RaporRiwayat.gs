@@ -96,7 +96,7 @@ function nilHitungLampau_(idRombelKini, per, kini) {
   });
   var utama = '', maks = -1;
   Object.keys(grup).forEach(function(g) { if (g && grup[g].length > maks) { maks = grup[g].length; utama = g; } });
-  if (!utama) throw new Error('Kelas warga belajar pada Semester ' + per.semester + ' ' + per.tahun + ' tidak dapat ditentukan. Pastikan nama rombel memuat kelas (mis. C11).');
+  if (!utama) { var eK = new Error('Kelas warga belajar pada Semester ' + per.semester + ' ' + per.tahun + ' tidak dapat ditentukan. Pastikan nama rombel memuat kelas (mis. C11).'); eK.tanpaKelas = true; throw eK; }
   var kelasPer = {}, rekap = [];
   Object.keys(grup).forEach(function(g) {
     if (!g) return;

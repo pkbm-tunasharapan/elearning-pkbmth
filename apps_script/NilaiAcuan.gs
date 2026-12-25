@@ -70,6 +70,7 @@ function naBasiRombel_(idRombel) {
     var bmR = {};
     Object.keys(ujian).forEach(function(k) { bmR[ujian[k]] = 1; });
     if (Object.keys(bmR).length) naTutupAksesTuntas_(Object.keys(bmR));   // v1.166.0: akses yang tidak diperlukan lagi dicabut
+    if (Object.keys(bmR).length) naSelesaikanAju_({ idRombelBm: Object.keys(bmR) });   // v1.188.0: pengajuan remedial yang sudah tuntas selesai
   } catch (e) { console.warn('naBasiRombel_: ' + e); }
 }
 
@@ -117,4 +118,54 @@ function naTutupAksesTuntas_(idRombelBm) {
   } catch (e) { console.warn('naTutupAksesTuntas_: ' + e); }
   finally { UJS_MEMO_ = memoLama; }
   return n;
+}
+
+// v1.188.0: pengajuan remedial yang masih 'Menunggu Tutor' diselesaikan otomatis bila nilai acuan siswa sudah >= KKM.
+// Dipanggil tombol "Cek nilai terbaru" (Kotak Ujian), setelah nilai rombel disimpan, dan sekali per jam oleh pemicu.
+// opsi: {boleh: {idMapel: true} (tanpa ini semua mapel), idRombelBm: [..], oleh: nama}. Hasil: {diperiksa, selesai: [..], sisa: [..]}.
+var NA_AJU_SELESAI = 'Selesai';
+function naSelesaikanAju_(opsi) {
+  opsi = opsi || {};
+  var memoLama = UJS_MEMO_, out = { diperiksa: 0, selesai: [], sisa: [] }, jp = ujJadwalPeta_(), tutup = [];
+  try {
+    UJS_MEMO_ = {};   // HASIL cukup dibaca sekali, tetapi selalu data terbaru
+    ujBaca_('AJU').forEach(function(a) {
+      if (a['Jenis'] !== 'Remedial' || a['Status'] !== 'Menunggu Tutor') return;
+      if (opsi.boleh && opsi.boleh[a['ID Mapel']] !== true) return;
+      if (opsi.idRombelBm && opsi.idRombelBm.indexOf(String(a['ID Rombel']).trim()) < 0) return;
+      var j = jp[String(a['ID Ujian'])];
+      if (!j || !(Number(j.kkm) > 0)) return;   // KKM tidak diketahui: tetap diputuskan tutor
+      out.diperiksa++;
+      var h = ujHasilSiswa_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa']), n = h.ada && h.terbaik ? h.terbaik.persen : null;
+      var x = { id: a['ID'], nama: a['Nama Siswa'], idMapel: a['ID Mapel'], jenisUjian: a['Jenis Ujian'], nilai: n, kkm: Number(j.kkm) };
+      if (n !== null && n >= x.kkm) { out.selesai.push(x); tutup.push(a); } else out.sisa.push(x);
+    });
+  } finally { UJS_MEMO_ = memoLama; }
+  var kini = ujNow_();
+  tutup.forEach(function(a, i) {
+    var x = out.selesai[i], cat = 'Nilai terbaru ' + x.nilai + ' sudah memenuhi KKM ' + x.kkm + '; remedial tidak diperlukan.';
+    ujUbah_('AJU', a._baris, { 'Status': NA_AJU_SELESAI, 'Tutor': opsi.oleh || 'Sistem', 'Waktu Tutor': kini, 'Catatan Tutor': cat });
+    try {
+      var w = sbWbSiswa_(a['ID Rombel'], a['Nama Siswa']), m = ujtPetaMapel_()[String(a['ID Mapel'])] || {};
+      if (w) npKirim_('remedial_diputus', { judul: 'Pengajuan remedial selesai', isi: (m.namaMapel || 'Ujian') + ': ' + cat, aksi: 'rekap_nilai', siswa: [w.id], ref: 'remp|' + a['ID'] });
+    } catch (eN) {}
+  });
+  if (tutup.length) {
+    try { catat_('Sistem', '-', opsi.oleh || 'Sistem', 'Selesaikan pengajuan remedial (nilai sudah memenuhi KKM)', tutup.length + ' pengajuan: ' + tutup.map(function(a) { return a['Nama Siswa']; }).slice(0, 20).join(', '), 'OK'); } catch (eC) {}
+  }
+  return out;
+}
+
+// Tombol "Cek nilai terbaru" di Kotak Ujian. Tutor: mapel yang diampu; Admin / Kepala Sekolah / Superadmin: semua mapel.
+// Tidak menunggu 2 hari karena bukan keputusan: hanya menutup pengajuan yang syaratnya memang sudah terpenuhi.
+function waStafAjuCekNilai(token) {
+  var p = stafDariToken_(token), semua = ['Admin', 'Kepala Sekolah', 'Superadmin'].indexOf(p.peran) >= 0;
+  if (p.peran !== 'Tutor' && !semua) throw new Error('Hanya tutor pengampu, Admin, atau Kepala Sekolah yang dapat memeriksa pengajuan remedial.');
+  var kunci = kmKunciUnik_();
+  kunci.waitLock(20000);
+  try {
+    NA_MEMO_ = null;
+    var r = naSelesaikanAju_({ boleh: semua ? null : ujMapelTutor_(p), oleh: p.nama });
+    return { sukses: true, diperiksa: r.diperiksa, selesai: r.selesai, sisa: r.sisa };
+  } finally { kunci.releaseLock(); }
 }

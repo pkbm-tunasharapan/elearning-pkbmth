@@ -32,7 +32,7 @@ Color _warnaStatusUjian(BuildContext c, String s) => switch (s) {
       'Menunggu Tutor' || 'Menunggu Admin' => const Color(0xFFE9A23B),
       'Didisposisikan' => const Color(0xFF3B82F6),
       'Disetujui' || 'Diteruskan' => const Color(0xFF2F9E8F),
-      'Akses Dibuka' || 'Terlaksana' => Colors.green,
+      'Akses Dibuka' || 'Terlaksana' || 'Selesai' => Colors.green,
       _ => s.startsWith('Ditolak') ? Theme.of(c).colorScheme.error : Theme.of(c).colorScheme.outline,
     };
 
@@ -426,6 +426,14 @@ class _PratinjauSoalState extends State<_PratinjauSoal> {
 /// Isi Kotak Ujian; dipakai juga oleh Kesiapan Semester.
 Future<Map<String, dynamic>> muatKotakUjian() async => peta(await _ujSb(_t, 'uj_staf_kotak', {}, () => Api.instance('waStafUjianKotak', [_t])));
 
+/// v1.188.0: ringkasan hasil "Cek nilai terbaru" untuk ditampilkan ke staf.
+String teksCekNilai(Map<String, dynamic> r) {
+  final selesai = daftar(r['selesai']).length, sisa = daftar(r['sisa']).length;
+  if (selesai == 0 && sisa == 0) return 'Tidak ada pengajuan remedial yang menunggu.';
+  if (selesai == 0) return 'Belum ada yang memenuhi KKM. $sisa pengajuan tetap menunggu.';
+  return '$selesai pengajuan selesai karena nilainya sudah memenuhi KKM${sisa > 0 ? '; $sisa masih di bawah KKM' : ''}.';
+}
+
 class KotakUjianScreen extends StatefulWidget {
   const KotakUjianScreen({super.key});
 
@@ -482,6 +490,22 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
       _muatUlang();
     }
   }
+
+  // v1.188.0: pengajuan remedial yang nilai terbarunya sudah memenuhi KKM diselesaikan otomatis oleh server.
+  Future<void> _cekNilai() async {
+    final r = await jalankan(context, () => Api.instance('waStafAjuCekNilai', [_t]), teksProses: 'Memeriksa nilai terbaru...');
+    if (!r.ok || !mounted) return;
+    kabar(context, teksCekNilai(peta(r.data)));
+    _muatUlang();
+  }
+
+  Widget _tombolCekNilai() => Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: FilledButton.tonalIcon(onPressed: _cekNilai, icon: const Icon(Icons.fact_check_rounded), label: const Text('Cek nilai terbaru')),
+        ),
+      );
 
   Future<void> _aksiPerm(Map<String, dynamic> x, String aksi) async {
     final id = teks(x['id']);
@@ -574,6 +598,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
             ]),
             if (peran == 'Tutor') ...[
               JudulBagian('Pengajuan siswa', sub: 'Susulan / remedial · ketuk untuk memilih'),
+              if (ajuTunggu.any((a) => teks(a['jenis']) == 'Remedial')) _tombolCekNilai(),
               if (ajuTunggu.isEmpty) const Kosong(pesan: 'Tidak ada pengajuan yang menunggu.', ikon: Icons.inbox_rounded),
               for (final a in ajuTunggu)
                 Card(
@@ -589,6 +614,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
             ],
             if (d['remedial'] != null) ...[
               JudulBagian('Remedial menunggu tutor', sub: 'Lewat 2 hari tanpa keputusan tutor: Anda dapat menyetujui atau menolak (${angka(h['remedialLewat'])})'),
+              if (rem.isNotEmpty) _tombolCekNilai(),
               if (rem.isEmpty) const Kosong(pesan: 'Tidak ada remedial yang menunggu.', ikon: Icons.inbox_rounded),
               for (final a in rem)
                 Card(

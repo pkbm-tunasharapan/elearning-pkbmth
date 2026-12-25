@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../absensi/umum.dart' show mintaTeks;
 import '../api.dart';
 import '../penanda.dart' show keuBaca, muatBelumDinilai;
 import '../screens/belum_dinilai.dart';
@@ -16,6 +17,9 @@ import 'nilai_unit.dart';
 
 // v1.186.0: Kesiapan Semester. Satu halaman untuk hal yang belum tuntas di semester berjalan dan persiapan semester berikutnya;
 // tiap baris membuka layar tempat menuntaskannya. Pemeriksaan yang gagal dimuat tidak pernah ditampilkan sebagai tuntas.
+// v1.187.0: tiga tahap berurutan: tuntaskan semester -> siapkan semester berikutnya -> Tutup Semester. Hal yang memang wajar
+// (mis. mapel tatap muka tanpa diskusi) ditandai Admin "sudah diperiksa" beserta alasannya. Selama semester lama belum ditutup,
+// halaman ini tetap memeriksa semester itu walau semester berikutnya sudah berjalan.
 
 String? get _t => Sesi.instance.token;
 
@@ -28,6 +32,12 @@ String tanggalPanjang(String iso) {
 /// Ringkasan semester dari Supabase; null bila tidak tersedia.
 Future<Map<String, dynamic>?> muatSemester() => keuBaca(_t, 'nl_staf_semester', {});
 
+/// Semester yang harus ditutup, tanda "sudah diperiksa", dan keadaan arsipnya (TutupSemester.gs).
+Future<Map<String, dynamic>> muatStatusSemester() async => peta(await Api.instance('waStafSemesterStatus', [_t]));
+
+/// Semester Genap 2026/2027 -> "Semester Genap 2026/2027".
+String namaSemester(Object? per) => 'Semester ${teks(peta(per)['semester'])} ${teks(peta(per)['tahun'])}';
+
 /// Satu baris di dalam pemeriksaan. [kelas] -> leger mapel; [idMapel] -> konten mapel.
 class BarisHal {
   const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = ''});
@@ -35,19 +45,19 @@ class BarisHal {
   final Map<String, dynamic>? kelas;
 }
 
-enum StatusHal { memuat, gagal, tuntas, belum, periksa }
+enum StatusHal { memuat, gagal, tuntas, belum, ditandai }
 
 /// Satu pemeriksaan. [jumlah] null = belum/tidak bisa diperiksa.
 class HalSemester {
   const HalSemester(this.id, this.judul, this.ikon,
-      {required this.jumlah, this.satuan = '', this.saran = '', this.baris = const [], this.wajib = true, this.berikut = false, this.memuat = false, this.tujuan = ''});
+      {required this.jumlah, this.satuan = '', this.saran = '', this.baris = const [], this.tanda = const {}, this.berikut = false, this.memuat = false, this.tujuan = ''});
   final String id, judul, satuan, saran;
   final IconData ikon;
   final int? jumlah;
   final List<BarisHal> baris;
 
-  /// false = mungkin memang wajar (mis. mapel tatap muka), cukup diperiksa.
-  final bool wajib;
+  /// Tanda "sudah diperiksa" dari Admin: {alasan, jumlah, oleh}. Gugur bila jumlahnya bertambah.
+  final Map<String, dynamic> tanda;
 
   /// true = persiapan semester berikutnya.
   final bool berikut;
@@ -62,7 +72,8 @@ class HalSemester {
           ? StatusHal.gagal
           : jumlah == 0
               ? StatusHal.tuntas
-              : (wajib ? StatusHal.belum : StatusHal.periksa);
+              : (tanda.isNotEmpty && jumlah! <= angka(tanda['jumlah']) ? StatusHal.ditandai : StatusHal.belum);
+  bool get beres => status == StatusHal.tuntas || status == StatusHal.ditandai;
 }
 
 /// "Ani, Budi, Cici dan 4 lainnya"; semua siswa kelas -> "Semua siswa (18)".
@@ -74,11 +85,11 @@ String namaRingkas(List<String> nama, int siswa) {
 
 /// Susun pemeriksaan dari ringkasan [d] dan tiga pemeriksaan tambahan (null = gagal, kecuali namanya ada di [memuat]).
 List<HalSemester> susunHal(Map<String, dynamic> d,
-    {Map<String, dynamic>? belumDinilai, Map<String, dynamic>? nilaiUnit, Map<String, dynamic>? kotak, Set<String> memuat = const {}, Map<String, String> namaRombel = const {}}) {
+    {Map<String, dynamic>? belumDinilai, Map<String, dynamic>? nilaiUnit, Map<String, dynamic>? kotak, Set<String> memuat = const {}, Map<String, String> namaRombel = const {}, Map<String, dynamic> kecuali = const {}}) {
   final nilai = daftar(d['nilai']).map(peta).toList();
   List<String> nama(Object? v) => daftar(v).map((x) => teks(x)).toList();
 
-  HalSemester perKelas(String id, String kunci, String judul, IconData ikon, String satuan, String saran, {bool wajib = true}) {
+  HalSemester perKelas(String id, String kunci, String judul, IconData ikon, String satuan, String saran) {
     var n = 0;
     final baris = <BarisHal>[];
     for (final k in nilai) {
@@ -90,13 +101,15 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
       baris.add(BarisHal('${teks(kelas['namaRombel'])} · ${teks(kelas['namaMapel'])}', '${namaRingkas(siswa, angka(k['siswa']))}${tutor.isEmpty ? '' : '\nTutor: $tutor'}',
           angkaTeks: '${siswa.length}', kelas: kelas));
     }
-    return HalSemester(id, judul, ikon, jumlah: n, satuan: satuan, saran: saran, baris: baris, wajib: wajib);
+    return HalSemester(id, judul, ikon, jumlah: n, satuan: satuan, saran: saran, baris: baris, tanda: peta(kecuali[id]));
   }
 
   final gagal = daftar(d['gagal']).map(peta).toList();
   final wali = nama(d['wali']);
   final hBdn = belumDinilai == null ? null : angka(belumDinilai['total']);
-  final unit = nilaiUnit == null ? null : daftar(nilaiUnit['data']).length;
+  final unit = d['unit'] != null
+      ? angka(d['unit'])
+      : nilaiUnit == null ? null : daftar(nilaiUnit['data']).length;
   final h = peta(kotak?['hitung']);
   final ujian = kotak == null ? null : daftar(kotak['remedial']).length + angka(h['menungguAdmin']) + angka(h['siapDibuka']) + angka(h['menungguPutusan']);
   final mulai = teks(d['mulaiBerikut']);
@@ -107,8 +120,8 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
     HalSemester('gagal', 'Input nilai yang gagal tersimpan', Icons.sync_problem_rounded,
         jumlah: gagal.fold<int>(0, (a, g) => a + daftar(g['siswa']).length),
         satuan: 'nilai',
-        wajib: gagal.any((g) => daftar(g['siswa']).any((x) => peta(x)['kini'] == null)),
-        saran: 'Tutor pernah mengisi nilai ini, tetapi gagal tersimpan. Cocokkan dengan tutornya, lalu isi lagi. Bila nilai yang tercatat sekarang sudah benar, abaikan.',
+        tanda: peta(kecuali['gagal']),
+        saran: 'Tutor pernah mengisi nilai ini, tetapi gagal tersimpan. Cocokkan dengan tutornya, lalu isi lagi. Bila nilai yang tercatat sekarang sudah benar, tandai sudah diperiksa.',
         baris: [
           for (final g in gagal)
             BarisHal('${teks(peta(g['kelas'])['namaRombel'])} · ${teks(peta(g['kelas'])['namaMapel'])} · ${teks(g['jenis'])}',
@@ -118,26 +131,25 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
     perKelas('uas', 'uas', 'Nilai UAS kosong', Icons.edit_note_rounded, 'nilai', 'Buka kelasnya, lalu ketuk Input UAS.'),
     perKelas('uts', 'uts', 'Nilai UTS kosong', Icons.edit_note_rounded, 'nilai', 'Buka kelasnya, lalu ketuk Input UTS.'),
     HalSemester('bdn', 'Jawaban diskusi belum dinilai', Icons.rate_review_outlined,
-        jumlah: hBdn, satuan: 'jawaban', memuat: memuat.contains('bdn'), saran: 'Dinilai tutor, atau oleh Admin lewat nilai otomatis.', tujuan: 'bdn'),
+        jumlah: hBdn, satuan: 'jawaban', tanda: peta(kecuali['bdn']), memuat: memuat.contains('bdn'), saran: 'Dinilai tutor, atau oleh Admin lewat nilai otomatis.', tujuan: 'bdn'),
     HalSemester('unit', 'Nilai unit menunggu konfirmasi', Icons.assignment_turned_in_outlined,
-        jumlah: unit, satuan: 'unggahan', memuat: memuat.contains('unit'), saran: 'Belum masuk rapor sebelum dikonfirmasi.', tujuan: 'unit'),
+        jumlah: unit, satuan: 'unggahan', tanda: peta(kecuali['unit']), memuat: d['unit'] == null && memuat.contains('unit'), saran: 'Belum masuk rapor sebelum dikonfirmasi.', tujuan: 'unit'),
     HalSemester('ujian', 'Remedial dan permohonan ujian', Icons.assignment_late_outlined,
-        jumlah: ujian, satuan: 'menunggu', memuat: memuat.contains('ujian'), saran: 'Putuskan sebelum semester berganti.', tujuan: 'ujian'),
+        jumlah: ujian, satuan: 'menunggu', tanda: peta(kecuali['ujian']), memuat: memuat.contains('ujian'), saran: 'Putuskan sebelum semester berganti.', tujuan: 'ujian'),
     HalSemester('wali', 'Rombel tanpa wali kelas', Icons.supervisor_account_outlined,
-        jumlah: wali.length, satuan: 'rombel', saran: 'Nama wali kelas dicetak di rapor: ${wali.join(', ')}.', tujuan: 'wali'),
+        jumlah: wali.length, satuan: 'rombel', tanda: peta(kecuali['wali']), saran: 'Nama wali kelas dicetak di rapor: ${wali.join(', ')}.', tujuan: 'wali'),
     perKelas('diskusi', 'diskusi', 'Siswa tanpa nilai diskusi', Icons.forum_outlined, 'nilai',
-        'Nilai akhirnya masih sementara, dihitung dari UTS dan UAS saja. Wajar untuk mapel yang memang tanpa diskusi online.',
-        wajib: false),
-    perKelas('kkm', 'kkm', 'Nilai akhir di bawah KKM', Icons.trending_down_rounded, 'nilai', 'Pastikan sudah diberi remedial sebelum rapor dicetak.', wajib: false),
+        'Nilai akhirnya masih sementara, dihitung dari UTS dan UAS saja. Bila mapelnya memang tanpa diskusi online, tandai sudah diperiksa.'),
+    perKelas('kkm', 'kkm', 'Nilai akhir di bawah KKM', Icons.trending_down_rounded, 'nilai', 'Beri remedial. Bila remedial sudah selesai dan nilainya memang tetap, tandai sudah diperiksa.'),
     if (ganjil) ...[
       HalSemester('kalender', 'Kalender semester berikutnya', Icons.event_note_outlined,
-          berikut: true, jumlah: mulai.isEmpty ? 1 : 0, satuan: 'belum diisi', saran: 'Tanggal sesi semester berikutnya belum ada.', tujuan: 'ta'),
+          berikut: true, jumlah: mulai.isEmpty ? 1 : 0, satuan: 'belum diisi', tanda: peta(kecuali['kalender']), saran: 'Tanggal sesi semester berikutnya belum ada.', tujuan: 'ta'),
       HalSemester('materi', 'Mapel tanpa materi semester berikutnya', Icons.menu_book_outlined,
           berikut: true,
-          wajib: false,
+          tanda: peta(kecuali['materi']),
           jumlah: materi.length,
           satuan: 'mapel',
-          saran: 'Lewati bila mapel itu memang hanya tatap muka.',
+          saran: 'Isi materinya. Bila mapel itu memang hanya tatap muka, tandai sudah diperiksa.',
           baris: [
             for (final m in materi)
               () {
@@ -157,7 +169,7 @@ class KesiapanSemesterScreen extends StatefulWidget {
 }
 
 class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
-  Map<String, dynamic>? _d, _bdn, _unit, _kotak;
+  Map<String, dynamic>? _d, _bdn, _unit, _kotak, _status;
   bool _muat = true;
   Set<String> _memuat = {};
   int _urut = 0;
@@ -190,9 +202,25 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
 
     await Future.wait([
       () async {
-        final d = await muatSemester();
+        Map<String, dynamic>? s, d;
+        final dF = muatSemester();
+        try {
+          s = await muatStatusSemester();
+        } catch (_) {
+          s = null; // pemeriksaan tetap tampil; tombol Tutup Semester tidak aktif
+        }
+        if (s?['lampau'] == true) {
+          try {
+            d = peta(await Api.instance('waStafSemesterPeriksa', [_t], const Duration(minutes: 4)));
+          } catch (_) {
+            d = null;
+          }
+        } else {
+          d = await dF;
+        }
         if (!mounted || no != _urut) return;
         setState(() {
+          _status = s;
           _d = d;
           _muat = false;
         });
@@ -212,10 +240,56 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
   void _bukaBaris(BarisHal b) {
     final k = b.kelas;
     if (k != null) {
-      _buka(RekapNilaiScreen(kelas: k, peran: peta(_d?['peran'])));
+      final per = peta(_d?['periode']);
+      _buka(RekapNilaiScreen(
+          kelas: k, peran: peta(_d?['peran']), per: _status?['lampau'] == true ? {'tahun': teks(per['tahun']), 'semester': teks(per['semester'])} : null));
     } else {
       _buka(MapelDetailScreen(idMapel: b.idMapel, namaMapel: b.namaMapel, namaRombel: b.namaRombel));
     }
+  }
+
+  Map<String, dynamic> get _per => {'tahun': teks(peta(_d?['periode'])['tahun']), 'semester': teks(peta(_d?['periode'])['semester'])};
+
+  Future<void> _tandai(HalSemester h, bool pasang) async {
+    String? alasan = '';
+    if (pasang) {
+      alasan = await mintaTeks(context, h.judul, label: 'Alasan (mis. mapel tatap muka)');
+      if (alasan == null || alasan.trim().isEmpty || !mounted) return;
+    }
+    final r = await jalankan(context, () => Api.instance('waAdminSemesterTandai', [_t, {..._per, 'hal': h.id, 'jumlah': h.jumlah, 'alasan': alasan!.trim()}]), teksProses: 'Menyimpan...');
+    if (r.ok && mounted) setState(() => _status = {...?_status, ...peta(r.data)});
+  }
+
+  Future<void> _tutup(List<HalSemester> hal) async {
+    final nama = namaSemester(_per), lampau = _status?['lampau'] == true;
+    final ok = await konfirmasi(
+        context,
+        'Tutup $nama?',
+        lampau
+            ? 'Nilai $nama tidak bisa diubah lagi. Rapor dan seluruh datanya disalin ke arsip. Setelah salinannya dicocokkan, jawaban, absensi, hasil ujian, dan obrolan semester itu dihapus dari database utama dan hanya bisa dibaca di Arsip Data. Nilai dan rapor tetap tersedia.'
+            : 'Penutupan dicatat sekarang. Nilai masih bisa dikoreksi sampai semester berganti. Setelah itu rapor dan seluruh data $nama disalin ke arsip, lalu jawaban, absensi, hasil ujian, dan obrolannya dihapus dari database utama dan hanya bisa dibaca di Arsip Data. Nilai dan rapor tetap tersedia.',
+        ya: 'Tutup Semester');
+    if (!ok || !mounted) return;
+    final r = await jalankan(
+        context,
+        () => Api.instance('waAdminSemesterTutup', [
+              _t,
+              {
+                ..._per,
+                'jumlah': {for (final h in hal) if (h.jumlah != null) h.id: h.jumlah}
+              }
+            ], const Duration(minutes: 4)),
+        teksProses: 'Memeriksa ulang lalu menutup $nama. Bisa memakan waktu beberapa menit...');
+    if (r.ok && mounted) {
+      kabar(context, '$nama sudah ditutup.');
+      await _periksa();
+    }
+  }
+
+  Future<void> _bukaLagi(Map<String, dynamic> per) async {
+    if (!await konfirmasi(context, 'Buka lagi ${namaSemester(per)}?', 'Penutupannya dibatalkan. Arsip dan penghapusan datanya ditahan lagi sampai semester itu ditutup.', ya: 'Buka lagi') || !mounted) return;
+    final r = await jalankan(context, () => Api.instance('waAdminSemesterBuka', [_t, {'tahun': teks(per['tahun']), 'semester': teks(per['semester'])}]), teksProses: 'Membuka lagi...');
+    if (r.ok && mounted) await _periksa();
   }
 
   void _bukaTujuan(String t) {
@@ -251,6 +325,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         nilaiUnit: _unit,
         kotak: _kotak,
         memuat: _memuat,
+        kecuali: peta(_status?['kecuali']),
         namaRombel: {for (final m in Sesi.instance.mapel) teks(m['idRombel']): teks(m['namaRombel'])});
     return RefreshIndicator(
       onRefresh: _periksa,
@@ -258,7 +333,11 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         d: d,
         hal: hal,
         memeriksa: _muat || _memuat.isNotEmpty,
-        bolehKalender: Sesi.instance.isAdmin,
+        admin: Sesi.instance.isAdmin,
+        status: _status,
+        onTandai: _tandai,
+        onTutup: () => _tutup(hal),
+        onBukaLagi: _bukaLagi,
         onUlang: _periksa,
         onBaris: _bukaBaris,
         onTujuan: _bukaTujuan,
@@ -270,10 +349,27 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
 /// Tampilan hasil pemeriksaan (tanpa akses server, supaya bisa diuji).
 class DaftarHalSemester extends StatelessWidget {
   const DaftarHalSemester(
-      {super.key, required this.d, required this.hal, required this.onBaris, required this.onTujuan, required this.onUlang, this.memeriksa = false, this.bolehKalender = true});
+      {super.key,
+      required this.d,
+      required this.hal,
+      required this.onBaris,
+      required this.onTujuan,
+      required this.onUlang,
+      this.memeriksa = false,
+      this.admin = true,
+      this.status,
+      this.onTandai,
+      this.onTutup,
+      this.onBukaLagi});
   final Map<String, dynamic> d;
   final List<HalSemester> hal;
-  final bool memeriksa, bolehKalender;
+  final bool memeriksa, admin;
+
+  /// Jawaban waStafSemesterStatus; null = belum bisa dimuat (Tutup Semester tidak aktif).
+  final Map<String, dynamic>? status;
+  final void Function(HalSemester, bool pasang)? onTandai;
+  final VoidCallback? onTutup;
+  final void Function(Map<String, dynamic> per)? onBukaLagi;
   final VoidCallback onUlang;
   final void Function(BarisHal) onBaris;
   final void Function(String) onTujuan;
@@ -281,60 +377,84 @@ class DaftarHalSemester extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final per = peta(d['periode']);
-    final genap = teks(per['semester']) == 'Genap';
-    final mulai = teks(d['mulaiBerikut']);
+    final per = peta(d['periode']), st = peta(status), lalu = peta(st['lalu']);
+    final genap = teks(per['semester']) == 'Genap', lampau = st['lampau'] == true, tutup = peta(st['tutup']);
+    final nama = namaSemester(per), mulai = teks(d['mulaiBerikut']);
     final hari = d['hariLagi'] == null ? null : angka(d['hariLagi']);
-    int n(StatusHal s) => hal.where((h) => h.status == s).length;
-    final belum = n(StatusHal.belum), periksa = n(StatusHal.periksa), gagal = n(StatusHal.gagal), memuat = n(StatusHal.memuat);
-    final beres = belum + periksa + gagal + memuat == 0;
     final kini = hal.where((h) => !h.berikut).toList(), berikut = hal.where((h) => h.berikut).toList();
+    int n(List<HalSemester> l, StatusHal s) => l.where((h) => h.status == s).length;
+    final belum1 = n(kini, StatusHal.belum), belum2 = n(berikut, StatusHal.belum), gagal = n(hal, StatusHal.gagal), memuat = n(hal, StatusHal.memuat);
+    final satu = kini.every((h) => h.beres), dua = berikut.every((h) => h.beres);
     final w = DateTime.fromMillisecondsSinceEpoch(angka(d['dihitung']));
-    String dua(int x) => x.toString().padLeft(2, '0');
+    String dd(int x) => x.toString().padLeft(2, '0');
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      if (lalu.isNotEmpty) _kartuTutup(context, lalu),
       Card(
-        color: belum > 0 ? cs.errorContainer : cs.primaryContainer,
+        color: tutup.isEmpty && belum1 > 0 ? cs.errorContainer : cs.primaryContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-                belum > 0
-                    ? '$belum hal belum tuntas'
-                    : memuat > 0
-                        ? 'Sedang memeriksa...'
-                        : beres
-                            ? 'Semua sudah tuntas'
-                            : 'Tidak ada yang wajib dituntaskan',
+                tutup.isNotEmpty
+                    ? '$nama sudah ditutup'
+                    : belum1 > 0
+                        ? '$nama belum tuntas'
+                        : memuat > 0
+                            ? 'Sedang memeriksa...'
+                            : gagal > 0
+                                ? '$gagal pemeriksaan belum berhasil'
+                                : belum2 > 0
+                                    ? 'Semester berikutnya belum siap'
+                                    : '$nama siap ditutup',
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text([
-              'Semester ${teks(per['semester'])} ${teks(per['tahun'])}',
-              if (periksa > 0) '$periksa hal perlu diperiksa',
-              if (gagal > 0) '$gagal pemeriksaan belum berhasil',
-            ].join(' · ')),
-            if (hari != null) ...[
+            if (tutup.isNotEmpty)
+              Text('Oleh ${teks(tutup['oleh'])}, ${teks(tutup['pada'])}. Datanya disalin ke arsip begitu semester berganti; sampai saat itu nilai masih bisa dikoreksi.')
+            else
+              Text([
+                if (belum1 > 0) '$belum1 hal perlu dituntaskan',
+                if (belum1 > 0 && gagal > 0) '$gagal pemeriksaan belum berhasil',
+                if (belum1 == 0 && belum2 > 0) '$belum2 hal perlu disiapkan',
+                if (lampau) 'Semester berikutnya sudah berjalan. Arsip dan penghapusan data $nama ditahan sampai semester ini ditutup.',
+              ].join('. ')),
+            if (!lampau && hari != null) ...[
               const SizedBox(height: 8),
               Text(hari > 0 ? 'Semester Genap mulai $hari hari lagi (${tanggalPanjang(mulai)}).' : 'Semester Genap mulai ${tanggalPanjang(mulai)}.', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              const Text('Sejak hari itu semester ini diarsipkan otomatis, dan UTS/UAS-nya tidak bisa lagi diisi lewat tombol Input di Nilai & Rapor.', style: TextStyle(fontSize: 12.5)),
+              const Text('Semester tetap berganti pada tanggal itu. Bila semester ini belum ditutup, datanya belum diarsipkan dan nilainya masih bisa dilengkapi dari halaman ini.', style: TextStyle(fontSize: 12.5)),
             ],
+            if (tutup.isNotEmpty && admin && onBukaLagi != null)
+              Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => onBukaLagi!(per), child: const Text('Buka lagi'))),
           ]),
         ),
       ),
       Row(children: [
         Expanded(
-          child: Text('Nilai per ${dua(w.day)}/${dua(w.month)} ${dua(w.hour)}.${dua(w.minute)}${d['basi'] == true ? ' · perubahan terakhir sedang dihitung, periksa lagi beberapa menit' : ''}',
+          child: Text('Nilai per ${dd(w.day)}/${dd(w.month)} ${dd(w.hour)}.${dd(w.minute)}${d['basi'] == true ? ' · perubahan terakhir sedang dihitung, periksa lagi beberapa menit' : ''}',
               style: TextStyle(fontSize: 12, color: d['basi'] == true ? cs.error : cs.onSurfaceVariant)),
         ),
         memeriksa
             ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
             : TextButton.icon(onPressed: onUlang, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Periksa ulang')),
       ]),
-      JudulBagian('Tuntaskan Semester ${teks(per['semester'])}', sub: 'Ketuk satu baris untuk membuka tempat menyelesaikannya'),
+      JudulBagian('1. Tuntaskan $nama', sub: 'Ketuk satu baris untuk membuka tempat menyelesaikannya'),
       for (final h in kini) _kartu(context, h),
-      JudulBagian(genap ? 'Siapkan tahun ajaran baru' : 'Siapkan Semester Genap'),
-      for (final h in berikut) _kartu(context, h),
+      JudulBagian(genap ? '2. Siapkan tahun ajaran baru' : '2. Siapkan semester berikutnya'),
+      if (satu || genap)
+        for (final h in berikut) _kartu(context, h)
+      else
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: const PageStorageKey('tahap2'),
+            leading: Icon(Icons.lock_outline_rounded, color: cs.outline),
+            title: const Text('Menunggu tahap 1', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(belum2 > 0 ? '$belum2 hal belum siap. Bisa dilihat lebih dulu.' : 'Bisa dilihat lebih dulu.'),
+            shape: const Border(),
+            children: [for (final h in berikut) _kartu(context, h)],
+          ),
+        ),
       if (genap)
         Card(
           child: Column(children: [
@@ -345,7 +465,7 @@ class DaftarHalSemester extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => onTujuan('rapor'),
             ),
-            if (bolehKalender)
+            if (admin)
               ListTile(
                 leading: const Icon(Icons.event_note_outlined, color: Gaya.ungu),
                 title: const Text('Kalender tahun ajaran baru'),
@@ -354,7 +474,69 @@ class DaftarHalSemester extends StatelessWidget {
               ),
           ]),
         ),
+      if (tutup.isEmpty) ...[
+        const JudulBagian('3. Tutup semester'),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(!admin
+                  ? 'Dijalankan oleh Admin.'
+                  : status == null
+                      ? 'Status penutupan belum bisa dimuat. Ketuk Periksa ulang.'
+                      : !satu
+                          ? 'Bisa dijalankan setelah tahap 1 dan 2 selesai.'
+                          : !dua
+                              ? 'Bisa dijalankan setelah tahap 2 selesai.'
+                              : 'Semua sudah siap. Nilai dan rapor dikunci, lalu datanya disalin ke arsip.'),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: admin && status != null && satu && dua && !memeriksa && d['basi'] != true ? onTutup : null,
+                icon: const Icon(Icons.lock_rounded),
+                label: Text('Tutup $nama'),
+              ),
+            ]),
+          ),
+        ),
+      ],
     ]);
+  }
+
+  /// Semester lalu yang sudah ditutup: keadaan arsipnya.
+  Widget _kartuTutup(BuildContext context, Map<String, dynamic> lalu) {
+    final a = peta(lalu['arsip']), tutup = peta(lalu['tutup']), per = peta(lalu['periode']);
+    final arsip = a.isEmpty
+        ? 'Arsip menunggu giliran dibuat malam ini.'
+        : teks(a['status']) == 'Gagal'
+            ? 'Arsip berhenti: ${teks(a['catatan'])}. Lanjutkan dari menu Arsip Data.'
+            : teks(a['status']) == 'Proses'
+                ? 'Arsip sedang dibuat: ${teks(a['progres'])}.'
+                : teks(a['bersih']).isEmpty
+                    ? 'Arsip selesai. Data di database utama belum dipindahkan.'
+                    : 'Arsip selesai. Datanya bisa dibaca di menu Arsip Data.';
+    return Card(
+      child: ListTile(
+        leading: Icon(teks(a['status']) == 'Gagal' ? Icons.error_outline_rounded : Icons.inventory_2_outlined, color: teks(a['status']) == 'Gagal' ? Theme.of(context).colorScheme.error : Gaya.ungu),
+        title: Text('${namaSemester(per)} sudah ditutup', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('Oleh ${teks(tutup['oleh'])}, ${teks(tutup['pada'])}. $arsip'),
+        trailing: admin && lalu['bisaBuka'] == true && onBukaLagi != null ? TextButton(onPressed: () => onBukaLagi!(per), child: const Text('Buka lagi')) : null,
+      ),
+    );
+  }
+
+  /// Tombol tanda "sudah diperiksa" (Admin) atau keterangan tanda yang terpasang.
+  Widget _tanda(BuildContext context, HalSemester h) {
+    final boleh = admin && status != null && onTandai != null && peta(status?['tutup']).isEmpty;
+    if (h.status == StatusHal.ditandai) {
+      return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('${teks(h.tanda['alasan'])} (${teks(h.tanda['oleh'])})', style: const TextStyle(fontSize: 12.5)),
+        if (boleh) TextButton(onPressed: () => onTandai!(h, false), child: const Text('Cabut tanda')),
+      ]);
+    }
+    if (!boleh) return const SizedBox.shrink();
+    return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(onPressed: () => onTandai!(h, true), icon: const Icon(Icons.task_alt_rounded, size: 18), label: const Text('Tandai sudah diperiksa')));
   }
 
   Widget _kartu(BuildContext context, HalSemester h) {
@@ -362,15 +544,15 @@ class DaftarHalSemester extends StatelessWidget {
     final (warna, label) = switch (h.status) {
       StatusHal.tuntas => (Colors.green, 'Tuntas'),
       StatusHal.belum => (cs.error, '${h.jumlah} ${h.satuan}'),
-      StatusHal.periksa => (const Color(0xFFB87400), '${h.jumlah} ${h.satuan}'),
+      StatusHal.ditandai => (Colors.green, 'Sudah diperiksa · ${h.jumlah} ${h.satuan}'),
       StatusHal.gagal => (cs.outline, 'Belum bisa diperiksa'),
       StatusHal.memuat => (cs.outline, 'Memeriksa...'),
     };
-    final ikon = Icon(h.status == StatusHal.tuntas ? Icons.check_circle_rounded : h.ikon, color: warna);
+    final ikon = Icon(h.beres ? Icons.check_circle_rounded : h.ikon, color: warna);
     final judul = Text(h.judul, style: const TextStyle(fontWeight: FontWeight.w700));
     final lencana = Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 4), child: Lencana(label, warna: warna)));
-    final adaIsi = h.status == StatusHal.belum || h.status == StatusHal.periksa;
-    final boleh = h.tujuan.isNotEmpty && (h.tujuan != 'ta' || bolehKalender);
+    final adaIsi = h.status == StatusHal.belum || h.status == StatusHal.ditandai;
+    final boleh = h.tujuan.isNotEmpty && (h.tujuan != 'ta' || admin);
 
     if (adaIsi && h.baris.isNotEmpty) {
       return Card(
@@ -383,6 +565,7 @@ class DaftarHalSemester extends StatelessWidget {
           shape: const Border(),
           children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Align(alignment: Alignment.centerLeft, child: Text(h.saran, style: const TextStyle(fontSize: 12.5)))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: _tanda(context, h))),
             for (final b in h.baris)
               ListTile(
                 dense: true,
@@ -405,6 +588,7 @@ class DaftarHalSemester extends StatelessWidget {
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           lencana,
           if (adaIsi && h.saran.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(h.saran, style: const TextStyle(fontSize: 12.5))),
+          if (adaIsi) _tanda(context, h),
         ]),
         // gagal diperiksa: layarnya tetap bisa dibuka
         trailing: boleh && h.status != StatusHal.tuntas ? const Icon(Icons.chevron_right_rounded) : null,
@@ -414,22 +598,22 @@ class DaftarHalSemester extends StatelessWidget {
   }
 }
 
-/// Pengingat di beranda Admin & Kepala Sekolah: 30 hari menjelang semester berikutnya, hanya bila ada yang wajib dituntaskan.
+/// Pengingat di beranda Admin & Kepala Sekolah: 30 hari menjelang semester berikutnya sampai semesternya ditutup.
 class KartuKesiapanSemester extends StatefulWidget {
   const KartuKesiapanSemester({super.key, required this.onBuka});
   final VoidCallback onBuka;
 
   static bool boleh(String peran) => peran == 'Admin' || peran == 'Kepala Sekolah';
 
-  /// Teks pengingat; kosong = tidak perlu tampil.
-  static String isi(Map<String, dynamic>? d) {
-    if (d == null || d['hariLagi'] == null) return '';
+  /// Teks pengingat; kosong = tidak perlu tampil. [status] null = belum bisa dimuat.
+  static String isi(Map<String, dynamic>? d, [Map<String, dynamic>? status]) {
+    if (status?['lampau'] == true) return '${namaSemester(status!['periode'])} belum ditutup. Lengkapi yang belum tuntas, lalu tutup semesternya.';
+    if (d == null || d['hariLagi'] == null || peta(status?['tutup']).isNotEmpty) return '';
     final hari = angka(d['hariLagi']);
     if (hari < 0 || hari > 30) return '';
     // tiga pemeriksaan lain hanya dimuat di halamannya
-    final n = susunHal(d).where((h) => h.status == StatusHal.belum).length;
-    if (n == 0) return '';
-    return '${hari == 0 ? 'Semester Genap mulai hari ini' : 'Semester Genap mulai $hari hari lagi'}. Sedikitnya $n hal belum tuntas.';
+    final n = susunHal(d, kecuali: peta(status?['kecuali'])).where((h) => h.status == StatusHal.belum).length;
+    return '${hari == 0 ? 'Semester Genap mulai hari ini' : 'Semester Genap mulai $hari hari lagi'}. ${n == 0 ? '${namaSemester(d['periode'])} belum ditutup.' : 'Sedikitnya $n hal belum tuntas.'}';
   }
 
   @override
@@ -443,7 +627,16 @@ class _KartuKesiapanSemesterState extends State<KartuKesiapanSemester> {
   void initState() {
     super.initState();
     unawaited(() async {
-      final t = KartuKesiapanSemester.isi(await muatSemester());
+      final d = await muatSemester();
+      final hari = d?['hariLagi'] == null ? null : angka(d!['hariLagi']);
+      if (hari != null && hari > 30) return;
+      Map<String, dynamic>? st;
+      try {
+        st = await muatStatusSemester();
+      } catch (_) {
+        st = null;
+      }
+      final t = KartuKesiapanSemester.isi(d, st);
       if (mounted && t.isNotEmpty) setState(() => _teks = t);
     }());
   }

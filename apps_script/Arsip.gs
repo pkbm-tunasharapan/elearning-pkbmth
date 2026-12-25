@@ -5,7 +5,7 @@
 //   Arsip TH.E-Course / 2026-2027 / Semester Ganjil / [Data Semester Ganjil 2026-2027 (spreadsheet)]
 //                                                     / A1 … C12 / Rapor | Foto | Lainnya
 // Jenis arsip:
-//   Reguler - dibuat otomatis setelah semester berganti (pemicu harian) atau tombol admin. Data semester itu disalin
+//   Reguler - dibuat otomatis setelah semester berganti DAN ditutup Admin (TutupSemester.gs), atau tombol admin. Data semester itu disalin
 //             ke spreadsheet arsip, nilai & kehadiran DIBEKUKAN ke tab NILAI / KEHADIRAN OFFLINE, rapor PDF dibuat.
 //             Setelah semesternya lewat, baris semester itu DIHAPUS dari tab transaksi (Jawaban, Absensi, Chat, ...)
 //             agar aplikasi hanya membaca semester berjalan. Hapus hanya setelah salinan diperiksa sama jumlahnya.
@@ -102,6 +102,11 @@ function arsSimpan_(a, ubah) {
   });
 }
 
+// v1.187.0: true = baris semester itu sudah mulai dihapus dari database utama. Salinan di arsip menjadi satu-satunya,
+// jadi tab ARS.BERSIH di arsip tidak boleh ditulis ulang dari database utama lagi.
+function arsMulaiBersih_(a) { return !!(a.bersih || (a.progres && (a.progres.mulaiBersih || a.progres.langkah === 'bersih'))); }
+function arsProgresAwal_(a) { return { langkah: 'siapkan', i: 0, wb: 0, rombel: [], tab: 0, mulaiBersih: !!(a && arsMulaiBersih_(a)) }; }
+
 // Memulai (atau mengulang) pembuatan arsip satu periode. jenis: 'Reguler' | 'Offline'.
 function arsMulai_(per, jenis, oleh) {
   var lock = LockService.getScriptLock();
@@ -109,7 +114,7 @@ function arsMulai_(per, jenis, oleh) {
   var a;
   try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     a = arsCari_(function(x) { return x.tahun === per.tahun && x.semester === per.semester; });
-    var progres = { langkah: 'siapkan', i: 0, wb: 0, rombel: [], tab: 0 };
+    var progres = arsProgresAwal_(a);
     if (a) {
       if (a.status === 'Proses') return { id: a.id, status: a.status, sudahBerjalan: true };
       arsSimpan_(a, { status: 'Proses', progres: progres, jenis: a.jenis === 'Reguler' ? 'Reguler' : jenis, catatan: '' });
@@ -139,20 +144,22 @@ function pemicuArsipLanjut() {
   try { arsKerjakan_(); } catch (e) { pmlCatatGalat_('pemicu', ARS.PEMICU_LANJUT, String(e && e.message || e), e && e.stack, '', ''); }
 }
 
-// Pemicu harian: arsipkan semester yang baru lewat, lanjutkan proses, bersihkan arsip reguler yang semesternya sudah lewat.
+// Pemicu harian: arsipkan semester lama yang sudah ditutup Admin (v1.187.0: sebelum ditutup, tidak ada arsip & penghapusan), lanjutkan proses, bersihkan arsip reguler yang semesternya sudah lewat.
 function pemicuArsipHarian() {
   try { bhBersihkan_(); } catch (eB) {}   // v1.97.0: bukti absensi & pakta > 1 tahun ajaran dihapus
   try { taSelaraskanSemester_(); } catch (eS) { pmlCatatGalat_('pemicu', 'taSelaraskanSemester_', String(eS && eS.message || eS), eS && eS.stack, '', ''); }   // v1.95.0
   try {
-    var kini = nilPeriode_(), lalu = arsSebelum_(kini), awal = ARS.MULAI.split('|');
-    if (nilUrutPer_(lalu) >= nilUrutPer_({ tahun: awal[0], semester: awal[1] })) {
-      var ada = arsCari_(function(x) { return x.tahun === lalu.tahun && x.semester === lalu.semester; });
-      if (!ada) arsMulai_(lalu, 'Reguler', 'Otomatis (semester berganti)');
-    }
+    var kini = nilPeriode_(), tutup = tsBaca_(TS.PROP);
+    Object.keys(tutup).forEach(function(kp) {
+      var b = kp.split('|'), per = { tahun: b[0], semester: b[1] };
+      if (nilUrutPer_(per) >= nilUrutPer_(kini)) return;
+      var ada = arsCari_(function(x) { return x.tahun === per.tahun && x.semester === per.semester; });
+      if (!ada || ada.jenis !== 'Reguler') arsMulai_(per, 'Reguler', 'Otomatis (semester ditutup ' + (tutup[kp].oleh || 'Admin') + ')');
+    });
     arsSemua_().forEach(function(a) {
-      if (a.status === 'Selesai' && a.jenis === 'Reguler' && !a.bersih && nilUrutPer_({ tahun: a.tahun, semester: a.semester }) < nilUrutPer_(kini)) {
+      if (a.status === 'Selesai' && a.jenis === 'Reguler' && !a.bersih && nilUrutPer_({ tahun: a.tahun, semester: a.semester }) < nilUrutPer_(kini) && tsBolehBersih_(nilPeriode_(a))) {
         // jalankan ulang seluruh tahap (data & rapor final, bekukan nilai) lalu pindahkan baris dari database utama
-        arsSimpan_(a, { status: 'Proses', progres: { langkah: 'siapkan', i: 0, wb: 0, tab: 0, rombel: [] } });
+        arsSimpan_(a, { status: 'Proses', progres: arsProgresAwal_(a) });
       }
     });
     if (arsCari_(function(x) { return x.status === 'Proses'; })) arsKerjakan_();
@@ -177,6 +184,7 @@ function arsKerjakan_() {
           var root = arsRoot_(), fTa = arsSub_(root, arsTa_(per.tahun)), fSmt = arsSub_(fTa, 'Semester ' + per.semester);
           var dataId = a.data, ss = null;
           if (dataId) { try { ss = SpreadsheetApp.openById(dataId); } catch (e) { ss = null; } }
+          if (!ss && pr.mulaiBersih) throw new Error('Spreadsheet arsip tidak dapat dibuka, padahal datanya sudah dipindahkan ke sana. Periksa Google Drive (termasuk Sampah); arsip tidak dibuat ulang.');
           if (!ss) {
             ss = SpreadsheetApp.create('Data ' + arsNamaPer_(per).replace('/', '-'));
             DriveApp.getFileById(ss.getId()).moveTo(fSmt);
@@ -193,7 +201,7 @@ function arsKerjakan_() {
         } else if (pr.langkah === 'data') {
           var daftarTab = arsDaftarSalin_();
           if (pr.tab >= daftarTab.length) { pr.langkah = a.jenis === 'Reguler' && lampau ? 'beku' : 'rapor'; pr.i = 0; pr.wb = 0; continue; }
-          arsSalinTab_(SpreadsheetApp.openById(a.data), daftarTab[pr.tab], per);
+          if (!(pr.mulaiBersih && ARS.BERSIH.indexOf(daftarTab[pr.tab].tab) >= 0)) arsSalinTab_(SpreadsheetApp.openById(a.data), daftarTab[pr.tab], per);
           pr.tab++;
         } else if (pr.langkah === 'beku') {
           if (pr.i >= pr.rombel.length) { pr.langkah = 'rapor'; pr.i = 0; pr.wb = 0; continue; }
@@ -209,17 +217,18 @@ function arsKerjakan_() {
           pr.i++;
         } else if (pr.langkah === 'catatan') {
           arsCatatan_(SpreadsheetApp.openById(a.data), a, per);
-          var bersihkan = a.jenis === 'Reguler' && lampau && !a.bersih;
+          var bersihkan = a.jenis === 'Reguler' && lampau && !a.bersih && tsBolehBersih_(per);
           arsSimpan_(a, { status: bersihkan ? 'Proses' : 'Selesai', selesai: absWaktu_() });
           arsLog_(null, 'Arsip selesai dibuat', arsNamaPer_(per), a.jenis, '', '');
           if (!bersihkan) { pr.langkah = 'selesai'; break; }
-          pr.langkah = 'bersih'; pr.tab = 0;
+          pr.langkah = 'bersih'; pr.tab = 0; pr.mulaiBersih = true;
         } else if (pr.langkah === 'bersih') {
           if (pr.tab >= ARS.BERSIH.length) {
             arsSimpan_(a, { status: 'Selesai', bersih: absWaktu_() });
             arsLog_(null, 'Database utama dibersihkan', arsNamaPer_(per), 'Baris ' + arsNamaPer_(per) + ' dipindah ke arsip', '', '');
             pr.langkah = 'selesai'; break;
           }
+          if (!tsTutup_(per)) throw new Error('Semester dibuka lagi, penghapusan dihentikan.');
           arsBersihTab_(SpreadsheetApp.openById(a.data), ARS.BERSIH[pr.tab], per, a);
           pr.tab++;
         } else break;
@@ -280,12 +289,42 @@ function arsBarisPeriode_(t, d, per) {
   }
   return out;
 }
-function arsTulisTab_(ss, nama, baris) {
+// v1.187.0: baris -> teks apa adanya, supaya salinan bisa dicocokkan isinya sebelum aslinya dihapus. Sel yang melebihi
+// batas Spreadsheet dipotong dan sisanya ditaruh di kolom tambahan paling kanan.
+function arsTeksBaris_(r) {
+  var sisa = [], out = r.map(function(v, k) {
+    var s = v === null || v === undefined ? '' : (Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss') : String(v)).replace(/\r\n?/g, '\n');
+    for (var p = 49000; p < s.length; p += 48000) sisa.push('[lanjutan kolom ' + (k + 1) + '] ' + s.slice(p, p + 48000));
+    return s.slice(0, 49000);
+  });
+  return out.concat(sisa);
+}
+function arsKunciBaris_(r) {
+  var x = arsTeksBaris_(r).map(function(s) { return s.replace(/^'/, ''); });
+  while (x.length && x[x.length - 1] === '') x.pop();
+  return JSON.stringify(x);
+}
+// Baris [baris] yang belum ada di tab arsip (dihitung per kemunculan).
+function arsBelumTersalin_(ss, nama, baris) {
+  var sh = ss.getSheetByName(nama), ada = {};
+  if (sh && sh.getLastRow() > 1) sh.getDataRange().getValues().slice(1).forEach(function(r) { var k = arsKunciBaris_(r); ada[k] = (ada[k] || 0) + 1; });
+  return baris.filter(function(r) { var k = arsKunciBaris_(r); if (ada[k]) { ada[k]--; return false; } return true; });
+}
+// Perluas lembar bila kurang baris/kolom.
+function arsMuat_(sh, baris, kolom) {
+  var r = sh.getMaxRows(), c = sh.getMaxColumns();
+  if (r < baris) sh.insertRowsAfter(r, baris - r);
+  if (c < kolom) sh.insertColumnsAfter(c, kolom - c);
+}
+// Isi sel teks yang tampak seperti rumus / berawalan petik disimpan harfiah.
+function arsHarfiah_(baris) { return baris.map(function(r) { return r.map(function(s) { return /^[=+']/.test(s) ? "'" + s : s; }); }); }
+function arsTulisTab_(ss, nama, baris, teks) {
   var sh = ss.getSheetByName(nama) || ss.insertSheet(nama);
   sh.clear();
   if (!baris.length) return sh;
   var lebar = baris.reduce(function(m, r) { return Math.max(m, r.length); }, 1);
   var isi = baris.map(function(r) { var x = r.slice(); while (x.length < lebar) x.push(''); return x.map(function(v) { return typeof v === 'string' && v.length > 49000 ? v.slice(0, 49000) : v; }); });
+  if (teks) { arsMuat_(sh, isi.length, lebar); sh.getRange(1, 1, isi.length, lebar).setNumberFormat('@'); isi = arsHarfiah_(isi); }
   for (var i = 0; i < isi.length; i += 2000) sh.getRange(i + 1, 1, Math.min(2000, isi.length - i), lebar).setValues(isi.slice(i, i + 2000));
   sh.setFrozenRows(1);
   try { sh.getRange(1, 1, 1, lebar).setFontWeight('bold'); } catch (e) {}
@@ -295,7 +334,7 @@ function arsSalinTab_(ss, d, per) {
   var t = arsBacaTab_(d.tab);
   if (!t || !t.v.length) return 0;
   var baris = d.induk ? t.v : [t.v[0]].concat(arsBarisPeriode_(t, d, per).map(function(i) { return t.v[i]; }));
-  arsTulisTab_(ss, d.tab, baris);
+  arsTulisTab_(ss, d.tab, baris.map(arsTeksBaris_), true);
   try { var b0 = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1'); if (b0 && ss.getSheets().length > 1) ss.deleteSheet(b0); } catch (e) {}
   return baris.length - 1;
 }
@@ -313,7 +352,10 @@ function arsBeku_(idKini, per, kini, lampau) {
       kelas.forEach(function(kl) { nilRekapKelas_(k, kl).forEach(function(x) { data.push({ g: idKini, kl: kl, x: x }); }); });
       data.k = k;
     }
-  } catch (e) { return; }
+  } catch (e) {
+    if (e && e.tanpaKelas) return;   // rombel baru tanpa riwayat pada semester itu
+    throw e;   // v1.187.0: nilai yang gagal dibekukan menghentikan arsip, supaya datanya tidak ikut dihapus
+  }
   if (!data.length) return;
   var t = absBaca_(NIL.TAB_NILAI, NIL.HDR_NILAI), ada = {}, baru = [], hari = absHariIni_();
   for (var i = 1; i < t.v.length; i++) {
@@ -448,11 +490,23 @@ function arsBersihTab_(ss, nama, per, a) {
   if (!t || t.v.length < 2) return;
   var idx = arsBarisPeriode_(t, d, per);
   if (!idx.length) return;
-  // salin ulang yang terbaru, periksa jumlah, baru hapus
-  var baris = [t.v[0]].concat(idx.map(function(i) { return t.v[i]; }));
-  var sh = arsTulisTab_(ss, nama, baris);
-  SpreadsheetApp.flush();
-  if (sh.getLastRow() - 1 !== idx.length) { arsLog_(null, 'Bersihkan dilewati', arsNamaPer_(per), nama + ': jumlah salinan tidak sama', idx.length, sh.getLastRow() - 1); return; }
+  // v1.187.0: baris yang belum ada di arsip DITAMBAHKAN (tab arsip tidak pernah ditulis ulang di sini: sebagian aslinya
+  // mungkin sudah terhapus), lalu setiap baris dicocokkan isinya. Ada satu saja yang tidak cocok -> tidak ada yang dihapus.
+  var baris = idx.map(function(i) { return t.v[i]; }), kurang = arsBelumTersalin_(ss, nama, baris);
+  if (kurang.length) {
+    var sh = ss.getSheetByName(nama);
+    if (!sh || sh.getLastRow() < 1) arsTulisTab_(ss, nama, [t.v[0]].concat(kurang).map(arsTeksBaris_), true);
+    else {
+      var isi = kurang.map(arsTeksBaris_), lebar = isi.reduce(function(m, r) { return Math.max(m, r.length); }, 1);
+      isi.forEach(function(r) { while (r.length < lebar) r.push(''); });
+      var akhirB = sh.getLastRow();
+      arsMuat_(sh, akhirB + isi.length, lebar);
+      sh.getRange(akhirB + 1, 1, isi.length, lebar).setNumberFormat('@').setValues(arsHarfiah_(isi));
+    }
+    SpreadsheetApp.flush();
+    var tetap = arsBelumTersalin_(ss, nama, baris).length;
+    if (tetap) throw new Error(nama + ': ' + tetap + ' baris belum tersalin dengan benar ke arsip. Data di database utama tidak dihapus.');
+  }
   // hapus dari bawah ke atas per blok baris berurutan (baris baru di bawah tidak menggeser indeks)
   var blok = [], awal = idx[0], akhir = idx[0];
   for (var k = 1; k < idx.length; k++) {
@@ -557,6 +611,7 @@ function waStafArsipDaftar(token) {
   var out = { admin: admin, periodeKini: kini, arsip: arsSemua_().sort(function(x, y) { return nilUrutPer_(y) - nilUrutPer_(x); }).map(arsRingkas_) };
   // pilihan semester: semester berjalan dan 6 semester sebelumnya
   var pil = [], q = kini;
+  try { out.belumTutup = tsBelumTutup_(kini).map(arsNamaPer_); } catch (eT) {}
   for (var i = 0; i < 7; i++) { pil.push({ tahun: q.tahun, semester: q.semester, kini: i === 0 }); q = arsSebelum_(q); }
   out.pilihan = pil;
   if (admin) {
