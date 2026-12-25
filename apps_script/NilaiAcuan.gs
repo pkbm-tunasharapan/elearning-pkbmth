@@ -120,7 +120,8 @@ function naTutupAksesTuntas_(idRombelBm) {
   return n;
 }
 
-// v1.188.0: pengajuan remedial yang masih 'Menunggu Tutor' diselesaikan otomatis bila nilai acuan siswa sudah >= KKM.
+// v1.188.0: pengajuan remedial (v1.188.1: juga susulan) yang masih 'Menunggu Tutor' diselesaikan otomatis bila nilai acuan
+// siswa sudah >= KKM. Susulan tanpa nilai, atau nilainya di bawah KKM, tetap diputuskan tutor.
 // Dipanggil tombol "Cek nilai terbaru" (Kotak Ujian), setelah nilai rombel disimpan, dan sekali per jam oleh pemicu.
 // opsi: {boleh: {idMapel: true} (tanpa ini semua mapel), idRombelBm: [..], oleh: nama}. Hasil: {diperiksa, selesai: [..], sisa: [..]}.
 var NA_AJU_SELESAI = 'Selesai';
@@ -130,28 +131,28 @@ function naSelesaikanAju_(opsi) {
   try {
     UJS_MEMO_ = {};   // HASIL cukup dibaca sekali, tetapi selalu data terbaru
     ujBaca_('AJU').forEach(function(a) {
-      if (a['Jenis'] !== 'Remedial' || a['Status'] !== 'Menunggu Tutor') return;
+      if (['Remedial', 'Susulan'].indexOf(a['Jenis']) < 0 || a['Status'] !== 'Menunggu Tutor') return;
       if (opsi.boleh && opsi.boleh[a['ID Mapel']] !== true) return;
       if (opsi.idRombelBm && opsi.idRombelBm.indexOf(String(a['ID Rombel']).trim()) < 0) return;
       var j = jp[String(a['ID Ujian'])];
       if (!j || !(Number(j.kkm) > 0)) return;   // KKM tidak diketahui: tetap diputuskan tutor
       out.diperiksa++;
       var h = ujHasilSiswa_(a['ID Ujian'], a['ID Rombel'], a['Nama Siswa']), n = h.ada && h.terbaik ? h.terbaik.persen : null;
-      var x = { id: a['ID'], nama: a['Nama Siswa'], idMapel: a['ID Mapel'], jenisUjian: a['Jenis Ujian'], nilai: n, kkm: Number(j.kkm) };
+      var x = { id: a['ID'], jenis: a['Jenis'], nama: a['Nama Siswa'], idMapel: a['ID Mapel'], jenisUjian: a['Jenis Ujian'], nilai: n, kkm: Number(j.kkm) };
       if (n !== null && n >= x.kkm) { out.selesai.push(x); tutup.push(a); } else out.sisa.push(x);
     });
   } finally { UJS_MEMO_ = memoLama; }
   var kini = ujNow_();
   tutup.forEach(function(a, i) {
-    var x = out.selesai[i], cat = 'Nilai terbaru ' + x.nilai + ' sudah memenuhi KKM ' + x.kkm + '; remedial tidak diperlukan.';
+    var x = out.selesai[i], cat = 'Nilai terbaru ' + x.nilai + ' sudah memenuhi KKM ' + x.kkm + '; ' + x.jenis.toLowerCase() + ' tidak diperlukan.';
     ujUbah_('AJU', a._baris, { 'Status': NA_AJU_SELESAI, 'Tutor': opsi.oleh || 'Sistem', 'Waktu Tutor': kini, 'Catatan Tutor': cat });
     try {
       var w = sbWbSiswa_(a['ID Rombel'], a['Nama Siswa']), m = ujtPetaMapel_()[String(a['ID Mapel'])] || {};
-      if (w) npKirim_('remedial_diputus', { judul: 'Pengajuan remedial selesai', isi: (m.namaMapel || 'Ujian') + ': ' + cat, aksi: 'rekap_nilai', siswa: [w.id], ref: 'remp|' + a['ID'] });
+      if (w) npKirim_('remedial_diputus', { judul: 'Pengajuan ' + x.jenis.toLowerCase() + ' selesai', isi: (m.namaMapel || 'Ujian') + ': ' + cat, aksi: 'rekap_nilai', siswa: [w.id], ref: 'remp|' + a['ID'] });
     } catch (eN) {}
   });
   if (tutup.length) {
-    try { catat_('Sistem', '-', opsi.oleh || 'Sistem', 'Selesaikan pengajuan remedial (nilai sudah memenuhi KKM)', tutup.length + ' pengajuan: ' + tutup.map(function(a) { return a['Nama Siswa']; }).slice(0, 20).join(', '), 'OK'); } catch (eC) {}
+    try { catat_('Sistem', '-', opsi.oleh || 'Sistem', 'Selesaikan pengajuan remedial/susulan (nilai sudah memenuhi KKM)', tutup.length + ' pengajuan: ' + tutup.map(function(a) { return a['Nama Siswa']; }).slice(0, 20).join(', '), 'OK'); } catch (eC) {}
   }
   return out;
 }
@@ -160,7 +161,7 @@ function naSelesaikanAju_(opsi) {
 // Tidak menunggu 2 hari karena bukan keputusan: hanya menutup pengajuan yang syaratnya memang sudah terpenuhi.
 function waStafAjuCekNilai(token) {
   var p = stafDariToken_(token), semua = ['Admin', 'Kepala Sekolah', 'Superadmin'].indexOf(p.peran) >= 0;
-  if (p.peran !== 'Tutor' && !semua) throw new Error('Hanya tutor pengampu, Admin, atau Kepala Sekolah yang dapat memeriksa pengajuan remedial.');
+  if (p.peran !== 'Tutor' && !semua) throw new Error('Hanya tutor pengampu, Admin, atau Kepala Sekolah yang dapat memeriksa pengajuan remedial dan susulan.');
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
   try {

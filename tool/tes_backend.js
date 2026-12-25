@@ -6422,8 +6422,9 @@ tes('v1.188.0 cek nilai terbaru: pengajuan remedial yang sudah >= KKM selesai ot
     const aju = (n, u, m, nama, x) => Object.assign({ _baris: n, ID: 'A' + n, Jenis: 'Remedial', Status: 'Menunggu Tutor', 'ID Ujian': u, 'ID Mapel': m, 'ID Rombel': 'R1', 'Nama Siswa': nama, 'Jenis Ujian': 'UAS' }, x);
     const hasil = (u, nama, p) => ({ 'ID Ujian': u, 'ID Rombel': 'R1', 'Nama Siswa': nama, Persen: String(p), Nilai: String(p), Maks: '100', Ronde: '0', Jenis: 'Awal' });
     const AJU = [aju(2, 'U1', 'M1', 'Ani'), aju(3, 'U1', 'M1', 'Budi'), aju(4, 'U1', 'M1', 'Cici', { Status: 'Ditolak Tutor' }), aju(5, 'U1', 'M1', 'Dedi', { Jenis: 'Susulan' }),
-      aju(6, 'U2', 'M2', 'Ani'), aju(7, 'U3', 'M1', 'Ani'), aju(8, 'U1', 'M1', 'Eka', { 'ID Rombel': 'R2' })];
-    const HASIL = [hasil('U1', 'Ani', 40), hasil('U1', 'Budi', 90), hasil('U1', 'Budi', 50), hasil('U1', 'Cici', 90), hasil('U1', 'Dedi', 90), hasil('U2', 'Ani', 70), hasil('U3', 'Ani', 99)];
+      aju(6, 'U2', 'M2', 'Ani'), aju(7, 'U3', 'M1', 'Ani'), aju(8, 'U1', 'M1', 'Eka', { 'ID Rombel': 'R2' }),
+      aju(9, 'U1', 'M1', 'Fani', { Jenis: 'Susulan' }), aju(10, 'U1', 'M1', 'Gita', { Jenis: 'Susulan' }), aju(11, 'U1', 'M1', 'Hana', { Jenis: 'Susulan', Status: 'Diteruskan' })];
+    const HASIL = [hasil('U1', 'Ani', 40), hasil('U1', 'Budi', 90), hasil('U1', 'Budi', 50), hasil('U1', 'Cici', 90), hasil('U1', 'Dedi', 90), hasil('U2', 'Ani', 70), hasil('U3', 'Ani', 99), hasil('U1', 'Gita', 30), hasil('U1', 'Hana', 95)];
     const ubah = [], notif = [];
     g.ujBaca_ = (k) => (k === 'AJU' ? AJU : k === 'HASIL' ? HASIL : []);
     g.ujUbah_ = (k, b, o) => { ubah.push([k, b, o.Status, o.Tutor, o['Catatan Tutor']]); AJU.filter((a) => a._baris === b).forEach((a) => Object.assign(a, o)); };
@@ -6438,13 +6439,14 @@ tes('v1.188.0 cek nilai terbaru: pengajuan remedial yang sudah >= KKM selesai ot
     sama([/Hanya tutor pengampu/.test(galat), ubah.length], [true, 0]);
     g.stafDariToken_ = () => ({ id: 'T1', nama: 'Eko', peran: 'Tutor' }); g.ujMapelTutor_ = () => ({ M1: true });
     const r = g.waStafAjuCekNilai('t');   // hanya mapel yang diampu; nilai terakhir yang dipakai, bukan tertinggi
-    sama([r.diperiksa, r.selesai.map((x) => [x.nama, x.nilai, x.kkm]), r.sisa.map((x) => [x.nama, x.nilai])], [3, [['Ani', 85, 70]], [['Budi', 50], ['Eka', null]]]);
-    sama(ubah, [['AJU', 2, 'Selesai', 'Eko', 'Nilai terbaru 85 sudah memenuhi KKM 70; remedial tidak diperlukan.']]);
-    sama(notif, [['remedial_diputus', 'WB-Ani', 'Pengajuan remedial selesai']]);
-    sama([g.naSelesaikanAju_({ idRombelBm: ['R2'] }).diperiksa, ubah.length], [1, 1]);
+    sama([r.diperiksa, r.selesai.map((x) => [x.nama, x.nilai, x.kkm]), r.sisa.map((x) => [x.nama, x.nilai])], [6, [['Ani', 85, 70], ['Dedi', 90, 70]], [['Budi', 50], ['Eka', null], ['Fani', null], ['Gita', 30]]]);
+    sama(ubah, [['AJU', 2, 'Selesai', 'Eko', 'Nilai terbaru 85 sudah memenuhi KKM 70; remedial tidak diperlukan.'],
+      ['AJU', 5, 'Selesai', 'Eko', 'Nilai terbaru 90 sudah memenuhi KKM 70; susulan tidak diperlukan.']]);
+    sama(notif, [['remedial_diputus', 'WB-Ani', 'Pengajuan remedial selesai'], ['remedial_diputus', 'WB-Dedi', 'Pengajuan susulan selesai']]);
+    sama([g.naSelesaikanAju_({ idRombelBm: ['R2'] }).diperiksa, ubah.length], [1, 2]);
     const s = g.naSelesaikanAju_();   // pemicu per jam: semua mapel; yang sudah selesai tidak diproses / diberi tahu lagi
-    sama([s.selesai.map((x) => x.id), ubah[1][3], g.naSelesaikanAju_().selesai.length, notif.length], [['A6'], 'Sistem', 0, 2]);
-    sama(AJU.filter((a) => a.Status === 'Menunggu Tutor').map((a) => a._baris), [3, 5, 7, 8]);
+    sama([s.selesai.map((x) => x.id), ubah[2][3], g.naSelesaikanAju_().selesai.length, notif.length], [['A6'], 'Sistem', 0, 3]);
+    sama(AJU.filter((a) => a.Status === 'Menunggu Tutor').map((a) => a._baris), [3, 7, 8, 9, 10]);
   } finally {
     sv.forEach((k) => { g[k] = simpan[k]; });
   }
