@@ -106,7 +106,7 @@ class _SesiSiswaLayarState extends State<SesiSiswaLayar> with WidgetsBindingObse
 
   Future<bool> _kirimSekali() async {
     final ke = _ubahKe;
-    final r = await rpcBelajar('si_simpan', {..._arg(widget.idMateri), 'p_versi': _versi, 'p_maju': _k.maju, 'p_keadaan': _k.toJson(), 'p_selesai': _k.maju == 6});
+    final r = await rpcBelajar('si_simpan', {..._arg(widget.idMateri), 'p_versi': _versi, 'p_maju': _k.majuServer, 'p_keadaan': _k.toJson(), 'p_selesai': _k.selesai});
     if (r?['usang'] == true && mounted) {
       // Tutor menerbitkan perbaikan saat siswa mengerjakan: ambil isi baru, pertahankan jawaban yang masih cocok.
       final b = await rpcBelajar('si_baca', _arg(widget.idMateri));
@@ -116,7 +116,7 @@ class _SesiSiswaLayarState extends State<SesiSiswaLayar> with WidgetsBindingObse
         _k = KeadaanSesi.dari(peta(b['isi']), _k.toJson());
       });
       _simpanLokal();
-      final u = await rpcBelajar('si_simpan', {..._arg(widget.idMateri), 'p_versi': _versi, 'p_maju': _k.maju, 'p_keadaan': _k.toJson(), 'p_selesai': _k.maju == 6});
+      final u = await rpcBelajar('si_simpan', {..._arg(widget.idMateri), 'p_versi': _versi, 'p_maju': _k.majuServer, 'p_keadaan': _k.toJson(), 'p_selesai': _k.selesai});
       if (mounted) kabar(context, 'Isi sesi ini baru diperbarui tutor. Jawaban Anda tetap dipakai.');
       return _beres(u?['sukses'] == true, ke);
     }
@@ -133,7 +133,7 @@ class _SesiSiswaLayarState extends State<SesiSiswaLayar> with WidgetsBindingObse
   }
 
   Future<void> _diskusi() async {
-    // Syarat diskusi yang lebih ringan bergantung pada langkah 7 yang sudah tercatat di server.
+    // Syarat diskusi yang lebih ringan bergantung pada Penutup yang sudah tercatat di server.
     if (_belum) {
       final r = await jalankan(context, _kirim, teksProses: 'Menyimpan hasil sesi...');
       if (!mounted) return;

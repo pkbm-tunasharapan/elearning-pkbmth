@@ -39,7 +39,7 @@ const gambarSesi = <String, GambarSesi>{
   ]),
 };
 
-bool petaRempah(KeadaanSesi k) => k.st == 2 || k.st == 3;
+bool petaRempah(KeadaanSesi k) => k.st == 1 || k.st == 2;
 
 String _campur(int a, int b, int acA, int acB) {
   // 0..1; acuan jatuh di tengah sehingga lebih pekat/encer terlihat jelas
@@ -78,16 +78,16 @@ String svgSesi(String gambar, KeadaanSesi k) {
       final t = k.takaran;
       if (t.acuanA < 1 || t.acuanB < 1) return '';
       var a = t.awalA, b = t.awalB, judul = t.labelAwal;
-      if (k.st == 2 && k.jelajah == 'takaran') {
+      if (k.st == 1 && k.jelajah == 'takaran') {
         a = k.a;
         b = k.b;
         judul = 'Racikan Anda';
-      } else if (k.st == 3 && k.pesanan.isNotEmpty) {
+      } else if (k.st == 2 && k.pesanan.isNotEmpty) {
         final p = k.pesanan[k.baris], n = k.takar[k.baris] < 1 ? 1 : k.takar[k.baris];
         a = angka(p['a']) > 0 ? angka(p['a']) : n;
         b = angka(p['a']) > 0 ? n : angka(p['b']);
         judul = 'Pesanan ${k.baris + 1}';
-      } else if (k.st >= 4 && k.p >= 0) {
+      } else if (k.st >= 3 && k.p >= 0) {
         final p = k.pilihanPutus[k.p];
         if (angka(p['jadiA']) > 0 && angka(p['jadiB']) > 0) {
           a = angka(p['jadiA']);
@@ -96,26 +96,26 @@ String svgSesi(String gambar, KeadaanSesi k) {
       }
       if (a < 1 || b < 1) return '';
       return '$buka<rect width="400" height="235" fill="#ffd3c4"/><circle cx="330" cy="90" r="88" fill="#ffe4d9"/><rect y="234" width="400" height="66" fill="#a90f38"/>'
-          '<rect y="234" width="400" height="8" fill="#d2335c"/>${_teko(98, t.acuanA, t.acuanB, t.labelAcuan, t)}${_teko(286, a, b, judul, t, rahasia: k.st < 2)}</svg>';
+          '<rect y="234" width="400" height="8" fill="#d2335c"/>${_teko(98, t.acuanA, t.acuanB, t.labelAcuan, t)}${_teko(286, a, b, judul, t, rahasia: k.st < 1)}</svg>';
     case 'rempah':
       if (petaRempah(k)) {
         const jalur = ['M362 226Q335 262 292 252', 'M292 252Q282 218 252 196', 'M252 196Q222 206 186 162', 'M186 162Q150 196 128 158T104 112', 'M104 112Q92 76 62 48'];
-        final n = k.st == 3 ? k.urut.length : k.buka.toSet().length;
+        final n = k.st == 2 ? k.urut.length : k.buka.toSet().length;
         return '$buka<rect width="400" height="300" fill="#12727b"/><g fill="#d9c98f"><path d="M0 0h150q-20 40 -50 44T88 84q44 6 62 30t-34 40 -24 60 -44 86H0z"/>'
             '<path d="M130 0h270v110q-60 26 -100 40t-46 34 -28 -54 -26 44 -30 -66 -42 -26 -8 -40z"/>'
             '<path d="M206 206q28 14 44 44l-12 4q-26 -24 -36 -44zM246 262q34 -6 66 8l-4 8q-34 -2 -62 -8zM288 186q30 -12 44 10t-22 32 -22 -42zM344 200q16 2 10 22t-12 -6zM352 238q10 -6 22 0t-10 8z"/></g>'
             '${[for (var i = 0; i < 5; i++) '<path d="${jalur[i]}" fill="none" stroke="${i < n - 1 ? '#ffb020' : '#ffffff'}" stroke-width="${i < n - 1 ? 5 : 2}"/>'].join()}</svg>';
       }
-      final p = k.st >= 4 ? k.p : -1;
+      final p = k.st >= 3 ? k.p : -1;
       final pohon = [for (final (i, x) in [300, 336, 372].indexed) '<path d="M${x - 3} ${160 - i * 2}q4 -22 0 -34h6q3 14 1 34z" fill="#4b2d18"/><circle cx="$x" cy="${120 - i * 2}" r="19" fill="#3c8a5a"/>'
           '<circle cx="${x - 7}" cy="${116 - i * 2}" r="4" fill="#ffb020"/><circle cx="${x + 7}" cy="${126 - i * 2}" r="4" fill="#ffb020"/>'].join();
       return '$buka<rect width="400" height="150" fill="#f6b26b"/><circle cx="118" cy="120" r="44" fill="#ffe9b0"/><path d="M190 150q60 -96 118 -70t92 70z" fill="#2e6b4f"/>'
           '<path d="M262 150q34 -58 78 -46t60 46z" fill="#1f5340"/><rect y="150" width="400" height="150" fill="#12727b"/><path d="M250 172q70 -34 150 -20v30q-90 14 -150 -10z" fill="#e8cf95"/>$pohon'
           '${p == 0 ? '<path d="M262 168v-34h8v7h8v-7h8v7h8v-7h8v34z" fill="#8d8375"/><path d="M281 134v-26l20 7 -20 7" fill="#c8323c" stroke="#3f2412" stroke-width="2"/>' : ''}'
           '${p == 1 ? _kapal(222, 196, .5, '#f3d27a') + _kapal(300, 236, .6, '#e9e2d0') + _kapal(350, 206, .42, '#d98a6a') : ''}${p == 2 ? _kapal(330, 216, .42, '#b9a98a') : ''}'
-          '${_kapal(k.st >= 4 ? 150 : 112, k.st >= 4 ? 226 : 222, 1.15, '#fff6e0')}<path d="M0 262q50 -14 100 0t100 0 100 0 100 0v38H0z" fill="#0b5962"/></svg>';
+          '${_kapal(k.st >= 3 ? 150 : 112, k.st >= 3 ? 226 : 222, 1.15, '#fff6e0')}<path d="M0 262q50 -14 100 0t100 0 100 0 100 0v38H0z" fill="#0b5962"/></svg>';
     case 'komputer':
-      final nyala = k.st == 2 || k.st == 3 || (k.st >= 4 && k.p >= 0 && teks(k.pilihanPutus[k.p]['hasil']) == 'tepat');
+      final nyala = k.st == 1 || k.st == 2 || (k.st >= 3 && k.p >= 0 && teks(k.pilihanPutus[k.p]['hasil']) == 'tepat');
       const g = 'stroke="#14204d" stroke-width="2.5"';
       return '$buka<rect width="400" height="236" fill="#ffd23f"/><rect y="236" width="400" height="64" fill="#1d3da8"/><rect y="236" width="400" height="7" fill="#4b6be0"/>'
           '<path d="M112 196h24v34h-24z" fill="#8a93b5"/><path d="M84 228h80v10H84z" fill="#6d769a"/>'
@@ -143,7 +143,7 @@ class PanggungSesi extends StatelessWidget {
     if (g == null || svg.isEmpty) return const SizedBox.shrink();
     final ada = {for (final t in k.titik) teks(t['id']): teks(t['nama'])};
     final peta = gambar == 'rempah' && petaRempah(k);
-    final jelajah = k.st == 2 && k.jelajah == 'gambar';
+    final jelajah = k.st == 1 && k.jelajah == 'gambar';
     final titik = peta || jelajah ? g.titik.where((t) => ada.containsKey(t.id)).toList() : const <TitikGambar>[];
     return AspectRatio(
       aspectRatio: 4 / 3,
@@ -153,7 +153,7 @@ class PanggungSesi extends StatelessWidget {
           Positioned.fill(child: ExcludeSemantics(child: SvgPicture.string(svg, fit: BoxFit.fill))),
           for (final (i, t) in titik.indexed) ...[
             if (t.w == 0) _label(t, ada[t.id]!, s, c.maxWidth),
-            _tombol(t, s, terbuka: k.st == 3 ? i < k.urut.length : k.buka.contains(t.id), kini: jelajah && k.buka.isNotEmpty && k.buka.last == t.id, aktif: jelajah),
+            _tombol(t, s, terbuka: k.st == 2 ? i < k.urut.length : k.buka.contains(t.id), kini: jelajah && k.buka.isNotEmpty && k.buka.last == t.id, aktif: jelajah),
           ],
         ]);
       }),

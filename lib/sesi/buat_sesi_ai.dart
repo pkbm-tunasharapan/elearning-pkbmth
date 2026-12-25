@@ -47,21 +47,21 @@ class _BuatSesiAiScreenState extends State<BuatSesiAiScreen> {
     super.dispose();
   }
 
-  /// Satu kali perbaikan otomatis bila draf pertama belum lengkap. Bila perbaikannya gagal, draf pertama tetap dipakai.
+  /// Draf pertama selalu diperiksa ulang satu kali oleh AI dari sudut pandang siswa. Bila pemeriksaannya gagal, draf pertama tetap dipakai.
   Future<void> _otomatis() async {
     FocusScope.of(context).unfocus();
     setState(() {
       _galat = '';
-      _proses = 'AI sedang menyusun tujuh langkah. Biasanya kurang dari 2 menit; jangan tutup layar ini.';
+      _proses = 'AI sedang menyusun draf. Biasanya 1 sampai 3 menit; jangan tutup layar ini.';
     });
     try {
       var h = peta(await _api('waStafSesiDrafAi', [_t, widget.idMapel, _idMateri, {'catatan': _catatan.text}]));
-      final kurang = periksaIsi(peta(h['isi']));
-      if (kurang.isNotEmpty && mounted) {
-        setState(() => _proses = 'Draf pertama belum lengkap. AI sedang memperbaikinya...');
+      final galat = periksaIsi(peta(h['isi']));
+      if (mounted) {
+        setState(() => _proses = 'Draf pertama jadi. AI sedang memeriksanya sebagai siswa...');
         try {
-          final u = peta(await _api('waStafSesiDrafAi', [_t, widget.idMapel, _idMateri, {'catatan': _catatan.text, 'isi': h['isi'], 'kurang': kurang}]));
-          if (periksaIsi(peta(u['isi'])).length < kurang.length) h = u;
+          final u = peta(await _api('waStafSesiDrafAi', [_t, widget.idMapel, _idMateri, {'catatan': _catatan.text, 'isi': h['isi'], 'kurang': [...galat, ...saranIsi(peta(h['isi']))]}]));
+          if (periksaIsi(peta(u['isi'])).length <= galat.length) h = u;
         } on ApiException {
           // draf pertama tetap bisa dilengkapi tutor
         }
@@ -130,7 +130,7 @@ class _BuatSesiAiScreenState extends State<BuatSesiAiScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(teks(widget.item['judul']), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                const Text('AI menyusun ketujuh langkah dari bacaan sesi ini. Hasilnya berupa draf: periksa dan ubah dulu, baru terbitkan.'),
+                const Text('AI menyusun keempat langkah dari bacaan sesi ini. Hasilnya berupa draf: periksa dan ubah dulu, baru terbitkan.'),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _catatan,

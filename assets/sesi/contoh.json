@@ -84,7 +84,6 @@
     ]
    },
    "simpul": {
-    "perintah": "Bu Rini ingin membuat teko yang lebih besar besok. Jelaskan kepadanya cara menjaga rasa tetap sama.",
     "rangkuman": [
      "Rasio membandingkan dua besaran sejenis, misalnya 2 gelas sirup banding 6 gelas air.",
      "Rasio 2 : 6 dapat disederhanakan menjadi 1 : 3.",
@@ -202,7 +201,6 @@
     ]
    },
    "simpul": {
-    "perintah": "Seorang teman berkata, \"Jalur rempah itu cuma soal bumbu dapur.\" Apa jawaban Anda?",
     "rangkuman": [
      "Jalur rempah adalah jaringan pelayaran yang menghubungkan Nusantara dengan Asia dan Eropa.",
      "Yang berpindah bukan hanya barang, tetapi juga bahasa, agama, dan pengetahuan.",
@@ -233,7 +231,7 @@
      "Memori (RAM) di dalam komputer",
      "Windows, mungkin perlu dipasang ulang"
     ],
-    "jawab": "Simpan dulu dugaan itu. Setelah mengenal tugas tiap bagian, Anda akan mengujinya di langkah Putuskan."
+    "jawab": "Layar dan kabelnya. Kipas dan lampu yang menyala berarti komputer mendapat listrik. Yang gelap hanya layar, jadi mulai dari bagian keluaran yang paling mudah diperiksa."
    },
    "jelajah": {
     "jenis": "gambar",
@@ -298,43 +296,50 @@
      {
       "nama": "Pemindai barcode",
       "kelompok": "Masukan",
-      "alasan": "Alat ini membaca kode barang, lalu mengirimkannya ke komputer."
+      "alasan": "Alat ini membaca kode barang, lalu mengirimkannya ke komputer.",
+      "petunjuk": "Alat ini mengirim sesuatu ke komputer, atau menerima hasil dari komputer?"
      },
      {
       "nama": "Printer struk",
       "kelompok": "Keluaran",
-      "alasan": "Alat ini menampilkan hasil dari komputer dalam bentuk kertas."
+      "alasan": "Alat ini menampilkan hasil dari komputer dalam bentuk kertas.",
+      "petunjuk": "Struk keluar sesudah komputer selesai bekerja."
      },
      {
       "nama": "Prosesor",
       "kelompok": "Pengolah",
-      "alasan": "Bagian ini yang menghitung total belanja."
+      "alasan": "Bagian ini yang menghitung total belanja.",
+      "petunjuk": "Bagian ini yang bekerja menghitung."
      },
      {
       "nama": "SSD",
       "kelompok": "Penyimpanan",
-      "alasan": "Catatan penjualan masih ada di sini walau komputer dimatikan."
+      "alasan": "Catatan penjualan masih ada di sini walau komputer dimatikan.",
+      "petunjuk": "Apa yang terjadi pada catatan di dalamnya saat komputer mati?"
      },
      {
       "nama": "Pelantang suara (speaker)",
       "kelompok": "Keluaran",
-      "alasan": "Bunyi berasal dari komputer menuju Anda."
+      "alasan": "Bunyi berasal dari komputer menuju Anda.",
+      "petunjuk": "Bunyinya berasal dari mana, dan menuju ke mana?"
      },
      {
       "nama": "Flashdisk",
       "kelompok": "Penyimpanan",
-      "alasan": "Alat ini membawa berkas dari satu komputer ke komputer lain."
+      "alasan": "Alat ini membawa berkas dari satu komputer ke komputer lain.",
+      "petunjuk": "Untuk apa Anda membawa flashdisk ke tempat fotokopi?"
      },
      {
       "nama": "Mouse",
       "kelompok": "Masukan",
-      "alasan": "Gerakan tangan Anda dikirim ke komputer."
+      "alasan": "Gerakan tangan Anda dikirim ke komputer.",
+      "petunjuk": "Siapa yang menggerakkan mouse, dan siapa yang menerima gerakannya?"
      }
     ],
     "selesai": "Semua alat sudah dikelompokkan. Belanjaan masuk lewat pemindai, dihitung prosesor, tampil di layar, dan catatannya tersimpan di SSD."
    },
    "putus": {
-    "judul": "Antrean makin panjang. Tindakan pertama Anda?",
+    "judul": "Pemeriksaan mana yang Anda lakukan?",
     "isi": "Kipas berputar dan lampu komputer menyala, tetapi layar gelap.",
     "pilihan": [
      {
@@ -355,7 +360,6 @@
     ]
    },
    "simpul": {
-    "perintah": "Jelaskan kepada penjaga toko yang baru: bagaimana belanjaan pembeli bisa menjadi angka di layar?",
     "rangkuman": [
      "Masukan diterima, diolah, lalu ditampilkan sebagai keluaran. Data yang perlu disimpan masuk ke penyimpanan.",
      "Perangkat keras dapat disentuh. Perangkat lunak adalah perintah yang menjalankannya.",

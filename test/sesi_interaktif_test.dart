@@ -17,9 +17,9 @@ final contoh = daftar(jsonDecode(File('assets/sesi/contoh.json').readAsStringSyn
 /// Jawaban benar untuk satu langkah, langsung pada model.
 void kerjakan(KeadaanSesi k) {
   switch (k.st) {
-    case 1:
+    case 0:
       k.tebak = 0;
-    case 2:
+    case 1:
       if (k.jelajah == 'takaran') {
         k.geser(a: 4, b: 4);
         k.geser(a: 1, b: 24);
@@ -29,7 +29,7 @@ void kerjakan(KeadaanSesi k) {
           k.bukaTitik(teks(t['id']));
         }
       }
-    case 3:
+    case 2:
       for (var i = 0; i < k.pesanan.length; i++) {
         k.isiTakar(i, k.takaran.jawaban(k.pesanan[i]));
       }
@@ -39,12 +39,10 @@ void kerjakan(KeadaanSesi k) {
       }
       while (k.benda < k.bendaBenda.length) {
         k.pilihKelompok(teks(k.bendaBenda[k.benda]['kelompok']));
+        k.soalBerikut();
       }
-    case 4:
+    case 3:
       k.putuskan(k.pilihanPutus.indexWhere((x) => teks(x['hasil']) != 'belum'));
-    case 5:
-      k.simpulan = 'Kedua bagian dikali bilangan yang sama';
-      k.banding = true;
   }
 }
 
@@ -53,6 +51,7 @@ void main() {
     expect(contoh.length, 3);
     for (final isi in contoh) {
       expect(periksaIsi(isi), isEmpty);
+      expect(saranIsi(isi), isEmpty);
     }
     expect(periksaIsi(kerangkaSesi()).length, greaterThan(8));
     expect(periksaIsi({}), isNotEmpty);
@@ -77,14 +76,15 @@ void main() {
   test('setiap langkah terkunci sampai dikerjakan, lalu terbuka', () {
     for (final isi in contoh) {
       final k = KeadaanSesi(isi);
-      for (var s = 0; s < 6; s++) {
-        if (s > 0) expect(k.kurang(s), isNotEmpty, reason: 'langkah $s');
+      for (var s = 0; s < 4; s++) {
+        expect(k.kurang(s), isNotEmpty, reason: 'langkah $s');
+        expect(k.majuServer, s);
         kerjakan(k);
         expect(k.kurang(s), '', reason: 'langkah $s');
         k.ke(s + 1);
       }
-      expect(k.maju, 6);
-      expect(k.jejak.length, 3);
+      expect([k.maju, k.majuServer, k.selesai], [3, 6, true]);
+      expect(k.jejak.length, 2);
       // simpan -> baca kembali tidak mengubah apa pun
       final ulang = KeadaanSesi.dari(isi, peta(jsonDecode(jsonEncode(k.toJson()))));
       expect(ulang.toJson(), k.toJson());
@@ -98,10 +98,12 @@ void main() {
     k.isiTakar(0, 8);
     expect(k.petunjukTakar(0), contains('Lebih manis'));
     k.putuskan(0);
-    expect(k.kurang(4), isNotEmpty);
+    expect(k.kurang(3), isNotEmpty);
     k.putuskan(1);
     expect(k.p1, 0);
-    expect(k.kurang(4), '');
+    expect(k.kurang(3), '');
+    k.putuskan(0); // melihat-lihat akibat lain tidak membatalkan
+    expect(k.selesai, isTrue);
     final u = KeadaanSesi(contoh[1])..pilihUrut(3);
     expect(u.urut, isEmpty);
     expect(u.pesan, startsWith('-'));
@@ -113,9 +115,9 @@ void main() {
     final isi = salinIsi(contoh[2]);
     (isi['tebak'] as Map)['pilihan'] = ['A', 'B'];
     ((isi['coba'] as Map)['benda'] as List).removeRange(3, 7);
-    final k = KeadaanSesi.dari(isi, {'st': 9, 'maju': 5, 'tebak': 2, 'benda': 7, 'p': 8, 'buka': ['ram', 'hilang'], 'urut': [0, 1], 'takar': [1, 2], 'simpulan': 'tetap ada'});
-    expect([k.st, k.maju, k.tebak, k.benda, k.p, k.buka.length, k.urut.length, k.takar.length], [5, 5, -1, 3, -1, 1, 0, 0]);
-    expect(k.simpulan, 'tetap ada');
+    final k = KeadaanSesi.dari(isi, {'st': 9, 'maju': 5, 'tebak': 2, 'benda': 7, 'p': 8, 'buka': ['ram', 'hilang'], 'urut': [0, 1], 'takar': [1, 2], 'selesai': true});
+    expect([k.st, k.maju, k.tebak, k.benda, k.p, k.buka.length, k.urut.length, k.takar.length], [3, 3, -1, 3, -1, 1, 0, 0]);
+    expect(k.selesai, isTrue);
   });
 
   test('kemajuan di HP dipakai hanya bila belum terkirim dan tidak tertinggal', () {
@@ -128,34 +130,34 @@ void main() {
     await tester.runAsync(() async {
       for (final isi in contoh) {
         final k = KeadaanSesi(isi);
-        for (var s = 0; s < 7; s++) {
+        for (var s = 0; s < 4; s++) {
           for (var p = 0; p < 3; p++) {
-            if (s >= 4) k.p = p;
+            if (s >= 3) k.p = p;
             final svg = svgSesi(teks(isi['gambar']), k);
             expect(svg, isNotEmpty);
             expect(svg, isNot(contains('NaN')));
             (await vg.loadPicture(SvgStringLoader(svg), null)).picture.dispose();
           }
           kerjakan(k);
-          if (s < 6) k.ke(s + 1);
+          if (s < 3) k.ke(s + 1);
         }
       }
     });
   });
 
   for (final (nama, ukuran, skala) in const [('HP kecil', Size(320, 640), 1.0), ('HP huruf besar', Size(390, 800), 1.6), ('laptop', Size(1280, 720), 1.0)]) {
-    testWidgets('tujuh langkah tampil tanpa meluber: $nama', (tester) async {
+    testWidgets('empat langkah tampil tanpa meluber: $nama', (tester) async {
       tester.view.physicalSize = ukuran;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       for (final mode in ModeSesi.values) {
         for (final isi in contoh) {
-          final k = KeadaanSesi(isi)..maju = 6; // semua langkah boleh dibuka
+          final k = KeadaanSesi(isi)..maju = 3; // semua langkah boleh dibuka
           await tester.pumpWidget(MaterialApp(
             key: UniqueKey(),
             home: MediaQuery(data: MediaQueryData(size: ukuran, textScaler: TextScaler.linear(skala)), child: Scaffold(body: SesiView(keadaan: k, mode: mode, onDiskusi: () {}))),
           ));
-          for (var s = 0; s < 7; s++) {
+          for (var s = 0; s < 4; s++) {
             // sebelum dikerjakan, lalu sesudah (balikan & penjelasan tampil)
             for (final sudah in [false, true]) {
               if (sudah) kerjakan(k);
@@ -186,14 +188,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tekan('lanjut');
-    await tekan('lanjut'); // masih terkunci
-    expect(k.st, 1);
+    expect(find.byKey(const ValueKey('lanjut')), findsNothing); // muncul sesudah menebak
     await tekan('tebak0');
     await tekan('lanjut');
-    expect(k.st, 2);
+    expect(k.st, 1);
     kerjakan(k);
-    await tekan('langkah2');
+    await tekan('langkah1');
     expect(find.textContaining('Kenyataannya lebih manis'), findsOneWidget);
     await tekan('lanjut');
     for (final (i, n) in ['7', '15', '8'].indexed) {
@@ -203,17 +203,46 @@ void main() {
     }
     await tekan('periksa');
     expect(find.textContaining('selisih yang sama'), findsOneWidget);
-    await tekan('lanjut');
-    expect(k.st, 3);
+    expect(find.byKey(const ValueKey('lanjut')), findsNothing);
     await tekan('tambah0');
     await tekan('tambah0');
     await tekan('periksa');
     await tekan('lanjut');
-    expect(k.st, 4);
-    expect(pindah, 5); // 4 langkah maju + menekan langkah 3 lagi
+    expect(k.st, 3);
+    expect(pindah, 4); // 3 langkah maju + menekan langkah 2 lagi
   });
 
-  testWidgets('AI: draf kurang diperbaiki sekali; otomatis gagal, lanjut dengan salin-tempel', (tester) async {
+  testWidgets('latihan: petunjuk saat salah, alasan saat benar, soal baru hanya sesudah ditekan; kartu tetap terbuka', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final isi = salinIsi(contoh[2])..['gambar'] = '', k = KeadaanSesi(isi)..maju = 3;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SesiView(keadaan: k, mode: ModeSesi.siswa, onUbah: (_) {}))));
+    Future<void> tekan(String kunci) async {
+      await tester.ensureVisible(find.byKey(ValueKey(kunci)));
+      await tester.tap(find.byKey(ValueKey(kunci)));
+      await tester.pumpAndSettle();
+    }
+
+    await tekan('langkah1');
+    await tekan('titik-keyboard');
+    await tekan('titik-prosesor');
+    expect(find.textContaining('Mengirim ketikan'), findsOneWidget);
+    expect(find.textContaining('Menghitung dan menjalankan'), findsOneWidget);
+
+    await tekan('langkah2');
+    await tekan('kelompok1');
+    expect(find.textContaining('Belum tepat. Alat ini mengirim sesuatu'), findsOneWidget);
+    await tekan('kelompok0');
+    expect(find.textContaining('Betul. Alat ini membaca kode barang'), findsOneWidget);
+    expect(find.text('Pemindai barcode'), findsOneWidget); // soalnya belum berganti
+    expect(find.text('Printer struk'), findsNothing);
+    await tekan('soalBerikut');
+    expect(find.text('Printer struk'), findsOneWidget);
+    expect(find.textContaining('Betul.'), findsNothing); // alasan soal lama tidak terbawa
+  });
+
+  testWidgets('AI: draf selalu diperiksa ulang sekali; otomatis gagal, lanjut dengan salin-tempel', (tester) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

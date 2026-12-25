@@ -14,12 +14,12 @@ Map<String, dynamic> kerangkaSesi() => salinIsi({
       'jelajah': {'judul': '', 'petunjuk': '', 'jenis': 'gambar', 'titik': [{'id': 'b1'}, {'id': 'b2'}]},
       'coba': {'judul': '', 'petunjuk': '', 'jenis': 'urut', 'urutan': ['', '', '']},
       'putus': {'judul': '', 'isi': '', 'pilihan': [{'hasil': 'tepat'}, {'hasil': 'belum'}]},
-      'simpul': {'perintah': '', 'rangkuman': ['']},
+      'simpul': {'rangkuman': ['']},
       'diskusi': {'tanya': ''},
       'tutor': '',
     });
 
-/// Formulir isi tujuh langkah. [simpan] mengembalikan nomor perubahan yang baru.
+/// Formulir isi empat langkah. [simpan] mengembalikan nomor perubahan yang baru.
 class PenyuntingSesiScreen extends StatefulWidget {
   const PenyuntingSesiScreen({super.key, required this.judul, required this.isi, required this.baru, required this.simpan, required this.ubahKe, this.periksa = const []});
   final String judul;
@@ -39,7 +39,7 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
   late final Map<String, dynamic> _isi = salinIsi(widget.isi);
   late int _ke = widget.ubahKe;
   late bool _berubah = widget.baru;
-  late final List<String> _awalKurang = widget.periksa.isEmpty ? const [] : periksaIsi(_isi);
+  late final List<String> _awalKurang = widget.periksa.isEmpty ? const [] : [...periksaIsi(_isi), ...saranIsi(_isi)];
 
   /// Naik setiap susunan daftar berubah, supaya kolom isian dibuat ulang dengan nilai yang benar.
   int _susunan = 0;
@@ -239,32 +239,30 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
                     ),
                   ),
                 _pilih('Gambar', teks(_isi['gambar'], '-'), {'-': 'Tanpa gambar', for (final e in gambarSesi.entries) e.key: e.value.nama}, (v) => _isi['gambar'] = v == '-' ? '' : v),
-                _langkah(1, '1. Masalah', 'Kejadian nyata yang membuat siswa bertanya-tanya', [
+                _langkah(1, '1. Cerita', 'Satu tokoh, satu masalah, lalu satu tebakan', [
                   _kolom(_bagian('masalah'), 'judul', 'Judul'),
                   _daftarTeks(_bagian('masalah'), 'isi', 'Paragraf', baris: 3),
-                ]),
-                _langkah(2, '2. Tebak dulu', 'Siswa menduga sebelum diberi materi', [
-                  _kolom(_bagian('tebak'), 'tanya', 'Pertanyaan'),
+                  _kolom(_bagian('tebak'), 'tanya', 'Pertanyaan tebakan'),
                   _daftarTeks(_bagian('tebak'), 'pilihan', 'Pilihan'),
-                  _kolom(_bagian('tebak'), 'jawab', 'Penjelasan sesudah menjelajah', baris: 2, bantuan: 'Muncul setelah langkah Jelajahi selesai.'),
+                  _kolom(_bagian('tebak'), 'jawab', 'Jawaban dan penjelasannya', baris: 2, bantuan: 'Muncul setelah semua kartu di langkah Pelajari dibuka.'),
                 ]),
-                _langkah(3, '3. Jelajahi', 'Materi ditemukan sedikit demi sedikit', [
+                _langkah(2, '2. Pelajari', 'Kartu penjelasan dan contoh', [
                   _kolom(j, 'judul', 'Judul'),
                   _kolom(j, 'petunjuk', 'Petunjuk', baris: 2),
-                  _pilih('Kegiatan jelajah', jenisJ, jenisJelajah, (v) => j['jenis'] = v),
+                  _pilih('Kegiatan', jenisJ, jenisJelajah, (v) => j['jenis'] = v),
                   if (jenisJ == 'gambar')
-                    _daftarObjek(j, 'titik', 'Bagian', () => {'id': 'b${DateTime.now().microsecondsSinceEpoch}'}, (x) => [
+                    _daftarObjek(j, 'titik', 'Kartu', () => {'id': 'b${DateTime.now().microsecondsSinceEpoch}'}, (x) => [
                           if (g != null && g.titik.isNotEmpty)
                             _pilih('Letak pada gambar', teks(x['id']), {for (final t in g.titik) t.id: t.nama, if (!g.titik.any((t) => t.id == teks(x['id']))) teks(x['id'], 'b'): 'Tidak ada di gambar'}, (v) => x['id'] = v),
                           _kolom(x, 'nama', 'Nama'),
-                          _kolom(x, 'judul', 'Peran singkat'),
+                          _kolom(x, 'judul', 'Keterangan singkat (boleh kosong)'),
                           _kolom(x, 'isi', 'Penjelasan', baris: 2),
-                          _kolom(x, 'catatan', 'Tambahan (boleh kosong)', baris: 2),
+                          _kolom(x, 'catatan', 'Contoh', baris: 2),
                         ])
                   else if (jenisJ == 'takaran')
                     ..._formTakaran(),
                 ]),
-                _langkah(4, '4. Coba sendiri', 'Latihan dengan umpan balik langsung', [
+                _langkah(3, '3. Latihan', 'Tiap soal hanya punya satu jawaban yang benar', [
                   _kolom(c, 'judul', 'Judul'),
                   _kolom(c, 'petunjuk', 'Petunjuk', baris: 2),
                   _pilih('Kegiatan latihan', jenisC, jenisCoba, (v) => c['jenis'] = v),
@@ -275,7 +273,8 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
                     _daftarObjek(c, 'benda', 'Benda', () => <String, dynamic>{}, (x) => [
                           _kolom(x, 'nama', 'Nama'),
                           _pilih('Termasuk kelompok', teks(x['kelompok']), {for (final k in kelompok) k: k}, (v) => x['kelompok'] = v),
-                          _kolom(x, 'alasan', 'Alasan', baris: 2, bantuan: 'Tampil sebagai umpan balik, juga saat siswa salah. Jangan menyebut nama kelompoknya.'),
+                          _kolom(x, 'petunjuk', 'Petunjuk bila salah', baris: 2, bantuan: 'Arahkan siswa tanpa memberi tahu jawabannya.'),
+                          _kolom(x, 'alasan', 'Alasan bila benar', baris: 2, bantuan: 'Jelaskan mengapa jawabannya benar.'),
                         ]),
                   ],
                   if (jenisC == 'takaran') ...[
@@ -287,21 +286,18 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
                   ],
                   if (jenisC != 'takaran') _kolom(c, 'selesai', 'Kalimat penutup latihan', baris: 2),
                 ]),
-                _langkah(5, '5. Putuskan', 'Kembali ke masalah awal; tiap tindakan ada akibatnya', [
-                  _kolom(_bagian('putus'), 'judul', 'Judul'),
+                _langkah(4, '4. Penutup', 'Selesaikan masalah di cerita, rangkuman, lalu diskusi', [
+                  _kolom(_bagian('putus'), 'judul', 'Pertanyaan'),
                   _kolom(_bagian('putus'), 'isi', 'Keadaan', baris: 2),
                   _daftarObjek(_bagian('putus'), 'pilihan', 'Tindakan', () => {'hasil': 'belum'}, (x) => [
                         _kolom(x, 'teks', 'Tindakan'),
                         _kolom(x, 'akibat', 'Akibatnya', baris: 2),
                         _pilih('Hasil', teks(x['hasil']), hasilPutus, (v) => x['hasil'] = v),
                       ]),
+                  _daftarTeks(_bagian('simpul'), 'rangkuman', 'Rangkuman', baris: 2),
+                  _kolom(_bagian('diskusi'), 'tanya', 'Pertanyaan diskusi', baris: 3),
                 ]),
-                _langkah(6, '6. Simpulkan', 'Siswa menulis dulu, baru melihat rangkuman', [
-                  _kolom(_bagian('simpul'), 'perintah', 'Perintah', baris: 2),
-                  _daftarTeks(_bagian('simpul'), 'rangkuman', 'Poin', baris: 2),
-                ]),
-                _langkah(7, '7. Diskusi', 'Ditanyakan bersama keputusan yang tadi dipilih siswa', [_kolom(_bagian('diskusi'), 'tanya', 'Pertanyaan', baris: 3)]),
-                _langkah(8, 'Catatan tutor', 'Hanya tampil di mode kelas', [_kolom(_isi, 'tutor', 'Catatan', baris: 3)]),
+                _langkah(5, 'Catatan tutor', 'Hanya tampil di mode kelas', [_kolom(_isi, 'tutor', 'Catatan', baris: 3)]),
               ]),
             ),
           ),

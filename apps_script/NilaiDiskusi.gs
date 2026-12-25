@@ -148,7 +148,7 @@ function ndBangunPrompt_(mapel, pertanyaan, butir) {
 function ndTanyaInteraktif_(idMateri) {
   var r = bljRpc_('si_tanya_diskusi', { p_id_materi: String(idMateri) });
   if (r.kode !== 200 || typeof r.data !== 'string' || !r.data.trim()) return '';
-  return '\n\nPERTANYAAN PENGGANTI untuk siswa yang menjalani Sesi Interaktif: Mengapa Anda mengambil keputusan pertama pada studi kasus sesi ini? ' + r.data.trim() +
+  return '\n\nPERTANYAAN PENGGANTI untuk siswa yang menjalani Sesi Interaktif: ' + r.data.trim() +
     '\nTanggapan yang menjawab salah satu dari kedua pertanyaan di atas dianggap relevan.';
 }
 

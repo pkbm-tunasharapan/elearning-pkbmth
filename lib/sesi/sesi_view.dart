@@ -10,16 +10,13 @@ import 'isi_sesi.dart';
 enum ModeSesi { siswa, pratinjau, kelas }
 
 const _panduanTutor = [
-  'Bacakan ceritanya, lalu diam sebentar. Tanyakan siapa yang pernah mengalami hal serupa.',
-  'Minta semua siswa memilih, juga yang ragu. Hitung suaranya dan jangan sebutkan jawabannya.',
-  'Minta siswa bergantian menentukan apa yang disentuh atau digeser.',
+  'Bacakan ceritanya, lalu minta semua siswa memilih, juga yang ragu. Hitung suaranya dan jangan sebutkan jawabannya.',
+  'Buka kartunya satu per satu. Sebelum membuka, tanyakan apa yang siswa ketahui tentang namanya.',
   'Kerjakan berpasangan. Bila salah, tanyakan alasannya sebelum mencoba lagi.',
-  'Minta siswa mengangkat tangan untuk tiap pilihan, lalu buka akibatnya satu per satu.',
-  'Beri waktu sekitar 3 menit untuk menulis. Baru sesudah itu buka rangkumannya.',
-  'Mulai dari siswa yang pilihannya berbeda.',
+  'Minta siswa mengangkat tangan untuk tiap pilihan, lalu buka akibatnya satu per satu. Mulai diskusi dari siswa yang pilihannya berbeda.',
 ];
 
-/// Tujuh langkah Sesi Interaktif. [onUbah] dipanggil setiap kali kemajuan berubah (langkah = true bila pindah langkah).
+/// Empat langkah Sesi Interaktif. [onUbah] dipanggil setiap kali kemajuan berubah (langkah = true bila pindah langkah).
 class SesiView extends StatefulWidget {
   const SesiView({super.key, required this.keadaan, required this.mode, this.onUbah, this.onDiskusi, this.status});
   final KeadaanSesi keadaan;
@@ -36,7 +33,6 @@ class SesiView extends StatefulWidget {
 
 class _SesiViewState extends State<SesiView> {
   final _gulir = ScrollController();
-  late final _simpulan = TextEditingController(text: k.simpulan);
   late List<TextEditingController> _takar = _buatTakar();
 
   KeadaanSesi get k => widget.keadaan;
@@ -53,13 +49,11 @@ class _SesiViewState extends State<SesiView> {
       c.dispose();
     }
     _takar = _buatTakar();
-    _simpulan.text = k.simpulan;
   }
 
   @override
   void dispose() {
     _gulir.dispose();
-    _simpulan.dispose();
     for (final c in _takar) {
       c.dispose();
     }
@@ -133,10 +127,10 @@ class _SesiViewState extends State<SesiView> {
     final kurang = _kelas ? '' : k.kurang(s);
     return [
       Row(children: [
-        for (var i = 0; i < 7; i++)
+        for (var i = 0; i < 4; i++)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(right: i < 6 ? 4 : 0),
+              padding: EdgeInsets.only(right: i < 3 ? 4 : 0),
               child: Semantics(
                 button: true,
                 selected: i == s,
@@ -152,7 +146,7 @@ class _SesiViewState extends State<SesiView> {
                     child: SizedBox(
                       height: 44,
                       child: Center(
-                        child: Text('${i + 1}', textScaler: TextScaler.noScaling, style: TextStyle(fontWeight: FontWeight.w700, color: i == s ? cs.onPrimary : cs.onSurface.withValues(alpha: i <= k.maju || _kelas ? 1 : .45))),
+                        child: Text('${i + 1}. ${langkahSesi[i]}', maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: i == s ? cs.onPrimary : cs.onSurface.withValues(alpha: i <= k.maju || _kelas ? 1 : .45))),
                       ),
                     ),
                   ),
@@ -163,22 +157,19 @@ class _SesiViewState extends State<SesiView> {
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: Text('Langkah ${s + 1} dari 7: ${langkahSesi[s]}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
+        Expanded(child: Text('Langkah ${s + 1} dari 4', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
         if (widget.status != null) widget.status!,
       ]),
       const SizedBox(height: 4),
-      ...switch (s) { 0 => _masalah(context), 1 => _tebak(context), 2 => _jelajah(context), 3 => _coba(context), 4 => _putuskan(context), 5 => _simpul(context), _ => _diskusi(context) },
+      ...switch (s) { 0 => _cerita(context), 1 => _pelajari(context), 2 => _latihan(context), _ => _penutup(context) },
       const SizedBox(height: 20),
       if (kurang.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(kurang, style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant))),
       Wrap(spacing: 10, runSpacing: 10, children: [
         if (s > 0) OutlinedButton(key: const ValueKey('kembali'), onPressed: () => _ke(s - 1), child: const Text('Kembali')),
-        if (s < 6)
-          FilledButton(
-            key: const ValueKey('lanjut'),
-            onPressed: kurang.isEmpty ? () => _ke(s + 1) : null,
-            child: Text(const ['Lihat pilihannya', 'Buktikan', 'Lanjut berlatih', 'Hadapi masalahnya', 'Simpulkan', 'Lanjut ke diskusi'][s]),
-          )
-        else if (widget.onDiskusi != null)
+        // Tombol lanjut baru muncul sesudah langkahnya selesai, jadi hanya ada satu hal yang harus dikerjakan di layar.
+        if (s < 3 && kurang.isEmpty)
+          FilledButton(key: const ValueKey('lanjut'), onPressed: () => _ke(s + 1), child: Text(const ['Lanjut: pelajari', 'Lanjut: latihan', 'Lanjut: penutup'][s]))
+        else if (s == 3 && kurang.isEmpty && widget.onDiskusi != null)
           FilledButton.icon(key: const ValueKey('diskusi'), onPressed: widget.onDiskusi, icon: const Icon(Icons.forum_rounded), label: const Text('Tulis tanggapan diskusi')),
       ]),
       if (_kelas) ...[
@@ -219,7 +210,7 @@ class _SesiViewState extends State<SesiView> {
     );
   }
 
-  Widget _pilihan(BuildContext context, String kunci, String t, bool dipilih, VoidCallback tekan) {
+  Widget _pilihan(BuildContext context, String kunci, String t, bool dipilih, VoidCallback? tekan) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -262,20 +253,22 @@ class _SesiViewState extends State<SesiView> {
       );
 
   Widget _jawabTebakan(BuildContext context) => _kartu(context, [
-        if (k.tebak >= 0) Text('Tebakan awal Anda: ${k.pilihanTebak[k.tebak]}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text('Kembali ke cerita: ${teks(peta(isi['tebak'])['tanya'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        if (k.tebak >= 0) Text('Tebakan Anda: ${k.pilihanTebak[k.tebak]}'),
         Text(teks(peta(isi['tebak'])['jawab'])),
-      ]);
+      ], tepi: true);
 
-  // ---------- tujuh langkah ----------
-  List<Widget> _masalah(BuildContext context) => [_judul(context, teks(peta(isi['masalah'])['judul'])), for (final p in daftarTeks(peta(isi['masalah'])['isi'])) _par(p)];
-
-  List<Widget> _tebak(BuildContext context) => [
-        _judul(context, teks(peta(isi['tebak'])['tanya'])),
-        _par('Pilih yang paling masuk akal bagi Anda. Tebakan tidak dinilai.'),
+  // ---------- empat langkah ----------
+  List<Widget> _cerita(BuildContext context) => [
+        _judul(context, teks(peta(isi['masalah'])['judul'])),
+        for (final p in daftarTeks(peta(isi['masalah'])['isi'])) _par(p),
+        const SizedBox(height: 8),
+        Text(teks(peta(isi['tebak'])['tanya']), style: const TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
         for (final (i, t) in k.pilihanTebak.indexed) _pilihan(context, 'tebak$i', t, k.tebak == i, () => _ubah(() => k.tebak = i)),
       ];
 
-  List<Widget> _jelajah(BuildContext context) {
+  List<Widget> _pelajari(BuildContext context) {
     final j = peta(isi['jelajah']), cs = Theme.of(context).colorScheme;
     final awal = [_judul(context, teks(j['judul'])), if (teks(j['petunjuk']).isNotEmpty) _par(teks(j['petunjuk']))];
     if (k.jelajah == 'takaran') {
@@ -316,34 +309,51 @@ class _SesiViewState extends State<SesiView> {
         if (k.temu.length == 3) _jawabTebakan(context),
       ];
     }
-    final titik = k.titik, dibuka = k.buka.toSet();
-    final kini = k.buka.isEmpty ? null : titik.where((t) => teks(t['id']) == k.buka.last).firstOrNull;
+    final titik = k.titik;
     return [
       ...awal,
-      Text('Terbuka ${dibuka.length} dari ${titik.length}', style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 6, children: [
-        for (final t in titik)
-          ChoiceChip(
-            key: ValueKey('titik-${teks(t['id'])}'),
-            label: Text(teks(t['nama'])),
-            avatar: dibuka.contains(teks(t['id'])) && kini != t ? Icon(Icons.check_rounded, size: 18, color: cs.primary) : null,
-            showCheckmark: false,
-            selected: kini != null && teks(kini['id']) == teks(t['id']),
-            onSelected: (_) => _ubah(() => k.bukaTitik(teks(t['id']))),
-          ),
-      ]),
-      if (kini != null)
-        Semantics(
-          liveRegion: true,
-          child: _kartu(context, [
-            Text([teks(kini['nama']), teks(kini['judul'])].where((x) => x.isNotEmpty).join(': '), style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(teks(kini['isi'])),
-            if (teks(kini['catatan']).isNotEmpty) Text(teks(kini['catatan']), style: TextStyle(color: cs.onSurfaceVariant)),
-          ]),
-        ),
-      if (dibuka.length == titik.length) _jawabTebakan(context),
+      for (final (i, t) in titik.indexed) _kartuBuka(context, i, t),
+      if (titik.every((t) => k.buka.contains(teks(t['id'])))) _jawabTebakan(context),
     ];
+  }
+
+  /// Kartu yang sudah dibuka tetap terbuka, supaya isinya bisa dibandingkan.
+  Widget _kartuBuka(BuildContext context, int i, Map<String, dynamic> t) {
+    final cs = Theme.of(context).colorScheme, id = teks(t['id']), terbuka = k.buka.contains(id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: !terbuka,
+        child: Material(
+          color: terbuka ? cs.primaryContainer.withValues(alpha: .35) : cs.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: terbuka ? cs.primary.withValues(alpha: .4) : cs.outlineVariant, width: 1.3)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('titik-$id'),
+            onTap: terbuka ? null : () => _ubah(() => k.bukaTitik(id)),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(teks(t['nama']), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                    if (!terbuka)
+                      Text('Ketuk untuk membuka', style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant))
+                    else ...[
+                      if (teks(t['judul']).isNotEmpty) Text(teks(t['judul']), style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant)),
+                      const SizedBox(height: 6),
+                      Text(teks(t['isi']), style: const TextStyle(fontSize: 15.5, height: 1.5)),
+                      if (teks(t['catatan']).isNotEmpty) ...[const SizedBox(height: 6), Text(teks(t['catatan']), style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600))],
+                    ],
+                  ]),
+                ),
+                if (!terbuka) Icon(Icons.expand_more_rounded, color: cs.primary),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   String _sederhana(int a, int b) {
@@ -369,7 +379,7 @@ class _SesiViewState extends State<SesiView> {
     );
   }
 
-  List<Widget> _coba(BuildContext context) {
+  List<Widget> _latihan(BuildContext context) {
     final c = peta(isi['coba']), cs = Theme.of(context).colorScheme;
     final awal = [_judul(context, teks(c['judul'])), if (teks(c['petunjuk']).isNotEmpty) _par(teks(c['petunjuk']))];
     switch (k.coba) {
@@ -431,81 +441,54 @@ class _SesiViewState extends State<SesiView> {
         ];
       default:
         final n = k.bendaBenda.length;
+        if (k.benda >= n) return [_judul(context, 'Latihan selesai'), _balikan(context, teks(c['selesai'], 'Semua contoh sudah dikelompokkan dengan benar.'), true)];
+        final x = k.bendaBenda[k.benda], jawab = teks(x['kelompok']).trim();
         return [
-          ...awal,
-          if (k.benda < n) ...[
-            Text('${k.benda + 1} dari $n', style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
-            const SizedBox(height: 4),
-            Text(teks(k.bendaBenda[k.benda]['nama']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            for (final (i, x) in k.kelompok.indexed) _pilihan(context, 'kelompok$i', x, false, () => _ubah(() => k.pilihKelompok(x))),
+          if (k.benda == 0 && !k.terjawab) ...awal,
+          Text('Soal ${k.benda + 1} dari $n', style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
+          const SizedBox(height: 4),
+          Text(teks(x['nama']), style: const TextStyle(fontSize: 21, height: 1.25, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('Termasuk yang mana?', style: TextStyle(fontSize: 15)),
+          const SizedBox(height: 10),
+          for (final (i, x) in k.kelompok.indexed)
+            if (!k.terjawab || x == jawab) _pilihan(context, 'kelompok$i', x, k.terjawab, k.terjawab ? null : () => _ubah(() => k.pilihKelompok(x))),
+          if (k.pesan.isNotEmpty) _balikan(context, k.terjawab ? 'Betul. ${k.pesan.substring(1)}' : k.pesan.substring(1), k.terjawab),
+          if (k.terjawab) ...[
+            const SizedBox(height: 8),
+            FilledButton(key: const ValueKey('soalBerikut'), onPressed: () => _ubah(k.soalBerikut), child: Text(k.benda + 1 < n ? 'Soal berikutnya' : 'Selesai latihan')),
           ],
-          if (k.pesan.isNotEmpty) _balikan(context, k.pesan.substring(1), k.pesan.startsWith('+')),
-          if (k.benda >= n) _balikan(context, teks(c['selesai'], 'Semuanya sudah dikelompokkan.'), true),
         ];
     }
   }
 
-  List<Widget> _putuskan(BuildContext context) {
+  List<Widget> _penutup(BuildContext context) {
     final p = peta(isi['putus']), pilih = k.pilihanPutus;
     final hasil = k.p < 0 ? '' : teks(pilih[k.p]['hasil']);
     return [
       _judul(context, teks(p['judul'])),
       if (teks(p['isi']).isNotEmpty) _par(teks(p['isi'])),
       for (final (i, x) in pilih.indexed) _pilihan(context, 'putus$i', teks(x['teks']), k.p == i, () => _ubah(() => k.putuskan(i))),
-      if (k.p >= 0)
-        Semantics(
-          liveRegion: true,
-          child: _kartu(context, [
-            Text(teks(pilih[k.p]['akibat'])),
-            if (hasil == 'terbuka')
-              const Text('Tidak ada pilihan yang bebas risiko. Buka juga akibat dari pilihan lain.')
-            else
-              _balikan(context, hasil == 'tepat' ? 'Masalah selesai.' : 'Masalah belum selesai. Coba tindakan lain.', hasil == 'tepat'),
-          ]),
-        ),
-    ];
-  }
-
-  List<Widget> _simpul(BuildContext context) {
-    final s = peta(isi['simpul']);
-    return [
-      _judul(context, 'Jelaskan dengan kata-kata Anda'),
-      _par(teks(s['perintah'])),
-      TextField(
-        key: const ValueKey('simpulan'),
-        controller: _simpulan,
-        minLines: 3,
-        maxLines: 8,
-        maxLength: 1500,
-        onChanged: (v) => _ubah(() => k.simpulan = v),
-        decoration: const InputDecoration(hintText: 'Satu atau dua kalimat sudah cukup.'),
-      ),
-      if (!k.banding && !_kelas)
-        FilledButton.tonal(
-          key: const ValueKey('bandingkan'),
-          onPressed: hitungKata(k.simpulan) < 5 ? null : () => _ubah(() => k.banding = true),
-          child: const Text('Bandingkan dengan rangkuman'),
-        )
-      else
+      if (k.p >= 0) ...[
+        Semantics(liveRegion: true, child: _par(teks(pilih[k.p]['akibat']))),
+        if (hasil == 'terbuka') _par('Tidak ada pilihan yang bebas risiko. Anda boleh membuka akibat dari pilihan lain.') else if (hasil == 'tepat') _balikan(context, 'Masalahnya selesai.', true),
+      ],
+      if (k.selesai || _kelas) ...[
         _kartu(context, [
-          const Text('Bandingkan dengan rangkuman ini', style: TextStyle(fontWeight: FontWeight.w800)),
-          for (final x in daftarTeks(s['rangkuman'])) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(x))]),
-          if (!_kelas) const Text('Ada yang belum Anda sebut? Tambahkan pada tulisan di atas.'),
+          const Text('Yang perlu diingat', style: TextStyle(fontWeight: FontWeight.w800)),
+          for (final x in daftarTeks(peta(isi['simpul'])['rangkuman'])) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('•  '), Expanded(child: Text(x))]),
         ]),
+        _kartu(context, [
+          const Text('Untuk diskusi', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(k.pertanyaanDiskusi),
+          if (widget.mode == ModeSesi.siswa && widget.onDiskusi == null) const Text('Diskusi sesi ini belum dibuka tutor. Hasil Anda sudah tersimpan.'),
+        ], tepi: true),
+      ],
     ];
   }
-
-  List<Widget> _diskusi(BuildContext context) => [
-        _judul(context, 'Bawa ke diskusi'),
-        if (k.jejak.isNotEmpty) JejakSesi(jejak: k.jejak),
-        const SizedBox(height: 14),
-        _par(k.pertanyaanDiskusi),
-        if (widget.mode == ModeSesi.siswa && widget.onDiskusi == null) _par('Diskusi sesi ini belum dibuka tutor. Hasil Anda sudah tersimpan.'),
-      ];
 }
 
-/// Tebakan, keputusan, dan simpulan siswa. Dipakai juga di layar diskusi dan hasil untuk tutor.
+/// Tebakan dan keputusan siswa. Dipakai juga di layar diskusi dan hasil untuk tutor.
 class JejakSesi extends StatelessWidget {
   const JejakSesi({super.key, required this.jejak, this.judul = 'Jejak Anda'});
   final List<(String, String)> jejak;
