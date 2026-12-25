@@ -756,3 +756,4 @@ Tanpa SQL. Server: `naSelesaikanAju_` dan `waStafAjuCekNilai` di `apps_script/Ni
 - Pengajuan remedial "Menunggu Tutor" yang nilai acuannya sudah >= KKM menjadi "Selesai" (catatan: nilai dan KKM-nya); siswa diberi tahu. Yang masih di bawah KKM, belum ada nilainya, atau KKM-nya tidak diketahui tetap menunggu tutor.
 - Berjalan lewat tombol "Cek nilai terbaru" di Kotak Ujian, setelah nilai rombel disimpan, dan sekali per jam oleh pemicu.
 - Sebabnya: daftar dari Supabase (`uj_staf_kotak`) memakai nilai ujian online saja, tidak mengenal nilai yang diinput tutor.
+- v1.188.1: berlaku juga untuk pengajuan susulan. Susulan yang belum ada nilainya atau nilainya di bawah KKM tetap menunggu tutor.

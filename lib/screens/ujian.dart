@@ -429,9 +429,9 @@ Future<Map<String, dynamic>> muatKotakUjian() async => peta(await _ujSb(_t, 'uj_
 /// v1.188.0: ringkasan hasil "Cek nilai terbaru" untuk ditampilkan ke staf.
 String teksCekNilai(Map<String, dynamic> r) {
   final selesai = daftar(r['selesai']).length, sisa = daftar(r['sisa']).length;
-  if (selesai == 0 && sisa == 0) return 'Tidak ada pengajuan remedial yang menunggu.';
-  if (selesai == 0) return 'Belum ada yang memenuhi KKM. $sisa pengajuan tetap menunggu.';
-  return '$selesai pengajuan selesai karena nilainya sudah memenuhi KKM${sisa > 0 ? '; $sisa masih di bawah KKM' : ''}.';
+  if (selesai == 0 && sisa == 0) return 'Tidak ada pengajuan remedial atau susulan yang menunggu.';
+  if (selesai == 0) return 'Belum ada yang nilainya memenuhi KKM. $sisa pengajuan tetap menunggu.';
+  return '$selesai pengajuan selesai karena nilainya sudah memenuhi KKM${sisa > 0 ? '; $sisa tetap menunggu' : ''}.';
 }
 
 class KotakUjianScreen extends StatefulWidget {
@@ -491,7 +491,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
     }
   }
 
-  // v1.188.0: pengajuan remedial yang nilai terbarunya sudah memenuhi KKM diselesaikan otomatis oleh server.
+  // v1.188.0: pengajuan remedial / susulan yang nilai terbarunya sudah memenuhi KKM diselesaikan otomatis oleh server.
   Future<void> _cekNilai() async {
     final r = await jalankan(context, () => Api.instance('waStafAjuCekNilai', [_t]), teksProses: 'Memeriksa nilai terbaru...');
     if (!r.ok || !mounted) return;
@@ -598,7 +598,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
             ]),
             if (peran == 'Tutor') ...[
               JudulBagian('Pengajuan siswa', sub: 'Susulan / remedial · ketuk untuk memilih'),
-              if (ajuTunggu.any((a) => teks(a['jenis']) == 'Remedial')) _tombolCekNilai(),
+              if (ajuTunggu.isNotEmpty) _tombolCekNilai(),
               if (ajuTunggu.isEmpty) const Kosong(pesan: 'Tidak ada pengajuan yang menunggu.', ikon: Icons.inbox_rounded),
               for (final a in ajuTunggu)
                 Card(
@@ -614,7 +614,7 @@ class _KotakUjianScreenState extends State<KotakUjianScreen> {
             ],
             if (d['remedial'] != null) ...[
               JudulBagian('Remedial menunggu tutor', sub: 'Lewat 2 hari tanpa keputusan tutor: Anda dapat menyetujui atau menolak (${angka(h['remedialLewat'])})'),
-              if (rem.isNotEmpty) _tombolCekNilai(),
+              _tombolCekNilai(), // selalu ada: susulan yang menunggu tutor tidak tampil di daftar Admin / KS
               if (rem.isEmpty) const Kosong(pesan: 'Tidak ada remedial yang menunggu.', ikon: Icons.inbox_rounded),
               for (final a in rem)
                 Card(
