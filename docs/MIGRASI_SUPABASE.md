@@ -757,3 +757,10 @@ Tanpa SQL. Server: `naSelesaikanAju_` dan `waStafAjuCekNilai` di `apps_script/Ni
 - Berjalan lewat tombol "Cek nilai terbaru" di Kotak Ujian, setelah nilai rombel disimpan, dan sekali per jam oleh pemicu.
 - Sebabnya: daftar dari Supabase (`uj_staf_kotak`) memakai nilai ujian online saja, tidak mengenal nilai yang diinput tutor.
 - v1.188.1: berlaku juga untuk pengajuan susulan. Susulan yang belum ada nilainya atau nilainya di bawah KKM tetap menunggu tutor.
+
+## v1.189.0 — Kesiapan Semester: rombel siswa tidak cocok
+
+Tanpa SQL. Server: `tsRombelBeda_`, `waStafSemesterRombel` di `apps_script/TutupSemester.gs`.
+
+- Menandai siswa yang rombel akun belajarnya berbeda dari Data Induk, dan siswa yang absensi terakhirnya (dilakukan sendiri) ada di mapel rombel lain. Isian massal jam 00:01:00 diabaikan.
+- Dihitung ulang saat Tutup Semester; harus nol atau ditandai sudah diperiksa.

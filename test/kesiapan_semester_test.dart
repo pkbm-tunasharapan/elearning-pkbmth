@@ -44,6 +44,22 @@ void main() {
     expect(_hal(m, 'ujian').jumlah, 3);
   });
 
+  test('rombel tidak cocok: akun tertinggal dan aktivitas di rombel lain', () {
+    expect(_hal(susunHal(_data()), 'rombel').status, StatusHal.gagal);
+    expect(_hal(susunHal(_data(), memuat: {'rombel'}), 'rombel').status, StatusHal.memuat);
+    final r = {
+      'data': [
+        {'nama': 'Ani', 'induk': 'C11', 'akun': 'Kelas A5', 'bedaAkun': true, 'aktif': 'Kelas C11', 'jumlahAktif': 21},
+        {'nama': 'Budi', 'induk': 'B8', 'akun': 'Kelas B8', 'bedaAkun': false, 'aktif': 'Kelas B7', 'jumlahAktif': 17},
+      ]
+    };
+    final h = _hal(susunHal(_data(), rombel: r), 'rombel');
+    expect(h.jumlah, 2);
+    expect(h.baris.first.ket, 'Data Induk C11, akun belajar Kelas A5\nTerakhir belajar di mapel Kelas C11 (21 absensi)');
+    expect(h.baris.map((b) => b.tujuan), ['ganda', 'induk']);
+    expect(_hal(susunHal({..._data(), 'rombel': <dynamic>[]}, rombel: r), 'rombel').status, StatusHal.tuntas);
+  });
+
   test('tanda sudah diperiksa berlaku sampai jumlahnya bertambah', () {
     HalSemester h(int n) => _hal(susunHal(_satu, kecuali: {'diskusi': {'alasan': 'Tatap muka', 'jumlah': n, 'oleh': 'Admin'}}), 'diskusi');
     expect(h(3).status, StatusHal.ditandai);
@@ -112,7 +128,7 @@ void main() {
     expect(find.text('Menunggu tahap 1'), findsOneWidget);
     expect(t.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton)).onPressed, isNull);
     expect(find.textContaining('17 hari lagi (11 Januari 2027)'), findsOneWidget);
-    expect(find.text('Belum bisa diperiksa'), findsNWidgets(2));
+    expect(find.text('Belum bisa diperiksa'), findsNWidgets(3));
     await t.tap(find.text('Nilai UAS kosong'));
     await t.pumpAndSettle();
     await t.tap(find.text('B8 · Seni'));
@@ -136,7 +152,7 @@ void main() {
           home: Scaffold(
               body: DaftarHalSemester(
                   d: d,
-                  hal: susunHal(d, belumDinilai: {'total': 0}, nilaiUnit: {'data': <dynamic>[]}, kotak: {'remedial': <dynamic>[]}, kecuali: peta(status?['kecuali'])),
+                  hal: susunHal(d, belumDinilai: {'total': 0}, nilaiUnit: {'data': <dynamic>[]}, kotak: {'remedial': <dynamic>[]}, rombel: {'data': <dynamic>[]}, kecuali: peta(status?['kecuali'])),
                   admin: admin,
                   status: status,
                   onUlang: () {},
