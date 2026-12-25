@@ -15,7 +15,7 @@ String? get _t => Sesi.instance.token;
 String _namaPer(Map<String, dynamic> p) => 'Semester ${teks(p['semester'])} ${teks(p['tahun'])}';
 
 /// v1.40.0: Arsip Data per semester (Admin & Kepala Sekolah).
-/// Arsip dibuat otomatis tiap semester berganti (atau tombol admin), disimpan di Google Drive per tahun pelajaran /
+/// Arsip dibuat otomatis setelah semester ditutup Admin di Kesiapan Semester (atau tombol admin), disimpan di Google Drive per tahun pelajaran /
 /// semester / rombel (Rapor, Foto, Lainnya). Membuka arsip = hanya baca; mengubah butuh kode akses dari admin.
 class ArsipScreen extends StatefulWidget {
   const ArsipScreen({super.key});
@@ -50,7 +50,7 @@ class _ArsipScreenState extends State<ArsipScreen> {
       context,
       'Arsipkan ${_namaPer(per)}?',
       'Folder Drive (tahun pelajaran / semester / rombel), salinan data, dan rapor PDF setiap warga belajar dibuat bertahap di latar belakang. '
-          'Setelah semester itu lewat, datanya dipindahkan dari database utama ke arsip agar aplikasi tetap ringan.',
+          'Data di database utama baru dipindahkan ke arsip setelah semester itu lewat dan ditutup di Kesiapan Semester.',
       ya: 'Arsipkan',
     );
     if (!ok || !mounted) return;
@@ -151,7 +151,7 @@ class _ArsipScreenState extends State<ArsipScreen> {
                 if (adaGagal) OutlinedButton.icon(onPressed: _lanjut, icon: const Icon(Icons.replay_rounded), label: const Text('Lanjutkan proses')),
               ]),
             const JudulBagian('Arsip semester'),
-            if (arsip.isEmpty) const Kosong(pesan: 'Belum ada arsip. Arsip pertama dibuat otomatis saat Semester Ganjil 2026/2027 berakhir.', ikon: Icons.inventory_2_outlined),
+            if (arsip.isEmpty) const Kosong(pesan: 'Belum ada arsip. Arsip dibuat otomatis setelah semester ditutup di Kesiapan Semester.', ikon: Icons.inventory_2_outlined),
             for (final a in arsip)
               Card(
                 margin: const EdgeInsets.symmetric(vertical: 5),

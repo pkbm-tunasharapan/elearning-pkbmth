@@ -3141,6 +3141,9 @@ function nilRekapData_(p, q) {
   if (!kelas) throw new Error('Kelas tidak ditemukan atau bukan kelas Anda.');
   var per = nilPeriode_(q), memo = typeof NSB_MEMO_ !== 'undefined' && NSB_MEMO_ && !q.tahun && !q.semester ? NSB_MEMO_ : null;   // Tahap 3: hitung sekali per putaran salinan
   var k = memo ? (memo.k || (memo.k = nilKtx_(per))) : nilKtx_(per);
+  // v1.187.0: semester lama yang belum ditutup masih bisa diisi; siswanya = anggota rombel pada semester itu
+  var kiniR = nilPeriode_(), terbuka = nilUrutPer_(per) < nilUrutPer_(kiniR) && tsTerbuka_(per, kiniR);
+  if (terbuka) k.wb[kelas.idRombel] = tsWbRombel_(kelas.idRombel, per, kiniR);
   var dis = k.dis.filter(function(d) { return d.idRombel === kelas.idRombel && (d.kodeMapel === '*' || d.kodeMapel === kelas.kodeMapel); });
   var kRk = kelas.idRombel + '|' + kelas.kodeMapel;
   var wbRekap = memo ? (memo.rk[kRk] || (memo.rk[kRk] = nilRekapKelas_(k, kelas))) : nilRekapKelas_(k, kelas);
@@ -3148,7 +3151,7 @@ function nilRekapData_(p, q) {
   var kunciU = typeof ubKunciTutorKelas_ === 'function' ? ubKunciTutorKelas_(p, kelas) : '';
   if (kunciU) {
     var bolehWb = {};
-    ubWbNilai_(p, kelas, absWbRombel_(kelas.idRombel)).forEach(function(w) { bolehWb[w.id] = true; });
+    ubWbNilai_(p, kelas, nilWbRombelK_(k, kelas.idRombel).slice()).forEach(function(w) { bolehWb[w.id] = true; });
     wbRekap = wbRekap.filter(function(w) { return bolehWb[w.idWb]; });
   }
   // v1.73.0: leger per unit. Tutor: unit penugasannya, atas namanya. Staf: pilih unit (q.unit) -> Tutor Online unit itu.
@@ -3175,12 +3178,14 @@ function nilRekapData_(p, q) {
     }
   } catch (eU) {}
   var ttd = nilNamaTtd_(kelas.idRombel + '|' + kelas.kodeMapel, q.unit ? [String(q.unit)] : String(kunciU || '').split(',').filter(String));   // v1.92.0
-  return {
+  var hasilR = {
     kelas: kelas, periode: per, aturan: k.at, wb: wbRekap, dispensasi: dis, unitPilihan: unitPil, namaUnit: namaUnit,
     pengampuUtama: ttd.pengampuUtama, koordinatorUnit: ttd.koordinatorUnit,
     terhubungElearning: (k.peta.kelas[kelas.idRombel + '|' + kelas.kodeMapel] || []).length > 0,
     bolehInput: r.input, bolehDispensasi: r.dispensasi
   };
+  if (terbuka) hasilR.terbuka = true;
+  return hasilR;
 }
 // v1.92.0: nama penanda tangan leger. Pengampu utama = tutor bawaan kelas (semua unit; bila tidak ada, unit utama / pertama).
 // Koordinator unit = koordinator efektif unit yang dicetak (unit utama tanpa koordinator -> Kepala Sekolah aktif).
@@ -3217,10 +3222,10 @@ function nilInputInti_(p, d) {
   if (NIL.JENIS.indexOf(String(d.jenis)) < 0 && String(d.jenis) !== 'Lainnya' && String(d.jenis) !== 'UPK') throw new Error('Jenis nilai harus UTS, UAS, UPK, atau Lainnya.');
   var kelas = absKelasCek_(nilKelasBoleh_(p), d.idRombel, d.kodeMapel);
   if (!kelas) throw new Error('Kelas tidak ditemukan atau bukan kelas Anda.');
-  var per = nilPeriode_(), at = nilAturan_(), key = kelas.idRombel + '|' + kelas.kodeMapel;
+  var kiniI = nilPeriode_(), per = tsPeriodeIsi_(d), at = nilAturan_(), key = kelas.idRombel + '|' + kelas.kodeMapel;   // v1.187.0: semester lama yang belum ditutup
   var hk = nilHadirKelas_(per, key), dis = nilDisBaca_(per);
   var wbs = {}, luar = {};
-  var wbRombel = absWbRombel_(kelas.idRombel), wbBoleh = typeof ubWbNilai_ === 'function' ? ubWbNilai_(p, kelas, wbRombel.slice()) : wbRombel;
+  var wbRombel = tsWbRombel_(kelas.idRombel, per, kiniI), wbBoleh = typeof ubWbNilai_ === 'function' ? ubWbNilai_(p, kelas, wbRombel.slice()) : wbRombel;
   wbBoleh.forEach(function(w) { wbs[w.id] = w; });
   wbRombel.forEach(function(w) { if (!wbs[w.id]) luar[w.id] = w; });   // v1.66.0: siswa unit lain ditolak
   var lock = LockService.getScriptLock();
@@ -3268,7 +3273,7 @@ function nilInputInti_(p, d) {
   } finally { try { if (typeof in2KunciSelesai_ === 'function') in2KunciSelesai_(); } finally { lock.releaseLock(); } }
   catat_(p.peran, kelas.idRombel, p.nama, 'Input nilai ' + d.jenis, kelas.namaMapel + ' ' + kelas.namaRombel + ': ' + simpan + ' nilai', 'OK');
   // v1.140.0: unggahan Koordinator Unit yang menunggu untuk siswa ini -> "Diganti pengampu" + pemberitahuan
-  try {
+  if (nilUrutPer_(per) === nilUrutPer_(kiniI)) try {
     if (typeof nuSetelahPengampu_ === 'function') {
       var nb = {};
       (d.nilai || []).forEach(function(it) { var id = String(it.idWb || ''); if (wbs[id] && String(it.nilai === null || it.nilai === undefined ? '' : it.nilai).trim() !== '') nb[id] = String(nilBulat_(Number(String(it.nilai).replace(',', '.')))); });
@@ -3276,10 +3281,10 @@ function nilInputInti_(p, d) {
     }
   } catch (eNu) {}
   // v1.141.0: rencana remedial siswa yang nilainya baru diisi -> Dinilai (kartu remedial di beranda hilang)
-  try { if (typeof rrSetelahNilai_ === 'function') rrSetelahNilai_(kelas, String(d.jenis), berubah); } catch (eRr) {}
+  if (nilUrutPer_(per) === nilUrutPer_(kiniI)) try { if (typeof rrSetelahNilai_ === 'function') rrSetelahNilai_(kelas, String(d.jenis), berubah); } catch (eRr) {}
   // v1.161.0: nilai UTS/UAS tercatat = nilai acuan -> status ujian siswa rombel ini dihitung ulang (Supabase uj_status)
   if (simpan) nilVersiGanti_();   // v1.168.0: cache Leger/Rekap basi
-  if (simpan && NIL.JENIS.indexOf(String(d.jenis)) >= 0 && typeof naBasiRombel_ === 'function') naBasiRombel_(kelas.idRombel);
+  if (simpan && nilUrutPer_(per) === nilUrutPer_(kiniI) && NIL.JENIS.indexOf(String(d.jenis)) >= 0 && typeof naBasiRombel_ === 'function') naBasiRombel_(kelas.idRombel);
   return { sukses: true, tersimpan: simpan, ditolak: ditolak };
 }
 
@@ -3294,7 +3299,7 @@ function waStafDispensasiBeri(token, d) {
   var alasan = String(d.alasan || '').trim();
   if (alasan.length < 5) throw new Error('Tulis alasan dispensasi (minimal 5 huruf).');
   var jenis = NIL.JENIS.indexOf(String(d.jenis)) >= 0 ? String(d.jenis) : '*';
-  var per = nilPeriode_(), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS);
+  var per = tsPeriodeIsi_(d), t = absBaca_(NIL.TAB_DIS, NIL.HDR_DIS);
   var id = absId_();
   t.sh.appendRow(absBaris_(t, {
     'ID': id, 'WARGA BELAJAR': w.id, 'NAMA WB': w.nama, 'ROMBEL': String(d.idRombel || w.rombel), 'MAPEL': String(d.kodeMapel || '*'), 'JENIS': jenis,

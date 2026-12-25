@@ -104,11 +104,12 @@ Mengosongkan properti di langkah 2 langsung mematikan jalur ini.
 
 - **Folder Drive:** `Arsip TH.E-Course / 2026-2027 / Semester Ganjil / [Data Semester ...] / A1…C12 / Rapor | Foto | Lainnya`
   (folder induk dibuat di samping spreadsheet database; ID di Script Properties `ARSIP_FOLDER`).
-- **Otomatis:** pemicu `pemicuArsipHarian` (01.00) mengarsipkan semester sebelumnya setelah semester berganti, lalu
+- **Otomatis:** pemicu `pemicuArsipHarian` (01.00) mengarsipkan semester sebelumnya setelah semester berganti **dan ditutup Admin**
+  (menu *Kesiapan Semester*, v1.187.0; sebelum ditutup tidak ada arsip maupun penghapusan), lalu
   memindahkan baris semester itu dari tab transaksi (Jawaban, Absensi, Chat, Notifikasi, Log Aktivitas, Hasil/Percobaan
   Ujian, Penilaian Diskusi, Baca Materi, PRESENSI HARIAN, SESI BELAJAR, PRESENSI WB). Sebelum dihapus: nilai sistem dan
   rekap kehadiran dibekukan ke tab `NILAI` / `KEHADIRAN OFFLINE` (keterangan "Dibekukan saat arsip"), data disalin
-  ulang, dan jumlah barisnya diperiksa. Tab induk, NILAI, KENAIKAN KELAS, PRESENSI KS tetap di database utama.
+  ulang, dan isi tiap barisnya dicocokkan. Satu baris saja tidak cocok, atau nilai gagal dibekukan: proses berhenti (*Gagal*) dan tidak ada yang dihapus. Tab induk, NILAI, KENAIKAN KELAS, PRESENSI KS tetap di database utama.
 - **Manual:** menu *Arsip Data* → *Arsipkan semester* (Admin). Proses bertahap tiap ±1 menit (batas 6 menit Apps Script);
   progres & galat di tab `Indeks Arsip`. Bila status *Gagal*: perbaiki penyebab (lihat kolom CATATAN), tekan *Lanjutkan proses*.
 - **Data offline (hardcopy):** *Arsip Data* → *Data offline* → unduh template per rombel sekarang + semester lampau,

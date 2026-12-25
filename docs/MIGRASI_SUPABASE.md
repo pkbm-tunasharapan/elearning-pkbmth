@@ -738,3 +738,13 @@ SQL: `supabase/rancangan/26_kesiapan_semester.sql` (satu fungsi baca baru, `nl_s
 - Menu Nilai & Rapor > Kesiapan Semester (Admin, Kepala Sekolah), dan kartu di beranda 30 hari menjelang semester berikutnya.
 - Nilai kosong, input gagal, dan nilai di bawah KKM dihitung dari salinan nilai (`nl_tampil`), sama dengan leger. Diskusi belum dinilai, nilai unit, dan permohonan ujian memakai pemeriksaan yang sudah ada.
 - Pemeriksaan yang gagal dimuat tampil "Belum bisa diperiksa", tidak pernah "Tuntas".
+
+## v1.187.0 — Tutup Semester
+
+Tanpa SQL. Server: `apps_script/TutupSemester.gs`, `Arsip.gs`.
+
+- Kesiapan Semester menjadi tiga tahap: tuntaskan semester, siapkan semester berikutnya, lalu Tutup Semester (Admin). Server menghitung ulang nilai, wali, unit, kalender, dan materi saat menutup; tiga hitungan lain (input gagal, diskusi belum dinilai, permohonan ujian) dikirim aplikasi.
+- Hal yang wajar ditandai "sudah diperiksa" beserta alasannya; tandanya gugur bila jumlahnya bertambah.
+- Semester tetap berganti menurut kalender. Semester lama yang belum ditutup tidak diarsipkan dan tidak dihapus; UTS/UAS dan dispensasinya masih bisa diisi dari Kesiapan Semester (ke semester itu, lewat Apps Script).
+- Penutupan bisa dibuka lagi selama datanya belum mulai dipindahkan. Status di Script Properties `TS_TUTUP` dan `TS_KECUALI`. Jeda tutup ke penghapusan: `TS.JEDA_HARI` (0).
+- Arsip: baris dicocokkan isinya sebelum dihapus, salinan tidak pernah ditulis ulang dari database yang sudah dibersihkan, dan nilai yang gagal dibekukan menghentikan proses.

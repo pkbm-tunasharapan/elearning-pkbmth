@@ -114,7 +114,7 @@ var IZN = {
     ['promosi', 'Popup Promosi', 'Pengguna & Komunikasi', ['Admin'], /^wa(AdminPromosiSimpan|StafPromosiAtur)$/],
     ['ruangStaf', 'Ruang Staf & chat kelas', 'Pengguna & Komunikasi', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'], /^waStafRuang(Daftar|Kirim)$/],
     ['pengajuanTutor', 'Pengajuan Tutor', 'Pengguna & Komunikasi', ['Admin'], /^waAdminTutor\w*$/],
-    ['arsip', 'Arsip Data & data offline', 'Sistem', ['Admin', 'Kepala Sekolah'], /^wa(StafArsip\w*|AdminArsip\w*|AdminOffline\w*)$/],
+    ['arsip', 'Arsip Data & data offline', 'Sistem', ['Admin', 'Kepala Sekolah'], /^wa(Staf(Arsip|Semester)\w*|Admin(Arsip|Offline|Semester)\w*)$/],
     ['log', 'Log Aktivitas & performa', 'Sistem', ['Admin'], /^waAdmin(Log|Performa)$/],
     ['pemeliharaan', 'Pemeliharaan Sistem (versi, cek data, galat, cadangan)', 'Sistem', ['Admin'], /^waAdmin(Rilis\w*|CekData\w*|LogGalat\w*|Drive\w*|CadanganSekarang)$/],
     ['maintenance', 'Maintenance', 'Sistem', ['Admin'], /^waStafMaintenance\w*$/],

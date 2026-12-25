@@ -483,6 +483,201 @@ tes('kode akses arsip: dibuat admin, salah ditolak, benar membuka mode ubah, khu
   } finally { Object.keys(simpan).forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+// v1.187.0: Tutup Semester. Arsip & penghapusan data ditahan sampai Admin menutup semesternya.
+function gantiG(obj, fn) {
+  const lama = {};
+  Object.keys(obj).forEach((k) => { lama[k] = g[k]; g[k] = obj[k]; });
+  try { return fn(); } finally { Object.keys(lama).forEach((k) => { g[k] = lama[k]; }); }
+}
+function galatDari(fn) { try { fn(); } catch (e) { return e.message; } return ''; }
+// Lembar kerja tiruan: [rusak] = nilai yang tersimpan tidak sama dengan yang ditulis (untuk menguji pencocokan isi).
+function lembarKerja(isi, opsi) {
+  const v = isi.map((r) => r.slice()), o = opsi || {};
+  const sh = { v, hapus: 0,
+    getLastRow: () => v.length, getLastColumn: () => v.reduce((m, r) => Math.max(m, r.length), 0), getMaxRows: () => 1000, getMaxColumns: () => 26,
+    getDataRange: () => ({ getValues: () => v.map((r) => r.slice()) }), clear: () => { v.length = 0; }, setFrozenRows() {},
+    deleteRows: (n, k) => { if (o.putus && sh.hapus >= o.putus) throw new Error('koneksi putus'); v.splice(n - 1, k); sh.hapus++; },
+    getRange: (r, c, nr) => ({ setNumberFormat() { return this; }, setFontWeight() { return this; },
+      setValues(x) { for (let i = 0; i < nr; i++) v[r + i - 1] = x[i].map((s) => (typeof s === 'string' ? s.replace(/^'/, '') : s)).map((s) => (o.rusak && s === o.rusak ? 'X' : s)); return this; } }) };
+  return sh;
+}
+function bukuKerja(tab, opsi) {
+  const t = {};
+  Object.keys(tab || {}).forEach((k) => { t[k] = lembarKerja(tab[k], opsi); });
+  return { t, getSheetByName: (n) => t[n] || null, insertSheet: (n) => (t[n] = lembarKerja([], opsi)), getSheets: () => Object.keys(t).map((k) => t[k]), getId: () => 'SS1' };
+}
+const PER_GJ = { tahun: '2026/2027', semester: 'Ganjil', smt: 1, dari: '2026-07-01', sampai: '2026-12-31' };
+const simPeriode = (smt, tahun) => ({ absSim_: () => ({ tahun: tahun || '2026/2027', semester: smt }) });
+const JWB = [['ID Rombel', 'Waktu Kirim', 'Jawaban'], ['R', '2026-08-01 10:00', '=1+1'], ['R', '2027-01-15 08:00', 'genap'], ['R', vm.runInContext('new Date(Date.UTC(2026, 8, 1, 3))', konteks), "'007"], ['R', '2026-12-30 09:00', 'akhir']];
+function siapTs(o) {
+  props.deleteProperty('TS_TUTUP'); props.deleteProperty('TS_KECUALI');
+  const catatan = [];
+  return Object.assign({ arsLog_: (p, a) => { catatan.push(a); }, catat_: () => {}, absHariIni_: () => '2027-01-20', absWaktu_: () => '2027-01-20 08:00:00', arsSemua_: () => [], arsCari_: () => null,
+    wajibAdmin_: () => ({ id: 'A1', nama: 'Admin', peran: 'Admin' }), arsWajib_: () => ({ id: 'A1', nama: 'Admin', peran: 'Admin' }), nilVersiGanti_: () => {}, _catatan: catatan }, simPeriode('Genap'), o || {});
+}
+tes('Tutup Semester: pemicu harian menahan arsip sampai semester ditutup, dan tidak menyentuh semester berjalan', () => {
+  const mulai = [];
+  gantiG(siapTs({ bhBersihkan_: () => {}, taSelaraskanSemester_: () => '', arsMulai_: (per, j) => { mulai.push(per.tahun + '|' + per.semester + '|' + j); }, pmlCatatGalat_: (a, b, m) => { throw new Error(m); } }), () => {
+    g.pemicuArsipHarian();
+    sama(mulai, [], 'belum ditutup -> tidak ada arsip');
+    g.tsTulis_('TS_TUTUP', { '2026/2027|Ganjil': { oleh: 'Admin', tgl: '2026-12-28' }, '2026/2027|Genap': { oleh: 'Admin', tgl: '2027-01-20' } });
+    g.pemicuArsipHarian();
+    sama(mulai, ['2026/2027|Ganjil|Reguler'], 'hanya yang sudah lewat dan ditutup');
+  });
+});
+tes('Tutup Semester: arsip lama yang belum ditutup tidak dijalankan ulang untuk dibersihkan', () => {
+  const ubah = [], a = { tahun: '2026/2027', semester: 'Ganjil', jenis: 'Reguler', status: 'Selesai', bersih: '', progres: {} };
+  gantiG(siapTs({ bhBersihkan_: () => {}, taSelaraskanSemester_: () => '', arsSemua_: () => [a], arsCari_: (f) => (f(a) ? a : null), arsSimpan_: (x, u) => { ubah.push(u.status); }, arsMulai_: () => {}, arsKerjakan_: () => {} }), () => {
+    g.pemicuArsipHarian();
+    sama(ubah, []);
+    g.tsTulis_('TS_TUTUP', { '2026/2027|Ganjil': { oleh: 'Admin', tgl: '2027-01-12' } });
+    g.pemicuArsipHarian();
+    sama(ubah, ['Proses']);
+  });
+});
+tes('arsBersihTab_: dihapus hanya setelah isi tiap baris cocok; semester lain utuh', () => {
+  gantiG({ SpreadsheetApp: { flush() {} }, arsLog_: () => {} }, () => {
+    const utama = lembarKerja(JWB), ss = bukuKerja({});
+    gantiG({ arsBacaTab_: () => ({ sh: utama, v: utama.v.map((r) => r.slice()) }) }, () => g.arsBersihTab_(ss, 'Jawaban', PER_GJ, {}));
+    sama(utama.v.slice(1).map((r) => r[2]), ['genap']);
+    sama(ss.t.Jawaban.v.slice(1).map((r) => [r[1], r[2]]), [['2026-08-01 10:00', '=1+1'], ['2026-09-01 10:00:00', "'007"], ['2026-12-30 09:00', 'akhir']]);
+    const u2 = lembarKerja(JWB), rusak = bukuKerja({}, { rusak: 'akhir' });
+    const m = galatDari(() => gantiG({ arsBacaTab_: () => ({ sh: u2, v: u2.v.map((r) => r.slice()) }) }, () => g.arsBersihTab_(rusak, 'Jawaban', PER_GJ, {})));
+    sama([/belum tersalin/.test(m), u2.v.length], [true, 5], 'isi beda -> tidak ada yang dihapus');
+  });
+});
+tes('arsBersihTab_: terputus di tengah lalu diulang -> arsip tetap lengkap tanpa ganda', () => {
+  gantiG({ SpreadsheetApp: { flush() {} }, arsLog_: () => {} }, () => {
+    const opsi = { putus: 1 }, utama = lembarKerja(JWB, opsi), ss = bukuKerja({});
+    const jalan = () => gantiG({ arsBacaTab_: () => ({ sh: utama, v: utama.v.map((r) => r.slice()) }) }, () => g.arsBersihTab_(ss, 'Jawaban', PER_GJ, {}));
+    sama(galatDari(jalan), 'koneksi putus');
+    sama(utama.v.length < 5, true, 'sebagian sudah terhapus');
+    opsi.putus = 0;
+    jalan();
+    sama([utama.v.length, ss.t.Jawaban.v.length], [2, 4]);
+  });
+});
+tes('arsTeksBaris_: sel sangat panjang tidak hilang', () => {
+  const p = 'a'.repeat(49000) + 'b'.repeat(50000), r = g.arsTeksBaris_(['x', p]);
+  sama([r.length, r[1].length, r.slice(2).map((s) => s.replace(/^\[.*?\] /, '')).join('').length], [4, 49000, 50000]);
+});
+function jalankanArsip(a, utama, ss, tambahan) {
+  const file = { moveTo() {} }, fol = { getId: () => 'F' };
+  const buka = tambahan && tambahan.gagalBuka;
+  return gantiG(Object.assign({ SpreadsheetApp: { flush() {}, openById: () => { if (buka) throw new Error('x'); return ss; }, create: () => { a.dibuatBaru = true; return ss; } }, DriveApp: { getFileById: () => file, getFolderById: () => fol },
+    arsCari_: (f) => (f(a) ? a : null), arsSimpan_: (x, u) => { Object.keys(u).forEach((k) => { a[k] = JSON.parse(JSON.stringify(u[k])); }); }, arsRoot_: () => fol, arsSub_: () => fol, arsJadwalLanjut_: () => {},
+    absBaca_: () => ({ v: [[]] }), arsCatatan_: () => {}, arsDaftarSalin_: () => [{ tab: 'Jawaban', tgl: 'Waktu Kirim' }], arsBacaTab_: (n) => (n === 'Jawaban' ? { sh: utama, v: utama.v.map((r) => r.slice()) } : null) }, (tambahan && tambahan.g) || {}), () => {
+    cache.remove('ars_jalan');
+    g.arsKerjakan_();
+  });
+}
+tes('arsKerjakan_: tanpa penutupan hanya menyalin; sesudah ditutup data dipindahkan; arsip ulang tidak mengosongkan salinan', () => {
+  gantiG(siapTs(), () => {
+    const utama = lembarKerja(JWB), ss = bukuKerja({});
+    const a = { id: 'A', tahun: '2026/2027', semester: 'Ganjil', jenis: 'Reguler', status: 'Proses', data: 'SS1', bersih: '', progres: g.arsProgresAwal_(null) };
+    jalankanArsip(a, utama, ss);
+    sama([a.status, a.bersih, utama.v.length, ss.t.Jawaban.v.length], ['Selesai', '', 5, 4], 'ditahan');
+    g.tsTulis_('TS_TUTUP', { '2026/2027|Ganjil': { oleh: 'Admin', tgl: '2027-01-12' } });
+    a.status = 'Proses'; a.progres = g.arsProgresAwal_(a);
+    jalankanArsip(a, utama, ss);
+    sama([a.status, !!a.bersih, utama.v.length, ss.t.Jawaban.v.length], ['Selesai', true, 2, 4], 'dipindahkan');
+    a.status = 'Proses'; a.progres = g.arsProgresAwal_(a);
+    jalankanArsip(a, utama, ss);
+    sama([a.status, ss.t.Jawaban.v.length], ['Selesai', 4], 'diarsipkan ulang: salinan utuh');
+    a.status = 'Proses'; a.progres = g.arsProgresAwal_(a);
+    const m = galatDari(() => jalankanArsip(a, utama, ss, { gagalBuka: true }));
+    sama([/tidak dapat dibuka/.test(m), !!a.dibuatBaru, a.status], [true, false, 'Gagal'], 'arsip tidak dibuat ulang kosong');
+  });
+});
+tes('arsKerjakan_: nilai gagal dibekukan -> berhenti sebelum menghapus', () => {
+  gantiG(siapTs(), () => {
+    g.tsTulis_('TS_TUTUP', { '2026/2027|Ganjil': { oleh: 'Admin', tgl: '2027-01-12' } });
+    const utama = lembarKerja(JWB), a = { id: 'A', tahun: '2026/2027', semester: 'Ganjil', jenis: 'Reguler', status: 'Proses', data: 'SS1', bersih: '', progres: { langkah: 'beku', i: 0, rombel: [{ kini: 'C10' }] } };
+    const m = galatDari(() => jalankanArsip(a, utama, bukuKerja({}), { g: { nilHitungLampau_: () => { throw new Error('Supabase tidak menjawab'); } } }));
+    sama([m, a.status, utama.v.length], ['Supabase tidak menjawab', 'Gagal', 5]);
+    sama(galatDari(() => gantiG({ nilHitungLampau_: () => { const e = new Error('kelas'); e.tanpaKelas = true; throw e; } }, () => g.arsBeku_('A1', PER_GJ, {}, true))), '', 'rombel baru tanpa riwayat dilewati');
+  });
+});
+const DATA_TS = (o) => Object.assign({ periode: PER_GJ, nilai: [{ uts: [], uas: ['Ani'], diskusi: ['Ani', 'Budi'], kkm: [] }], wali: [], unit: 0, mulaiBerikut: '2027-01-11', materi: [] }, o || {});
+tes('waAdminSemesterTutup: ditolak selama ada yang belum tuntas atau belum diperiksa; tanda gugur bila bertambah', () => {
+  let d = DATA_TS(), arsip = 0;
+  const q = { tahun: '2026/2027', semester: 'Ganjil', jumlah: { gagal: 0, bdn: 0, unit: 0, ujian: 0 } };
+  const o = siapTs({ tsPeriksa_: () => d, arsMulai_: () => { arsip++; } });
+  gantiG(o, () => {
+    let m = galatDari(() => g.waAdminSemesterTutup('T', q));
+    sama([/Nilai UAS kosong \(1\)/.test(m), /tanpa nilai diskusi \(2\)/.test(m), arsip], [true, true, 0], m);
+    g.waAdminSemesterTandai('T', { tahun: q.tahun, semester: q.semester, hal: 'uas', jumlah: 1, alasan: 'Siswa pindah sekolah' });
+    g.waAdminSemesterTandai('T', { tahun: q.tahun, semester: q.semester, hal: 'diskusi', jumlah: 1, alasan: 'Mapel tatap muka' });
+    m = galatDari(() => g.waAdminSemesterTutup('T', q));
+    sama([/UAS/.test(m), /diskusi \(2\)/.test(m)], [false, true], m);
+    g.waAdminSemesterTandai('T', { tahun: q.tahun, semester: q.semester, hal: 'diskusi', jumlah: 2, alasan: 'Mapel tatap muka' });
+    m = galatDari(() => g.waAdminSemesterTutup('T', { tahun: q.tahun, semester: q.semester, jumlah: { gagal: 0, bdn: null, ujian: 0 } }));
+    sama(/belum dinilai \(belum diperiksa\)/.test(m), true, m);
+    sama(/minimal 5/.test(galatDari(() => g.waAdminSemesterTandai('T', { tahun: q.tahun, semester: q.semester, hal: 'kkm', jumlah: 2, alasan: 'ya' }))), true);
+    sama(g.waAdminSemesterTutup('T', q), { sukses: true, lampau: true });
+    sama([arsip, !!g.tsTutup_(PER_GJ), g.tsStatus_().periode.semester, g.tsStatus_().lalu.bisaBuka], [1, true, 'Genap', true]);
+    g.waAdminSemesterBuka('T', q);
+    sama([g.tsTutup_(PER_GJ), g.tsStatus_().periode.semester], [null, 'Ganjil']);
+  });
+});
+tes('waAdminSemesterTutup: sebelum semester berganti hanya dicatat; dibuka lagi ditolak setelah data dipindahkan', () => {
+  let arsip = 0;
+  const q = { tahun: '2026/2027', semester: 'Ganjil', jumlah: { gagal: 0, bdn: 0, unit: 0, ujian: 0 } };
+  const a = { id: 'A', tahun: '2026/2027', semester: 'Ganjil', progres: { mulaiBersih: true } };
+  gantiG(Object.assign(siapTs({ tsPeriksa_: () => DATA_TS({ nilai: [] }), arsMulai_: () => { arsip++; } }), simPeriode('Ganjil')), () => {
+    sama(g.waAdminSemesterTutup('T', q).lampau, false);
+    sama([arsip, g.tsBolehBersih_(PER_GJ), g.tsTglBersih_(PER_GJ)], [0, true, '2027-01-20']);
+    sama(/sudah ditutup/.test(galatDari(() => g.waAdminSemesterTutup('T', q))), true);
+    sama(/tidak bisa dibuka lagi/.test(galatDari(() => gantiG({ arsCari_: (f) => (f(a) ? a : null) }, () => g.waAdminSemesterBuka('T', q)))), true);
+  });
+  props.deleteProperty('TS_TUTUP');
+});
+tes('tsPeriodeIsi_: semester lama hanya bisa diisi selama belum ditutup', () => {
+  gantiG(siapTs(), () => {
+    sama([g.tsPeriodeIsi_({}).semester, g.tsPeriodeIsi_({ tahun: '2026/2027', semester: 'Ganjil' }).semester], ['Genap', 'Ganjil']);
+    sama(/tidak dapat diisi/.test(galatDari(() => g.tsPeriodeIsi_({ tahun: '2025/2026', semester: 'Genap' }))), true, 'sebelum sistem mulai');
+    g.tsTulis_('TS_TUTUP', { '2026/2027|Ganjil': { oleh: 'Admin' } });
+    sama(/sudah ditutup/.test(galatDari(() => g.tsPeriodeIsi_({ tahun: '2026/2027', semester: 'Ganjil' }))), true);
+  });
+  props.deleteProperty('TS_TUTUP');
+});
+tes('nilInputInti_: UAS semester lama tersimpan di semester itu, bukan semester berjalan', () => {
+  const lembar = lembarTiruan(g.NIL.HDR_NILAI);
+  gantiG(siapTs({ nilPeran_: () => ({ input: true }), nilAturan_: () => ({}), nilKelasBoleh_: () => [], absKelasCek_: () => ({ idRombel: 'C10', kodeMapel: 'MTK', namaMapel: 'Mat', namaRombel: 'C10', idTutor: 'T1' }), nilHadirKelas_: () => ({}), nilDisBaca_: () => [],
+    absWbRombel_: () => [{ id: 'W1', nama: 'Ani' }], ubWbNilai_: (p, k, w) => w, in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, naBasiRombel_: () => { throw new Error('status ujian semester berjalan tidak boleh disentuh'); },
+    absBaca_: () => { const h = {}; g.NIL.HDR_NILAI.forEach((x, i) => { h[x] = i; }); return { sh: lembar, v: lembar.v.map((r) => r.slice()), h }; }, tulisSelSekaligus_: () => {} }), () => {
+    sama(g.nilInputInti_({ nama: 'Admin', peran: 'Admin' }, { idRombel: 'C10', kodeMapel: 'MTK', jenis: 'UAS', tahun: '2026/2027', semester: 'Ganjil', nilai: [{ idWb: 'W1', nilai: '80' }] }).tersimpan, 1);
+    const i = (x) => g.NIL.HDR_NILAI.indexOf(x), r = lembar.v[1];
+    sama([r[i('NILAI')], r[i('SEMESTER')], r[i('TAHUN PELAJARAN')]], ['80', 'Ganjil', '2026/2027']);
+  });
+});
+tes('tsPeriksa_: nilai kosong, di bawah KKM, wali, kalender & materi semester lama', () => {
+  const x = (n, o) => Object.assign({ nama: n, akhirManual: false, uts: { nilai: 80 }, uas: { nilai: 80 }, diskusi: 80, lengkap: true, tuntas: true }, o);
+  const kl = { idRombel: 'C10', kodeMapel: 'MTK' }, H = ['ID ROMBEL', 'NAMA ROMBEL', 'AKTIF', 'TUTOR'], h = {};
+  H.forEach((k, i) => { h[k] = i; });
+  gantiG(siapTs({ nilKtx_: () => ({ at: { bobot: { uts: 30, uas: 30, diskusi: 40 } }, wb: {} }), nilKelasBoleh_: () => [kl], nilKelasData_: () => ({ peran: { admin: true } }),
+    nilRekapKelas_: () => [x('Ani', { uas: { nilai: null }, lengkap: false, tuntas: false }), x('Budi', { tuntas: false }), x('Cici', { akhirManual: true, uts: { nilai: null }, diskusi: null })],
+    absBaca_: () => ({ v: [H, ['C10', 'C10', true, ''], ['C9', 'C9', false, ''], ['C11', 'C11', true, 'T1']], h }), taBaca_: () => ({ label: '2026/2027' }), taJadwal_: () => ({ 2: [{ a: new Date(2027, 0, 11) }] }),
+    nuSemua_: () => ({ data: [{ BATCH: 'B1', STATUS: 'Menunggu' }, { BATCH: 'B1', STATUS: 'Menunggu' }, { BATCH: 'B2', STATUS: 'Dikonfirmasi' }] }),
+    mapelAktifSemua_: () => [{ idMapel: 'M1', namaMapel: 'Mat', idRombel: 'R' }, { idMapel: 'M2', namaMapel: 'Seni', idRombel: 'R' }], taParse_: (c, s) => ({ smt: s === 'S2' ? 2 : 1 }),
+    kmMateri_: () => ({ c: { jenis: 1, status: 2, sesi: 3, idMapel: 4 }, sheet: { getDataRange: () => ({ getValues: () => [[], ['Materi', 'Aktif', 'S2', 'M1'], ['Materi', 'Aktif', 'S1', 'M2'], ['Materi', 'Draft', 'S2', 'M2']] }) } }) }), () => {
+    const d = g.tsPeriksa_({}, PER_GJ, g.nilPeriode_());
+    sama([d.nilai.length, d.nilai[0].uas, d.nilai[0].uts, d.nilai[0].diskusi, d.nilai[0].kkm, d.nilai[0].siswa], [1, ['Ani'], [], [], ['Budi'], 3]);
+    sama([d.wali, d.mulaiBerikut, d.materi.map((m) => m.idMapel)], [['C10'], '2027-01-11', ['M2']]);
+    sama(g.tsHitung_(d), { uas: 1, uts: 0, diskusi: 0, kkm: 1, wali: 1, unit: 1, kalender: 0, materi: 1 });
+  });
+});
+tes('taSelaraskanSemester_: Ganjil -> Genap tepat pada Sesi 1 Semester 2, hanya maju', () => {
+  const uji = (hari, smt) => {
+    const isi = [['TAHUN PELAJARAN', 'SEMESTER'], ['2026/2027', smt]];
+    const sh = { getLastColumn: () => 2, getRange: (r, c) => ({ getValues: () => [isi[0]], setValue: (v) => { isi[r - 1][c - 1] = v; } }) };
+    gantiG({ taBaca_: () => ({ label: '2026/2027' }), taJadwal_: () => ({ 2: [{ a: '2027-01-11' }] }), absSimBaca_: () => ({ tahun: isi[1][0], semester: isi[1][1] }), simTab_: () => sh,
+      taIsoLokal_: (d) => (typeof d === 'string' ? d : hari), perfHapusCache_: () => {}, catat_: () => {} }, () => g.taSelaraskanSemester_());
+    return isi[1][1];
+  };
+  sama([uji('2027-01-10', 'Ganjil'), uji('2027-01-11', 'Ganjil'), uji('2027-02-01', 'Genap')], ['Ganjil', 'Genap', 'Genap']);
+});
+
 // 12. cegah data ganda siswa (v1.40.2)
 tes('idsMirip_/idsSama_/idsSamar_: kasus Yogi (spasi bergeser), salah huruf, urutan kata', () => {
   sama(g.idsSama_('Yogi Janui Saputra', 'YOGI JANU ISAPUTRA'), true, 'spasi bergeser = sama');

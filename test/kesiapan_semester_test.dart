@@ -1,3 +1,4 @@
+import 'package:elearning_staf/api.dart';
 import 'package:elearning_staf/nilai/kesiapan_semester.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
     expect(_hal(l, 'uas').jumlah, 1);
     expect(_hal(l, 'uas').baris.single.kelas?['kodeMapel'], 'Seni');
     expect(_hal(l, 'uts').status, StatusHal.tuntas);
-    expect(_hal(l, 'diskusi').status, StatusHal.periksa);
+    expect(_hal(l, 'diskusi').status, StatusHal.belum);
     expect(_hal(l, 'diskusi').baris.single.ket, startsWith('Semua siswa (3)'));
   });
 
@@ -43,14 +44,25 @@ void main() {
     expect(_hal(m, 'ujian').jumlah, 3);
   });
 
-  test('input gagal: kosong wajib, koreksi yang hilang perlu diperiksa', () {
+  test('tanda sudah diperiksa berlaku sampai jumlahnya bertambah', () {
+    HalSemester h(int n) => _hal(susunHal(_satu, kecuali: {'diskusi': {'alasan': 'Tatap muka', 'jumlah': n, 'oleh': 'Admin'}}), 'diskusi');
+    expect(h(3).status, StatusHal.ditandai);
+    expect(h(3).beres, isTrue);
+    expect(h(2).status, StatusHal.belum);
+  });
+
+  test('nilai unit dari server semester lama dipakai walau daftarnya gagal dimuat', () {
+    expect(_hal(susunHal({..._data(), 'unit': 2}, memuat: {'unit'}), 'unit').jumlah, 2);
+  });
+
+  test('input gagal: kosong dan koreksi yang hilang sama-sama tampil', () {
     HalSemester g(Object? kini) => _hal(
         susunHal(_data(gagal: [
           {'kelas': _kelas('C10', 'BIND'), 'jenis': 'UAS', 'tanggal': '2026-12-22', 'siswa': [{'nama': 'Ani', 'nilai': '79', 'kini': kini}]}
         ])),
         'gagal');
     expect(g(null).status, StatusHal.belum);
-    expect(g('75').status, StatusHal.periksa);
+    expect(g('75').status, StatusHal.belum);
     expect(g('75').baris.single.ket, 'Ani: diisi 79, tercatat 75\nDiisi 22 Desember 2026');
   });
 
@@ -72,16 +84,18 @@ void main() {
   });
 
   test('pengingat beranda: hanya 30 hari menjelang dan bila ada yang wajib', () {
-    expect(KartuKesiapanSemester.isi(_satu), 'Semester Genap mulai 17 hari lagi. Sedikitnya 1 hal belum tuntas.');
+    expect(KartuKesiapanSemester.isi(_satu), 'Semester Genap mulai 17 hari lagi. Sedikitnya 2 hal belum tuntas.');
     for (final d in [
       null,
-      _data(),
       {..._satu, 'hariLagi': 31},
       {..._satu, 'hariLagi': -1},
       {..._satu, 'hariLagi': null},
     ]) {
       expect(KartuKesiapanSemester.isi(d), '');
     }
+    expect(KartuKesiapanSemester.isi(_data()), contains('Semester Ganjil 2026/2027 belum ditutup'));
+    expect(KartuKesiapanSemester.isi(_satu, {'tutup': {'oleh': 'Admin'}}), '');
+    expect(KartuKesiapanSemester.isi(null, {'lampau': true, 'periode': {'semester': 'Ganjil', 'tahun': '2026/2027'}}), startsWith('Semester Ganjil 2026/2027 belum ditutup'));
   });
 
   testWidgets('halaman: baris membuka kelasnya, kartu membuka layarnya', (t) async {
@@ -94,7 +108,9 @@ void main() {
         home: Scaffold(
             body: DaftarHalSemester(
                 d: _satu, hal: susunHal(_satu, belumDinilai: {'total': 2}), onUlang: () {}, onBaris: (b) => baris = b, onTujuan: (x) => tujuan = x))));
-    expect(find.text('2 hal belum tuntas'), findsOneWidget);
+    expect(find.text('Semester Ganjil 2026/2027 belum tuntas'), findsOneWidget);
+    expect(find.text('Menunggu tahap 1'), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton)).onPressed, isNull);
     expect(find.textContaining('17 hari lagi (11 Januari 2027)'), findsOneWidget);
     expect(find.text('Belum bisa diperiksa'), findsNWidgets(2));
     await t.tap(find.text('Nilai UAS kosong'));
@@ -103,6 +119,59 @@ void main() {
     expect(baris?.kelas?['idRombel'], 'B8');
     await t.tap(find.text('Jawaban diskusi belum dinilai'));
     expect(tujuan, 'bdn');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Tutup Semester aktif hanya bila tahap 1 dan 2 beres, status termuat, dan yang membuka Admin', (t) async {
+    t.view.physicalSize = const Size(400, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    var ditutup = 0;
+    HalSemester? ditandai;
+    final d = _data(materi: [
+      {'idMapel': 'M1', 'namaMapel': 'Seni', 'idRombel': 'ROM-A4'}
+    ]);
+    Future<void> tampil({Map<String, dynamic>? status, bool admin = true}) async {
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: DaftarHalSemester(
+                  d: d,
+                  hal: susunHal(d, belumDinilai: {'total': 0}, nilaiUnit: {'data': <dynamic>[]}, kotak: {'remedial': <dynamic>[]}, kecuali: peta(status?['kecuali'])),
+                  admin: admin,
+                  status: status,
+                  onUlang: () {},
+                  onBaris: (_) {},
+                  onTujuan: (_) {},
+                  onTandai: (h, _) => ditandai = h,
+                  onTutup: () => ditutup++))));
+      await t.pumpAndSettle();
+    }
+
+    bool aktif() => t.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton)).onPressed != null;
+    final tanda = {
+      'kecuali': {
+        'materi': {'alasan': 'Tatap muka', 'jumlah': 1, 'oleh': 'Admin'}
+      }
+    };
+    await tampil(status: {'kecuali': <String, dynamic>{}});
+    expect(find.text('Semester berikutnya belum siap'), findsOneWidget);
+    expect(aktif(), isFalse);
+    await t.tap(find.text('Mapel tanpa materi semester berikutnya'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tandai sudah diperiksa'));
+    expect(ditandai?.id, 'materi');
+    await tampil(status: tanda, admin: false);
+    expect(aktif(), isFalse);
+    await tampil(status: null);
+    expect(aktif(), isFalse);
+    await tampil(status: tanda);
+    expect(find.text('Semester Ganjil 2026/2027 siap ditutup'), findsOneWidget);
+    expect(aktif(), isTrue);
+    await t.tap(find.text('Tutup Semester Ganjil 2026/2027'));
+    expect(ditutup, 1);
+    await tampil(status: {...tanda, 'tutup': {'oleh': 'Admin', 'pada': '2026-12-28 09:00:00'}});
+    expect(find.text('Semester Ganjil 2026/2027 sudah ditutup'), findsOneWidget);
+    expect(find.text('3. Tutup semester'), findsNothing);
     expect(t.takeException(), isNull);
   });
 }

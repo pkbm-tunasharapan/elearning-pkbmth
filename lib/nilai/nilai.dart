@@ -296,7 +296,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
   }
 
   Future<void> _input(Map<String, dynamic> d, String jenis) async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => InputNilaiScreen(data: d, jenis: jenis)));
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => InputNilaiScreen(data: d, jenis: jenis, per: widget.per)));
     if (ok == true && mounted) setState(() => _v++);
   }
 
@@ -346,7 +346,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
           context,
           () => Api.instance('waStafDispensasiBeri', [
                 _t,
-                {'idWb': teks(w['idWb']), 'idRombel': teks(widget.kelas['idRombel']), 'kodeMapel': teks(widget.kelas['kodeMapel']), 'jenis': '', 'alasan': alasan}
+                {'idWb': teks(w['idWb']), 'idRombel': teks(widget.kelas['idRombel']), 'kodeMapel': teks(widget.kelas['kodeMapel']), 'jenis': '', 'alasan': alasan, ...?widget.per}
               ]),
           teksProses: 'Menyimpan dispensasi...');
       if (r.ok && mounted) setState(() => _v++);
@@ -407,7 +407,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
                 Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text('$kurang warga belajar belum memenuhi syarat kehadiran ${nilT(at['syaratHadir'])}%.', style: TextStyle(color: cs.error, fontSize: 12.5))),
-              if (d['bolehInput'] == true && widget.per == null && d['basi'] != true) ...[
+              if (d['bolehInput'] == true && (widget.per == null || d['terbuka'] == true) && d['basi'] != true) ...[
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: FilledButton.tonalIcon(onPressed: () => _input(d, 'UTS'), icon: const Icon(Icons.edit_note_rounded), label: const Text('Input UTS'))),
@@ -419,7 +419,7 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(onPressed: () => _input(d, 'UPK'), icon: const Icon(Icons.school_outlined), label: const Text('Input nilai UPK (ujian tulis)')),
                 ],
-                if (bolehUnduh) ...[
+                if (bolehUnduh && widget.per == null) ...[
                   const SizedBox(height: 8),
                   Row(children: [
                     Expanded(child: OutlinedButton.icon(onPressed: () => unduhFormatNilai(context, widget.kelas), icon: const Icon(Icons.download_rounded), label: const Text('Unduh format .xlsx'))),
@@ -468,9 +468,12 @@ class _RekapNilaiScreenState extends State<RekapNilaiScreen> {
 // ───────────────────────── input nilai UTS/UAS ─────────────────────────
 
 class InputNilaiScreen extends StatefulWidget {
-  const InputNilaiScreen({super.key, required this.data, required this.jenis});
+  const InputNilaiScreen({super.key, required this.data, required this.jenis, this.per});
   final Map<String, dynamic> data;
   final String jenis;
+
+  /// v1.187.0: semester lama yang belum ditutup; null = semester berjalan.
+  final Map<String, String>? per;
 
   @override
   State<InputNilaiScreen> createState() => _InputNilaiScreenState();
@@ -508,10 +511,11 @@ class _InputNilaiScreenState extends State<InputNilaiScreen> {
     ];
     if (ubah.isEmpty) return kabar(context, 'Tidak ada perubahan.');
     final k = peta(widget.data['kelas']);
-    final isi = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), 'jenis': widget.jenis, 'nilai': ubah};
+    final isi = {'idRombel': teks(k['idRombel']), 'kodeMapel': teks(k['kodeMapel']), 'jenis': widget.jenis, 'nilai': ubah, ...?widget.per};
     final r = await jalankan(context, () async {
       // Tahap 3: Supabase dulu (UTS/UAS), Apps Script bila ditolak
-      final sb = await keuTulisNilai(_t, isi);
+      // semester lama: langsung Apps Script (salinan Supabase hanya semester berjalan)
+      final sb = widget.per == null ? await keuTulisNilai(_t, isi) : null;
       return sb ?? peta(await Api.instance('waStafNilaiInput', [_t, isi]));
     }, teksProses: 'Menyimpan nilai...');
     if (!r.ok || !mounted) return;
