@@ -148,17 +148,20 @@ void main() {
       addTearDown(tester.view.reset);
       for (final mode in ModeSesi.values) {
         for (final isi in contoh) {
-          final k = KeadaanSesi(isi);
+          final k = KeadaanSesi(isi)..maju = 6; // semua langkah boleh dibuka
           await tester.pumpWidget(MaterialApp(
             key: UniqueKey(),
             home: MediaQuery(data: MediaQueryData(size: ukuran, textScaler: TextScaler.linear(skala)), child: Scaffold(body: SesiView(keadaan: k, mode: mode, onDiskusi: () {}))),
           ));
           for (var s = 0; s < 7; s++) {
-            kerjakan(k);
-            await tester.tap(find.byKey(ValueKey('langkah$s')));
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull, reason: '$nama $mode ${teks(isi['gambar'])} langkah $s');
-            if (s < 6) k.maju = s + 1;
+            // sebelum dikerjakan, lalu sesudah (balikan & penjelasan tampil)
+            for (final sudah in [false, true]) {
+              if (sudah) kerjakan(k);
+              await tester.tap(find.byKey(ValueKey('langkah$s')));
+              await tester.pumpAndSettle();
+              expect(k.st, s);
+              expect(tester.takeException(), isNull, reason: '$nama $mode ${teks(isi['gambar'])} langkah $s sudah=$sudah');
+            }
           }
           expect(find.byKey(const ValueKey('diskusi')), findsOneWidget);
         }
