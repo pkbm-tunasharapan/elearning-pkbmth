@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -24,6 +26,12 @@ class _MapelScreenState extends State<MapelScreen> {
     return Muatan<List<Map<String, dynamic>>>(
       muat: () async {
         if (Sesi.instance.hanyaLihat) return muatMapelRpp();
+        // v1.193.0: daftar yang tersimpan di perangkat tampil dulu; waStafProfil (rata-rata 10 detik) menyusul di belakang
+        final pakai = Zone.current[Api.zonaPakai];
+        if (Zone.current[Api.zonaMode] == 'cache' && pakai is List && Sesi.instance.mapel.isNotEmpty) {
+          pakai.add('waStafProfil');
+          return Sesi.instance.mapel;
+        }
         await Sesi.instance.segarkanProfil();
         return Sesi.instance.mapel;
       },

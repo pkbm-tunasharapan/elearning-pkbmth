@@ -223,16 +223,19 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
       ada.push({ id: sTeks_(absNilai_(t, t.v[i], 'ID WB')).trim(), nik: absNilai_(t, t.v[i], 'NIK'), nisn: absNilai_(t, t.v[i], 'NISN'),
         nama: sTeks_(absNilai_(t, t.v[i], 'NAMA WB')).trim(), tgl: absTgl_(absNilai_(t, t.v[i], 'TANGGAL LAHIR')), status: sTeks_(absNilai_(t, t.v[i], 'STATUS')).trim() });
     }
-    var rows = [];
+    var rows = [], emailBaru = {};
     pilih.forEach(function(c) {
       if (gdiCariSama_(ada, c).length) return;
+      // v1.193.0: email yang sudah dipakai orang lain dikosongkan, calon tetap didaftarkan
+      var em = eutRapi_(c.email), emDipakai = !!em && (emailBaru[em] || !!eutPemilik_(em, c.nama));
+      if (em) emailBaru[em] = true;
       var idWb = 'WB-' + absId_().toUpperCase();
       rows.push(absBaris_(t, {
         'ID WB': idWb, 'NAMA WB': c.nama, 'NIK': c.nik, 'NISN': c.nisn, 'JENIS KELAMIN': c.jk, 'TEMPAT LAHIR': c.tempat, 'TANGGAL LAHIR': c.tgl,
-        'AGAMA': c.agama, 'ALAMAT': c.alamat, 'NO HP': c.hp, 'HP': c.hp, 'EMAIL': c.email, 'NAMA AYAH': c.ayah, 'NAMA IBU': c.ibu,
+        'AGAMA': c.agama, 'ALAMAT': c.alamat, 'NO HP': c.hp, 'HP': c.hp, 'EMAIL': emDipakai ? '' : c.email, 'NAMA AYAH': c.ayah, 'NAMA IBU': c.ibu,
         'SEKOLAH ASAL': c.sekolahAsal, 'PROGRAM': c.program, 'STATUS': 'Calon',
         'KETERANGAN': ('Pendaftaran form pemutakhiran ' + c.idForm + (c.diisi ? ' (diisi ' + c.diisi + ')' : '') + ', kelas tujuan ' + (c.namaRombel || c.program || '-') +
-          (c.lampiran ? '; lampiran ' + (c.lampiran.status || '-') + (c.lampiran.url ? ': ' + c.lampiran.url : '') : '; tanpa lampiran')).slice(0, 480)
+          (c.lampiran ? '; lampiran ' + (c.lampiran.status || '-') + (c.lampiran.url ? ': ' + c.lampiran.url : '') : '; tanpa lampiran') + (emDipakai ? '; email dikosongkan, sudah dipakai akun lain' : '')).slice(0, 480)
       }));
       ada.push({ id: idWb, nik: c.nik, nisn: c.nisn, nama: c.nama, tgl: c.tgl, status: 'Calon' });
       hasil.push({ idWb: idWb, nama: c.nama, rombel: c.namaRombel || c.program, form: c.idForm });

@@ -3659,7 +3659,7 @@ tes('data induk: warga belajar disimpan -> langsung masuk tab Siswa (login); sim
 });
 
 tes('v1.123.0: pendaftaran mandiri siswa baru menunggu persetujuan; login hanya pemberitahuan', () => {
-  const asli = { pdmBaca_: g.pdmBaca_, waLoginAsli_: g.waLoginAsli_, catat_: g.catat_, idsSaranLogin_: g.idsSaranLogin_, cariSiswa_: g.cariSiswa_,
+  const asli = { pdmBaca_: g.pdmBaca_, waLoginAsli_: g.waLoginAsli_, catat_: g.catat_, idsSaranLogin_: g.idsSaranLogin_, cariSiswa_: g.cariSiswa_, eutPemilik_: g.eutPemilik_,
     pdmAjukan_: g.pdmAjukan_, getSheet: g.getSheet, buatKodeAkses_: g.buatKodeAkses_ };
   try {
     let baris = [];
@@ -3680,11 +3680,16 @@ tes('v1.123.0: pendaftaran mandiri siswa baru menunggu persetujuan; login hanya 
     g.getSheet = () => { throw new Error('tab Siswa tidak boleh ditulis'); };
     let diajukan = null;
     g.pdmAjukan_ = (d) => { diajukan = d; return { sukses: true, menunggu: true }; };
+    let milik = null; g.eutPemilik_ = () => milik;
     const sesi = 'sesi-uji-pdm';
     g.CacheService.getScriptCache().put('otpdaftar_' + sesi, JSON.stringify({ h: g.hashOtp_(sesi, '123456'), a: 0, kirim: 1, t: Date.now(),
       d: { nama: 'SITI UJI', tgl: '1998-12-31', email: 's@contoh.id', idRombel: 'ROM-1', nisn: '', baru: true } }), 600);
     const v = g.waDaftarVerifikasi(sesi, '123456');
     sama([v.menunggu, diajukan && diajukan.nama], [true, 'SITI UJI']);
+    // v1.193.0: email terpakai orang lain sesudah kode dikirim -> tidak diajukan
+    g.CacheService.getScriptCache().put('otpdaftar_' + sesi, JSON.stringify({ h: g.hashOtp_(sesi, '123456'), a: 0, d: { nama: 'ANI UJI', tgl: '1998-12-31', email: 's@contoh.id', idRombel: 'ROM-1', baru: true } }), 600);
+    milik = { nama: 'Lain', jenis: 'siswa' }; diajukan = null;
+    sama([g.waDaftarVerifikasi(sesi, '123456').pesan, diajukan], [g.EUT.PESAN, null], 'email terpakai');
   } finally { Object.assign(g, asli); }
 });
 
@@ -6948,6 +6953,42 @@ tes('cap & ttd KS: HTML dari aplikasi hanya dicap untuk staf berizin, siswa tida
       && (fs.readFileSync(path.join(dir, b), 'utf8').match(/^function wa\w+\([^)]*\bhtml\b[^)]*\)[^]*?^}/gm) || []).some((f) => /ttdKsSisip_\(/.test(f)));
     sama(langsung, [], 'fungsi publik penerima html tidak boleh memakai ttdKsSisip_ langsung');
   } finally { nama.forEach((k) => { g[k] = asli[k]; }); U.newBlob = blob; }
+});
+
+tes('satu email satu akun: ditolak bila milik orang lain, data lama dan orang yang sama tetap boleh', () => {
+  const nama = ['profilSheet_', 'getSheetData', 'bacaPengguna_', 'ssoCariDiSim_', 'absBaca_', 'pdmBaca_', 'siswaDariSesi_', 'profilTulis_', 'profilSiswaData_', 'profilBarisSiswa_',
+    'getSheet', 'catat_', 'brsKotor_', 'apoKirim_', 'apoPeriksa_', 'indSkema_', 'indPastikanKolom_', 'indSegarkan_', 'wbuOleh_', 'in2Oleh_'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  const profil = [['S|A4|umar sidik', 'Siswa', 'UMAR SIDIK', 'baru@x.id'], ['S|A2|sudah pindah', 'Siswa', 'Sudah Pindah', 'basi@x.id'], ['P|U1', 'Tutor', 'Patimah', 'Guru@x.id']];
+  const siswa = [['h'], ['A4', 'Umar Sidik', '', '', 'lama@x.id'], ['A4', 'Deka', '', '', 'Bersama@x.id'], ['A4', 'Budi', '', '', '0812']];
+  const wb = [['NAMA WB', 'EMAIL', 'ID WB'], ['UMAR SIDIK', 'lama@x.id', 'W1'], ['BUDI', 'budi@x.id', 'W2'], ['TINA', 'bersama@x.id', 'W3']];
+  let tulis = 0, kirim = 0, baris = 0;
+  try {
+    Object.assign(g, { profilSheet_: () => ({ getLastRow: () => profil.length + 1, getRange: () => ({ getValues: () => profil }) }), getSheetData: () => siswa,
+      bacaPengguna_: () => [{ id: 'U1', nama: 'Patimah', hp: '' }, { id: 'U2', nama: 'Ikman', hp: 'ikman@x.id' }],
+      ssoCariDiSim_: (e) => (e === 'tutor@x.id' ? { nama: 'Sari, S.Pd', peran: 'Tutor' } : null), absBaca_: () => ({ v: wb, h: { 'NAMA WB': 0, EMAIL: 1, 'ID WB': 2 }, sh: { appendRow: () => { baris++; }, getRange: () => ({ setValues: () => { baris++; } }) } }),
+      pdmBaca_: () => [{ NAMA: 'Calon Satu', EMAIL: 'calon@x.id', STATUS: 'Menunggu' }, { NAMA: 'Calon Dua', EMAIL: 'tolak@x.id', STATUS: 'Ditolak' }] });
+    const milik = (e, n) => { const p = g.eutPemilik_(e, n); return p ? p.nama : ''; };
+    sama([milik('BARU@x.id ', 'Lain'), milik('bersama@x.id', 'Lain'), milik('guru@x.id', 'Lain'), milik('ikman@x.id', 'Lain'), milik('tutor@x.id', 'Lain'), milik('budi@x.id', 'Lain'), milik('calon@x.id', 'Lain')],
+      ['Umar Sidik', 'Deka', 'Patimah', 'Ikman', 'Sari, S.Pd', 'BUDI', 'Calon Satu'], 'milik orang lain');
+    sama([milik('baru@x.id', 'UMAR  SIDIK'), milik('guru@x.id', 'PATIMAH'), milik('ikman@x.id', 'Ikman, S.Pd'), milik('tutor@x.id', ['', 'Sari']), milik('budi@x.id', 'Budi')], ['', '', '', '', ''], 'orang yang sama');
+    sama([milik('lama@x.id', 'Lain'), milik('basi@x.id', 'Lain'), milik('tolak@x.id', 'Lain'), milik('bebas@x.id', 'Lain'), milik('', 'Lain'), milik('0812', 'Lain')], ['', '', '', '', '', ''], 'bebas dipakai');
+    const galat = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
+    sama(galat(() => g.eutPastikan_('Bersama@x.id', 'bersama@x.id', 'Lain')), '', 'email lama tidak berubah');
+    sama([/Deka/.test(galat(() => g.eutPastikan_('bersama@x.id', '', 'Lain', true))), galat(() => g.eutPastikan_('bersama@x.id', '', 'Lain'))], [true, g.EUT.PESAN], 'nama hanya untuk admin');
+    // jalur siswa
+    Object.assign(g, { siswaDariSesi_: () => ({ nama: 'Budi', idRombel: 'A4' }), profilSiswaData_: () => ({ email: 'guru@x.id' }), profilBarisSiswa_: () => [], getSheet: () => ({}), catat_: () => {}, brsKotor_: () => {},
+      profilTulis_: (k, j, n, d) => { tulis++; return d; }, apoKirim_: () => { kirim++; return { sukses: true }; }, apoPeriksa_: () => ({ d: { nama: 'Budi', idRombel: 'A4', email: 'bersama@x.id' } }) });
+    sama([galat(() => g.waProfilSiswaSimpan('T', { email: 'bersama@x.id' })), tulis], [g.EUT.PESAN, 0], 'ubah profil ditolak');
+    sama([g.waProfilSiswaSimpan('T', { email: 'guru@x.id', hp: '081234567890' }).sukses, tulis], [true, 1], 'ganti HP saja tetap bisa');
+    sama([g.waSiswaEmailKirim('T', 'bersama@x.id').sukses, kirim, g.waSiswaEmailKirim('T', 'bebas@x.id').sukses, kirim], [false, 0, true, 1], 'kirim kode');
+    sama([g.waSiswaEmailVerifikasi('T', 's', '1').sukses, tulis], [false, 1], 'verifikasi');
+    // jalur Admin (Data Induk)
+    Object.assign(g, { indSkema_: () => ({ tab: 'WARGA BELAJAR', kunci: 'ID WB', label: 'NAMA WB', judul: 'WB', wajib: [] }), indPastikanKolom_: () => {}, indSegarkan_: () => ({}), wbuOleh_: () => {}, in2Oleh_: () => {} });
+    const simpan = (d) => galat(() => g.indSimpanInti_({ nama: 'Adm', peran: 'Admin' }, 'wb', d));
+    sama([/sudah dipakai Deka/.test(simpan({ _id: 'W2', EMAIL: 'bersama@x.id' })), /sudah dipakai Deka/.test(simpan({ 'NAMA WB': 'Baru', EMAIL: 'bersama@x.id' })), baris], [true, true, 0], 'Data Induk ditolak');
+    sama([simpan({ _id: 'W3', 'NAMA WB': 'TINA A', EMAIL: 'bersama@x.id' }), simpan({ _id: 'W2', EMAIL: 'bebas@x.id' }), simpan({ _id: 'W2', EMAIL: '' }), baris], ['', '', '', 3], 'Data Induk diterima');
+  } finally { nama.forEach((k) => { g[k] = asli[k]; }); }
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
