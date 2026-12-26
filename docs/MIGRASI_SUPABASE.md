@@ -785,9 +785,10 @@ Tanpa SQL; perubahan di Apps Script (`ditRencana_`, `DataIndukTunggal.gs`).
 
 ## v1.191.0 — Buku Sumber
 
-SQL: `supabase/rancangan/27_buku_sumber.sql` (satu tabel `buku_sumber`, empat fungsi `bs_*`; tidak ada yang lama berubah). Diterapkan sebelum rilis.
+SQL: `supabase/rancangan/27_buku_sumber.sql` (satu tabel `buku_sumber`, lima fungsi `bs_*`; tidak ada yang lama berubah). Diterapkan sebelum rilis.
 
 - Judul dan tautan buku acuan per mapel per rombel, paling banyak 10. Diisi dari menu **Buku Sumber** (semua mapel) atau menu titik tiga di halaman mapel. Hak ubah sama dengan Sesi Interaktif (`private.si_hak`).
+- Templat Excel (`lib/buku_templat.dart`, satu lembar per jenjang) dapat diunduh dan diunggah; mapel dikenali dari nama rombel dan nama mapel. Baris tanpa tautan dilewati, tidak ada buku yang dihapus.
 - Judul buku pertama ditawarkan dari baris "Rujukan:" yang paling sering muncul di materi mapel itu.
 - Siswa melihatnya di halaman mapel dan di setiap materi, beserta halaman yang dibahas. Buku bertanda khusus tutor tidak dikirim ke siswa. RPP mencantumkan tautannya.
 - Rentang halaman yang diubah Spreadsheet menjadi tanggal ("6-11" menjadi "2026-06-11 00:00", 220 materi) ditampilkan benar lagi: `perbaikiHalaman` di aplikasi, `kurHalaman_` di Apps Script. Isi materi yang tersimpan tidak diubah.

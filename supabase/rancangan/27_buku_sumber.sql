@@ -1,4 +1,4 @@
--- v1.191.0: Buku Sumber. Satu tabel dan empat fungsi baru; tidak ada tabel atau fungsi lama yang berubah.
+-- v1.191.0: Buku Sumber. Satu tabel dan lima fungsi baru; tidak ada tabel atau fungsi lama yang berubah.
 -- Buku acuan (judul + tautan) per mapel per rombel, supaya siswa bisa membaca bukunya secara utuh. Hak ubah memakai aturan yang
 -- sama dengan Sesi Interaktif (private.si_hak): penyusun materi atau tutor pengampu mapel itu.
 create table public.buku_sumber (
@@ -69,6 +69,25 @@ begin
   return jsonb_build_object('sukses', true);
 end $$;
 
+-- Unggah templat: tiap baris disimpan lewat bs_staf_simpan (hak dan isian diperiksa di sana). Buku yang tautannya, atau kalau tidak ada
+-- judulnya, sama dengan yang tersimpan diperbarui; selain itu ditambahkan. Tidak ada yang dihapus.
+create or replace function public.bs_staf_unggah(p_tanda text, p_isi jsonb) returns jsonb
+  language plpgsql security definer set search_path to ''
+as $$
+declare e jsonb; r jsonb; v_id bigint; n int := 0; g jsonb := '[]'::jsonb;
+begin
+  if private.tanda_staf(p_tanda) is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  if jsonb_typeof(p_isi) is distinct from 'array' or jsonb_array_length(p_isi) > 300 then return jsonb_build_object('sukses', false, 'pesan', 'Isi templat tidak terbaca atau lebih dari 300 baris.'); end if;
+  for e in select * from jsonb_array_elements(p_isi) loop
+    select b.id into v_id from public.buku_sumber b
+     where b.id_mapel = e ->> 'idMapel' and (b.url = btrim(e ->> 'url') or lower(b.judul) = lower(btrim(e ->> 'judul')))
+     order by (b.url = btrim(e ->> 'url')) desc, b.id limit 1;
+    r := public.bs_staf_simpan(p_tanda, e ->> 'idMapel', v_id, e ->> 'judul', e ->> 'url', e ->> 'ket', (e ->> 'tutorSaja')::boolean);
+    if (r ->> 'sukses')::boolean then n := n + 1; else g := g || jsonb_build_array(coalesce(e ->> 'nama', '') || ': ' || (r ->> 'pesan')); end if;
+  end loop;
+  return jsonb_build_object('sukses', true, 'tersimpan', n, 'gagal', g);
+end $$;
+
 -- Siswa: buku mapel di rombelnya sendiri, tanpa yang bertanda khusus tutor.
 create or replace function public.bs_siswa(p_tanda text, p_nama text, p_id_mapel text) returns jsonb
   language plpgsql stable security definer set search_path to ''
@@ -86,7 +105,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['bs_staf_daftar(text,text)', 'bs_staf_simpan(text,text,bigint,text,text,text,boolean)', 'bs_staf_hapus(text,text,bigint)', 'bs_siswa(text,text,text)'] loop
+  foreach f in array array['bs_staf_daftar(text,text)', 'bs_staf_simpan(text,text,bigint,text,text,text,boolean)', 'bs_staf_hapus(text,text,bigint)', 'bs_staf_unggah(text,jsonb)', 'bs_siswa(text,text,text)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     execute 'grant execute on function public.' || f || ' to anon, authenticated';
   end loop;

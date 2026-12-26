@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'berkas.dart';
+import 'buku_templat.dart';
 import 'penanda.dart';
 import 'session.dart';
 import 'simpan_lokal.dart';
@@ -124,10 +129,11 @@ Future<List<Map<String, dynamic>>> bukuUntukRpp(String idMapel) async {
   }
 }
 
-Future<void> _panggil(String fn, Map<String, dynamic> arg) async {
+Future<Map<String, dynamic>> _panggil(String fn, Map<String, dynamic> arg) async {
   final r = await rpcTulisStaf(Sesi.instance.token, fn, arg);
   if (r == null) throw ApiException('Buku sumber sedang tidak dapat disimpan. Coba lagi sebentar lagi.', kode: 'E300', fn: fn);
   if (r['sukses'] != true) throw ApiException(teks(r['pesan'], 'Permintaan ditolak.'), kode: 'E300', fn: fn);
+  return r;
 }
 
 /// Pengelolaan buku sumber. [idMapel] kosong = semua mapel per rombel.
@@ -163,6 +169,55 @@ class _BukuSumberScreenState extends State<BukuSumberScreen> {
         teksProses: 'Menyimpan...');
     if (!r.ok || !mounted) return;
     kabar(context, 'Buku sumber disimpan.');
+    setState(() => _v++);
+  }
+
+  Future<void> _unduhTemplat(List<Map<String, dynamic>> semua) =>
+      bagikanXlsx(context, buatTemplatBuku(semua.where((m) => m['ubah'] == true).toList()), 'Templat Buku Sumber.xlsx');
+
+  Future<void> _unggahTemplat(List<Map<String, dynamic>> semua) async {
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx'], withData: true);
+    if (f == null || f.files.isEmpty || !mounted) return;
+    final x = f.files.first;
+    if (x.size > 4 * 1048576) return kabar(context, 'File terlalu besar (maksimal 4 MB).', galat: true);
+    final HasilTemplatBuku h;
+    try {
+      final b = x.bytes ?? (x.path != null ? await File(x.path!).readAsBytes() : Uint8List(0));
+      h = bacaTemplatBuku(b, semua.where((m) => m['ubah'] == true).toList());
+    } on FormatException catch (e) {
+      if (mounted) kabar(context, e.message, galat: true);
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(h.kirim.isEmpty ? 'Tidak ada buku yang berubah' : 'Simpan ${h.kirim.length} buku?'),
+        content: SizedBox(
+          width: 520,
+          child: ListView(shrinkWrap: true, children: [
+            Text('${h.baru} buku baru · ${h.berubah} diperbarui · ${h.sama} sudah sama · ${h.tanpaTautan} baris tanpa tautan dilewati.'),
+            if (h.salah.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Tidak disimpan (${h.salah.length}):', style: TextStyle(color: Theme.of(c).colorScheme.error, fontWeight: FontWeight.w700)),
+              for (final s in h.salah) Text('• $s', style: const TextStyle(fontSize: 13)),
+            ],
+            const SizedBox(height: 8),
+            for (final b in h.kirim)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('${b['nama']}: ${b['judul']}${b['tutorSaja'] == true ? ' (khusus tutor)' : ''}', style: const TextStyle(fontSize: 13))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(h.kirim.isEmpty ? 'Tutup' : 'Batal')),
+          if (h.kirim.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final r = await jalankan(context, () => _panggil('bs_staf_unggah', {'p_isi': h.kirim}), teksProses: 'Menyimpan buku...');
+    if (!r.ok || !mounted) return;
+    final gagal = daftar(r.data!['gagal']).map(teks).toList();
+    kabar(context, '${angka(r.data!['tersimpan'])} buku disimpan.${gagal.isEmpty ? '' : ' ${gagal.length} ditolak: ${gagal.take(3).join('; ')}'}', galat: gagal.isNotEmpty);
     setState(() => _v++);
   }
 
@@ -216,10 +271,13 @@ class _BukuSumberScreenState extends State<BukuSumberScreen> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
       const Text('Siswa melihat buku ini di halaman mapel dan di setiap materi, supaya bisa membaca bukunya secara utuh.'),
       const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(onPressed: () => bukaBuku(context, urlSibi), icon: const Icon(Icons.travel_explore_rounded), label: const Text('Cari di situs buku resmi (SIBI)')),
-      ),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        if (!_satu && semua.any((m) => m['ubah'] == true)) ...[
+          OutlinedButton.icon(onPressed: () => _unduhTemplat(semua), icon: const Icon(Icons.download_rounded), label: const Text('Unduh templat')),
+          OutlinedButton.icon(onPressed: () => _unggahTemplat(semua), icon: const Icon(Icons.upload_file_rounded), label: const Text('Unggah templat')),
+        ],
+        OutlinedButton.icon(onPressed: () => bukaBuku(context, urlSibi), icon: const Icon(Icons.travel_explore_rounded), label: const Text('Cari di situs buku resmi (SIBI)')),
+      ]),
       if (!_satu) ...[
         kolom,
         Row(children: [

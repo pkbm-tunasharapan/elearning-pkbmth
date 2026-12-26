@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:elearning_staf/buku_sumber.dart';
+import 'package:elearning_staf/buku_templat.dart';
 import 'package:elearning_staf/screens/rpp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +31,31 @@ void main() {
     final x = {'smt': 1, 'minggu': 1, 'n': 1, 'rpp': <String, dynamic>{}};
     expect(rppHtmlSatu({'namaMapel': 'IPA'}, x), isNot(contains('Tautan Buku Sumber')));
     expect(rppHtmlSatu({'namaMapel': 'IPA', 'buku': [{'judul': 'IPA VII', 'url': 'https://contoh.id/a'}]}, x), contains('IPA VII: https://contoh.id/a'));
+  });
+
+  final mapelUji = <Map<String, dynamic>>[
+    {'idMapel': 'M1', 'namaMapel': 'Seni & Budaya', 'namaRombel': 'Kelas B7', 'rujukan': 'Seni <VII>', 'buku': []},
+    {'idMapel': 'M2', 'namaMapel': 'Matematika', 'namaRombel': 'A2', 'rujukan': '', 'buku': [{'id': 1, 'judul': 'MTK II', 'url': 'https://contoh.id/a?x=1&y=2', 'ket': '', 'tutorSaja': true}]},
+  ];
+
+  test('templat: hasil unduhan dapat diunggah kembali tanpa perubahan', () {
+    final h = bacaTemplatBuku(Uint8List.fromList(buatTemplatBuku(mapelUji)), mapelUji);
+    expect([h.kirim.length, h.sama, h.tanpaTautan, h.salah.length], [0, 1, 1, 0]);
+    // Belum ada bukunya di aplikasi: baris yang sama menjadi buku baru, lengkap dengan tanda khusus tutor.
+    final baru = bacaTemplatBuku(Uint8List.fromList(buatTemplatBuku(mapelUji)), [for (final m in mapelUji) {...m, 'buku': []}]);
+    expect(baru.kirim.single, {'idMapel': 'M2', 'nama': 'A2 Matematika', 'judul': 'MTK II', 'url': 'https://contoh.id/a?x=1&y=2', 'ket': '', 'tutorSaja': true});
+    expect(bacaTemplatBuku(Uint8List.fromList(buatTemplatBuku(mapelUji)), [mapelUji.first]).salah.single, contains('mapel tidak ditemukan'));
+    expect(() => bacaTemplatBuku(Uint8List.fromList([1, 2, 3]), mapelUji), throwsFormatException);
+  });
+
+  test('templat dari Excel (sharedStrings, sel kosong, tautan aktif) terbaca', () {
+    final h = bacaTemplatBuku(File('test/data/templat_buku.xlsx').readAsBytesSync(), mapelUji);
+    expect(h.kirim.map((x) => [x['idMapel'], x['judul'], x['url'], x['tutorSaja']]), [
+      ['M1', 'Seni Budaya "VII" & lainnya', 'https://contoh.id/s?a=1&b=2', false],
+      ['M2', 'MTK II', 'https://contoh.id/baru', true],
+    ]);
+    expect([h.baru, h.berubah, h.tanpaTautan], [1, 1, 1]);
+    expect(h.salah.single, contains('Tautan tidak sah'));
   });
 
   testWidgets('kartu siswa: tampil dengan halaman, hilang bila belum ada buku', (t) async {
