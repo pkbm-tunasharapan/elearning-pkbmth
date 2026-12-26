@@ -189,13 +189,18 @@ function kurRingkasBank_(bank) {
 
 function kurWaktu_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'); }
 
+// v1.191.0: Spreadsheet mengubah rentang halaman seperti "6-11" menjadi tanggal (6/11); dikembalikan ke bentuk asalnya.
+function kurHalaman_(v) {
+  return sTeks_(v).trim().replace(/^\d{4}-(\d\d)-(\d\d) 00:00$/, function(_, a, b) { return Number(a) + '-' + Number(b); });
+}
+
 function kurBarisKeObjek_(v, idx) {
   var K = KUR.K;
   return {
     baris: idx + 1,
     smt: Number(v[K.smt]) || 0, minggu: Number(v[K.minggu]) || 0,
     bab: sTeks_(v[K.bab]).trim(), judulBab: sTeks_(v[K.judulBab]).trim(), topik: sTeks_(v[K.topik]).trim(),
-    halaman: sTeks_(v[K.halaman]).trim(), tp: bersihCite_(sTeks_(v[K.tp])), narasi: bersihCite_(sTeks_(v[K.narasi])), tanya: bersihCite_(sTeks_(v[K.tanya])),
+    halaman: kurHalaman_(v[K.halaman]), tp: bersihCite_(sTeks_(v[K.tp])), narasi: bersihCite_(sTeks_(v[K.narasi])), tanya: bersihCite_(sTeks_(v[K.tanya])),
     bacaan: bersihCite_(sTeks_(v[K.bacaan])), idMateri: sTeks_(v[K.idMateri]).trim(), idDiskusi: sTeks_(v[K.idDiskusi]).trim(),
     buku: sTeks_(v[K.buku]).trim(),
     bank: kurBacaBank_(v[K.bank])

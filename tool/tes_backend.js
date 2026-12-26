@@ -2571,6 +2571,10 @@ tes('data induk tunggal: rombel yang diaktifkan lagi memakai mapel lamanya; mape
   sama(g.ditRencana_(sim, rl, kelas, peta, ganda, { 'MP-MTK-A2': 32 }).mapel, [], 'sinkron berikutnya tidak mengubah apa pun');
 });
 
+tes('kurikulum: rentang halaman yang diubah Spreadsheet menjadi tanggal dikembalikan', () => {
+  sama(['2026-06-11 00:00', '12-25', '', '2026-06-11 08:30', '91'].map((x) => g.kurHalaman_(x)), ['6-11', '12-25', '', '2026-06-11 08:30', '91']);
+});
+
 tes('pengajuan mapel tutor disetujui -> Tutor Online semua unit di Pengampu (bukan enrollment langsung)', () => {
   const sv = ['itPastikanTutor_', 'nilPetaBm_', 'absKelasSim_', 'pgoPeta_', 'pgoTulis_', 'pgoLupakan_', 'pgoTulisInduk_', 'pgoSelaraskanEnroll_'];
   const simpan = {};

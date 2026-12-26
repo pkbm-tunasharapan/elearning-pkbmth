@@ -64,6 +64,7 @@ import 'induk/lengkapi_pemutakhiran.dart';
 import 'nilai/diskusi_templat.dart';
 import 'screens/penyelesaian_admin.dart';
 import 'session.dart';
+import 'buku_sumber.dart';
 import 'siswa/aktivasi_qr.dart';
 import 'siswa/kartu_qr_massal.dart';
 import 'siswa/surat_diterima.dart';
@@ -299,6 +300,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'unitBelajar', judul: 'Unit Belajar', ikon: Icons.place_outlined, peran: {'Admin', 'Superadmin'}, native: () => const UnitBelajarScreen()),
   MenuApp(id: 'siswaRombel', judul: 'Siswa per Rombel', ikon: Icons.school_outlined, peran: {..._semua, 'Dinas Pendidikan'}, native: () => const SiswaRombelScreen()),
   MenuApp(id: 'kelolaMapel', judul: 'Kelola Mata Pelajaran', ikon: Icons.library_books_outlined, peran: _admin, native: () => const KelolaMapelScreen()),
+  MenuApp(id: 'bukuSumber', judul: 'Buku Sumber', ikon: Icons.auto_stories_outlined, peran: _semua, native: () => const BukuSumberScreen()), // v1.191.0
   MenuApp(id: 'imporDapodik', judul: 'Impor Dapodik', ikon: Icons.cloud_upload_outlined, peran: _admin, native: () => const ImporDapodikScreen()),
   MenuApp(id: 'laporanDapodik', judul: 'Laporan Data Induk vs Dapodik', ikon: Icons.compare_arrows_rounded, peran: _admin, native: () => const LaporanDapodikScreen()),
   MenuApp(id: 'lengkapiPemutakhiran', judul: 'Lengkapi dari Pemutakhiran', ikon: Icons.playlist_add_check_rounded, peran: _admin, native: () => const LengkapiPemutakhiranScreen()),
@@ -352,7 +354,7 @@ final List<MenuApp> semuaMenu = [
 // v1.41.0: menu juga mengikuti izin per fitur (menu Peran & Izin). Menu yang memakai fitur lain: lihat _aliasFitur.
 const _aliasFitur = {'rppSemua': 'rpp'};
 // v1.102.1: menu yang memakai izin fitur lain TANPA dianggap menu ganda (beda dengan _aliasFitur)
-const _izinMenu = {'biayaStandar': 'keuangan', 'simulasiBiaya': 'keuangan'};
+const _izinMenu = {'bukuSumber': 'mapelSaya', 'biayaStandar': 'keuangan', 'simulasiBiaya': 'keuangan'};
 String _fiturIzin(String id) => _izinMenu[id] ?? _aliasFitur[id] ?? id;
 bool izinkanMenu(Sesi s, String id) {
   if (id == 'peranIzin' && s.peranKustom.isNotEmpty) return false; // hanya Admin utama
@@ -397,6 +399,7 @@ const _grupMenu = <String, String>{
   'rppSemua': 'Pembelajaran',
   'cp': 'Pembelajaran',
   'kelolaMapel': 'Pembelajaran',
+  'bukuSumber': 'Pembelajaran',
   'susulan': 'Pembelajaran',
   'penyelesaianAdmin': 'Pembelajaran',
   'masaUjian': 'Ujian',
@@ -477,6 +480,7 @@ const _grupMenu = <String, String>{
 
 /// Kata kunci tambahan agar pencarian menemukan menu dengan istilah sehari-hari.
 const _kataKunci = <String, String>{
+  'bukuSumber': 'link tautan buku siswa acuan paket referensi rujukan sibi',
   'nilaiRapor': 'raport leger cetak cover biodata kenaikan kelulusan naik kelas lulus',
   'nilaiUnit': 'koordinator unit remedial tugas nyata tatap muka konfirmasi pengampu unggah xlsx nilai manual bukti',
   'rencanaRemedial': 'remedial tugas makalah non tulis ujian tertulis bentuk tanggal pengumpulan tatap muka beranda siswa kkm',
