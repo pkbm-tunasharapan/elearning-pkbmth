@@ -774,3 +774,11 @@ Tanpa SQL, tanpa perubahan server.
 
 - Tanggal di atas tanda tangan Kepala pada halaman biodata dipilih sebelum mencetak, sama seperti rapor (`PilihTanggalCetak` di `lib/nilai/opsi_rapor.dart`). Tidak dipilih = hari ini.
 - Berlaku untuk cetak per siswa, per rombel, dan ZIP per unit. Halaman cover memang tidak memuat tanggal.
+
+## v1.190.1 — Mapel e-learning tidak lagi ganda
+
+Tanpa SQL; perubahan di Apps Script (`ditRencana_`, `DataIndukTunggal.gs`).
+
+- Rombel yang diaktifkan lagi (A2, 23 Des 2026) dibuatkan mapel baru berakhiran `-2`, karena peta mapel melewati rombel yang masih nonaktif. Kini mapel lama dicari dahulu menurut rombel dan nama.
+- Mapel yang terlanjur ganda dirapikan saat sinkron: hanya satu yang aktif (materi terbanyak, lalu yang sedang aktif, lalu yang paling lama). Baris lain dinonaktifkan, tidak dihapus.
+- Build v1.190.0 gagal karena tes agenda memakai tanggal contoh yang berakhir 25 Des 2026; jam `tool/tes_backend.js` kini dikunci. Isi v1.190.0 ikut terbit di versi ini.
