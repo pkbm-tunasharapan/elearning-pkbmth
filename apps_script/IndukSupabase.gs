@@ -128,7 +128,7 @@ function iksBersihCabut_(sp) {
 // (sidik per mapel), paralel 15 sekaligus, maks. +-60 dtk per putaran. Bila satu putaran tuntas tanpa gagal, km_set('*')
 // menghapus mapel yang hilang dan menandai salinan masih segar (Supabase menolak salinan > 45 menit -> Apps Script).
 // Setelah staf menyimpan materi/soal lewat aplikasi, mapel itu dikirim segera (ApiFlutter -> iksMateriSesudah_).
-var IKS_KM = { PROP: 'IKS_KM_', POLA_TULIS: /^waStaf(Materi(Simpan|Hapus|Status|HapusMassal)|Soal(Simpan|Hapus)|UjianSimpan|DiskusiTemplatTerapkan)$/, PARALEL: 15, MAKS_MS: 60000 };
+var IKS_KM = { PROP: 'IKS_KM_', POLA_TULIS: /^waStaf(Materi(Simpan|Hapus|Status|HapusMassal)|Soal(Simpan|Hapus)|UjianSimpan|DiskusiTemplatTerapkan|AiProses|Kurikulum(Terbit|RakitUjian))$/, PARALEL: 15, MAKS_MS: 60000 };
 
 function iksMateriData_(hanya) {
   var m = kmMateri_(), v = m.sheet.getDataRange().getValues(), c = m.c, jumlah = kmJumlahSoalPerUjian_(), jadwal = {};

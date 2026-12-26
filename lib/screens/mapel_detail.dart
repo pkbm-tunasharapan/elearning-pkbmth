@@ -21,6 +21,17 @@ import 'media_ajar.dart';
 
 String? get _t => Sesi.instance.token;
 
+/// Semester dari nama sesi ("Semester 2 - Sesi 3" -> 2); 0 bila tidak disebutkan.
+int semesterSesi(String sesi) => int.tryParse(RegExp(r'^\s*Semester\s+(\d)', caseSensitive: false).firstMatch(sesi)?.group(1) ?? '') ?? 0;
+
+/// Semester yang pertama ditampilkan: yang sedang berjalan atau terdekat; bila kosong, semester lain yang ada isinya.
+int semesterAwal(Map<String, dynamic> paket, Iterable<String> sesiItem) {
+  final kini = semesterSesi(teks(paket['sekarang'])), dekat = semesterSesi(teks(paket['terdekat']));
+  final mau = kini > 0 ? kini : (dekat > 0 ? dekat : 1);
+  final ada = sesiItem.map(semesterSesi).where((x) => x > 0).toSet();
+  return ada.isEmpty || ada.contains(mau) ? mau : ada.first;
+}
+
 /// Mengubah HTML sederhana menjadi teks biasa untuk pratinjau.
 String htmlKeTeks(String s) => s
     .replaceAll(RegExp(r'<br\s*/?>|</p>|</div>|</li>', caseSensitive: false), '\n')
@@ -173,10 +184,29 @@ class _TabKonten extends StatefulWidget {
 class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMixin {
   int _versi = 0;
   String _saring = 'Semua';
+
+  /// 0 = belum dipilih pengguna, ikut [semesterAwal].
+  int _smt = 0;
   final Set<String> _pilih = {};
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    KontenBerubah.instance.addListener(_berubah);
+  }
+
+  @override
+  void dispose() {
+    KontenBerubah.instance.removeListener(_berubah);
+    super.dispose();
+  }
+
+  void _berubah() {
+    if (mounted && KontenBerubah.instance.idMapel == widget.idMapel) _muatUlang();
+  }
 
   void _muatUlang() => setState(() {
         _versi++;
@@ -336,9 +366,13 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
       },
       bangun: (context, d, segarkan) {
         final si = peta(d['si']), siSesi = peta(si['sesi']), siTanya = peta(si['tanya']);
-        final semua = daftar(d['items']).map(peta).map((x) => {...x, 'interaktif': teks(siSesi[teks(x['id'])]), 'tanyaSesi': teks(siTanya[teks(x['id'])])}).toList();
+        final seluruh = daftar(d['items']).map(peta).map((x) => {...x, 'interaktif': teks(siSesi[teks(x['id'])]), 'tanyaSesi': teks(siTanya[teks(x['id'])])}).toList();
         final paket = peta(d['sesiPaket']);
         final sesi = daftar(paket['sesi']).map((s) => teks(peta(s)['nama'])).where((s) => s.isNotEmpty).toList();
+        final smt = _smt > 0 ? _smt : semesterAwal(paket, seluruh.map((x) => teks(x['sesi'])));
+        // Item tanpa keterangan semester tampil di kedua pilihan supaya tidak ada yang tersembunyi.
+        List<Map<String, dynamic>> isiSmt(int n) => seluruh.where((x) => {0, n}.contains(semesterSesi(teks(x['sesi'])))).toList();
+        final semua = isiSmt(smt);
         final list = semua.where((x) => _saring == 'Semua' || teks(x['jenis']) == _saring).toList();
         final grup = <String, List<Map<String, dynamic>>>{};
         for (final x in list) {
@@ -394,6 +428,16 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: [for (final n in const [1, 2]) ButtonSegment(value: n, label: Text('Semester $n (${isiSmt(n).length})', maxLines: 1, overflow: TextOverflow.ellipsis))],
+                selected: {smt == 2 ? 2 : 1},
+                onSelectionChanged: (v) => setState(() {
+                  _smt = v.first;
+                  _pilih.clear(); // pilihan di semester lain tidak terlihat lagi, jadi tidak boleh ikut diubah
+                }),
+              ),
+              const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
@@ -427,9 +471,9 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
                       FilledButton.tonalIcon(
                         onPressed: () => _status(pending.map((x) => teks(x['id'])).toList(), 'Aktif'),
                         icon: const Icon(Icons.done_all_rounded, size: 18),
-                        label: Text('Post semua yang pending (${pending.length})'),
+                        label: Text('Post semua yang pending di Semester $smt (${pending.length})'),
                       ),
-                    if (semua.isNotEmpty)
+                    if (seluruh.isNotEmpty)
                       OutlinedButton.icon(
                         onPressed: () async {
                           if (await hapusSerentak(context, widget.idMapel, widget.judul)) _muatUlang();
@@ -440,7 +484,7 @@ class _TabKontenState extends State<_TabKonten> with AutomaticKeepAliveClientMix
                   ]),
                 );
               }),
-              if (list.isEmpty) const Kosong(pesan: 'Belum ada konten. Ketuk "Tambah" untuk membuat materi, diskusi, atau ujian.', ikon: Icons.library_add_rounded),
+              if (list.isEmpty) Kosong(pesan: 'Belum ada konten di Semester $smt. Ketuk "Tambah" untuk membuat materi, diskusi, atau ujian.', ikon: Icons.library_add_rounded),
               for (final s in urutSesi) ...[
                 JudulBagian(s, aksi: s == kini ? Lencana('Berjalan', warna: Colors.green) : null),
                 Card(

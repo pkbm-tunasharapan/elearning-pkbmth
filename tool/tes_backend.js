@@ -2933,6 +2933,12 @@ tes('impor JSON: nama kolom terpotong atau tersisip kutip dibetulkan, salinan be
   sama(g.kurTempatRusak_(baik), '');
 });
 
+tes('konten baru dari kurikulum dan AI langsung dikirim ke Supabase', () => {
+  const p = g.IKS_KM.POLA_TULIS;
+  for (const f of ['waStafKurikulumTerbit', 'waStafKurikulumRakitUjian', 'waStafAiProses', 'waStafMateriSimpan', 'waStafUjianSimpan']) sama([f, p.test(f)], [f, true]);
+  for (const f of ['waStafKurikulumBaca', 'waStafAiStatus', 'waStafKurikulumImporManual']) sama([f, p.test(f)], [f, false]);
+});
+
 tes('masa: slot online di minggu materi menutup sesi itu untuk kelas peserta; bukan untuk slot tulis, sesi yang sudah mulai, atau rombel campuran unit', () => {
   const cfg = { mulai: '2026-07-27', sesiPerSemester: 18, uts: 9, uas: 18, jumlahSemester: 2, jamTayang: '00:01', jamBatas: '23:59' };
   const tgl = (n) => g.ujtTambahHari_(g.taInfo_(cfg, 1, n, 0).mulaiIso, 2);   // tengah minggu: aman dari zona waktu CI (UTC)
