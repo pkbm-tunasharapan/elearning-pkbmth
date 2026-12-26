@@ -864,6 +864,10 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
   Map<String, dynamic>? _ringkas;
   bool _sibuk = false;
   String? _galat;
+
+  /// Kesalahan pada hasil yang ditempel; tampil di bawah tombol Periksa, bukan di langkah 1.
+  String? _galatHasil;
+  String _teksAkhir = '';
   String _info = '';
   Timer? _oto;
   bool _lanjutOto = false;
@@ -875,7 +879,14 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
     super.initState();
     _isiPilihan(null);
     _hasil.addListener(() {
-      if (_ringkas != null) setState(() => _ringkas = null);
+      if (_hasil.text == _teksAkhir) return; // hanya kursor yang berpindah
+      _teksAkhir = _hasil.text;
+      if (_ringkas != null || _galatHasil != null) {
+        setState(() {
+          _ringkas = null;
+          _galatHasil = null;
+        });
+      }
       _oto?.cancel();
       _oto = Timer(const Duration(milliseconds: 900), () {
         if (_hasil.text.trim().length >= 200 && !_sibuk) _periksa(oto: true);
@@ -957,7 +968,7 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
     if (t.isEmpty) return kabar(context, 'Tempel hasil dari Gemini atau pilih berkas dulu.', galat: true);
     setState(() {
       _sibuk = true;
-      _galat = null;
+      _galatHasil = null;
       _ringkas = null;
     });
     try {
@@ -969,7 +980,7 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
         await _simpan();
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _galat = bersihTanda(e.pesan));
+      if (mounted) setState(() => _galatHasil = bersihTanda(e.pesan));
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
@@ -984,7 +995,7 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
     if (t.isEmpty || _ringkas == null) return;
     setState(() {
       _sibuk = true;
-      _galat = null;
+      _galatHasil = null;
     });
     try {
       final r = peta(await Api.instance('waStafKurikulumImporManual', [_t, widget.idMapel, t, {'simpan': true, 'judulBuku': _judulBuku.text}], const Duration(minutes: 4)));
@@ -1013,7 +1024,7 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
         if (sisa > 0 || sisaSoal > 0) await _buatPrompt(salinOto: true);
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _galat = bersihTanda(e.pesan));
+      if (mounted) setState(() => _galatHasil = bersihTanda(e.pesan));
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
@@ -1175,6 +1186,15 @@ class _ManualKurScreenState extends State<ManualKurScreen> {
               FilledButton(onPressed: _sibuk ? null : _simpan, child: Text(_ganti(_ringkas!) ? 'Ganti dan simpan' : 'Simpan ke rencana')),
           ]),
           if (_sibuk) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
+          if (_galatHasil != null)
+            Container(
+              key: const ValueKey('galatHasil'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: SelectableText('Belum bisa dipakai. ${_galatHasil!}', style: TextStyle(color: cs.onErrorContainer)),
+            ),
           if (_ringkas != null) Padding(padding: const EdgeInsets.only(top: 10), child: _ringkasan(_ringkas!)),
           if (_info.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_info, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
         ],
