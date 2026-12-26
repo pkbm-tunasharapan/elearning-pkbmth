@@ -13,6 +13,17 @@ String? get _t => Sesi.instance.token;
 
 String _namaSesi(Map<String, dynamic> x) => angka(x['n']) > 0 ? 'Sesi ${angka(x['n'])}' : 'Minggu ${angka(x['minggu'])}';
 
+/// Dipanggil sesudah tab lain membuat atau mengubah item konten sebuah mapel, supaya tab Konten yang sudah terbuka memuat ulang.
+class KontenBerubah extends ChangeNotifier {
+  KontenBerubah._();
+  static final instance = KontenBerubah._();
+  String idMapel = '';
+  void tandai(String id) {
+    idMapel = id;
+    notifyListeners();
+  }
+}
+
 /// Tab Kurikulum: rencana sesi per mapel dari PDF (sama dengan renderKur_ di web).
 class KurikulumTab extends StatefulWidget {
   const KurikulumTab({super.key, required this.idMapel, required this.judul});
@@ -33,6 +44,7 @@ class _KurikulumTabState extends State<KurikulumTab> with AutomaticKeepAliveClie
   Future<void> _terbit(dynamic daftarSesi) async {
     final r = await jalankan(context, () => Api.instance('waStafKurikulumTerbit', [_t, widget.idMapel, daftarSesi], const Duration(minutes: 5)),
         teksProses: 'Membuat Draft...');
+    KontenBerubah.instance.tandai(widget.idMapel); // juga saat gagal: sebagian draf bisa sudah dibuat
     if (!r.ok || !mounted) return;
     final d = peta(r.data);
     var t = '${angka(d['materi'])} materi dan ${angka(d['diskusi'])} diskusi dibuat sebagai Draft. Tinjau di tab Konten lalu klik Post.';

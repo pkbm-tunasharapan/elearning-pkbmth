@@ -808,3 +808,10 @@ Tanpa SQL; perubahan di `Kurikulum.gs` dan layar "Susun lewat Gemini langsung".
 - Nama kolom yang terpotong (`anyaan`) atau tersisip kutip (`"pert"anyaan"`) dibetulkan (`kurRapiKolom_`, `kurKutipKunci_`). Salinan dengan spasi khusus, `\_`, atau kutip keriting dicoba lagi sesudah dinormalkan (`kurNormalSalinan_`).
 - Bila tetap tidak terbaca, pesannya menyebut tulisan di sekitar kerusakan dan tampil di bawah tombol Periksa hasil, bukan di langkah 1.
 - Ringkasan menyebut soal yang dibuang per sesi beserta alasannya.
+
+## v1.192.2 — Tab Konten: draf langsung tampil, pilihan semester
+
+Tanpa SQL; perubahan di `IndukSupabase.gs` dan tab Konten.
+
+- Draf dari **Buat Draft**, ujian rakitan, dan AI kini dikirim ke Supabase saat itu juga (`IKS_KM.POLA_TULIS`); dahulu menunggu salinan berkala. Tab Konten yang sudah terbuka ikut memuat ulang (`KontenBerubah`).
+- Pemilih Semester 1 / Semester 2. Awalnya semester yang berjalan atau terdekat. Jumlah, saringan jenis, dan "Post semua yang pending" hanya untuk semester yang tampil.
