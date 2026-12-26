@@ -538,6 +538,9 @@ function waAdminSimpanPengguna(token, data) {
         throw new Error('Sudah ada pengguna dengan nama yang sama. Beri pembeda (mis. tambah inisial).');
       }
     }
+    // v1.193.0: satu email satu akun
+    var lamaE = daftar.filter(function(p) { return data.id && p.id === data.id; })[0];
+    eutPastikan_(data.hp, lamaE ? lamaE.hp : '', [nama, lamaE ? lamaE.nama : ''], true);
     var sheet = getSheet(PERAN.SHEET_PENGGUNA);
     pnValidasiPeran_(sheet);   // v1.64.1: pilihan peran di sheet ikut peran bawaan terbaru + peran kustom
     if (data.id) {

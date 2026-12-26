@@ -815,3 +815,12 @@ Tanpa SQL; perubahan di `IndukSupabase.gs` dan tab Konten.
 
 - Draf dari **Buat Draft**, ujian rakitan, dan AI kini dikirim ke Supabase saat itu juga (`IKS_KM.POLA_TULIS`); dahulu menunggu salinan berkala. Tab Konten yang sudah terbuka ikut memuat ulang (`KontenBerubah`).
 - Pemilih Semester 1 / Semester 2. Awalnya semester yang berjalan atau terdekat. Jumlah, saringan jenis, dan "Post semua yang pending" hanya untuk semester yang tampil.
+
+## v1.193.0 — Satu email satu akun, daftar mapel langsung tampil
+
+Tanpa SQL; aturan baru di `apps_script/EmailTunggal.gs`.
+
+- Email yang sudah dipakai siswa, staf, atau pendaftar lain ditolak saat pendaftaran, tambah email, ubah profil, serta simpan Data Induk (warga belajar, tutor) dan Pengguna oleh Admin. Hanya diperiksa bila emailnya baru atau berubah; data lama tidak dihapus.
+- Orang yang sama dikenali dari namanya, jadi siswa yang juga staf boleh memakai satu email. Nama pemilik email hanya disebut kepada Admin.
+- Calon dari form pemutakhiran tetap didaftarkan, tetapi email yang sudah dipakai dikosongkan dan dicatat di KETERANGAN.
+- Daftar Mata Pelajaran menampilkan daftar yang tersimpan di perangkat dahulu, lalu diperbarui dari server di belakang layar. Dahulu menunggu `waStafProfil` (rata-rata sekitar 10 detik, paling lama 46 detik).
