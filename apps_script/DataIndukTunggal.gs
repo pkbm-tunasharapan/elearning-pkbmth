@@ -14,8 +14,10 @@ var DIT = { BARIS_MAKS_BARU: 200 };
 function ditAkhiranRombel_(idLms) { return String(idLms || '').toUpperCase().replace(/^ROM-?/, '').replace(/[^A-Z0-9]/g, ''); }
 
 // Rencana murni (diuji): rombelSim [{id, nama, aktif}], rombelLms [[id, nama, _, status]], kelas {key: kelas},
-// peta = nilPetaBm_(), mapelLms [[id, idRombel, nama, tutor, status]].
-function ditRencana_(rombelSim, rombelLms, kelas, peta, mapelLms) {
+// peta = nilPetaBm_(), mapelLms [[id, idRombel, nama, tutor, status]], nMateri {idMapel: jumlah materi} (opsional).
+// v1.190.1: satu kelas = satu mapel e-learning aktif. Peta tidak memuat rombel yang masih nonaktif, jadi mapel lama
+// dicari juga menurut rombel + nama sebelum membuat yang baru; bila terlanjur ganda, hanya satu yang diaktifkan.
+function ditRencana_(rombelSim, rombelLms, kelas, peta, mapelLms, nMateri) {
   var out = { rombel: [], mapel: [], baru: [], tanpaRombel: [] };
   var simKunci = {}, lmsDariSim = {};
   rombelSim.forEach(function(r) { simKunci[kunciKelas_(r.nama)] = r; });
@@ -26,9 +28,35 @@ function ditRencana_(rombelSim, rombelLms, kelas, peta, mapelLms) {
     var tujuan = sim.aktif ? 'Aktif' : 'Nonaktif';
     if (String(r[3]).trim() !== tujuan) out.rombel.push({ baris: i, status: tujuan });
   });
-  var target = {};
+  var target = {}, info = {}, menurutNama = {};
+  mapelLms.forEach(function(r, i) {
+    var id = String(r[0]).trim();
+    if (!id || info[id]) return;
+    info[id] = { n: Number((nMateri || {})[id]) || 0, aktif: String(r[4]).trim() === 'Aktif' ? 1 : 0, urut: i };
+    var kn = String(r[1]).trim() + '|' + absNormNama_(r[2]);
+    (menurutNama[kn] = menurutNama[kn] || []).push(id);
+  });
+  // yang dipakai: materi terbanyak, lalu yang sedang aktif, lalu yang paling lama
+  function pilih(ids) {
+    return ids.slice().sort(function(a, b) {
+      var x = info[a] || { n: 0, aktif: 0, urut: 1e9 }, y = info[b] || { n: 0, aktif: 0, urut: 1e9 };
+      return y.n - x.n || y.aktif - x.aktif || x.urut - y.urut;
+    })[0];
+  }
   Object.keys(peta.kelas || {}).forEach(function(key) {
-    (peta.kelas[key] || []).forEach(function(b) { target[b.idMapel] = !!kelas[key]; });
+    var ids = (peta.kelas[key] || []).map(function(b) { return b.idMapel; });
+    var pakai = kelas[key] && ids.length ? pilih(ids) : '';
+    ids.forEach(function(id) { target[id] = id === pakai; });
+  });
+  var kelasBaru = [];
+  Object.keys(kelas).sort().forEach(function(key) {
+    if ((peta.kelas[key] || []).length) return;
+    var k = kelas[key], lms = lmsDariSim[k.idRombel];
+    if (!lms) { out.tanpaRombel.push(key); return; }
+    var lama = (menurutNama[lms + '|' + absNormNama_(k.namaMapel || k.kodeMapel)] || []).filter(function(id) { return !(id in target); });
+    if (!lama.length) { kelasBaru.push(k); return; }
+    var pakai = pilih(lama);
+    lama.forEach(function(id) { target[id] = id === pakai; });
   });
   var adaId = {};
   mapelLms.forEach(function(r, i) {
@@ -39,11 +67,8 @@ function ditRencana_(rombelSim, rombelLms, kelas, peta, mapelLms) {
     var tujuan = target[id] ? 'Aktif' : 'Nonaktif';
     if (String(r[4]).trim() !== tujuan) out.mapel.push({ baris: i, idMapel: id, status: tujuan });
   });
-  Object.keys(kelas).sort().forEach(function(key) {
-    if ((peta.kelas[key] || []).length) return;
-    var k = kelas[key], lms = lmsDariSim[k.idRombel];
-    if (!lms) { out.tanpaRombel.push(key); return; }
-    var dasar = 'MP-' + k.kodeMapel + '-' + ditAkhiranRombel_(lms), id = dasar, n = 2;
+  kelasBaru.forEach(function(k) {
+    var lms = lmsDariSim[k.idRombel], dasar = 'MP-' + k.kodeMapel + '-' + ditAkhiranRombel_(lms), id = dasar, n = 2;
     while (adaId[id]) { id = dasar + '-' + n; n++; }
     adaId[id] = true;
     out.baru.push([id, lms, k.namaMapel || k.kodeMapel, '', 'Aktif']);
@@ -63,7 +88,9 @@ function ditSelaraskan_() {
   var shM = getSheet(CONFIG.SHEETS.MAPEL), vM = shM.getDataRange().getValues();
   var kelas = {};
   absKelasSim_('').forEach(function(k) { kelas[k.idRombel + '|' + k.kodeMapel] = k; });
-  var r = ditRencana_(rombelSim, vR.slice(1), kelas, nilPetaBm_(), vM.slice(1));
+  var nMateri = {}, kM = materiCols_().idMapel - 1;
+  materiTanpaKonten_().forEach(function(x, i) { var idM = i ? sTeks_(x[kM]).trim() : ''; if (idM) nMateri[idM] = (nMateri[idM] || 0) + 1; });
+  var r = ditRencana_(rombelSim, vR.slice(1), kelas, nilPetaBm_(), vM.slice(1), nMateri);
   r.rombel.forEach(function(x) { shR.getRange(x.baris + 2, 4).setValue(x.status); hasil.rombel++; });
   r.mapel.forEach(function(x) { shM.getRange(x.baris + 2, 5).setValue(x.status); if (x.status === 'Aktif') hasil.aktif++; else hasil.nonaktif++; });
   var baru = r.baru.slice(0, DIT.BARIS_MAKS_BARU);

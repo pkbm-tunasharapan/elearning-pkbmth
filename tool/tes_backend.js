@@ -56,6 +56,15 @@ const konteks = {
 };
 konteks.globalThis = konteks;
 vm.createContext(konteks);
+// Jam seluruh tes dimulai 26 Des 2026 10.00 WIB (tetap berjalan), supaya tes bertanggal contoh tidak gagal sendiri saat
+// kalender lewat dan menahan penerbitan (v1.190.0). TES_GESER_HARI=n menggeser jam untuk mencari tes yang peka tanggal.
+const geserJam = Date.UTC(2026, 11, 26, 3) - Date.now() + Number(process.env.TES_GESER_HARI || 0) * 864e5;
+const kodeJam = `(function (ms) { const A = Date; globalThis.Date = class Date extends A {
+  constructor(...a) { if (a.length) super(...a); else super(A.now() + ms); }
+  static now() { return A.now() + ms; }
+}; })(${geserJam})`;
+vm.runInContext(kodeJam, konteks);
+vm.runInThisContext(kodeJam);
 
 // ---------- muat semua .gs ----------
 const berkas = fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).sort();
@@ -2542,6 +2551,26 @@ tes('data induk tunggal: status mapel & rombel e-learning ikut Data Induk, mapel
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
+tes('data induk tunggal: rombel yang diaktifkan lagi memakai mapel lamanya; mapel ganda tinggal satu yang aktif', () => {
+  const sim = [{ id: 'S2', nama: 'A2', aktif: true }];
+  const kls = (k, n) => ({ idRombel: 'S2', kodeMapel: k, namaMapel: n });
+  const kelas = { 'S2|MTK': kls('MTK', 'Matematika'), 'S2|BIND': kls('BIND', 'Bahasa Indonesia') };
+  const br = (id, n, st) => [id, 'ROM-A2', n, '', st];
+  // rombel e-learning masih nonaktif -> peta kosong
+  const lama = [br('MP-MTK-A2', 'Matematika', 'Nonaktif'), br('MP-BIND-A2', 'Bahasa Indonesia', 'Nonaktif'), br('MP-IPAS-A2', 'IPAS', 'Nonaktif')];
+  const a = g.ditRencana_(sim, [['ROM-A2', 'A2', '', 'Nonaktif']], kelas, { kelas: {} }, lama, {});
+  sama([a.rombel.length, a.baru, a.mapel.map((x) => [x.idMapel, x.status])], [1, [], [['MP-MTK-A2', 'Aktif'], ['MP-BIND-A2', 'Aktif']]], 'tidak membuat -2');
+  // terlanjur ganda dan IPAS sudah dilepas dari Enroll Mapel
+  const ganda = [br('MP-MTK-A2', 'Matematika', 'Nonaktif'), br('MP-BIND-A2', 'Bahasa Indonesia', 'Aktif'), br('MP-IPAS-A2', 'IPAS', 'Nonaktif'),
+    br('MP-MTK-A2-2', 'Matematika', 'Aktif'), br('MP-BIND-A2-2', 'Bahasa Indonesia', 'Aktif'), br('MP-IPAS-A2-2', 'IPAS', 'Aktif')];
+  const p = (...ids) => ids.map((idMapel) => ({ idMapel }));
+  const peta = { kelas: { 'S2|MTK': p('MP-MTK-A2', 'MP-MTK-A2-2'), 'S2|BIND': p('MP-BIND-A2', 'MP-BIND-A2-2'), 'S2|IPAS': p('MP-IPAS-A2', 'MP-IPAS-A2-2') } };
+  const rl = [['ROM-A2', 'A2', '', 'Aktif']], b = g.ditRencana_(sim, rl, kelas, peta, ganda, { 'MP-MTK-A2': 32 });
+  sama([b.baru, b.mapel.map((x) => [x.idMapel, x.status])], [[], [['MP-MTK-A2', 'Aktif'], ['MP-MTK-A2-2', 'Nonaktif'], ['MP-BIND-A2-2', 'Nonaktif'], ['MP-IPAS-A2-2', 'Nonaktif']]]);
+  b.mapel.forEach((x) => { ganda[x.baris][4] = x.status; });
+  sama(g.ditRencana_(sim, rl, kelas, peta, ganda, { 'MP-MTK-A2': 32 }).mapel, [], 'sinkron berikutnya tidak mengubah apa pun');
+});
+
 tes('pengajuan mapel tutor disetujui -> Tutor Online semua unit di Pengampu (bukan enrollment langsung)', () => {
   const sv = ['itPastikanTutor_', 'nilPetaBm_', 'absKelasSim_', 'pgoPeta_', 'pgoTulis_', 'pgoLupakan_', 'pgoTulisInduk_', 'pgoSelaraskanEnroll_'];
   const simpan = {};
@@ -3648,7 +3677,9 @@ tes('naskah tulis per siswa: soal berbeda antar siswa, tetap sama saat dicetak u
 tes('agenda beranda: akses susulan/remedial tampil (staf diringkas, siswa miliknya sendiri)', () => {
   const sv = ['ujJadwalSemua_', 'ujBaca_', 'brdMapelBm_', 'muSemua_', 'nilAsSemua_', 'absHariIni_', 'brdTgl_', 'ujJadwalSiswa_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
+  const JamVm = vm.runInContext('Date', konteks), jamAsli = JamVm.now;   // jam dikunci: akses contoh berakhir 25 Des 2026
   try {
+    JamVm.now = () => Date.UTC(2026, 11, 12, 3);
     g.absHariIni_ = () => '2026-12-12';
     g.brdTgl_ = (n) => { const d = new Date(Date.UTC(2026, 11, 12 + n)); return d.toISOString().slice(0, 10); };
     g.ujJadwalSemua_ = () => [{ idUjian: 'U1', idMapel: 'M1', tanggal: '2026-12-07', jenis: 'UAS', jam: '08:00', durasi: 45 },
@@ -3671,7 +3702,7 @@ tes('agenda beranda: akses susulan/remedial tampil (staf diringkas, siswa milikn
     sama(tutor, ['Remedial IPA · 1 siswa', 'Susulan IPA · 1 siswa'], 'tutor: per mapel yang diampu');
     const ani = g.brdAgenda_(null, null, 21, { idRombel: 'R1', nama: 'Ani' });
     sama([ani.length, ani.map((x) => x.t).sort().join('|'), !!ani[0].uj], [2, 'Susulan IPA|Susulan IPS', true], 'siswa: hanya miliknya, bisa diketuk');
-  } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
+  } finally { JamVm.now = jamAsli; sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
 // v1.134.0: batalkan akses susulan / remedial
