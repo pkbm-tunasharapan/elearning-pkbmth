@@ -227,7 +227,7 @@ function waAdminImporPemutakhiranCalon(token, url, idForm) {
     pilih.forEach(function(c) {
       if (gdiCariSama_(ada, c).length) return;
       // v1.193.0: email yang sudah dipakai orang lain dikosongkan, calon tetap didaftarkan
-      var em = eutRapi_(c.email), emDipakai = !!em && (emailBaru[em] || !!eutPemilik_(em, c.nama));
+      var em = eutRapi_(c.email), emDipakai = !!em && (emailBaru[em] || !!eutPemilik_(em, { jenis: 'siswa', nama: c.nama, tgl: c.tgl }));
       if (em) emailBaru[em] = true;
       var idWb = 'WB-' + absId_().toUpperCase();
       rows.push(absBaris_(t, {

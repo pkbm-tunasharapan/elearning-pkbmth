@@ -126,6 +126,7 @@ function waMitraDaftar(d, berkas) {
     in2KunciMulai_();   // Rancangan 04: baca segar; tulisan referral/pendaftaran (dan keuangan) tersimpan sebelum kunci dilepas
     var ada = mtrBaca_().filter(function(x) { return (x['HP'] === hp || x['NIK'] === nik) && x['STATUS'] !== 'Ditolak'; })[0];
     if (ada) throw new Error('Nomor HP atau NIK ini sudah terdaftar sebagai mitra (status: ' + ada['STATUS'] + '). ' + (ada['STATUS'] === 'Aktif' ? 'Silakan masuk.' : 'Hubungi admin bila perlu bantuan.'));
+    eutPastikan_(email, '', { jenis: 'mitra' });   // v1.193.1
     id = rfId_('MTR-');
     var simpan = {};
     Object.keys(MTR.BERKAS).forEach(function(k) { simpan[k] = rfSimpanBerkas_(berkas[k], id + '_' + k + '_' + nama); });

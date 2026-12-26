@@ -177,6 +177,7 @@ function waRlDaftar(kode, d, berkas) {
     }
     throw new Error('NIK ini sudah terdaftar. Bila ini keliru, hubungi orang yang merekomendasikan Anda.');
   }
+  eutPastikan_(email, '', { jenis: 'siswa', nama: o.nama, tgl: o.tanggalLahir });   // v1.193.1
   var id = rfId_('DAF-'), simpan = {};
   Object.keys(RF.BERKAS).forEach(function(b) { if (berkas[b]) simpan[b] = rfSimpanBerkas_(berkas[b], id + '_' + b + '_' + o.nama); });
   var kodeStatus = Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase();
@@ -547,7 +548,7 @@ function waStafRefVerifLinkPutus(token, id, setuju, catatan) {
     var alamat = [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.dusun, d.kelurahan, d.kecamatan, d.kodePos].filter(String).join(', ');
     var isiWb = {
       'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
-      'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': d.email, 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
+      'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': eutCalon_(d), 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
       'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program,
       'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ', kelas tujuan ' + x['KELAS TUJUAN'] + ')'
     };

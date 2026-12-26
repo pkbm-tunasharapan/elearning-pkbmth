@@ -429,6 +429,7 @@ function waStafMouTetapkanMitra(token, id, d) {
     var semua = mtrBaca_();
     var dobel = semua.filter(function(m) { return m['STATUS'] !== 'Ditolak' && (m['ID PENAWARAN'] === r['ID'] || mtrEmail_(m['EMAIL']) === email); })[0];
     if (dobel) throw new Error('Email ' + email + ' sudah terdaftar sebagai mitra (' + dobel['NAMA'] + ', status ' + dobel['STATUS'] + ').');
+    eutPastikan_(email, '', { jenis: 'mitra' }, true);   // v1.193.1
     var hp = mtrHp_(r['HP']);
     if (!mtrHpSah_(hp)) hp = '';
     else if (semua.some(function(m) { return m['HP'] === hp && m['STATUS'] !== 'Ditolak'; })) hp = '';   // HP sudah dipakai mitra lain: masuk cukup dengan email

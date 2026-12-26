@@ -158,7 +158,7 @@ function waSiswaEmailKirim(token, email) {
   var s = siswaDariSesi_(token);
   email = String(email || '').trim().toLowerCase();
   if (!emailValid_(email)) return { sukses: false, pesan: 'Alamat email belum benar. Contoh: nama@gmail.com' };
-  if (eutPemilik_(email, s.nama)) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0
+  if (eutPemilik_(email, { jenis: 'siswa', nama: s.nama, tgl: profilSiswaData_(s).tanggalLahir })) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0
   var h = apoKirim_({ jenis: 'email', idRombel: s.idRombel, nama: s.nama, email: email },
     'Anda menambahkan email ini ke akun Belajar Mandiri. Masukkan kode berikut di aplikasi untuk memastikan email ini milik Anda. Email ini dipakai bila Anda lupa PIN.');
   try { catat_('Siswa', s.idRombel, s.nama, 'Tambah email - kode dikirim', h.sukses ? maskEmail_(email) : h.pesan, h.sukses ? 'OK' : 'GAGAL'); } catch (e) {}
@@ -168,7 +168,7 @@ function waSiswaEmailVerifikasi(token, sesi, kode) {
   var s = siswaDariSesi_(token), c = apoPeriksa_(sesi, kode, 'email');
   if (!c.d) return { sukses: false, pesan: c.pesan };
   if (String(c.d.idRombel) !== String(s.idRombel) || normNama_(c.d.nama) !== normNama_(s.nama)) return { sukses: false, pesan: 'Kode ini untuk akun lain.' };
-  if (eutPemilik_(c.d.email, s.nama)) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0: dipakai orang lain sejak kode dikirim
+  if (eutPemilik_(c.d.email, { jenis: 'siswa', nama: s.nama, tgl: profilSiswaData_(s).tanggalLahir })) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0: dipakai orang lain sejak kode dikirim
   var lama = profilSiswaData_(s), kunci = profilKunciSiswa_(s), ada = profilCari_(kunci);
   profilTulis_(kunci, 'Siswa', s.nama, { email: c.d.email, hp: lama.hp || '', foto: null });
   // kolom Email/No. HP tab Siswa diisi bila masih kosong (nomor HP yang sudah ada tetap tersimpan di profil)

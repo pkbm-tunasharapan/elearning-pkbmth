@@ -318,6 +318,7 @@ function waRefPerbaiki(token, id, d, berkas) {
   var m = rfMilik_(token, id), x = m.x;
   if (x['STATUS BERKAS'] === 'Terverifikasi' || x['STATUS BERKAS'] === 'Ditolak') throw new Error('Data yang sudah diverifikasi/ditolak tidak dapat diubah.');
   var o = rfBersihData_(d), lama = rfJson_(x['BERKAS'], {});
+  eutPastikan_(o.email, rfJson_(x['DATA'], {}).email, { jenis: 'siswa', nama: [o.nama, x['NAMA']], tgl: o.tanggalLahir });   // v1.193.1
   berkas = berkas || {};
   Object.keys(RF.BERKAS).forEach(function(k) {
     if (!berkas[k]) return;
@@ -475,7 +476,7 @@ function rfSelesaikan_(x, oleh) {
     var alamat = [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.dusun, d.kelurahan, d.kecamatan, d.kodePos].filter(String).join(', ');
     var isiWb = {
       'NAMA WB': d.nama, 'NIK': d.nik, 'NISN': d.nisn, 'JENIS KELAMIN': d.jk, 'TEMPAT LAHIR': d.tempatLahir, 'TANGGAL LAHIR': d.tanggalLahir,
-      'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': d.email, 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
+      'AGAMA': d.agama, 'ALAMAT': alamat, 'NO HP': d.hp, 'HP': d.hp, 'EMAIL': eutCalon_(d), 'NAMA AYAH': d.ayahNama, 'NAMA IBU': d.ibuNama, 'NAMA WALI': d.waliNama,
       'NO KK': d.noKk, 'SEKOLAH ASAL': d.sekolahAsal, 'PROGRAM': d.program, 'KETERANGAN': 'Pendaftaran referral ' + x['ID'] + ' (promotor ' + x['PROMOTOR NAMA'] + ')'
     };
     // sudah ada di Data Induk (mis. impor Dapodik) -> pakai ID WB itu (status jadi Aktif), jangan buat baris ganda
