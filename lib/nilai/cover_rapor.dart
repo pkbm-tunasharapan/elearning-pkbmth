@@ -9,6 +9,7 @@ import '../berkas.dart';
 import '../config.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'opsi_rapor.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -53,8 +54,9 @@ const _css = '.hal{page-break-after:always}.hal:last-child{page-break-after:auto
 /// HTML cover + biodata (dua halaman per warga belajar).
 /// [program] (v1.39.3): jenjang cover yang dipilih (PKT-A/PKT-B/PKT-C); bawaan = program rombel sekarang.
 /// [cover]/[biodata] (v1.181.0): halaman yang disertakan (ZIP per unit memisahkan keduanya).
+/// [tanggal] (v1.190.0): tanggal di atas tanda tangan biodata, teks siap cetak (kosong = hari ini).
 /// Data pribadi tetap sama; bila jenjang berbeda dari rombel sekarang, isian "Di Rombel" dikosongkan (diisi tangan).
-String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa, String logoB64, {String? program, bool capTtd = true, bool cover = true, bool biodata = true}) {
+String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa, String logoB64, {String? program, bool capTtd = true, bool cover = true, bool biodata = true, String tanggal = ''}) {
   final l = peta(d['lembaga']);
   final rb = peta(d['rombel']);
   final programKini = teks(rb['program']).toUpperCase();
@@ -106,7 +108,7 @@ String coverBiodataHtml(Map<String, dynamic> d, List<Map<String, dynamic>> siswa
     b.write(baris('14.', 'Nama Wali Peserta Didik', teks(s['wali'])));
     b.write(baris('15.', 'Pekerjaan Wali Peserta Didik', teks(s['kerjaWali'])));
     b.write('</table><table class="ttd"><tr><td style="width:45%;padding-left:20mm"><table><tr><td class="foto">Pas foto<br>3 × 4</td></tr></table></td>'
-        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${tanggalIni()}<br>Kepala $namaLembaga<br><br><br><br><br>'
+        '<td>${escHtml(kota)}${kota.isEmpty ? '' : ', '}${tanggal.isEmpty ? tanggalIni() : escHtml(tanggal)}<br>Kepala $namaLembaga<br><br><br><br><br>'
         '${kepala.isEmpty ? '<b><u>..............................</u></b>' : capTtd ? ttdKs('<b><u>${escHtml(kepala)}</u></b>') : '<b><u>${escHtml(kepala)}</u></b>'}</td></tr></table></div>');
   }
   return dokumenA4(b.toString(), _css);
@@ -134,7 +136,7 @@ Future<void> cetakCoverBiodata(BuildContext context, {required String idRombel, 
   final pil = await pilihJenjangCover(context, teks(peta(r.data!.d['rombel'])['program']));
   if (pil == null || !context.mounted) return;
   final prog = pil.prog;
-  final html = coverBiodataHtml(r.data!.d, r.data!.siswa, r.data!.logo, program: prog, capTtd: pil.capTtd);
+  final html = coverBiodataHtml(r.data!.d, r.data!.siswa, r.data!.logo, program: prog, capTtd: pil.capTtd, tanggal: pil.tanggal);
   if (r.data!.kurang > 0) {
     kabar(context, '${r.data!.kurang} siswa belum punya biodata lengkap (agama, alamat, orang tua). Jalankan Impor Dapodik untuk melengkapinya; kolom kosong dicetak bergaris titik.');
   }
@@ -142,17 +144,18 @@ Future<void> cetakCoverBiodata(BuildContext context, {required String idRombel, 
   await htmlKePdf(context, nama: 'Cover_Biodata_${prog.replaceAll('PKT-', 'Paket_')}_${(namaWb ?? namaRombel).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}.pdf', args: [_t, html]);
 }
 
-/// v1.39.3: pilihan jenjang cover rapor. Mengembalikan 'PKT-A' | 'PKT-B' | 'PKT-C', atau null bila batal.
-Future<({String prog, bool capTtd})?> pilihJenjangCover(BuildContext context, String programKini) {
+/// v1.39.3: pilihan jenjang cover rapor ('PKT-A' | 'PKT-B' | 'PKT-C'), cap, dan tanggal biodata (v1.190.0). null = batal.
+Future<({String prog, bool capTtd, String tanggal})?> pilihJenjangCover(BuildContext context, String programKini) {
   final kini = programKini.toUpperCase();
   var pilih = const ['PKT-A', 'PKT-B', 'PKT-C'].contains(kini) ? kini : 'PKT-C';
   var cap = true;
-  return showDialog<({String prog, bool capTtd})>(
+  DateTime? tgl;
+  return showDialog<({String prog, bool capTtd, String tanggal})>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, atur) => AlertDialog(
         title: const Text('Jenjang cover rapor'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Data pribadi warga belajar tetap sama. Pilih jenjang yang dicetak di cover.', style: TextStyle(fontSize: 13)),
           const SizedBox(height: 8),
           for (final p in const [('PKT-A', 'Paket A', 'setara SD/MI'), ('PKT-B', 'Paket B', 'setara SMP/MTs'), ('PKT-C', 'Paket C', 'setara SMA/MA')])
@@ -175,10 +178,11 @@ Future<({String prog, bool capTtd})?> pilihJenjangCover(BuildContext context, St
             title: const Text('Cetak cap & tanda tangan Kepala'),
             subtitle: const Text('Hapus centang bila akan ditandatangani basah.'),
           ),
-        ]),
+          PilihTanggalCetak(label: 'Tanggal biodata', tgl: tgl, ubah: (d) => atur(() => tgl = d)),
+        ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(c, (prog: pilih, capTtd: cap)), child: const Text('Cetak')),
+          FilledButton(onPressed: () => Navigator.pop(c, (prog: pilih, capTtd: cap, tanggal: tgl == null ? '' : tglPanjang(tgl!))), child: const Text('Cetak')),
         ],
       ),
     ),

@@ -1,4 +1,5 @@
 import 'package:elearning_staf/nilai/cover_rapor.dart';
+import 'package:elearning_staf/nilai/opsi_rapor.dart';
 import 'package:elearning_staf/nilai/zip_cover_biodata.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,42 @@ void main() {
     expect([semua.contains('LAPORAN<br>'), semua.contains('KETERANGAN TENTANG DIRI')], [true, true]);
   });
 
+  test('tanggal biodata mengikuti pilihan; kosong = hari ini', () {
+    final d = {'rombel': {'nama': 'C10', 'program': 'PKT-C'}, 'lembaga': {'kepala': 'Kepala Uji'}};
+    final s = [{'nama': 'Ani', 'nisn': '001'}];
+    final kini = tglPanjang(DateTime.now());
+    final pilih = coverBiodataHtml(d, s, 'QQ==', tanggal: '20 Desember 2019');
+    expect([pilih.contains('20 Desember 2019<br>Kepala'), pilih.contains('$kini<br>Kepala')], [true, false]);
+    expect(coverBiodataHtml(d, s, 'QQ=='), contains('$kini<br>Kepala'));
+  });
+
+  testWidgets('dialog cover: tanggal dapat dipilih dan dikembalikan ke hari ini', (t) async {
+    ({String prog, bool capTtd, String tanggal})? hasil;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(builder: (c) => TextButton(onPressed: () async => hasil = await pilihJenjangCover(c, 'PKT-B'), child: const Text('buka'))),
+    ));
+    Future<void> pilihTanggal() async {
+      await t.ensureVisible(find.textContaining('Tanggal biodata:'));
+      await t.tap(find.textContaining('Tanggal biodata:'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+    }
+
+    await t.tap(find.text('buka'));
+    await t.pumpAndSettle();
+    expect(find.text('Tanggal biodata: hari ini'), findsOneWidget);
+    await pilihTanggal();
+    await t.ensureVisible(find.text('Pakai tanggal hari ini'));
+    await t.tap(find.text('Pakai tanggal hari ini'));
+    await t.pumpAndSettle();
+    expect(find.text('Tanggal biodata: hari ini'), findsOneWidget);
+    await pilihTanggal();
+    await t.tap(find.text('Cetak'));
+    await t.pumpAndSettle();
+    expect(hasil, (prog: 'PKT-B', capTtd: true, tanggal: tglPanjang(DateTime.now())));
+  });
+
   testWidgets('bawaan unit Losari; centang per rombel dan per siswa', (t) async {
     t.view.physicalSize = const Size(1000, 2400);
     t.view.devicePixelRatio = 1;
@@ -35,7 +72,8 @@ void main() {
             'unit': [{'id': 'U1', 'nama': 'Sampiran'}, {'id': 'U2', 'nama': 'Losari'}],
             'siswa': [_s('1', 'Ani', 'B9', 'U2'), _s('2', 'Budi', 'B9', 'U2'), _s('3', 'Citra', 'C10', 'U2'), _s('4', 'Dodi', 'C10', 'U1')],
           },
-          unduh: (s, u, _) {
+          unduh: (s, u, _, tgl) {
+            expect(tgl, '');
             id = [for (final x in s) '${x['idWb']}'];
             unit = u;
           },

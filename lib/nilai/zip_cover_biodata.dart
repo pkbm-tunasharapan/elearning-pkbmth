@@ -10,6 +10,7 @@ import '../session.dart';
 import '../widgets.dart';
 import '../zip_sederhana.dart';
 import 'cover_rapor.dart';
+import 'opsi_rapor.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -46,7 +47,7 @@ class ZipCoverUnitScreen extends StatelessWidget {
           muat: () async => peta(await Api.instance('waStafRaporUnitDaftar', [_t], const Duration(minutes: 2))),
           bangun: (_, d, __) => PilihCoverUnit(
             d: d,
-            unduh: (siswa, unit, cap) => _unduh(context, siswa, unit, cap),
+            unduh: (siswa, unit, cap, tanggal) => _unduh(context, siswa, unit, cap, tanggal),
           ),
         ),
       );
@@ -56,7 +57,7 @@ class ZipCoverUnitScreen extends StatelessWidget {
 class PilihCoverUnit extends StatefulWidget {
   const PilihCoverUnit({super.key, required this.d, required this.unduh});
   final Map<String, dynamic> d;
-  final void Function(List<Map<String, dynamic>> siswa, String unit, bool cap) unduh;
+  final void Function(List<Map<String, dynamic>> siswa, String unit, bool cap, String tanggal) unduh;
 
   @override
   State<PilihCoverUnit> createState() => _PilihCoverUnitState();
@@ -67,6 +68,7 @@ class _PilihCoverUnitState extends State<PilihCoverUnit> {
   late final List<Map<String, dynamic>> _unitPil = daftar(widget.d['unit']).map(peta).toList();
   String _unit = '';
   bool _cap = true;
+  DateTime? _tgl;
   final Set<String> _pilih = {};
 
   List<Map<String, dynamic>> get _tampil => _siswa.where((s) => teks(s['unit']) == _unit).toList();
@@ -156,6 +158,13 @@ class _PilihCoverUnitState extends State<PilihCoverUnit> {
         controlAffinity: ListTileControlAffinity.leading,
         dense: true,
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: PilihTanggalCetak(label: 'Tanggal biodata', tgl: _tgl, ubah: (d) => setState(() => _tgl = d)),
+        ),
+      ),
       SafeArea(
         top: false,
         child: Padding(
@@ -163,7 +172,7 @@ class _PilihCoverUnitState extends State<PilihCoverUnit> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: n == 0 ? null : () => widget.unduh(tampil.where((s) => _pilih.contains(teks(s['idWb']))).toList(), namaUnit, _cap),
+              onPressed: n == 0 ? null : () => widget.unduh(tampil.where((s) => _pilih.contains(teks(s['idWb']))).toList(), namaUnit, _cap, _tgl == null ? '' : tglPanjang(_tgl!)),
               icon: const Icon(Icons.folder_zip_outlined),
               label: Text('Unduh ZIP ($n siswa)'),
             ),
@@ -181,7 +190,7 @@ Future<Map<String, dynamic>> _biodata(String idRombel, Set<String> perlu) async 
   return peta(await Api.instance('waStafBiodataRombel', [_t, idRombel], const Duration(minutes: 2)));
 }
 
-Future<void> _unduh(BuildContext context, List<Map<String, dynamic>> siswa, String unit, bool cap) async {
+Future<void> _unduh(BuildContext context, List<Map<String, dynamic>> siswa, String unit, bool cap, String tanggal) async {
   final perRombel = <String, Set<String>>{};
   for (final s in siswa) {
     perRombel.putIfAbsent(teks(s['idRombel']), () => {}).add(teks(s['idWb']));
@@ -208,7 +217,7 @@ Future<void> _unduh(BuildContext context, List<Map<String, dynamic>> siswa, Stri
     if (b.first['adaBiodata'] != true) kurang++;
     final f = folder[teks(s['idWb'])]!, nm = namaBerkasAman(nama);
     tugas.add((berkas: '$f/Cover_$nm.pdf', nama: nama, html: coverBiodataHtml(d, b, siap.data!.logo, biodata: false), wm: false));
-    tugas.add((berkas: '$f/Biodata_$nm.pdf', nama: nama, html: coverBiodataHtml(d, b, siap.data!.logo, capTtd: cap, cover: false), wm: true));
+    tugas.add((berkas: '$f/Biodata_$nm.pdf', nama: nama, html: coverBiodataHtml(d, b, siap.data!.logo, capTtd: cap, cover: false, tanggal: tanggal), wm: true));
   }
 
   final maju = ValueNotifier<int>(0), batal = ValueNotifier<bool>(false);
