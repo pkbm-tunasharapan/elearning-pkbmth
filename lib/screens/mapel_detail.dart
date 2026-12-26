@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../buku_sumber.dart';
 import '../penanda.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -109,12 +110,17 @@ class _MapelDetailScreenState extends State<MapelDetailScreen> {
                   return;
                 }
                 final nav = Navigator.of(context);
+                if (v == 'buku') {
+                  nav.push(MaterialPageRoute(builder: (_) => BukuSumberScreen(idMapel: idMapel, judul: '$namaMapel · $namaRombel')));
+                  return;
+                }
                 final m = Sesi.instance.mapel.where((x) => teks(x['idMapel']) == idMapel).firstOrNull;
                 nav.push(MaterialPageRoute(
                   builder: (_) => KalenderStafScreen(idRombel: teks(m?['idRombel']).isEmpty ? null : teks(m?['idRombel']), idMapel: idMapel, denganAppBar: true),
                 ));
               },
               itemBuilder: (_) => [
+                const PopupMenuItem(value: 'buku', child: ListTile(leading: Icon(Icons.auto_stories_rounded), title: Text('Buku sumber'))),
                 const PopupMenuItem(value: 'kalender', child: ListTile(leading: Icon(Icons.calendar_month_rounded), title: Text('Kalender akademik'))),
                 if (!Sesi.instance.kontenHanyaLihat)
                   const PopupMenuItem(value: 'media', child: ListTile(leading: Icon(Icons.edit_note_rounded), title: Text('LKPD untuk semua materi'))),

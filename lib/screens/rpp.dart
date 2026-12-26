@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../berkas.dart';
+import '../buku_sumber.dart';
 import '../session.dart';
 import '../widgets.dart';
 
@@ -67,6 +68,7 @@ String rppHtmlSatu(Map<String, dynamic> d, Map<String, dynamic> x) {
     ['Bab / Unit', '${teks(x['bab']).isNotEmpty ? 'Bab ${teks(x['bab'])} — ' : ''}${teks(x['judulBab'])}'],
     ['Materi Pokok', teks(x['topik'])],
     ['Sumber Belajar Utama', '${teks(d['bukuAcuan'])}${teks(x['halaman']).isNotEmpty ? ' (hal. ${teks(x['halaman'])})' : ''}'],
+    if (daftar(d['buku']).isNotEmpty) ['Tautan Buku Sumber', daftar(d['buku']).map(peta).map((b) => '${teks(b['judul'])}: ${teks(b['url'])}').join('; ')],
   ]));
   o.add(_bagian('B. Capaian dan Tujuan Pembelajaran'));
   o.add(_label('Capaian Pembelajaran'));
@@ -245,7 +247,8 @@ class _RppTabState extends State<RppTab> with AutomaticKeepAliveClientMixin {
     return Muatan<Map<String, dynamic>>(
       key: ValueKey(_v),
       muat: () async {
-        final d = peta(await Api.instance('waStafRppBaca', [_t, widget.idMapel]));
+        final buku = bukuUntukRpp(widget.idMapel);
+        final d = {...peta(await Api.instance('waStafRppBaca', [_t, widget.idMapel])), 'buku': await buku};
         final ada = daftar(d['rows']).map((x) => _kunci(peta(x))).toSet();
         _pilih.removeWhere((k) => !ada.contains(k));
         _d = d;

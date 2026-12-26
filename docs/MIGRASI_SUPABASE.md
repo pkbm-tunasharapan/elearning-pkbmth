@@ -782,3 +782,13 @@ Tanpa SQL; perubahan di Apps Script (`ditRencana_`, `DataIndukTunggal.gs`).
 - Rombel yang diaktifkan lagi (A2, 23 Des 2026) dibuatkan mapel baru berakhiran `-2`, karena peta mapel melewati rombel yang masih nonaktif. Kini mapel lama dicari dahulu menurut rombel dan nama.
 - Mapel yang terlanjur ganda dirapikan saat sinkron: hanya satu yang aktif (materi terbanyak, lalu yang sedang aktif, lalu yang paling lama). Baris lain dinonaktifkan, tidak dihapus.
 - Build v1.190.0 gagal karena tes agenda memakai tanggal contoh yang berakhir 25 Des 2026; jam `tool/tes_backend.js` kini dikunci. Isi v1.190.0 ikut terbit di versi ini.
+
+## v1.191.0 — Buku Sumber
+
+SQL: `supabase/rancangan/27_buku_sumber.sql` (satu tabel `buku_sumber`, lima fungsi `bs_*`; tidak ada yang lama berubah). Diterapkan sebelum rilis.
+
+- Judul dan tautan buku acuan per mapel per rombel, paling banyak 10. Diisi dari menu **Buku Sumber** (semua mapel) atau menu titik tiga di halaman mapel. Hak ubah sama dengan Sesi Interaktif (`private.si_hak`).
+- Templat Excel (`lib/buku_templat.dart`, satu lembar per jenjang) dapat diunduh dan diunggah; mapel dikenali dari nama rombel dan nama mapel. Baris tanpa tautan dilewati, tidak ada buku yang dihapus.
+- Judul buku pertama ditawarkan dari baris "Rujukan:" yang paling sering muncul di materi mapel itu.
+- Siswa melihatnya di halaman mapel dan di setiap materi, beserta halaman yang dibahas. Buku bertanda khusus tutor tidak dikirim ke siswa. RPP mencantumkan tautannya.
+- Rentang halaman yang diubah Spreadsheet menjadi tanggal ("6-11" menjadi "2026-06-11 00:00", 220 materi) ditampilkan benar lagi: `perbaikiHalaman` di aplikasi, `kurHalaman_` di Apps Script. Isi materi yang tersimpan tidak diubah.

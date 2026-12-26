@@ -10,6 +10,7 @@ import '../absensi/umum.dart' show lokasiAkurat;
 import '../alarm_ujian.dart';
 import '../ingat_ujian.dart';
 import '../api.dart';
+import '../buku_sumber.dart';
 import '../penanda.dart';
 import '../theme.dart';
 import '../ujian_aman.dart';
@@ -214,6 +215,7 @@ class _MapelSiswaScreenState extends State<MapelSiswaScreen> {
                   ),
                 ]),
               ),
+            KartuBukuSiswa(idMapel: widget.idMapel),
             if (items.isEmpty) const Kosong(pesan: 'Belum ada materi untuk mata pelajaran ini.', ikon: Icons.menu_book_outlined),
             for (final sn in sesi)
               Builder(builder: (context) {
@@ -339,8 +341,9 @@ class _MateriSiswaScreenState extends State<MateriSiswaScreen> {
           ]),
         if (teks(it['konten']).isNotEmpty) ...[
           const SizedBox(height: 16),
-          Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(_teksHtml(teks(it['konten'])), style: const TextStyle(height: 1.55, fontSize: 15)))),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(_teksHtml(perbaikiHalaman(teks(it['konten']))), style: const TextStyle(height: 1.55, fontSize: 15)))),
         ],
+        KartuBukuSiswa(idMapel: widget.idMapel, halaman: halamanRujukan(teks(it['konten']))),
         FutureBuilder<dynamic>(
           future: _media,
           builder: (context, snap) {
