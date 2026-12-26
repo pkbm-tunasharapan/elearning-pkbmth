@@ -800,3 +800,11 @@ SQL: `supabase/rancangan/28_gambar_sesi.sql` (tabel `si_gambar`, fungsi `si_staf
 - Penyunting sesi punya tombol **Salin prompt gambar** (disusun dari cerita sesi itu, `promptGambarSesi`), **Buka Gemini**, dan **Unggah gambar**. Isi sesi menyimpan `gambar: "u:<id>"`, jadi gambar baru dilihat siswa setelah sesi diterbitkan. Aplikasi versi lama menampilkan sesi tanpa gambar.
 - Gambar dikecilkan di perangkat menjadi paling besar 800 x 600, JPEG sekitar 60 KB. Gambar yang sama tidak disimpan dua kali, dan yang tidak lagi dipakai dibuang sesudah dua hari.
 - Penjaga ruang: unggahan ditolak bila gambar sudah 150 MB atau basis data 400 MB (paket gratis 500 MB; 124 MB pada 26 Des 2026). Pindah penyimpanan cukup mengubah `ambilGambar` dan `unggah`.
+
+## v1.192.1 — Hasil Gemini yang sedikit rusak tetap terbaca
+
+Tanpa SQL; perubahan di `Kurikulum.gs` dan layar "Susun lewat Gemini langsung".
+
+- Nama kolom yang terpotong (`anyaan`) atau tersisip kutip (`"pert"anyaan"`) dibetulkan (`kurRapiKolom_`, `kurKutipKunci_`). Salinan dengan spasi khusus, `\_`, atau kutip keriting dicoba lagi sesudah dinormalkan (`kurNormalSalinan_`).
+- Bila tetap tidak terbaca, pesannya menyebut tulisan di sekitar kerusakan dan tampil di bawah tombol Periksa hasil, bukan di langkah 1.
+- Ringkasan menyebut soal yang dibuang per sesi beserta alasannya.

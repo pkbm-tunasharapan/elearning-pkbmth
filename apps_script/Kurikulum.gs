@@ -154,11 +154,33 @@ function kurRujukTerlarang_(tanya, opsi) {
   return Object.keys(opsi).some(function(h) { return KUR_RUJUKAN_TERLARANG.test(opsi[h]); });
 }
 
+// v1.192.1: Gemini kadang memotong nama kolom ("anyaan", "pertanyan"). Bila kolomnya tidak ada, dipakai kolom tak dikenal yang
+// huruf-hurufnya urut di dalam nama yang benar dan memuat paling sedikit 60% hurufnya. Kolom yang benar tidak pernah diganti.
+function kurMiripKolom_(k, nama) {
+  k = String(k).toLowerCase().replace(/[^a-z]/g, '');
+  if (k.length < 3 || k.length < nama.replace(/_/g, '').length * 0.6) return false;
+  for (var i = 0, j = 0; j < nama.length && i < k.length; j++) if (nama.charAt(j) === k.charAt(i)) i++;
+  return i === k.length;
+}
+function kurRapiKolom_(o, kolom) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
+  var hilang = kolom.filter(function(n) { return o[n] === undefined; });
+  if (!hilang.length) return o;
+  var out = {};
+  Object.keys(o).forEach(function(k) {
+    var n = kolom.indexOf(k) >= 0 ? '' : hilang.filter(function(x) { return out[x] === undefined && kurMiripKolom_(k, x); })[0];
+    out[n || k] = o[k];
+  });
+  return out;
+}
+var KUR_KOLOM_SOAL = ['tingkat', 'pertanyaan', 'opsi', 'kunci'];
+
 function kurBersihSoal_(daftar) {
   if (!Array.isArray(daftar)) return [];
   var out = [];
   daftar.forEach(function(s) {
     if (!s || typeof s !== 'object') return;
+    s = kurRapiKolom_(s, KUR_KOLOM_SOAL);
     var tanya = aiTeks_(s.pertanyaan, KM.MAKS_TEKS_SOAL);
     var masuk = s.opsi || {};
     if (Array.isArray(masuk)) { var o2 = {}; masuk.forEach(function(t, i) { if (i < KM.HURUF_OPSI.length) o2[KM.HURUF_OPSI[i]] = t; }); masuk = o2; }
@@ -657,16 +679,18 @@ function kurSoalGagalBaca_(idMapel, ids) {
 }
 // Alasan soal mentah ditolak oleh kurBersihSoal_ (untuk Log Aktivitas).
 function kurSoalAlasanTolak_(daftar) {
-  var r = { mentah: 0, rujukan: 0, opsi: 0, kunci: 0 };
+  var r = { mentah: 0, rujukan: 0, opsi: 0, kunci: 0, tanya: 0 };
   (Array.isArray(daftar) ? daftar : []).forEach(function(s) {
     if (!s || typeof s !== 'object') return;
     r.mentah++;
+    s = kurRapiKolom_(s, KUR_KOLOM_SOAL);
     var masuk = s.opsi || {};
     if (Array.isArray(masuk)) { var o2 = {}; masuk.forEach(function(t, i) { if (i < KM.HURUF_OPSI.length) o2[KM.HURUF_OPSI[i]] = t; }); masuk = o2; }
     var opsi = {}, n = 0;
     KM.HURUF_OPSI.forEach(function(h) { var t = aiTeks_(masuk[h], KM.MAKS_TEKS_OPSI); if (t) { opsi[h] = t; n++; } });
     var kunci = String(s.kunci === undefined || s.kunci === null ? '' : s.kunci).trim().toUpperCase().charAt(0);
-    if (n < 4) r.opsi++;
+    if (!aiTeks_(s.pertanyaan, KM.MAKS_TEKS_SOAL)) r.tanya++;
+    else if (n < 4) r.opsi++;
     else if (!opsi.hasOwnProperty(kunci)) r.kunci++;
     else if (kurRujukTerlarang_(aiTeks_(s.pertanyaan, KM.MAKS_TEKS_SOAL), opsi)) r.rujukan++;
   });
@@ -1101,8 +1125,11 @@ function kurPerbaikiString_(t) {
 // diikuti ": sehingga teks di dalam string tidak tersentuh (kutip di dalam string selalu ber-escape \").
 // v1.87.3: juga kunci tanpa kutip sama sekali (variabel: "..."), hanya bila di awal baris setelah baris yang berakhir { atau , dan
 // diikuti nilai string/objek/larik, sehingga teks berisi titik dua di dalam string tidak ikut berubah.
+// v1.192.1: juga kutip yang tersisip di tengah nama kunci ("pert"anyaan": menjadi "pertanyaan":). Pada JSON yang sah, huruf tidak
+// pernah langsung mengikuti kutip penutup, jadi hanya kunci yang rusak yang tersentuh.
 function kurKutipKunci_(t) {
-  return String(t || '').replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)"(\s*:)/g, '$1"$2"$3')
+  return String(t || '').replace(/([{,]\s*)"([A-Za-z_]{1,24})"([A-Za-z_]{1,24})"(\s*:)/g, '$1"$2$3"$4')
+    .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)"(\s*:)/g, '$1"$2"$3')
     .replace(/([{,][ \t]*\r?\n[ \t]*)([A-Za-z_][A-Za-z0-9_]*)([ \t]*:[ \t]*["{\[])/g, '$1"$2"$3');
 }
 
@@ -1140,7 +1167,32 @@ function kurTutupSeimbang_(t) {
   return { s: o.join(''), tambahAkhir: tambah };
 }
 
+// v1.192.1: dipakai hanya bila cara biasa gagal. Spasi khusus dan huruf tak terlihat, garis miring yang bukan escape JSON (\_ atau \[),
+// dan kutip keriting sebagai pembatas (hanya bila tidak ada kutip lurus sama sekali).
+function kurNormalSalinan_(t) {
+  t = t.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ')
+    .replace(/\\([\s\S])/g, function(m, c) { return /["\\\/bfnrtu]/.test(c) ? m : c; });
+  return t.indexOf('"') < 0 ? t.replace(/[\u201C\u201D\u201E]/g, '"') : t;
+}
+
+// Potongan teks di sekitar kerusakan pertama, supaya mudah dicari. '' bila letaknya tidak diketahui.
+function kurTempatRusak_(teks) {
+  var t = kurPerbaikiString_(kurBersihGemini_(kurNormalSalinan_(String(teks || ''))));
+  try { JSON.parse(t); } catch (e) {
+    var m = /position (\d+)/.exec(String(e && e.message || ''));
+    if (m) return t.slice(Math.max(0, m[1] - 35), Number(m[1]) + 35).replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
 function kurParseLonggar_(teks) {
+  var asal = String(teks || ''), h = kurParseCoba_(asal);
+  if (h && !h.terpotong) return h;
+  var n = kurNormalSalinan_(asal);
+  return (n !== asal && kurParseCoba_(n)) || h;
+}
+
+function kurParseCoba_(teks) {
   var t = kurPerbaikiString_(kurBersihGemini_(String(teks || '').replace(/^\uFEFF/, '')));
   try { return { obj: JSON.parse(t), terpotong: false }; } catch (e) {}
   // buang koma menggantung sebelum penutup
@@ -1191,12 +1243,12 @@ function kurAnalisisImpor_(idMapel, daftarTeks, opsi) {
   var jumlah = kurDaftarNomorMateri_(cfg).length;
   var peringatan = [];
   var petaSmt = {}, terpotongSmt = {}, bacaanMasuk = {}, bukuAcuan = '';
-  var objekValid = 0, objekGagal = 0, tidakDikenal = 0;
+  var objekValid = 0, objekGagal = 0, tidakDikenal = 0, rusak = '', soalDibuang = {};
 
   teksList.forEach(function(teks) {
     kurPecahObjek_(teks).forEach(function(bagian) {
       var h = kurParseLonggar_(bagian);
-      if (!h || !h.obj || typeof h.obj !== 'object') { objekGagal++; return; }
+      if (!h || !h.obj || typeof h.obj !== 'object') { objekGagal++; rusak = rusak || kurTempatRusak_(bagian); return; }
       var j = h.obj, dikenali = false, smtDiObjek = [];
       if (j.buku_acuan && !bukuAcuan) bukuAcuan = aiTeks_(j.buku_acuan, 160);
       [1, 2].forEach(function(smt) {
@@ -1219,10 +1271,12 @@ function kurAnalisisImpor_(idMapel, daftarTeks, opsi) {
         dikenali = true;
         j.hasil.forEach(function(x) {
           var id = kurIdSesi_(x);
+          x = kurRapiKolom_(x, ['isi_materi_lengkap', 'soal']);
           var isi = aiTeks_(x && x.isi_materi_lengkap, KUR.MAKS_BACAAN);
           var soalMasuk = kurBersihSoal_(x && x.soal);
           if (!id) { bacaanMasuk['?' + Object.keys(bacaanMasuk).length] = { id: '', teks: isi, soal: soalMasuk }; return; }
           bacaanMasuk[id] = { id: id, teks: isi, soal: soalMasuk };
+          soalDibuang[id] = kurSoalAlasanTolak_(x && x.soal);
         });
         if (h.terpotong) peringatan.push('Jawaban bacaan terpotong; hanya sesi yang utuh yang dipakai.');
       }
@@ -1232,9 +1286,10 @@ function kurAnalisisImpor_(idMapel, daftarTeks, opsi) {
 
   if (!objekValid) {
     if (tidakDikenal) throw new Error('JSON terbaca tetapi bentuknya tidak dikenali. Pastikan Anda memakai prompt dari aplikasi ini dan menyalin seluruh jawabannya.');
+    if (rusak) throw new Error('Jawaban Gemini rusak dan tidak bisa dibaca, di sekitar tulisan ini: ' + rusak + ' — Minta Gemini mengirim ulang JSON-nya, atau betulkan bagian itu lalu tempel lagi.');
     throw new Error('Tidak ditemukan JSON yang valid. Salin seluruh isi blok kode jawaban Gemini (dari tanda { sampai }), lalu tempel lagi.');
   }
-  if (objekGagal) peringatan.push(objekGagal + ' bagian teks tidak bisa dibaca sebagai JSON dan dilewati.');
+  if (objekGagal) peringatan.push(objekGagal + ' bagian teks tidak bisa dibaca sebagai JSON dan dilewati' + (rusak ? ', di sekitar: ' + rusak : '.'));
 
   var semuaSmt = [1, 2].filter(function(s) { return !!petaSmt[s]; });
   semuaSmt.forEach(function(smt) {
@@ -1274,6 +1329,15 @@ function kurAnalisisImpor_(idMapel, daftarTeks, opsi) {
   if (tidakCocok.length) peringatan.push('Bacaan dengan kode ' + tidakCocok.slice(0, 6).join(', ') + (tidakCocok.length > 6 ? ', ...' : '') + ' tidak cocok dengan rencana yang ada dan dilewati.');
   if (pendek.length) peringatan.push('Bacaan atau soal sesi ' + pendek.slice(0, 6).join(', ') + ' kosong/terlalu pendek dan dilewati.');
   if (soalKurang.length) peringatan.push('Soal sesi ' + soalKurang.slice(0, 6).join(', ') + ' kurang dari ' + KUR.MIN_SOAL_BANK + ' yang valid dan dilewati.');
+  var buang = Object.keys(bankTulis).map(function(id) {
+    var a = soalDibuang[id] || {}, al = [];
+    if (a.rujukan) al.push(a.rujukan + ' merujuk buku atau menanyakan teks yang tidak disertakan');
+    if (a.tanya) al.push(a.tanya + ' tanpa pertanyaan');
+    if (a.opsi) al.push(a.opsi + ' opsinya kurang');
+    if (a.kunci) al.push(a.kunci + ' tanpa kunci yang cocok');
+    return al.length ? 'sesi ' + id + ' (' + al.join(', ') + ')' : '';
+  }).filter(String);
+  if (buang.length) peringatan.push('Soal yang dibuang: ' + buang.slice(0, 8).join('; ') + (buang.length > 8 ? '; ...' : '') + '. Soal lainnya tetap dipakai.');
   if (soalTanpaBacaan.length) peringatan.push('Soal sesi ' + soalTanpaBacaan.slice(0, 6).join(', ') + ' dilewati karena sesi itu belum punya bacaan.');
   if (Object.keys(bacaanMasuk).length && !Object.keys(bacaanTulis).length && !Object.keys(bankTulis).length && !soalTanpaBacaan.length && !soalKurang.length && !semuaSmt.length) throw new Error('Tidak satu pun bacaan cocok dengan rencana yang sudah tersimpan. Pastikan rencana semester sudah disimpan dan memakai prompt bacaan terbaru.');
 

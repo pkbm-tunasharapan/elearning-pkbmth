@@ -2908,6 +2908,31 @@ tes('impor JSON: kunci yang kehilangan kutip pembuka (opsi": {) diperbaiki otoma
   sama(g.kurKutipKunci_('{"a": "baris satu,\\nkata: dua"}'), '{"a": "baris satu,\\nkata: dua"}');
 });
 
+tes('impor JSON: nama kolom terpotong atau tersisip kutip dibetulkan, salinan berspasi khusus terbaca, letak kerusakan disebutkan', () => {
+  const o = { A: 'satu', B: 'dua', C: 'tiga', D: 'empat', E: 'lima' };
+  const soal = (k) => '{"tingkat":"sulit",' + k + ':"Apa arti jujur, \\"lurus hati\\"?","opsi":' + JSON.stringify(o) + ',"kunci":"B"}';
+  const bungkus = (k) => '{"hasil":[{"id":"1-1","isi_materi_lengkap":"Paragraf satu, kata: dua.","soal":[' + soal('"pertanyaan"') + ',' + soal(k) + ']}]}';
+  for (const k of ['"pertanyaan"', '"anyaan"', '"pertanyan"', '"pert"anyaan"', 'anyaan"']) {
+    const r = g.kurParseLonggar_(bungkus(k));
+    sama([k, r.terpotong, g.kurBersihSoal_(r.obj.hasil[0].soal).map(x => x.pertanyaan)], [k, false, ['Apa arti jujur, "lurus hati"?', 'Apa arti jujur, "lurus hati"?']]);
+  }
+  // kolom lain tidak dianggap pertanyaan, dan alasannya tercatat
+  sama(g.kurBersihSoal_([{ penjelasan: 'bukan soal', opsi: o, kunci: 'A' }]).length, 0);
+  sama(g.kurSoalAlasanTolak_([{ penjelasan: 'bukan soal', opsi: o, kunci: 'A' }]).tanya, 1);
+  sama(g.kurRapiKolom_({ pertanyaan: 'asli', anyaan: 'lain' }, ['pertanyaan']), { pertanyaan: 'asli', anyaan: 'lain' });
+  // salinan dari halaman web
+  const baik = bungkus('"pertanyaan"'), nbsp = baik.replace(/":/g, '":\u00a0'), garis = baik.replace('Paragraf', 'Para\\_graf');
+  sama(g.kurParseLonggar_(nbsp).obj.hasil.length, 1);
+  sama(g.kurParseLonggar_(garis).obj.hasil[0].isi_materi_lengkap, 'Para_graf satu, kata: dua.');
+  sama(g.kurParseLonggar_('{\u201chasil\u201d:[{\u201cid\u201d:\u201c1-1\u201d}]}').obj.hasil[0].id, '1-1');
+  // JSON sah tidak berubah sedikit pun
+  const rumit = { a: 'x,', b: 'C:\\_dir \u201ckutip\u201d', c: ['{"d"', 'e":'], 'f"g': 1 };
+  sama(g.kurParseLonggar_(JSON.stringify(rumit)).obj, rumit);
+  // letak kerusakan
+  sama(g.kurTempatRusak_('{"hasil": [{"id": "1-1" salah "x"}]}').indexOf('salah') >= 0, true);
+  sama(g.kurTempatRusak_(baik), '');
+});
+
 tes('masa: slot online di minggu materi menutup sesi itu untuk kelas peserta; bukan untuk slot tulis, sesi yang sudah mulai, atau rombel campuran unit', () => {
   const cfg = { mulai: '2026-07-27', sesiPerSemester: 18, uts: 9, uas: 18, jumlahSemester: 2, jamTayang: '00:01', jamBatas: '23:59' };
   const tgl = (n) => g.ujtTambahHari_(g.taInfo_(cfg, 1, n, 0).mulaiIso, 2);   // tengah minggu: aman dari zona waktu CI (UTC)
