@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:elearning_staf/api.dart' show teks, peta, daftar;
 import 'package:elearning_staf/api.dart' show ApiException;
 import 'package:elearning_staf/sesi/buat_sesi_ai.dart';
 import 'package:elearning_staf/sesi/gambar_sesi.dart';
+import 'package:elearning_staf/sesi/gambar_unggah.dart';
 import 'package:elearning_staf/sesi/isi_sesi.dart';
 import 'package:elearning_staf/sesi/penyunting_sesi.dart';
 import 'package:elearning_staf/sesi/sesi_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -372,5 +376,77 @@ void main() {
       expect(teks(peta(peta(hasil?['isi'])['masalah'])['judul']), 'Judul baru');
       expect(teks(peta(isi['masalah'])['judul']), isNot('Judul baru')); // isi asal tidak ikut berubah
     }
+  });
+
+  /// PNG [w] x [h] untuk uji.
+  Future<Uint8List> png(int w, int h) async {
+    final r = ui.PictureRecorder();
+    ui.Canvas(r)
+      ..drawColor(const Color(0xFFE8B04A), BlendMode.src)
+      ..drawCircle(Offset(w / 2, h / 2), h / 4, Paint()..color = const Color(0xFF205090));
+    final g = await r.endRecording().toImage(w, h);
+    return (await g.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  }
+
+  testWidgets('gambar unggahan dikecilkan tanpa dipotong dan menjadi JPEG kecil', (tester) async {
+    await tester.runAsync(() async {
+      for (final (w, h, lw, lh) in const [(1600, 900, 800, 450), (900, 1200, 450, 600), (200, 100, 200, 100)]) {
+        final b = await kecilkanGambar(await png(w, h));
+        expect(b.sublist(0, 3), [0xff, 0xd8, 0xff]);
+        expect(b.length, lessThanOrEqualTo(60 * 1024));
+        final g = (await (await ui.instantiateImageCodec(b)).getNextFrame()).image;
+        expect((g.width, g.height), (lw, lh));
+      }
+      await expectLater(kecilkanGambar(Uint8List.fromList([1, 2, 3])), throwsA(anything));
+    });
+  });
+
+  test('prompt gambar memakai cerita sesi dan tidak membocorkan jawaban', () {
+    for (final isi in contoh) {
+      final p = promptGambarSesi(isi, 'Judul Materi');
+      expect(p, contains('Judul Materi'));
+      for (final x in daftarTeks(peta(isi['masalah'])['isi'])) {
+        expect(p, contains(x.trim()));
+      }
+      expect(p, isNot(contains(teks(peta(isi['tebak'])['jawab']))));
+    }
+    expect(promptGambarSesi(kerangkaSesi(), 'X'), isEmpty);
+  });
+
+  testWidgets('gambar unggahan: layar sempit hanya di langkah Cerita, layar lebar di semua langkah', (tester) async {
+    ingatGambar('u:uji', (await tester.runAsync(() => png(80, 60)))!);
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (ukuran, sesudah) in const [(Size(320, 640), 0), (Size(1280, 720), 1)]) {
+      tester.view.physicalSize = ukuran;
+      final k = KeadaanSesi({...contoh.first, 'gambar': 'u:uji'})..maju = 3;
+      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: Scaffold(body: SesiView(keadaan: k, mode: ModeSesi.pratinjau))));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('langkah1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNWidgets(sesudah));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('penyunting: salin prompt gambar dan gambar unggahan tetap terpilih', (tester) async {
+    String? salinan;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') salinan = teks(peta(c.arguments)['text']);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    ingatGambar('u:uji', (await tester.runAsync(() => png(80, 60)))!);
+    await tester.pumpWidget(MaterialApp(
+      home: PenyuntingSesiScreen(judul: 'Uji', isi: {...contoh.first, 'gambar': 'u:uji'}, baru: false, ubahKe: 1, unggah: (_) async => 'u:x', simpan: (_, ke) async => ke),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Gambar unggahan'), findsOneWidget);
+    expect(find.text('Unggah gambar'), findsOneWidget);
+    await tester.tap(find.text('Salin prompt gambar'));
+    await tester.pump();
+    expect(salinan, promptGambarSesi(contoh.first, 'Uji'));
+    await tester.pumpAndSettle();
   });
 }

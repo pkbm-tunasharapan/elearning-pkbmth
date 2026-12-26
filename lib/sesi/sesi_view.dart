@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../api.dart' show teks, angka, peta;
 import '../theme.dart';
 import 'gambar_sesi.dart';
+import 'gambar_unggah.dart';
 import 'isi_sesi.dart';
 
 /// Siswa: kemajuan disimpan. Pratinjau: persis seperti siswa, tidak disimpan. Kelas: untuk proyektor, semua langkah terbuka,
@@ -46,6 +48,24 @@ class _SesiViewState extends State<SesiView> {
   Map<String, dynamic> get isi => k.isi;
   bool get _kelas => widget.mode == ModeSesi.kelas;
 
+  /// Gambar unggahan; null selama belum terambil, dan sesi berjalan tanpa gambar.
+  Uint8List? _unggahan;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatGambar();
+  }
+
+  void _muatGambar() {
+    final g = teks(isi['gambar']);
+    _unggahan = gambarTeringat(g);
+    if (_unggahan != null || !gambarUnggahan(g)) return;
+    unawaited(ambilGambar(g).then((b) {
+      if (b != null && mounted && teks(isi['gambar']) == g) setState(() => _unggahan = b);
+    }));
+  }
+
   List<TextEditingController> _buatTakar() => [for (final n in k.takar) TextEditingController(text: n > 0 ? '$n' : '')];
 
   @override
@@ -56,6 +76,7 @@ class _SesiViewState extends State<SesiView> {
       c.dispose();
     }
     _takar = _buatTakar();
+    if (teks(lama.keadaan.isi['gambar']) != teks(isi['gambar'])) _muatGambar();
   }
 
   @override
@@ -92,7 +113,8 @@ class _SesiViewState extends State<SesiView> {
   @override
   Widget build(BuildContext context) {
     final gambar = teks(isi['gambar']), g = gambarSesi[gambar];
-    final ada = g != null && svgSesi(gambar, k).isNotEmpty;
+    final unggahan = _unggahan;
+    final ada = unggahan != null || (g != null && svgSesi(gambar, k).isNotEmpty);
     final dasar = Theme.of(context);
     final tema = g == null
         ? dasar
@@ -104,8 +126,12 @@ class _SesiViewState extends State<SesiView> {
         data: _kelas ? mq.copyWith(textScaler: const TextScaler.linear(1.25)) : mq,
         child: Builder(builder: (context) => LayoutBuilder(builder: (context, c) {
               final lebar = c.maxWidth >= 820;
-              Widget panggung() => PanggungSesi(gambar: gambar, keadaan: k, onTitik: (id) => _ubah(() => k.bukaTitik(id)));
-              Widget latar(Widget anak) => DecoratedBox(
+              Widget panggung() => unggahan != null
+                  ? Image.memory(unggahan, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: 'Gambar cerita ${teks(peta(isi['masalah'])['judul'])}', errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                  : PanggungSesi(gambar: gambar, keadaan: k, onTitik: (id) => _ubah(() => k.bukaTitik(id)));
+              Widget latar(Widget anak) => unggahan != null
+                  ? ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .5), child: Center(child: anak))
+                  : DecoratedBox(
                     decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
                       petaRempah(k) && gambar == 'rempah' ? const Color(0xFFD9C98F) : g!.langit,
                       petaRempah(k) && gambar == 'rempah' ? const Color(0xFFD9C98F) : g!.langit,
@@ -127,7 +153,8 @@ class _SesiViewState extends State<SesiView> {
               // Layar sempit: gambar tetap terlihat sementara isinya digulir, asal tidak memakan lebih dari 38% tinggi layar.
               final tinggi = (c.maxWidth * .75).clamp(0.0, c.maxHeight * .38).toDouble();
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (ada) SizedBox(height: tinggi, child: latar(SizedBox(width: tinggi / .75, child: panggung()))),
+                // Gambar unggahan menggambarkan ceritanya, jadi di layar sempit cukup tampil pada langkah Cerita.
+                if (ada && (unggahan == null || k.st == 0)) SizedBox(height: tinggi, child: latar(SizedBox(width: tinggi / .75, child: panggung()))),
                 Expanded(
                   child: SingleChildScrollView(
                     controller: _gulir,

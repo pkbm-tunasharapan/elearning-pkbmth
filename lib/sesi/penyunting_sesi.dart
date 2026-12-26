@@ -1,8 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
-import '../api.dart' show teks, angka, peta, daftar;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../api.dart' show ApiException, teks, angka, peta, daftar;
 import '../widgets.dart';
 import 'gambar_sesi.dart';
+import 'gambar_unggah.dart';
 import 'isi_sesi.dart';
 import 'sesi_staf.dart' show PratinjauSesiScreen;
 import 'sesi_view.dart' show ModeSesi;
@@ -21,7 +27,7 @@ Map<String, dynamic> kerangkaSesi() => salinIsi({
 
 /// Formulir isi empat langkah. [simpan] mengembalikan nomor perubahan yang baru.
 class PenyuntingSesiScreen extends StatefulWidget {
-  const PenyuntingSesiScreen({super.key, required this.judul, required this.isi, required this.baru, required this.simpan, required this.ubahKe, this.periksa = const []});
+  const PenyuntingSesiScreen({super.key, required this.judul, required this.isi, required this.baru, required this.simpan, required this.ubahKe, this.unggah, this.periksa = const []});
   final String judul;
   final Map<String, dynamic> isi;
   final bool baru;
@@ -30,6 +36,9 @@ class PenyuntingSesiScreen extends StatefulWidget {
   /// Fakta dari AI yang harus diperiksa tutor.
   final List<String> periksa;
   final Future<int> Function(Map<String, dynamic> isi, int ubahKe) simpan;
+
+  /// Menyimpan gambar JPEG yang sudah dikecilkan dan mengembalikan rujukannya ("u:<id>").
+  final Future<String> Function(Uint8List jpg)? unggah;
 
   @override
   State<PenyuntingSesiScreen> createState() => _PenyuntingSesiScreenState();
@@ -74,6 +83,70 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
     });
     final n = periksaIsi(_isi).length;
     kabar(context, n == 0 ? 'Draf tersimpan dan siap diterbitkan.' : 'Draf tersimpan. Masih ada $n hal yang perlu dilengkapi.');
+  }
+
+  // ---------- gambar ----------
+  Future<void> _salinPrompt() async {
+    final p = promptGambarSesi(_isi, widget.judul);
+    if (p.isEmpty) return kabar(context, 'Tulis dulu paragraf di langkah Cerita. Prompt gambar disusun dari cerita itu.', galat: true);
+    await Clipboard.setData(ClipboardData(text: p));
+    if (mounted) kabar(context, 'Prompt gambar tersalin. Tempel di Gemini, unduh gambarnya, lalu unggah di sini.');
+  }
+
+  Future<void> _unggahGambar() async {
+    final f = (await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'], withData: true))?.files.firstOrNull;
+    final asal = f?.bytes;
+    if (asal == null || !mounted) return;
+    if (asal.length > 20 * 1024 * 1024) return kabar(context, 'Berkas terlalu besar (maks 20 MB).', galat: true);
+    final r = await jalankan(context, () async {
+      final Uint8List kecil;
+      try {
+        kecil = await kecilkanGambar(asal);
+      } catch (_) {
+        throw ApiException('Gambar tidak dapat dibaca. Pastikan berkasnya PNG, JPG, atau WEBP.', kode: 'E300', fn: 'kecilkanGambar');
+      }
+      final id = await widget.unggah!(kecil);
+      ingatGambar(id, kecil);
+      return id;
+    }, teksProses: 'Mengecilkan dan mengunggah gambar...');
+    if (!r.ok || !mounted) return;
+    _susun(() => _isi['gambar'] = r.data);
+    kabar(context, 'Gambar terpasang. Ketuk Simpan supaya tidak hilang.');
+  }
+
+  Widget _formGambar() {
+    final gambar = teks(_isi['gambar']), cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _pilih('Gambar', gambar.isEmpty ? '-' : gambar, {
+        '-': 'Tanpa gambar',
+        if (gambarUnggahan(gambar)) gambar: 'Gambar unggahan',
+        for (final e in gambarSesi.entries) e.key: e.value.nama,
+      }, (v) => _isi['gambar'] = v == '-' ? '' : v),
+      if (gambarUnggahan(gambar))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: FutureBuilder<Uint8List?>(
+            key: ValueKey(gambar),
+            future: ambilGambar(gambar),
+            initialData: gambarTeringat(gambar),
+            builder: (_, s) => s.data != null
+                ? ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(s.data!, height: 180, fit: BoxFit.contain, semanticLabel: 'Gambar yang terpasang'))
+                : Text(s.connectionState == ConnectionState.done ? 'Gambar belum dapat dimuat.' : 'Memuat gambar...', style: TextStyle(color: cs.onSurfaceVariant)),
+          ),
+        ),
+      Text('Punya gambar sendiri? Salin promptnya ke Gemini, unduh hasilnya, lalu unggah. Promptnya disusun dari cerita sesi ini.', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _salinPrompt, icon: const Icon(Icons.copy_rounded, size: 18), label: const Text('Salin prompt gambar')),
+        OutlinedButton.icon(
+          onPressed: () => launchUrl(Uri.parse('https://gemini.google.com/app'), mode: LaunchMode.externalApplication),
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          label: const Text('Buka Gemini'),
+        ),
+        if (widget.unggah != null) FilledButton.tonalIcon(onPressed: _unggahGambar, icon: const Icon(Icons.upload_rounded, size: 18), label: const Text('Unggah gambar')),
+      ]),
+      const SizedBox(height: 16),
+    ]);
   }
 
   // ---------- kolom isian ----------
@@ -238,7 +311,7 @@ class _PenyuntingSesiScreenState extends State<PenyuntingSesiScreen> {
                       ]),
                     ),
                   ),
-                _pilih('Gambar', teks(_isi['gambar'], '-'), {'-': 'Tanpa gambar', for (final e in gambarSesi.entries) e.key: e.value.nama}, (v) => _isi['gambar'] = v == '-' ? '' : v),
+                _formGambar(),
                 _langkah(1, '1. Cerita', 'Satu tokoh, satu masalah, lalu satu tebakan', [
                   _kolom(_bagian('masalah'), 'judul', 'Judul'),
                   _daftarTeks(_bagian('masalah'), 'isi', 'Paragraf', baris: 3),

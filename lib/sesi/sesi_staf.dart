@@ -66,6 +66,7 @@ class _SesiStafScreenState extends State<SesiStafScreen> {
         baru: ubahKe == 0 || belumTersimpan,
         periksa: periksa,
         simpan: (d, ke) async => angka((await _panggil('si_staf_simpan', {..._arg, 'p_isi': d, 'p_ubah_ke': ke}))['ubahKe']),
+        unggah: (b) async => 'u:${teks((await _panggil('si_staf_gambar', {'p_id_mapel': widget.idMapel, 'p_b64': base64Encode(b)}))['id'])}',
         ubahKe: ubahKe,
       ),
     ));

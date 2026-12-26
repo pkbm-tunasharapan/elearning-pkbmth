@@ -792,3 +792,11 @@ SQL: `supabase/rancangan/27_buku_sumber.sql` (satu tabel `buku_sumber`, lima fun
 - Judul buku pertama ditawarkan dari baris "Rujukan:" yang paling sering muncul di materi mapel itu.
 - Siswa melihatnya di halaman mapel dan di setiap materi, beserta halaman yang dibahas. Buku bertanda khusus tutor tidak dikirim ke siswa. RPP mencantumkan tautannya.
 - Rentang halaman yang diubah Spreadsheet menjadi tanggal ("6-11" menjadi "2026-06-11 00:00", 220 materi) ditampilkan benar lagi: `perbaikiHalaman` di aplikasi, `kurHalaman_` di Apps Script. Isi materi yang tersimpan tidak diubah.
+
+## v1.192.0 — Gambar sendiri di Sesi Interaktif
+
+SQL: `supabase/rancangan/28_gambar_sesi.sql` (tabel `si_gambar`, fungsi `si_staf_gambar` dan `si_gambar_baca`; tidak ada yang lama berubah). Diterapkan sebelum rilis.
+
+- Penyunting sesi punya tombol **Salin prompt gambar** (disusun dari cerita sesi itu, `promptGambarSesi`), **Buka Gemini**, dan **Unggah gambar**. Isi sesi menyimpan `gambar: "u:<id>"`, jadi gambar baru dilihat siswa setelah sesi diterbitkan. Aplikasi versi lama menampilkan sesi tanpa gambar.
+- Gambar dikecilkan di perangkat menjadi paling besar 800 x 600, JPEG sekitar 60 KB. Gambar yang sama tidak disimpan dua kali, dan yang tidak lagi dipakai dibuang sesudah dua hari.
+- Penjaga ruang: unggahan ditolak bila gambar sudah 150 MB atau basis data 400 MB (paket gratis 500 MB; 124 MB pada 26 Des 2026). Pindah penyimpanan cukup mengubah `ambilGambar` dan `unggah`.
