@@ -4374,7 +4374,7 @@ tes('unduh nilai ujian & templat diskusi per rombel: zip satu xlsx per mapel, ko
 });
 
 tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wajib buat PIN, sandi awal gugur', () => {
-  const sv = ['stafDariToken_', 'pmBaca_', 'pmTab_', 'mtrBaca_', 'mtrTab_', 'mtrUbah_', 'mtAktif_', 'rfWaktu_', 'catat_', 'rlKodeUntuk_', 'rfRekening_', 'rfNotif_', 'MailApp',
+  const sv = ['stafDariToken_', 'pmBaca_', 'pmTab_', 'eutPemilik_', 'mtrBaca_', 'mtrTab_', 'mtrUbah_', 'mtAktif_', 'rfWaktu_', 'catat_', 'rlKodeUntuk_', 'rfRekening_', 'rfNotif_', 'MailApp',
     'SpreadsheetApp', 'pepper_', 'kwKop_', 'hitung_', 'bacaHitung_', 'rlPdf_', 'rfFolder_', 'absHariIni_', 'ttdKsNama_'], simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
   try {
@@ -4389,6 +4389,7 @@ tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wa
     g.absHariIni_ = () => '2026-12-15'; g.ttdKsNama_ = (h) => h;
     g.pmBaca_ = () => pRows.map((r) => Object.assign({}, r));
     g.pmTab_ = () => ({ getRange: (b, c) => ({ setValue: (v) => { pRows[b - 2][g.PM.HDR[c - 1]] = v; } }) });
+    let milik = { nama: 'Siswa Lain', jenis: 'akun siswa' }; g.eutPemilik_ = () => milik;
     const mRows = [];
     g.mtrBaca_ = () => mRows.map((r, i) => Object.assign({ _baris: i + 2 }, r));
     g.mtrTab_ = () => ({ getLastRow: () => mRows.length + 1, getRange: () => ({ setNumberFormat() { return this; }, setValues: (v) => mRows.push(Object.fromEntries(g.MTR.HDR.map((h, j) => [h, String(v[0][j])]))) }) });
@@ -4407,6 +4408,8 @@ tes('penawaran -> mitra promotor lembaga: hanya Admin/KS, email + sandi awal, wa
     sama(g.waStafMouData('T').bolehMitra, true);
     sama(/bersedia/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', { cara: 'Lisan' }))), true);
     sama(/keterangan/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', { setuju: true, cara: 'Lainnya' }))), true);
+    sama([/sudah dipakai Siswa Lain \(akun siswa\)/.test(galat(() => g.waStafMouTetapkanMitra('T', 'PKS-1', d))), mRows.length], [true, 0], 'email milik akun lain ditolak');   // v1.193.1
+    milik = null;
     const r = g.waStafMouTetapkanMitra('T', 'PKS-1', d);
     const m = mRows[0];
     sama([r.username, r.sandi, r.emailTerkirim, m['STATUS'], m['JENIS'], m['SANDI AWAL'], m['EMAIL'], m['HP'], m['NAMA'], m['ID PENAWARAN'], kode.length, pRows[0]['STATUS']],
@@ -6957,25 +6960,29 @@ tes('cap & ttd KS: HTML dari aplikasi hanya dicap untuk staf berizin, siswa tida
 
 tes('satu email satu akun: ditolak bila milik orang lain, data lama dan orang yang sama tetap boleh', () => {
   const nama = ['profilSheet_', 'getSheetData', 'bacaPengguna_', 'ssoCariDiSim_', 'absBaca_', 'pdmBaca_', 'siswaDariSesi_', 'profilTulis_', 'profilSiswaData_', 'profilBarisSiswa_',
-    'getSheet', 'catat_', 'brsKotor_', 'apoKirim_', 'apoPeriksa_', 'indSkema_', 'indPastikanKolom_', 'indSegarkan_', 'wbuOleh_', 'in2Oleh_'], asli = {};
+    'mtrBaca_', 'getSheet', 'catat_', 'brsKotor_', 'apoKirim_', 'apoPeriksa_', 'indSkema_', 'indPastikanKolom_', 'indSegarkan_', 'wbuOleh_', 'in2Oleh_'], asli = {};
   nama.forEach((k) => { asli[k] = g[k]; });
   const profil = [['S|A4|umar sidik', 'Siswa', 'UMAR SIDIK', 'baru@x.id'], ['S|A2|sudah pindah', 'Siswa', 'Sudah Pindah', 'basi@x.id'], ['P|U1', 'Tutor', 'Patimah', 'Guru@x.id']];
-  const siswa = [['h'], ['A4', 'Umar Sidik', '', '', 'lama@x.id'], ['A4', 'Deka', '', '', 'Bersama@x.id'], ['A4', 'Budi', '', '', '0812']];
+  const siswa = [['h'], ['A4', 'Umar Sidik', '2009-01-02', '', 'lama@x.id'], ['A4', 'Ikman', '2008-01-01', '', 'dua@x.id'], ['A4', 'Deka', '', '', 'Bersama@x.id'], ['A4', 'Budi', '', '', '0812']];
   const wb = [['NAMA WB', 'EMAIL', 'ID WB'], ['UMAR SIDIK', 'lama@x.id', 'W1'], ['BUDI', 'budi@x.id', 'W2'], ['TINA', 'bersama@x.id', 'W3']];
   let tulis = 0, kirim = 0, baris = 0;
   try {
     Object.assign(g, { profilSheet_: () => ({ getLastRow: () => profil.length + 1, getRange: () => ({ getValues: () => profil }) }), getSheetData: () => siswa,
       bacaPengguna_: () => [{ id: 'U1', nama: 'Patimah', hp: '' }, { id: 'U2', nama: 'Ikman', hp: 'ikman@x.id' }],
-      ssoCariDiSim_: (e) => (e === 'tutor@x.id' ? { nama: 'Sari, S.Pd', peran: 'Tutor' } : null), absBaca_: () => ({ v: wb, h: { 'NAMA WB': 0, EMAIL: 1, 'ID WB': 2 }, sh: { appendRow: () => { baris++; }, getRange: () => ({ setValues: () => { baris++; } }) } }),
+      ssoCariDiSim_: (e) => (e === 'tutor@x.id' ? { nama: 'Sari, S.Pd', peran: 'Tutor' } : null), mtrBaca_: () => [{ ID: 'M1', NAMA: 'Mitra A', EMAIL: 'Mitra@x.id', STATUS: 'Aktif' }, { ID: 'M2', NAMA: 'Mitra B', EMAIL: 'gagal@x.id', STATUS: 'Ditolak' }],
+      absBaca_: (tab) => (tab === 'TUTOR' ? { v: [['NAMA TUTOR', 'EMAIL'], ['Rina, S.Pd', 'rina@x.id']], h: { 'NAMA TUTOR': 0, EMAIL: 1 } } : { v: wb, h: { 'NAMA WB': 0, EMAIL: 1, 'ID WB': 2 }, sh: { appendRow: () => { baris++; }, getRange: () => ({ setValues: () => { baris++; } }) } }),
       pdmBaca_: () => [{ NAMA: 'Calon Satu', EMAIL: 'calon@x.id', STATUS: 'Menunggu' }, { NAMA: 'Calon Dua', EMAIL: 'tolak@x.id', STATUS: 'Ditolak' }] });
-    const milik = (e, n) => { const p = g.eutPemilik_(e, n); return p ? p.nama : ''; };
-    sama([milik('BARU@x.id ', 'Lain'), milik('bersama@x.id', 'Lain'), milik('guru@x.id', 'Lain'), milik('ikman@x.id', 'Lain'), milik('tutor@x.id', 'Lain'), milik('budi@x.id', 'Lain'), milik('calon@x.id', 'Lain')],
-      ['Umar Sidik', 'Deka', 'Patimah', 'Ikman', 'Sari, S.Pd', 'BUDI', 'Calon Satu'], 'milik orang lain');
-    sama([milik('baru@x.id', 'UMAR  SIDIK'), milik('guru@x.id', 'PATIMAH'), milik('ikman@x.id', 'Ikman, S.Pd'), milik('tutor@x.id', ['', 'Sari']), milik('budi@x.id', 'Budi')], ['', '', '', '', ''], 'orang yang sama');
-    sama([milik('lama@x.id', 'Lain'), milik('basi@x.id', 'Lain'), milik('tolak@x.id', 'Lain'), milik('bebas@x.id', 'Lain'), milik('', 'Lain'), milik('0812', 'Lain')], ['', '', '', '', '', ''], 'bebas dipakai');
+    const milik = (e, d) => { const p = g.eutPemilik_(e, d); return p ? p.nama : ''; }, S = (nama, tgl) => ({ jenis: 'siswa', nama, tgl }), T = (nama, id) => ({ jenis: 'staf', nama, id });
+    ['siswa', 'staf', 'mitra'].forEach((jenis) => sama(['BARU@x.id ', 'bersama@x.id', 'guru@x.id', 'ikman@x.id', 'tutor@x.id', 'rina@x.id', 'mitra@x.id', 'budi@x.id', 'calon@x.id'].map((e) => milik(e, { jenis, nama: 'Lain' })),
+      ['Umar Sidik', 'Deka', 'Patimah', 'Ikman', 'Sari, S.Pd', 'Rina, S.Pd', 'Mitra A', 'BUDI', 'Calon Satu'], 'milik akun lain: ' + jenis));
+    sama([milik('baru@x.id', S('UMAR  SIDIK')), milik('baru@x.id', S('Umar Sidik', '2009-01-02')), milik('budi@x.id', S('Budi')), milik('calon@x.id', S('calon satu')), milik('guru@x.id', T('Patimah', 'U1')), milik('ikman@x.id', T('Ikman, S.Pd')),
+      milik('tutor@x.id', T(['', 'Sari'])), milik('rina@x.id', T('Rina')), milik('mitra@x.id', { jenis: 'mitra', id: 'M1' })], ['', '', '', '', '', '', '', '', ''], 'akun yang sama');
+    sama([milik('ikman@x.id', S('Ikman')), milik('dua@x.id', T('Ikman', 'U2')), milik('mitra@x.id', T('Mitra A')), milik('budi@x.id', T('Budi')), milik('guru@x.id', T('Patimah', 'U9')), milik('baru@x.id', S('Umar Sidik', '2010-05-05'))],
+      ['Ikman', 'Ikman', 'Mitra A', 'BUDI', 'Patimah', 'Umar Sidik'], 'orang/nama sama tetapi akun berbeda');
+    sama([milik('lama@x.id', S('Lain')), milik('basi@x.id', S('Lain')), milik('tolak@x.id', S('Lain')), milik('gagal@x.id', S('Lain')), milik('bebas@x.id', S('Lain')), milik('', S('Lain')), milik('0812', S('Lain'))], ['', '', '', '', '', '', ''], 'bebas dipakai');
     const galat = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
-    sama(galat(() => g.eutPastikan_('Bersama@x.id', 'bersama@x.id', 'Lain')), '', 'email lama tidak berubah');
-    sama([/Deka/.test(galat(() => g.eutPastikan_('bersama@x.id', '', 'Lain', true))), galat(() => g.eutPastikan_('bersama@x.id', '', 'Lain'))], [true, g.EUT.PESAN], 'nama hanya untuk admin');
+    sama(galat(() => g.eutPastikan_('Bersama@x.id', 'bersama@x.id', S('Lain'))), '', 'email lama tidak berubah');
+    sama([/Deka/.test(galat(() => g.eutPastikan_('bersama@x.id', '', S('Lain'), true))), galat(() => g.eutPastikan_('bersama@x.id', '', S('Lain')))], [true, g.EUT.PESAN], 'nama hanya untuk admin');
     // jalur siswa
     Object.assign(g, { siswaDariSesi_: () => ({ nama: 'Budi', idRombel: 'A4' }), profilSiswaData_: () => ({ email: 'guru@x.id' }), profilBarisSiswa_: () => [], getSheet: () => ({}), catat_: () => {}, brsKotor_: () => {},
       profilTulis_: (k, j, n, d) => { tulis++; return d; }, apoKirim_: () => { kirim++; return { sukses: true }; }, apoPeriksa_: () => ({ d: { nama: 'Budi', idRombel: 'A4', email: 'bersama@x.id' } }) });

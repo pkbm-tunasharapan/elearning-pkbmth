@@ -824,3 +824,11 @@ Tanpa SQL; aturan baru di `apps_script/EmailTunggal.gs`.
 - Orang yang sama dikenali dari namanya, jadi siswa yang juga staf boleh memakai satu email. Nama pemilik email hanya disebut kepada Admin.
 - Calon dari form pemutakhiran tetap didaftarkan, tetapi email yang sudah dipakai dikosongkan dan dicatat di KETERANGAN.
 - Daftar Mata Pelajaran menampilkan daftar yang tersimpan di perangkat dahulu, lalu diperbarui dari server di belakang layar. Dahulu menunggu `waStafProfil` (rata-rata sekitar 10 detik, paling lama 46 detik).
+
+## v1.193.1 — Satu email satu akun untuk semua jenis akun
+
+Tanpa SQL; perubahan di `apps_script/EmailTunggal.gs`.
+
+- Berlaku lintas jenis akun: siswa, tutor/staf, dan mitra promotor. Orang yang punya akun siswa sekaligus akun staf kini harus memakai dua email.
+- Dua siswa bernama sama tetapi tanggal lahirnya berbeda dianggap dua akun. Dua akun staf dibedakan dari ID-nya.
+- Diperiksa juga saat mitra mendaftar, penawaran dijadikan mitra, dan pendaftaran lewat link referral. Email calon yang sejak itu dipakai akun lain dikosongkan saat pendaftarannya disetujui.

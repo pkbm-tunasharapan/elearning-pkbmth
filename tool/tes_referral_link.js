@@ -54,11 +54,13 @@ vm.createContext(k);
 fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).sort().forEach((f) => { try { vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), k, { filename: f }); } catch (e) { console.log('muat', f, e.message); } });
 // ---- stub fungsi besar ----
 const catatan = [];
+let milikEmail = null;
 Object.assign(k, {
   catat_: (...a) => catatan.push(a.join('|')), npKirim_: (j, o) => catatan.push('NOTIF ' + j + ' ' + o.judul), pndKirim_: () => {}, npPastikanPemicu_: () => {},
   absSim_: () => ({ tahun: '2026/2027', semester: 'Ganjil' }), indRef_: () => ({ program: [{ id: 'PKT-C', nama: 'Paket C' }] }),
   indSegarkan_: () => {}, kwKop_: () => ({ nama: 'PKBM UJI', baris: [], kota: 'Cirebon', kepala: 'KS UJI' }), nilLembaga_: () => ({ nama: 'PKBM UJI' }),
   honProgramRombel_: () => ({}), kalAkunSah_: () => 'BANK', kalAkunBawaan_: () => 'BANK', npBayarDiterima_: () => {}, aqrSetelahBayar_: () => {},
+  eutPemilik_: () => milikEmail,   // v1.193.1: aturannya sendiri diuji di tes_backend.js
   simNamaTab_: (n) => n, absSs_: () => ss, perfGantiVersi_: () => {},
 });
 // ---- tiruan Supabase (v1.122.0): rf_set / rf_kredit_selesai / rf_persen, aturan sama dengan private.rf_hitung ----
@@ -120,6 +122,9 @@ harus('kode salah ditolak', () => k.waRlInfo('ZZZZZZ'), /tidak dikenal/);
 const data = { nama: 'Calon Uji', jk: 'L', nik: '3209000000000001', tempatLahir: 'Cirebon', tanggalLahir: '1996-01-01', alamat: 'Jl. Uji', program: 'Paket C', hp: '081234567890', ibuNama: 'Ibu Uji', email: 'calon@contoh.id', kelasTujuan: '12' };
 const fb = { foto: 'data:image/png;base64,AAAA', kk: 'data:image/png;base64,AAAA', ttd: 'data:image/png;base64,AAAA' };
 harus('email wajib', () => k.waRlDaftar(link.kode, Object.assign({}, data, { email: '' }), fb), /email/);
+milikEmail = { nama: 'Orang Lain', jenis: 'akun staf' };
+harus('email dipakai akun lain', () => k.waRlDaftar(link.kode, data, fb), /sudah dipakai akun lain/);
+milikEmail = null;
 const h = k.waRlDaftar(link.kode, data, fb);
 cek('daftar sukses', h.sukses, true);
 // kiriman ulang (NIK, kode promotor & email sama, < 30 menit) = pendaftaran yang sama; email lain tetap ditolak

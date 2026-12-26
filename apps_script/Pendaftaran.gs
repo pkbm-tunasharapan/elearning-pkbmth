@@ -356,7 +356,7 @@ function waDaftarMulai(data) {
   if (hitung_('otpnama_' + normNama_(nama).replace(/[^a-z0-9]/g, '').slice(0, 40), 3600) > PEND.EMAIL_MAKS_PER_NAMA_JAM) {
     return { sukses: false, pesan: 'Terlalu sering mendaftar dengan nama ini. Coba lagi satu jam lagi.' };
   }
-  if (eutPemilik_(email, nama)) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0
+  if (eutPemilik_(email, { jenis: 'siswa', nama: nama, tgl: tgl })) return { sukses: false, pesan: EUT.PESAN };   // v1.193.0
   var sesi = Utilities.getUuid();
   var otp = buatOtp_();
   try {
@@ -416,7 +416,7 @@ function waDaftarVerifikasi(sesi, kodeOtp) {
       cache.remove('otpdaftar_' + sesi);
       return { sukses: false, pesan: 'Nama dan tanggal lahir ini sudah terdaftar. Silakan langsung masuk.', ulang: true };
     }
-    if (eutPemilik_(o.d.email, o.d.nama)) {   // v1.193.0: dipakai orang lain sejak kode dikirim
+    if (eutPemilik_(o.d.email, { jenis: 'siswa', nama: o.d.nama, tgl: o.d.tgl })) {   // v1.193.0: dipakai orang lain sejak kode dikirim
       cache.remove('otpdaftar_' + sesi);
       return { sukses: false, pesan: EUT.PESAN, ulang: true };
     }

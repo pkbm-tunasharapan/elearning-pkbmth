@@ -200,7 +200,7 @@ function profilSiswaData_(s) {
 function waProfilSiswaSimpan(token, data) {
   var s = siswaDariSesi_(token);
   var d = profilBersih_(data);
-  if (d.email) eutPastikan_(d.email, profilSiswaData_(s).email, s.nama);   // v1.193.0
+  var kini = profilSiswaData_(s); if (d.email) eutPastikan_(d.email, kini.email, { jenis: 'siswa', nama: s.nama, tgl: kini.tanggalLahir });   // v1.193.0
   var h = profilTulis_(profilKunciSiswa_(s), 'Siswa', s.nama, d);
   var kontak = d.email || d.hp;
   if (kontak) {
@@ -230,7 +230,7 @@ function spAkun_(p) {
 function waStafProfilAkunSimpan(token, data) {
   var p = stafDariToken_(token);
   var d = profilBersih_(data);
-  if (d.email) eutPastikan_(d.email, spAkun_(p).email, p.nama);   // v1.193.0
+  if (d.email) eutPastikan_(d.email, spAkun_(p).email, { jenis: 'staf', nama: p.nama, id: p.id });   // v1.193.0
   var h = profilTulis_('P|' + p.id, p.peran, p.nama, d);
   var kontak = d.email || d.hp;
   if (kontak && p.baris) getSheet(PERAN.SHEET_PENGGUNA).getRange(p.baris, 5).setNumberFormat('@').setValue(kontak);
@@ -5137,7 +5137,7 @@ function indSimpanInti_(p, k, d) {
       if (d._idBaru && cari(id) >= 0) return { sukses: true, id: id, sudah: true };   // antrean diulang: sudah tersimpan
       isi[s.kunci] = id;
       Object.keys(s.bawaan || {}).forEach(function(h) { if (!(h in isi) || isi[h] === '') isi[h] = s.bawaan[h]; });
-      if (k === 'wb' || k === 'tutor') eutPastikan_(isi['EMAIL'], '', isi[s.label], true);   // v1.193.0
+      if (k === 'wb' || k === 'tutor') eutPastikan_(isi['EMAIL'], '', { jenis: k === 'wb' ? 'siswa' : 'staf', nama: isi[s.label], tgl: isi['TANGGAL LAHIR'] }, true);   // v1.193.0
       if (absCol_(t, 'DICATAT PADA') >= 0) isi['DICATAT PADA'] = absWaktu_();
       if (absCol_(t, 'DIAJUKAN OLEH') >= 0) isi['DIAJUKAN OLEH'] = p.nama;
       t.sh.appendRow(absBaris_(t, isi));
@@ -5148,7 +5148,8 @@ function indSimpanInti_(p, k, d) {
     var i2 = cari(d._id);
     if (i2 < 0) throw new Error('Data tidak ditemukan.');
     (s.wajib || []).forEach(function(h) { if (h in isi && !String(isi[h]).trim()) throw new Error('Isi ' + ((s.label2 || {})[h] || h) + '.'); });
-    if (k === 'wb' || k === 'tutor') eutPastikan_(isi['EMAIL'], absNilai_(t, t.v[i2], 'EMAIL'), [absNilai_(t, t.v[i2], s.label), isi[s.label]], true);   // v1.193.0
+    if (k === 'wb' || k === 'tutor') eutPastikan_(isi['EMAIL'], absNilai_(t, t.v[i2], 'EMAIL'), { jenis: k === 'wb' ? 'siswa' : 'staf',
+      nama: [absNilai_(t, t.v[i2], s.label), isi[s.label]], tgl: [absNilai_(t, t.v[i2], 'TANGGAL LAHIR'), isi['TANGGAL LAHIR']] }, true);   // v1.193.0
     var row = t.v[i2].slice();
     Object.keys(isi).forEach(function(h) { var c = absCol_(t, h); if (c >= 0) row[c] = isi[h]; });
     t.sh.getRange(i2 + 1, 1, 1, row.length).setValues([row]);
