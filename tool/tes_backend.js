@@ -6904,6 +6904,19 @@ tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tid
     sama([leger.idRombel, leger.tahun, leger.semester], ['RC10', '2026/2027', 'Ganjil']);
     sama([r.siswa, r.siswaCocok, r.siswaMasalah.map((x) => x.nama + '=' + x.sebab)], [3, 1, ['Budi=Di Dapodik rombelnya C11', 'Cici=Di TH.E-Course rombelnya C11', 'Dodi=Belum ada di Dapodik', 'Tamu=Ada di Dapodik, tidak ada di Data Induk']]);
     sama(r.nilaiKosong.map((x) => x.mapel + ':' + x.jumlah + ':' + x.nama), ['Ekonomi:1:Ani', 'Informatika:1:Budi'], 'nilai 0 bukan kosong, mapel yang dilewati tidak diperiksa');
+    // acuan & penyamaan nama
+    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '');
+    d = g.waAdminDapodikMapelBaca('ADM');
+    sama(d.acuan.length, 19, '17 tetap + 2 mapel baru dari kiriman');
+    sama(d.bedaNama.map((x) => [x.kode, x.namaDapodik, x.aman, x.sebab].join('|')), ['EKO|EKONOMI|true|', 'MTK|Matematika (Umum)|true|', 'INF|Komputer Aplikasi Perkantoran|false|sambungan']);
+    const simpan = []; ganti({ indSimpanInti_: (p, t, x) => { simpan.push([t, x._id, x['NAMA MAPEL']]); kelas.forEach((k) => { if (k.kodeMapel === x._id) k.namaMapel = x['NAMA MAPEL']; }); } });
+    gagal(() => g.waAdminDapodikMapelSamakan('SISWA', ['MTK']), /khusus admin/);
+    gagal(() => g.waAdminDapodikMapelSamakan('ADM', ['INF', 'PAI']), /Tidak ada nama/);
+    d = g.waAdminDapodikMapelSamakan('ADM', ['MTK', 'INF']);
+    sama([simpan, d.disamakan, d.bedaNama.map((x) => x.kode)], [[['mapel', 'MTK', 'Matematika (Umum)']], 1, ['EKO', 'INF']]);
+    sama(st('C10').slice(0, 9), 'MTK:cocok');
+    Object.keys(g.DPM.KODE).forEach((k) => { if (!g.DPM.NAMA[g.DPM.KODE[k]]) throw new Error('tanpa nama resmi: ' + k); });
+    sama([g.izAksi_('waAdminDapodikMapelSamakan'), g.memoBolehFn_('waAdminDapodikMapelSamakan'), g.PERF.TANPA_HAPUS.waAdminDapodikMapelSamakan], ['ubah', false, undefined], 'dijalankan sebagai fungsi tulis');
     g.waStafLeger = () => { throw new Error('belum berjalan'); };
     sama(g.waAdminDapodikMapelRinci('ADM', 'RC10').galatNilai, 'belum berjalan');
     gagal(() => g.waAdminDapodikMapelRinci('ADM', 'R-LAIN'), /tidak ditemukan/);

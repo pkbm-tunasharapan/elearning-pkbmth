@@ -856,4 +856,6 @@ Tanpa SQL; server `apps_script/DapodikMapel.gs`, layar `lib/induk/mapel_dapodik.
 - Alat Tarik-Dapodik ikut mengambil mapel per rombel (`getRombonganBelajar`, isian `pembelajaran`) dan menyertakannya di kiriman yang sama. Alat lama tetap diterima; daftar mapel dari kiriman sebelumnya dipertahankan.
 - Rombel dicocokkan dari nama, mapel dari kode referensi Dapodik atau nama. Sisanya dipilih admin sekali per program (Script Property `DAPODIK_PASANGAN`, `-` = tidak dikirim).
 - **Periksa siswa & nilai** menampilkan siswa yang tidak cocok dan nilai akhir yang kosong pada semester Dapodik yang ditarik.
-- Tidak mengubah Dapodik, Data Induk, atau nilai. Pengiriman nilai ke Dapodik belum ada: layanan tulis Web Service dan aturan pembagian nilai Pengetahuan/Keterampilan belum dipastikan.
+- **Acuan mapel** disusun dari semua rombel yang ditarik ditambah daftar tetap di `DPM.NAMA`. **Nama berbeda** menyamakan NAMA MAPEL Data Induk dengan nama resmi setelah pratinjau; kode mapel tetap.
+  Data Induk dan e-learning dihubungkan lewat nama (`absNormNama_`, `kunciMapel_`), jadi nama yang kuncinya berubah ditolak dan cukup dipasangkan.
+- Tidak mengubah Dapodik atau nilai. Pengiriman nilai ke Dapodik belum ada: layanan tulis Web Service dan aturan pembagian nilai Pengetahuan/Keterampilan belum dipastikan.

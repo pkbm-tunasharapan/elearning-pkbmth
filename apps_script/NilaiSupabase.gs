@@ -15,7 +15,7 @@ var NSB = {
   SELA_MS: 25 * 60000,
   // v1.180.0: impor diskusi (Rombel/Siswa/Templat), nilai offline, Dapodik & kenaikan kelas ikut menandai salinan basi
   POLA_DOMAIN: /^wa(Staf|Admin)(Nilai|OtoNilai|TugasNilai|Dispensasi|Wali|Pemetaan|Unit|Diskusi|Offline|Dapodik|Kenaikan|CatatanNilai|Presensi|Sesi|Kelas|Enroll|Tutor|Rombel|Wb|Siswa)/,
-  POLA_TULIS: /(Simpan|Hapus|Input|Terapkan|Batal|Beri|Cabut|Tetapkan|Atur|Jalankan|Tambah|Ubah|Catat|Isi|Buat|Tutup|Proses|Pindah|Aktif)/,
+  POLA_TULIS: /(Simpan|Hapus|Input|Terapkan|Batal|Beri|Cabut|Tetapkan|Atur|Jalankan|Tambah|Ubah|Catat|Isi|Buat|Tutup|Proses|Pindah|Aktif|Samakan)/,
   POTONG: 1500000
 };
 var NSB_MEMO_ = null;      // {k, rk, lembaga}: nilKtx_, rekap kelas & kop dihitung sekali per putaran

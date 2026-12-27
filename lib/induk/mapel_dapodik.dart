@@ -9,7 +9,7 @@ import 'kiriman_dapodik.dart';
 String? get _t => Sesi.instance.token;
 
 /// v1.195.0: mapel tiap rombel di TH.E-Course dibandingkan dengan Pembelajaran di Dapodik (server: DapodikMapel.gs).
-/// Hanya pasangan mapel yang disimpan. Dapodik, Data Induk, dan nilai tidak diubah.
+/// Yang disimpan hanya pasangan mapel, dan nama mapel di Data Induk bila admin menyamakannya. Dapodik dan nilai tidak diubah.
 class MapelDapodikScreen extends StatefulWidget {
   const MapelDapodikScreen({super.key});
 
@@ -78,6 +78,71 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
     final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikMapelPasang', [_t, program, teks(m['kode']), kode])), teksProses: 'Menyimpan pasangan...');
     if (h.ok && mounted) setState(() => _d = h.data);
   }
+
+  /// Pratinjau nama lama -> nama Dapodik. Nama yang akan memutus sambungan ke e-learning hanya ditampilkan.
+  Future<void> _samakan(List<Map<String, dynamic>> beda) async {
+    final pilih = {for (final x in beda) if (x['aman'] == true) teks(x['kode'])};
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, ubah) => AlertDialog(
+          title: const Text('Samakan nama mapel'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Nama di Data Induk diganti dengan nama resmi Dapodik, termasuk di leger dan rapor. Kode mapel, nilai, materi, dan jadwal tidak berubah.'),
+                const SizedBox(height: 8),
+                for (final x in beda)
+                  if (x['aman'] == true)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: pilih.contains(teks(x['kode'])),
+                      onChanged: (v) => ubah(() => v == true ? pilih.add(teks(x['kode'])) : pilih.remove(teks(x['kode']))),
+                      title: Text(teks(x['namaDapodik'])),
+                      subtitle: Text('Sekarang: ${teks(x['nama'])}'),
+                    )
+                  else
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.link_rounded),
+                      title: Text('${teks(x['nama'])} tetap'),
+                      subtitle: Text(teks(x['sebab']) == 'program'
+                          ? 'Pasangannya berbeda di tiap program: ${teks(x['namaDapodik'])}'
+                          : 'Di Dapodik: ${teks(x['namaDapodik'])}. Namanya tidak diganti supaya sambungan ke nilai diskusi dan ujian tidak putus. Pasangannya tetap dipakai.'),
+                    ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            FilledButton(onPressed: pilih.isEmpty ? null : () => Navigator.pop(c, true), child: Text('Ganti ${pilih.length} nama')),
+          ],
+        ),
+      ),
+    );
+    if (ya != true || !mounted) return;
+    final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikMapelSamakan', [_t, pilih.toList()], const Duration(minutes: 3))), teksProses: 'Mengganti nama mapel...');
+    if (!h.ok || !mounted) return;
+    setState(() => _d = h.data);
+    kabar(context, '${angka(h.data!['disamakan'])} nama mapel disamakan dengan Dapodik.');
+  }
+
+  void _acuan(List<Map<String, dynamic>> l) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('Acuan mapel Dapodik (${l.length})'),
+          content: SizedBox(
+            width: 520,
+            child: ListView(shrinkWrap: true, children: [
+              const Text('Disusun dari semua rombel yang ditarik, ditambah mapel umum yang sudah dikenal.', style: TextStyle(fontSize: 12.5)),
+              for (final x in l) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(teks(x['nama'])), trailing: Text(teks(x['kode']))),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))],
+        ),
+      );
 
   Future<void> _periksa(Map<String, dynamic> r) async {
     final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikMapelRinci', [_t, teks(r['id'])], const Duration(minutes: 4))),
@@ -149,7 +214,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final d = _d, rombel = daftar(d?['rombel']).map(peta).toList(), lain = daftar(d?['rombelLain']).map(peta).toList();
-    final per = peta(d?['periode']);
+    final per = peta(d?['periode']), beda = daftar(d?['bedaNama']).map(peta).toList(), acuan = daftar(d?['acuan']).map(peta).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Mapel vs Dapodik'), actions: [
         if (d?['ada'] == true)
@@ -168,7 +233,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
           child: const Padding(
             padding: EdgeInsets.all(14),
             child: Text('Mapel tiap rombel dibandingkan dengan menu Rombongan Belajar > Pembelajaran di Dapodik. '
-                'Mapel yang belum ada di sana perlu diisi dulu supaya nilainya punya tempat. Layar ini tidak mengubah Dapodik maupun nilai.'),
+                'Mapel yang belum ada di sana perlu diisi dulu supaya nilainya punya tempat. Dapodik dan nilai tidak diubah dari sini.'),
           ),
         ),
         const SizedBox(height: 8),
@@ -193,6 +258,14 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
               child: Text('Semester berjalan di TH.E-Course: ${teks(d['semesterBeda'])}. Nilai kosong diperiksa pada semester Dapodik di atas.', style: TextStyle(color: cs.error)),
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Wrap(spacing: 8, runSpacing: 4, children: [
+              if (beda.isNotEmpty)
+                OutlinedButton.icon(onPressed: () => _samakan(beda), icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 18), label: Text('Nama berbeda (${beda.length})')),
+              TextButton.icon(onPressed: () => _acuan(acuan), icon: const Icon(Icons.menu_book_outlined, size: 18), label: const Text('Acuan mapel Dapodik')),
+            ]),
+          ),
           for (final r in rombel)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 4),

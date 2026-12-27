@@ -1,6 +1,6 @@
 // ============================================================================
-// MAPEL TH.E-COURSE vs DAPODIK (v1.195.0): langkah pertama penyamaan nilai rapor. HANYA pasangan mapel yang disimpan di sini;
-// tidak ada data Dapodik, Data Induk, atau nilai yang diubah.
+// MAPEL TH.E-COURSE vs DAPODIK (v1.195.0): langkah pertama penyamaan nilai rapor. Yang disimpan di sini hanya pasangan mapel, dan
+// NAMA MAPEL di Data Induk bila admin memilih menyamakannya. Dapodik dan nilai tidak diubah.
 // - Sumber: rombel & pembelajaran (mapel) dari alat Tarik-Dapodik, ikut di kiriman terakhir (DapodikKirim.gs, isian mp).
 // - Rombel dicocokkan dari namanya. Mapel dicocokkan dari kode referensi Dapodik atau nama; sisanya dipilih admin sekali per program
 //   (Script Property DAPODIK_PASANGAN: {"PKT-C|INF": "700201090"}, "-" = tidak dikirim ke Dapodik).
@@ -10,7 +10,13 @@ var DPM = {
   PROP: 'DAPODIK_PASANGAN', MAKS_B64: 4 * 1048576, MAKS_ROMBEL: 300, MAKS_MAPEL: 200,
   // kode referensi yang terlihat di menu Pembelajaran Dapodik 2027 (28 Des 2026); mapel lain dicocokkan dari namanya
   KODE: { PAI: '100011070', PAK: '100012050', PAKT: '100013010', PAB: '100014140', PAH: '100015010', PAKH: '100016010', PPKN: '200010300', BIND: '300110000',
-    BING: '300210000', MTK: '401000000', IPA: '401100000', IPS: '401200000', IPAS: '401900000', PJOK: '500010000', SBD: '843020100', PMB: '999800413', KTR: '999800414' }
+    BING: '300210000', MTK: '401000000', IPA: '401100000', IPS: '401200000', IPAS: '401900000', PJOK: '500010000', SBD: '843020100', PMB: '999800413', KTR: '999800414' },
+  // nama resminya, dipakai selama mapel itu belum ada di kiriman
+  NAMA: { '100011070': 'Pendidikan Agama Islam dan Budi Pekerti', '100012050': 'Pendidikan Agama Kristen dan Budi Pekerti', '100013010': 'Pendidikan Agama Katholik dan Budi Pekerti',
+    '100014140': 'Pendidikan Agama Buddha dan Budi Pekerti', '100015010': 'Pendidikan Agama Hindu dan Budi Pekerti', '100016010': 'Pendidikan Agama Konghuchu dan Budi Pekerti',
+    '200010300': 'Pendidikan Pancasila', '300110000': 'Bahasa Indonesia', '300210000': 'Bahasa Inggris', '401000000': 'Matematika (Umum)', '401100000': 'Ilmu Pengetahuan Alam (IPA)',
+    '401200000': 'Ilmu Pengetahuan Sosial (IPS)', '401900000': 'Ilmu Pengetahuan Alam dan Sosial (IPAS)', '500010000': 'Pendidikan Jasmani, Olahraga, dan Kesehatan',
+    '843020100': 'Seni Budaya', '999800413': 'Pemberdayaan', '999800414': 'Keterampilan' }
 };
 
 function dpmRombel_(s) { return String(s || '').toUpperCase().replace(/\s+/g, ''); }
@@ -84,6 +90,35 @@ function dpmBanding_(kelas, dp, pas) {
   return { rombel: hasil, rombelLain: dp.filter(function(r) { return !dipakai[dpmRombel_(r.nama)]; }).map(function(r) { return { nama: r.nama, jenis: r.jenis, mapel: r.mapel.length }; }) };
 }
 
+// Acuan nama resmi: {kode: nama} dari seluruh mapel di kiriman, ditambah daftar tetap di atas.
+function dpmAcuan_(dp) {
+  var o = {};
+  Object.keys(DPM.NAMA).forEach(function(k) { o[k] = DPM.NAMA[k]; });
+  dp.forEach(function(r) { r.mapel.forEach(function(m) { if (m.nama) o[m.kode] = m.nama; }); });
+  return o;
+}
+// Mapel Data Induk yang namanya berbeda dari nama resmi Dapodik. aman = boleh disamakan: Data Induk dan e-learning dihubungkan lewat
+// kunciMapel_/absNormNama_ (isi kurung, tanda baca, dan huruf besar diabaikan), jadi nama yang kuncinya berubah akan memutus nilai diskusi & ujian.
+function dpmBedaNama_(kelas, acuan, pas) {
+  var per = {}, urut = [], perNama = {};
+  Object.keys(acuan).forEach(function(k) { if (!perNama[dpmNama_(acuan[k])]) perNama[dpmNama_(acuan[k])] = k; });
+  kelas.forEach(function(k) {
+    var pilih = pas[k.program + '|' + k.kodeMapel] || '';
+    if (!per[k.kodeMapel]) { per[k.kodeMapel] = { kode: k.kodeMapel, nama: k.namaMapel, dp: {} }; urut.push(k.kodeMapel); }
+    if (pilih === '-') return;
+    var kd = pilih || (acuan[DPM.KODE[k.kodeMapel]] ? DPM.KODE[k.kodeMapel] : '') || perNama[dpmNama_(k.namaMapel)] || '';
+    if (kd && acuan[kd]) per[k.kodeMapel].dp[kd] = true;
+  });
+  var out = [];
+  urut.forEach(function(kode) {
+    var x = per[kode], kd = Object.keys(x.dp);
+    if (!kd.length || kd.every(function(k) { return acuan[k] === x.nama; })) return;
+    var baru = acuan[kd[0]], sebab = kd.length > 1 ? 'program' : (kunciMapel_(baru) !== kunciMapel_(x.nama) ? 'sambungan' : '');
+    out.push({ kode: kode, nama: x.nama, namaDapodik: kd.map(function(k) { return acuan[k]; }).join(' / '), kodeDapodik: kd.join(' / '), aman: !sebab, sebab: sebab });
+  });
+  return out.sort(function(a, b) { return a.aman === b.aman ? a.nama.localeCompare(b.nama) : (a.aman ? -1 : 1); });
+}
+
 function dpmKiriman_() {
   var f = dpkKirimBerkas_(dpkKirimAtur_().berkas), d = null;
   try { d = f && JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (e) {}
@@ -92,7 +127,10 @@ function dpmKiriman_() {
 function dpmSusun_() {
   var d = dpmKiriman_(), mp = d.mp;
   if (!mp || !mp.rombel) return { ada: false, adaSiswa: !!(d.pd && d.pd.length) };
-  var h = dpmBanding_(absKelas_(''), mp.rombel, dpmPasangan_()), per = dpmPeriode_(mp.semester), kini = nilPeriode_();
+  var kelas = absKelas_(''), pas = dpmPasangan_(), acuan = dpmAcuan_(mp.rombel);
+  var h = dpmBanding_(kelas, mp.rombel, pas), per = dpmPeriode_(mp.semester), kini = nilPeriode_();
+  h.bedaNama = dpmBedaNama_(kelas, acuan, pas);
+  h.acuan = Object.keys(acuan).map(function(k) { return { kode: k, nama: acuan[k] }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   h.ada = true; h.waktu = mp.waktu || ''; h.periode = per;
   h.semesterBeda = !!per && (per.tahun !== kini.tahun || per.semester !== kini.semester) ? kini.semester + ' ' + kini.tahun : '';
   return h;
@@ -121,6 +159,23 @@ function waAdminDapodikMapelPasang(token, program, kodeMapel, kodeDapodik) {
   });
   catat_(p.peran, '', p.nama, 'Pasangan mapel Dapodik', kunci + ' -> ' + (kodeDapodik || 'otomatis'), 'OK');
   return dpmSusun_();
+}
+
+// Menyamakan NAMA MAPEL di Data Induk dengan nama resmi Dapodik untuk kode yang dipilih admin. Kode mapel tidak berubah.
+// Nama dihitung ulang di sini (bukan dari aplikasi), dan yang tidak aman ditolak.
+function waAdminDapodikMapelSamakan(token, daftarKode) {
+  var p = wajibAdmin_(token), d = dpmKiriman_(), mp = d.mp;
+  if (!mp || !mp.rombel) throw new Error('Mapel Dapodik belum ditarik.');
+  var pilih = {}, ubah = [];
+  (Array.isArray(daftarKode) ? daftarKode : []).forEach(function(k) { pilih[String(k)] = true; });
+  ubah = dpmBedaNama_(absKelas_(''), dpmAcuan_(mp.rombel), dpmPasangan_()).filter(function(x) { return x.aman && pilih[x.kode]; });
+  if (!ubah.length) throw new Error('Tidak ada nama mapel yang bisa disamakan.');
+  ubah.forEach(function(x) { indSimpanInti_(p, 'mapel', { _id: x.kode, 'NAMA MAPEL': x.namaDapodik }); });
+  catat_(p.peran, '', p.nama, 'Samakan nama mapel dengan Dapodik', ubah.map(function(x) { return x.nama + ' -> ' + x.namaDapodik; }).join('; '), 'OK');
+  absLupakan_();
+  var h = dpmSusun_();
+  h.disamakan = ubah.length;
+  return h;
 }
 
 // Pemeriksaan satu rombel sebelum nilai dikirim: siswa yang tidak cocok dan nilai akhir yang masih kosong.
