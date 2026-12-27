@@ -832,3 +832,12 @@ Tanpa SQL; perubahan di `apps_script/EmailTunggal.gs`.
 - Berlaku lintas jenis akun: siswa, tutor/staf, dan mitra promotor. Orang yang punya akun siswa sekaligus akun staf kini harus memakai dua email.
 - Dua siswa bernama sama tetapi tanggal lahirnya berbeda dianggap dua akun. Dua akun staf dibedakan dari ID-nya.
 - Diperiksa juga saat mitra mendaftar, penawaran dijadikan mitra, dan pendaftaran lewat link referral. Email calon yang sejak itu dipakai akun lain dikosongkan saat pendaftarannya disetujui.
+
+## v1.194.1 — Penggolongan izin lihat dan ubah dilengkapi
+
+Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
+
+- 13 fungsi yang menyimpan data kini tergolong izin **ubah**: buka/tutup pendaftaran, reset data, setujui semua kerangka, putusan pendaftaran mandiri, aturan pajak, isian SK laporan, terbitkan semua media ajar, verifikasi berkas referral, penerbitan Surat Keterangan Sekolah, buka/tutup tagihan, serta penyusunan rencana, bacaan, dan bank soal kurikulum.
+- Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
+- Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
+- Nomor 1.194.0 dipakai branch `tanda-siswa`.

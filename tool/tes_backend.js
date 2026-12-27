@@ -784,6 +784,58 @@ tes('izin: setiap fungsi staf/admin punya fitur; fungsi baca Dinas tetap "lihat"
   sama(dinasUbah, [], 'fungsi baca Dinas tergolong ubah');
   sama([g.izAksi_('waStafMateriSimpan'), g.izAksi_('waStafMateriLengkap'), g.izAksi_('waStafMateriStatus')], ['ubah', 'lihat', 'ubah']);
 });
+// v1.194.1: fungsi yang mengubah data memerlukan izin "ubah", walau namanya berakhiran seperti fungsi baca
+const IZIN_UBAH_ = ['waAdminAturDaftar', 'waAdminResetData', 'waAdminKerangkaSetujuiSemua', 'waStafDaftarMandiriPutus', 'waStafKeuPajakAturan', 'waStafMasaLaporanSkSimpan',
+  'waStafMediaAjarTerbitSemua', 'waStafRefVerifBerkas', 'waStafSuratAktif', 'waStafTagihanAktif', 'waStafKurikulumBacaan', 'waStafKurikulumPeta', 'waStafKurikulumSoal'];
+tes('izin: nama bernada mengubah tidak tergolong "lihat"', () => {
+  const lihat = Object.keys(g).filter((k) => /^wa(Staf|Admin)[A-Za-z0-9]+$/.test(k) && typeof g[k] === 'function' && g.izAksi_(k) === 'lihat');
+  sama(lihat.length > 150, true, 'fungsi termuat');
+  // Nama yang memuat kata kerja tetapi memang hanya membaca. Tambahkan di sini hanya sesudah isi fungsinya diperiksa;
+  // bila fungsinya mengubah data, masukkan ke IZN.TULIS_PAKSA.
+  const HANYA_BACA = ['waStafArsipIsi', 'waStafBukaSesiDaftar', 'waStafKesiapanSemua', 'waStafRefVerifLinkBerkas', 'waStafRefVerifLinkDaftar', 'waStafSesiPromptBuat'];
+  const KATA = /(Simpan|Hapus|Tambah|Atur(?!an)|Reset|Setuju|Tolak|Putus|Terbit|Terapkan|Buat|Batal|Kirim|Ganti|Ubah|Aktif$|Tutup|Buka|Verif|Cabut|Bayar|Catat(?!an)|Ajukan|Generate|Hitung|Proses|Tetapkan|Sahkan|Mulai|Akhiri|Selesai|Unggah|Impor|Sinkron|Tarik|Kembali|Pindah|Salin|Isi$|Semua$)/;
+  sama(lihat.filter((n) => KATA.test(n) && !/Pratinjau$/.test(n) && HANYA_BACA.indexOf(n) < 0).sort(), [], 'nama bernada mengubah tetapi tergolong lihat');
+  sama(HANYA_BACA.filter((n) => lihat.indexOf(n) < 0), [], 'pengecualian yang sudah tidak berlaku');
+  // badan fungsinya sendiri juga tidak menulis
+  const TULIS = /\.(setValues?|appendRow|deleteRows?|clearContent|setProperty|deleteProperty|setTrashed|createFile|setSharing)\(/;
+  sama(lihat.filter((n) => TULIS.test(String(g[n]).replace(/^\s*\/\/.*$/gm, ''))).sort(), [], 'menulis langsung tetapi tergolong lihat');
+  sama(IZIN_UBAH_.filter((n) => typeof g[n] !== 'function' || g.izAksi_(n) !== 'ubah'), [], 'fungsi ubah');
+});
+tes('izin: tingkat "lihat" membuka layar tetapi tidak mengubah; tingkat "ubah" dan bawaan tidak berubah', () => {
+  const simpan = g.izData_;
+  const coba = (fn, orang) => { g.__API_FN = fn; g.__IZN_OK = ''; g.__IZN_PROKSI = null; try { g.izPeriksa_(orang); return 'boleh'; } catch (e) { return 'tolak'; } };
+  // [peran dasar, fitur, fungsi ubah, fungsi yang dipakai layarnya untuk membaca]
+  const kasus = [
+    ['Tutor', 'mapelSaya', ['waStafKurikulumPeta', 'waStafKurikulumBacaan', 'waStafKurikulumSoal', 'waStafMediaAjarTerbitSemua'], ['waStafKurikulumBaca', 'waStafMediaAjarDaftar', 'waStafSoalDaftar', 'waStafMateriLengkap']],
+    ['Kepala Sekolah', 'daftarSetuju', ['waStafDaftarMandiriPutus'], ['waStafDaftarMandiri']],
+    ['Bendahara', 'keuangan', ['waStafKeuPajakAturan', 'waStafTagihanAktif'], ['waStafKeuKonteks', 'waStafKeuDaftar', 'waStafTagihanDaftar', 'waStafTagihanRinci']],
+    ['Koordinator Kurikulum', 'masaUjian', ['waStafMasaLaporanSkSimpan'], ['waStafMasaLaporan', 'waStafMasaLaporanData', 'waStafMasaLaporanSoal']],
+    ['Front Office', 'referralAdmin', ['waStafRefVerifBerkas'], ['waStafRefAdmin', 'waStafRefVerifLinkDaftar', 'waStafRefVerifLinkBerkas']],
+    ['Front Office', 'suratAktif', ['waStafSuratAktif'], ['waStafSuratAktifDaftar']],
+    ['Admin', 'daftar', ['waAdminAturDaftar'], ['waAdminDaftarPendaftaran']],
+    ['Admin', 'cp', ['waAdminKerangkaSetujuiSemua'], ['waAdminKerangkaDaftar', 'waAdminKerangkaBaca']],
+    ['Admin', g.izFitur_('waAdminResetData'), ['waAdminResetData'], []]
+  ];
+  sama(kasus.reduce((a, k) => a.concat(k[2]), []).sort(), IZIN_UBAH_.slice().sort(), 'semua fungsi terwakili');
+  try {
+    kasus.forEach(([dasar, fitur, ubah, baca]) => {
+      sama(ubah.concat(baca).filter((n) => g.izFitur_(n) !== fitur), [], 'fitur ' + fitur);
+      const orang = { id: 'U1', nama: 'Uji', peran: dasar, peranKustom: 'Uji Izin' };
+      const hasil = (tingkat, daftar) => {
+        g.izData_ = () => ({ peran: { 'uji izin': { nama: 'Uji Izin', dasar, status: 'Aktif' } }, izin: tingkat ? { 'Uji Izin': { [fitur]: tingkat } } : {} });
+        return daftar.map((n) => coba(n, orang));
+      };
+      const semua = (daftar, h) => daftar.map(() => h);
+      sama(hasil('lihat', ubah), semua(ubah, 'tolak'), fitur + ' lihat: ubah');
+      sama(hasil('lihat', baca), semua(baca, 'boleh'), fitur + ' lihat: baca');
+      ['ubah', ''].forEach((t) => sama(hasil(t, ubah.concat(baca)), semua(ubah.concat(baca), 'boleh'), fitur + ' ' + (t || 'bawaan')));
+    });
+    g.izData_ = () => ({ peran: {}, izin: { 'Dinas Pendidikan': { keuangan: 'lihat', suratAktif: 'lihat', masaUjian: 'lihat' } } });
+    const pd = { id: 'D1', peran: 'Dinas Pendidikan' };
+    sama(IZIN_UBAH_.filter((n) => g.izDinasBoleh_(n, pd)), [], 'Dinas hanya membaca');
+    sama(IZIN_UBAH_.filter((n) => coba(n, { id: 'A1', peran: 'Admin' }) !== 'boleh'), [], 'Admin bawaan penuh');
+  } finally { g.izData_ = simpan; g.__API_FN = ''; g.__IZN_OK = ''; g.__IZN_PROKSI = null; }
+});
 tes('izin: peran kustom dibatasi di bawah peran dasar, Admin bawaan selalu penuh', () => {
   const simpan = g.izData_;
   try {
