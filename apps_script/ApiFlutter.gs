@@ -2962,7 +2962,7 @@ function nilDiskusiSheet_(per) {
   return disk;
 }
 function nilDiskusiSb_(per) {
-  var r = bljRpc_('nl_diskusi', { p_dari: per.dari || null, p_sampai: per.sampai || null });
+  var r = bljRpcBaca_('nl_diskusi', { p_dari: per.dari || null, p_sampai: per.sampai || null });
   if (!r || r.kode !== 200 || !Array.isArray(r.data)) throw new Error('Nilai diskusi Supabase tidak terbaca (HTTP ' + (r && r.kode) + ').');
   var out = {};
   r.data.forEach(function(x) {   // [id_mapel, nama, jumlah, banyak]

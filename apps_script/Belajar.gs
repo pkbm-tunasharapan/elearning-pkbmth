@@ -289,6 +289,14 @@ function bljRpc_(fn, isi) {   // Tahap 1 kinerja: waktu per RPC
   var t0 = Date.now();
   try { return bljRpc0_(fn, isi); } finally { if (typeof opsRinci_ === 'function') opsRinci_('rpc:' + fn, t0); }
 }
+// v1.195.1: untuk RPC yang HANYA MEMBACA. Saat Supabase lama sepi, sentuhan pertama ke data bisa 10x lebih lambat dan dibatalkan
+// (HTTP 500, batas 3 detik); percobaan kedua biasanya cepat karena datanya sudah di memori. Jangan dipakai untuk RPC yang menulis.
+function bljRpcBaca_(fn, isi) {
+  var r = bljRpc_(fn, isi);
+  if (!r || !(r.kode >= 500)) return r;
+  Utilities.sleep(1500);
+  return bljRpc_(fn, isi);
+}
 function bljRpc0_(fn, isi) {
   try {
     var rahasia = pndRahasia_();

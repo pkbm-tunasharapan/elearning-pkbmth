@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.195.1 — Pembacaan Supabase yang melewati batas waktu
+
+- Gejala: `in2Muat_: induk2_semua gagal (HTTP 500)`, `canceling statement due to statement timeout` (batas 3 detik peran anon), terutama saat sepi.
+- Sebab 1: `induk2_semua` menyalin ulang seluruh hasil (3 MB) di setiap tabel. `29_induk2_cepat.sql` menggabung sekali di akhir: 580-926 ms menjadi 85-91 ms.
+- Sebab 2: setelah lama sepi, sentuhan pertama ke halaman data 3-30x lebih lambat walau tercatat `shared hit` (diduga memori server dipindah ke swap).
+  `bljRpcBaca_` mengulang sekali RPC yang hanya membaca (`induk2_semua`, `nl_diskusi`) bila HTTP 5xx.
+- SQL 29 dan aplikasi boleh diterapkan dalam urutan apa pun.
+
 ## v1.195.0 — Mapel vs Dapodik
 
 Tanpa SQL; server `apps_script/DapodikMapel.gs`, layar `lib/induk/mapel_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.

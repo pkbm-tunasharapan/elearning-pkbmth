@@ -7173,6 +7173,17 @@ tes('jaga siswa: daftar di aplikasi sama dengan fungsi yang memeriksa di server'
   // waKirimChat & waPollRombel hanya dipakai halaman web lama
   sama(server.map((m) => m[1]).filter((f) => f !== 'waKirimChat' && f !== 'waPollRombel').sort(), app.sort());
 });
+tes('v1.195.1 bljRpcBaca_: HTTP 5xx diulang sekali, jawaban lain tidak; hanya dipakai RPC pembaca', () => {
+  const asli = g.bljRpc_, tidur = Utilities.sleep;
+  try {
+    let n = 0, urut = []; Utilities.sleep = () => {};
+    g.bljRpc_ = () => ({ kode: urut[Math.min(n++, urut.length - 1)] });
+    const jalan = (u) => { n = 0; urut = u; return [g.bljRpcBaca_('x', {}).kode, n]; };
+    sama([jalan([500, 200]), jalan([200]), jalan([500, 500, 200]), jalan([401]), jalan([0])], [[200, 2], [200, 1], [500, 2], [401, 1], [0, 1]]);
+    const src = berkas.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+    sama([...new Set([...src.matchAll(/bljRpcBaca_\('(\w+)'/g)].map((m) => m[1]))].sort(), ['induk2_semua', 'nl_diskusi']);
+  } finally { g.bljRpc_ = asli; Utilities.sleep = tidur; }
+});
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
