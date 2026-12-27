@@ -408,6 +408,7 @@ CREATE FUNCTION private.induk2_jejak() RETURNS trigger
     AS $$
 declare v_lama jsonb; v_baru jsonb;
 begin
+  if current_setting('induk2.tanpa_jejak', true) = '1' then return coalesce(new, old); end if;
   if tg_op <> 'INSERT' then v_lama := to_jsonb(old); end if;
   if tg_op <> 'DELETE' then v_baru := to_jsonb(new); end if;
   if tg_op = 'UPDATE' and v_lama = v_baru then return new; end if;
@@ -517,7 +518,11 @@ CREATE FUNCTION private.induk2_tabel(p text, OUT tabel text, OUT kunci text) RET
     ('rfd', 'ref_daftar', 'id'), ('rfs', 'ref_saldo', 'id'), ('rft', 'ref_tarik', 'id'), ('rfp', 'ref_promotor', 'kunci'),
     ('rfn', 'ref_notif', 'id'), ('rfk', 'ref_kode', 'kode'), ('pdm', 'pdm', 'id'), ('prb', 'pend_rombel', 'id_rombel'),
     ('mtr', 'mitra', 'id'), ('pmw', 'mitra_tawar', 'id'),
-    ('sis', 'siswa', 'id'), ('spin', 'siswa_pin', 'kunci'), ('prof', 'profil_akun', 'kunci'), ('snon', 'siswa_nonaktif', 'id')) x(n, t, k)
+    ('sis', 'siswa', 'id'), ('spin', 'siswa_pin', 'kunci'), ('prof', 'profil_akun', 'kunci'), ('snon', 'siswa_nonaktif', 'id'),
+    ('nil', 'nilai', 'id'), ('nu', 'nilai_unit', 'id'), ('ndis', 'nilai_dispensasi', 'id'), ('rr', 'nilai_remedial', 'id'), ('knk', 'nilai_kenaikan', 'id'),
+    ('ujj', 'ujd_jadwal', 'id'), ('uja', 'ujd_aju', 'id'), ('ujp', 'ujd_perm', 'id'), ('ujk', 'ujd_akses', 'id'), ('ujh', 'ujd_hasil', 'id'),
+    ('muj', 'ujm_masa', 'id'), ('slu', 'ujm_slot', 'id'), ('jun', 'ujm_unit', 'id'), ('pwu', 'ujm_pengawas', 'id'), ('twu', 'ujm_tambah', 'id'),
+    ('plu', 'ujm_langgar', 'id'), ('bau', 'ujm_ba', 'id'), ('pcu', 'ujm_percobaan', 'id'), ('slj', 'ujm_soal', 'id'), ('sbl', 'khd_sesi', 'id'), ('pwb', 'khd_presensi', 'id'), ('pks', 'khd_ks', 'id'), ('kdd', 'khd_kode', 'id'), ('ahr', 'khd_harian', 'id')) x(n, t, k)
   where x.n = p
 $$;
 
@@ -531,7 +536,8 @@ CREATE FUNCTION private.induk2_urut() RETURNS text[]
     SET search_path TO ''
     AS $$ select array['program', 'tutor', 'mapel', 'rombel', 'enroll', 'unit', 'ruang', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas',
   'kat', 'tag', 'ker', 'tf', 'trx', 'hon', 'hbyr', 'slip', 'kw', 'va', 'gw', 'aqr', 'bs', 'dis',
-  'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw', 'sis', 'spin', 'prof', 'snon'] $$;
+  'rfd', 'rfs', 'rft', 'rfp', 'rfn', 'rfk', 'pdm', 'prb', 'mtr', 'pmw', 'sis', 'spin', 'prof', 'snon', 'nil', 'nu', 'ndis', 'rr', 'knk',
+  'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj', 'sbl', 'pwb', 'pks', 'kdd', 'ahr'] $$;
 
 
 --
@@ -1094,6 +1100,20 @@ $$;
 
 
 --
+-- Name: lg_waktu(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.lg_waktu(t text) RETURNS timestamp without time zone
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+begin
+  return coalesce(nullif(btrim(t), '')::timestamp, (now() at time zone 'Asia/Jakarta'));
+exception when others then return (now() at time zone 'Asia/Jakarta');
+end $$;
+
+
+--
 -- Name: ms_kini(); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -1178,6 +1198,18 @@ begin
   end if;
 end;
 $_$;
+
+
+--
+-- Name: nl_dihitung(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.nl_dihitung() RETURNS bigint
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select t.ms from public.nl_sinkron t where t.tabel = 'tampil' and t.ms > private.ms_kini() - 43200000;
+$$;
 
 
 --
@@ -2183,6 +2215,122 @@ CREATE FUNCTION private.sha256_hex(t text) RETURNS text
 
 
 --
+-- Name: si_diskusi_ringan(text, text, public.bl_materi); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.si_diskusi_ringan(p_rombel text, p_kunci text, p_diskusi public.bl_materi) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select m.id_materi from public.bl_materi m
+    join public.si_hasil h on h.id_rombel = p_rombel and h.id_materi = m.id_materi and h.kunci_nama = p_kunci and h.maju >= 6
+   where m.id_mapel = p_diskusi.id_mapel and m.smt = p_diskusi.smt and m.n = p_diskusi.n and m.jenis = 'Materi'
+     and (private.si_untuk(p_rombel, m.id_materi)).id_materi is not null
+   order by h.maju desc, m.id_materi limit 1
+$$;
+
+
+--
+-- Name: si_hak(text, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.si_hak(p_tanda text, p_id_mapel text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_id text := private.tanda_staf(p_tanda); st public.m_staf; v_atur boolean;
+begin
+  if v_id is null then return null; end if;
+  select * into st from public.m_staf where id = v_id and aktif;
+  if st.id is null or not exists (select 1 from public.bl_izin where id_pengguna = v_id and id_mapel = p_id_mapel) then return null; end if;
+  v_atur := st.peran in ('Admin', 'Kepala Sekolah', 'Koordinator Kurikulum');
+  return jsonb_build_object('nama', st.nama, 'atur', v_atur,
+    'ubah', v_atur or (st.peran <> 'Dinas Pendidikan' and exists (select 1 from public.km_pengampu p where p.id_mapel = p_id_mapel and v_id = any(p.ids))));
+end $$;
+
+
+--
+-- Name: si_periksa(jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.si_periksa(p_isi jsonb) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+declare b text;
+begin
+  if jsonb_typeof(p_isi) is distinct from 'object' then return 'Isi sesi tidak terbaca.'; end if;
+  if octet_length(p_isi::text) > 60000 then return 'Isi sesi terlalu panjang.'; end if;
+  foreach b in array array['masalah', 'tebak', 'jelajah', 'coba', 'putus', 'simpul', 'diskusi'] loop
+    if jsonb_typeof(p_isi -> b) is distinct from 'object' then return 'Bagian "' || b || '" belum ada.'; end if;
+  end loop;
+  return '';
+end $$;
+
+
+--
+-- Name: si_tanya(public.bl_materi); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.si_tanya(p_diskusi public.bl_materi) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce((select x.terbit -> 'diskusi' ->> 'tanya' from public.bl_materi m
+    join public.bl_mapel mp on mp.id_mapel = m.id_mapel
+    cross join lateral private.si_untuk(mp.id_rombel, m.id_materi) x
+   where m.id_mapel = p_diskusi.id_mapel and m.smt = p_diskusi.smt and m.n = p_diskusi.n and m.jenis = 'Materi' and x.id_materi is not null
+   order by m.id_materi limit 1), '')
+$$;
+
+
+--
+-- Name: si_sesi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.si_sesi (
+    id_materi text NOT NULL,
+    id_mapel text NOT NULL,
+    draf jsonb NOT NULL,
+    terbit jsonb,
+    ubah integer DEFAULT 1 NOT NULL,
+    versi integer DEFAULT 0 NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL,
+    penerbit text DEFAULT ''::text NOT NULL,
+    waktu_terbit timestamp with time zone
+);
+
+
+--
+-- Name: si_untuk(text, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.si_untuk(p_rombel text, p_id_materi text) RETURNS public.si_sesi
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select x from public.si_sesi x
+    join public.si_sakelar k on k.id_mapel = x.id_mapel and k.aktif
+    join public.bl_mapel mp on mp.id_mapel = x.id_mapel and mp.aktif and mp.id_rombel = p_rombel
+    join public.bl_materi m on m.id_materi = x.id_materi and m.id_mapel = x.id_mapel and m.jenis = 'Materi' and m.status = 'Aktif'
+   where x.id_materi = p_id_materi and x.terbit is not null
+$$;
+
+
+--
+-- Name: srt_romawi(integer); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.srt_romawi(b integer) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select (array['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'])[b]
+$$;
+
+
+--
 -- Name: ta_sesi; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2717,6 +2865,24 @@ CREATE FUNCTION private.uj_wkt_ms(p_ms bigint, p_f text DEFAULT 'YYYY-MM-DD HH24
 
 
 --
+-- Name: ujm_siapkan(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.ujm_siapkan(t text) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  execute format('create sequence public.%I', t || '_urut_seq');
+  execute format('revoke all on sequence public.%I from anon, authenticated', t || '_urut_seq');
+  execute format('alter table public.%I enable row level security', t);
+  execute format('revoke all on public.%I from anon, authenticated', t);
+  execute format('create trigger %I before insert or update on public.%I for each row execute function private.keu_urut()', t || '_urut', t);
+  execute format('create trigger %I after insert or update or delete on public.%I for each row execute function private.induk2_jejak(%L)', t || '_jejak', t, 'id');
+end $$;
+
+
+--
 -- Name: ul_dari_antrean(); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -2966,6 +3132,49 @@ CREATE FUNCTION private.wb_utama() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$ select coalesce((select nilai from private.konfig where kunci = 'wb_sumber'), '') = 'supabase' $$;
+
+
+--
+-- Name: ab_baca(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ab_baca(p_rahasia text, p_mapel text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_array(a.id_rombel, a.id_mapel, a.smt, a.n, a.nama, a.status, a.waktu, a.catatan, a.kunci_nama)
+            order by a.id_mapel, a.smt, a.n, a.kunci_nama), '[]')
+          from public.bl_absensi a where p_mapel is null or a.id_mapel = p_mapel);
+end $$;
+
+
+--
+-- Name: ab_ubah(text, jsonb, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ab_ubah(p_rahasia text, p_tulis jsonb DEFAULT '[]'::jsonb, p_hapus jsonb DEFAULT '[]'::jsonb, p_semua boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_h int := 0; v_t int := 0;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if p_semua then delete from public.bl_absensi where true; get diagnostics v_h = row_count; end if;
+  delete from public.bl_absensi a using jsonb_array_elements(coalesce(p_hapus, '[]')) e
+   where a.id_mapel = e->>'m' and a.smt = (e->>'smt')::int and a.n = (e->>'n')::int and a.kunci_nama = e->>'k';
+  if not p_semua then get diagnostics v_h = row_count; end if;
+  insert into public.bl_absensi as a (id_mapel, smt, n, kunci_nama, id_rombel, nama, status, waktu, catatan, asal, diubah)
+  select e->>'m', (e->>'smt')::int, (e->>'n')::int, e->>'k', coalesce(e->>'r', ''), coalesce(e->>'nama', ''),
+         coalesce(nullif(e->>'st', ''), 'Hadir'), coalesce(e->>'w', ''), coalesce(e->>'c', ''), 'supabase', now()
+    from jsonb_array_elements(coalesce(p_tulis, '[]')) e
+   where coalesce(e->>'m', '') <> '' and coalesce(e->>'k', '') <> ''
+  on conflict (id_mapel, smt, n, kunci_nama) do update set id_rombel = excluded.id_rombel, nama = excluded.nama, status = excluded.status,
+    waktu = excluded.waktu, catatan = excluded.catatan, asal = 'supabase', diubah = now();
+  get diagnostics v_t = row_count;
+  return jsonb_build_object('hapus', v_h, 'tulis', v_t);
+end $$;
 
 
 --
@@ -3725,6 +3934,10 @@ begin
     return jsonb_build_object('sukses', false, 'pesan', 'Jawaban diskusi hanya dapat diubah dalam 5 menit setelah dikirim. Waktu untuk mengubah sudah habis.');
   end if;
   g := private.nd_alasan(p_jawaban);
+  -- v1.182.0: sesudah Sesi Interaktif, cukup 50 kata dan tautan tidak wajib
+  if g <> '' and private.si_diskusi_ringan(t.id_rombel, t.kunci_nama, m) is not null then
+    g := case when (private.nd_hitung(p_jawaban)).kata >= 50 then '' else 'Tanggapan belum memenuhi syarat: baru ' || (private.nd_hitung(p_jawaban)).kata || ' kata, minimal 50 kata.' end;
+  end if;
   if g <> '' then return jsonb_build_object('sukses', false, 'pesan', g); end if;
   if m.status <> 'Aktif' then return jsonb_build_object('sukses', false, 'pesan', 'Materi ini sudah tidak aktif (tutor mungkin sudah menutupnya).'); end if;
   if btrim(coalesce(p_jawaban, '')) = '' then return jsonb_build_object('sukses', false, 'pesan', 'Jawaban tidak boleh kosong.'); end if;
@@ -3861,6 +4074,7 @@ begin
     delete from public.bl_jawaban j where j.id_mapel = x->>'m' and j.kunci_nama = x->>'k'
       and (j.asal = 'sheet' or j.diubah < now() - interval '15 minutes')
       and not exists (select 1 from jsonb_array_elements(coalesce(x->'j', '[]'::jsonb)) e where e->>'id' = j.id_materi and e->>'nama' = j.nama);
+    if not private.induk2_utama('abo') then
     insert into public.bl_absensi as a (id_mapel, smt, n, kunci_nama, id_rombel, nama, status, waktu, catatan, asal, diubah)
     select x->>'m', (e->>'smt')::int, (e->>'n')::int, x->>'k', coalesce(e->>'r', ''), coalesce(e->>'nama', ''),
            coalesce(e->>'st', 'Hadir'), coalesce(e->>'w', ''), coalesce(e->>'c', ''), 'sheet', now()
@@ -3870,6 +4084,7 @@ begin
     delete from public.bl_absensi a where a.id_mapel = x->>'m' and a.kunci_nama = x->>'k'
       and (a.asal = 'sheet' or a.diubah < now() - interval '15 minutes')
       and not exists (select 1 from jsonb_array_elements(coalesce(x->'a', '[]'::jsonb)) e where (e->>'smt')::int = a.smt and (e->>'n')::int = a.n);
+    end if;
     delete from public.bl_tahan where id_mapel = x->>'m' and kunci_nama = x->>'k';
     insert into public.bl_tahan (id_mapel, kunci_nama, id_materi)
     select x->>'m', x->>'k', e #>> '{}' from jsonb_array_elements(coalesce(x->'t', '[]'::jsonb)) e on conflict do nothing;
@@ -3877,7 +4092,7 @@ begin
 
   if p_penuh then
     delete from public.bl_jawaban j where j.asal = 'sheet' and j.diubah < to_timestamp(p_ms / 1000.0);
-    delete from public.bl_absensi a where a.asal = 'sheet' and a.diubah < to_timestamp(p_ms / 1000.0);
+    delete from public.bl_absensi a where a.asal = 'sheet' and a.diubah < to_timestamp(p_ms / 1000.0) and not private.induk2_utama('abo');
     insert into private.konfig (kunci, nilai) values ('bl_sinkron_ms', p_ms::text)
     on conflict (kunci) do update set nilai = excluded.nilai;
   end if;
@@ -4426,6 +4641,124 @@ $$;
 
 
 --
+-- Name: bs_siswa(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bs_siswa(p_tanda text, p_nama text, p_id_mapel text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare t record;
+begin
+  select * into t from private.tanda_v2(p_tanda);
+  if t.kunci_nama is null or private.norm_nama(p_nama) <> t.kunci_nama then return jsonb_build_object('lama', true, 'alasan', 'tanda'); end if;
+  return jsonb_build_object('buku', coalesce((
+    select jsonb_agg(jsonb_build_object('judul', b.judul, 'url', b.url, 'ket', b.ket) order by b.id)
+      from public.buku_sumber b join public.bl_mapel m on m.id_mapel = b.id_mapel and m.aktif and m.id_rombel = t.id_rombel
+     where b.id_mapel = p_id_mapel and not b.tutor_saja), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: bs_staf_daftar(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bs_staf_daftar(p_tanda text, p_id_mapel text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_id text := private.tanda_staf(p_tanda); st public.m_staf; v_atur boolean;
+begin
+  if v_id is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  select * into st from public.m_staf where id = v_id and aktif;
+  if st.id is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  v_atur := st.peran in ('Admin', 'Kepala Sekolah', 'Koordinator Kurikulum');
+  return jsonb_build_object('mapel', coalesce((
+    select jsonb_agg(jsonb_build_object('idMapel', m.id_mapel, 'namaMapel', m.nama_mapel, 'namaRombel', coalesce(r.nama, m.id_rombel),
+        'ubah', v_atur or (st.peran <> 'Dinas Pendidikan' and exists (select 1 from public.km_pengampu p where p.id_mapel = m.id_mapel and v_id = any(p.ids))),
+        'rujukan', coalesce(j.judul, ''),
+        'buku', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'judul', b.judul, 'url', b.url, 'ket', b.ket, 'tutorSaja', b.tutor_saja) order by b.tutor_saja, b.id)
+                            from public.buku_sumber b where b.id_mapel = m.id_mapel), '[]'::jsonb)) order by m.nama_mapel)
+      from public.bl_mapel m
+      left join public.m_rombel r on r.id = m.id_rombel
+      left join lateral (select mode() within group (order by x.judul) judul from (
+          select btrim((regexp_match(left(k.konten, 3000), 'Rujukan:\s*([^\n]+?),?\s+halaman\s'))[1]) judul
+            from public.km_materi k where k.id_mapel = m.id_mapel and k.jenis = 'Materi') x) j on true
+     where m.aktif and (p_id_mapel is null or m.id_mapel = p_id_mapel)
+       and exists (select 1 from public.bl_izin z where z.id_pengguna = v_id and z.id_mapel = m.id_mapel)), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: bs_staf_hapus(text, text, bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bs_staf_hapus(p_tanda text, p_id_mapel text, p_id bigint) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel);
+begin
+  if h is null or not (h ->> 'ubah')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya tutor pengampu dan penyusun materi yang dapat mengubah buku sumber mapel ini.'); end if;
+  delete from public.buku_sumber where id = p_id and id_mapel = p_id_mapel;
+  return jsonb_build_object('sukses', true);
+end $$;
+
+
+--
+-- Name: bs_staf_simpan(text, text, bigint, text, text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bs_staf_simpan(p_tanda text, p_id_mapel text, p_id bigint, p_judul text, p_url text, p_ket text, p_tutor_saja boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel); v_judul text := btrim(coalesce(p_judul, '')); v_url text := btrim(coalesce(p_url, '')); v bigint;
+begin
+  if h is null or not (h ->> 'ubah')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya tutor pengampu dan penyusun materi yang dapat mengubah buku sumber mapel ini.'); end if;
+  if v_judul = '' or length(v_judul) > 200 then return jsonb_build_object('sukses', false, 'pesan', 'Judul buku wajib diisi (maksimal 200 huruf).'); end if;
+  if length(v_url) > 1000 or v_url !~* '^https://[^[:space:]/?#"''<>\\@]+[.][^[:space:]"''<>\\]+$' then
+    return jsonb_build_object('sukses', false, 'pesan', 'Tautan buku tidak sah. Salin alamat lengkapnya, diawali https://'); end if;
+  if p_id is null then
+    perform pg_advisory_xact_lock(hashtext('buku_sumber|' || p_id_mapel));
+    if (select count(*) from public.buku_sumber where id_mapel = p_id_mapel) >= 10 then
+      return jsonb_build_object('sukses', false, 'pesan', 'Satu mapel paling banyak 10 buku.'); end if;
+    insert into public.buku_sumber (id_mapel, judul, url, ket, tutor_saja, oleh)
+    values (p_id_mapel, v_judul, v_url, left(btrim(coalesce(p_ket, '')), 200), coalesce(p_tutor_saja, false), h ->> 'nama') returning id into v;
+  else
+    update public.buku_sumber set judul = v_judul, url = v_url, ket = left(btrim(coalesce(p_ket, '')), 200), tutor_saja = coalesce(p_tutor_saja, false),
+        oleh = h ->> 'nama', diubah = now()
+     where id = p_id and id_mapel = p_id_mapel returning id into v;
+    if v is null then return jsonb_build_object('sukses', false, 'pesan', 'Buku ini sudah dihapus orang lain. Muat ulang daftarnya.'); end if;
+  end if;
+  return jsonb_build_object('sukses', true, 'id', v);
+end $_$;
+
+
+--
+-- Name: bs_staf_unggah(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bs_staf_unggah(p_tanda text, p_isi jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare e jsonb; r jsonb; v_id bigint; n int := 0; g jsonb := '[]'::jsonb;
+begin
+  if private.tanda_staf(p_tanda) is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  if jsonb_typeof(p_isi) is distinct from 'array' or jsonb_array_length(p_isi) > 300 then return jsonb_build_object('sukses', false, 'pesan', 'Isi templat tidak terbaca atau lebih dari 300 baris.'); end if;
+  for e in select * from jsonb_array_elements(p_isi) loop
+    select b.id into v_id from public.buku_sumber b
+     where b.id_mapel = e ->> 'idMapel' and (b.url = btrim(e ->> 'url') or lower(b.judul) = lower(btrim(e ->> 'judul')))
+     order by (b.url = btrim(e ->> 'url')) desc, b.id limit 1;
+    r := public.bs_staf_simpan(p_tanda, e ->> 'idMapel', v_id, e ->> 'judul', e ->> 'url', e ->> 'ket', (e ->> 'tutorSaja')::boolean);
+    if (r ->> 'sukses')::boolean then n := n + 1; else g := g || jsonb_build_array(coalesce(e ->> 'nama', '') || ': ' || (r ->> 'pesan')); end if;
+  end loop;
+  return jsonb_build_object('sukses', true, 'tersimpan', n, 'gagal', g);
+end $$;
+
+
+--
 -- Name: hon_rekap(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4761,6 +5094,30 @@ end $_$;
 
 
 --
+-- Name: induk2_impor(text, text, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.induk2_impor(p_rahasia text, p_n text, p_baris jsonb, p_reset boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare t record; v_n int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if p_n not in ('nil', 'nu', 'ndis', 'rr', 'knk', 'ujj', 'uja', 'ujp', 'ujk', 'ujh', 'muj', 'slu', 'jun', 'pwu', 'twu', 'plu', 'bau', 'pcu', 'slj', 'sbl', 'pwb', 'pks', 'kdd', 'ahr') then raise exception 'jenis tidak boleh diimpor: %', p_n using errcode = 'P0001'; end if;
+  if private.induk2_utama(p_n) then raise exception 'jenis % sudah utama', p_n using errcode = 'P0001'; end if;
+  select * into t from private.induk2_tabel(p_n);
+  perform pg_advisory_xact_lock(hashtext('induk2_impor_' || p_n));
+  perform set_config('induk2.tanpa_jejak', '1', true);
+  if p_reset then execute format('delete from public.%I where true', t.tabel); execute format('alter sequence public.%I restart', t.tabel || '_urut_seq'); end if;
+  execute format('insert into public.%I select * from jsonb_populate_recordset(null::public.%I, $1) on conflict (id) do nothing', t.tabel, t.tabel)
+    using (select coalesce(jsonb_agg(e || jsonb_build_object('urut', null)), '[]') from jsonb_array_elements(coalesce(p_baris, '[]')) e);
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('masuk', v_n);
+end $_$;
+
+
+--
 -- Name: induk2_mode(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4813,7 +5170,8 @@ begin
     select * into t from private.induk2_tabel(n);
     execute format('select coalesce(jsonb_agg(to_jsonb(x) order by %s), ''[]'') from public.%I x',
       case when n = 'pengguna' then 'x.dibuat, x.id'
-           when t.tabel like 'keu\_%' or t.tabel like 'ref\_%' or t.tabel in ('pdm', 'pend_rombel', 'mitra', 'mitra_tawar', 'siswa', 'siswa_pin', 'profil_akun', 'siswa_nonaktif') then 'x.urut, x.' || t.kunci
+           when t.tabel like 'keu\_%' or t.tabel like 'ref\_%' or t.tabel in ('pdm', 'pend_rombel', 'mitra', 'mitra_tawar', 'siswa', 'siswa_pin', 'profil_akun', 'siswa_nonaktif')
+             or t.tabel like 'nilai%' or t.tabel like 'ujd\_%' or t.tabel like 'ujm\_%' or t.tabel like 'khd\_%' then 'x.urut, x.' || t.kunci
            else 'x.' || t.kunci end, t.tabel) into v;
     hasil := hasil || jsonb_build_object(n, v);
   end loop;
@@ -5717,6 +6075,146 @@ $$;
 
 
 --
+-- Name: lg_aktivitas_cari(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_aktivitas_cari(p_rahasia text, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare bt int := least(greatest(coalesce((p->>'batas')::int, 200), 1), 20000);
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(a.waktu, 'YYYY-MM-DD HH24:MI:SS'), a.peran, a.kelas, a.nama, a.aksi, a.detail, a.hasil) order by a.waktu desc, a.id desc)
+    from (select * from public.lg_aktivitas x
+          where (coalesce(p->>'nama_norm', '') = '' or x.nama_norm = p->>'nama_norm')
+            and (coalesce(p->>'peran', '') = '' or x.peran = p->>'peran')
+            and (coalesce(p->>'dari', '') = '' or x.waktu >= (p->>'dari')::date)
+            and (coalesce(p->>'sampai', '') = '' or x.waktu < (p->>'sampai')::date + 1)
+            and (coalesce(p->>'teks', '') = '' or x.nama ilike '%' || (p->>'teks') || '%' or x.detail ilike '%' || (p->>'teks') || '%')
+          order by x.waktu desc, x.id desc limit bt) a), '[]'::jsonb);
+end $$;
+
+
+--
+-- Name: lg_aktivitas_orang(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_aktivitas_orang(p_rahasia text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return coalesce((
+    with t as (select * from public.lg_aktivitas where nama_norm <> '' order by waktu desc limit 20000),
+      pr as (select nama_norm, jsonb_object_agg(peran, n) h from (select nama_norm, peran, count(*) n from t where peran <> '' group by 1, 2) q group by 1),
+      o as (select nama_norm, (array_agg(nama order by waktu desc))[1] nama, count(*) jumlah, to_char(max(waktu), 'YYYY-MM-DD HH24:MI:SS') terakhir from t group by 1)
+    select jsonb_agg(jsonb_build_object('kunci', 'N|' || o.nama_norm, 'nama', o.nama, 'jumlah', o.jumlah, 'terakhir', o.terakhir, 'peranHit', coalesce(pr.h, '{}'::jsonb)) order by o.nama)
+    from o left join pr using (nama_norm)), '[]'::jsonb);
+end $$;
+
+
+--
+-- Name: lg_aktivitas_peran_ubah(text, text[], text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_aktivitas_peran_ubah(p_rahasia text, p_nama_norm text[], p_dari text, p_ke text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  update public.lg_aktivitas set peran = p_ke where peran = p_dari and nama_norm = any (p_nama_norm);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+
+--
+-- Name: lg_galat_baca(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_galat_baca(p_rahasia text, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare bt int := least(greatest(coalesce((p->>'batas')::int, 200), 1), 20000);
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return jsonb_build_object('total', (select count(*) from public.lg_galat),
+    'baris', coalesce((select jsonb_agg(jsonb_build_array(to_char(g.waktu, 'YYYY-MM-DD HH24:MI:SS'), g.sumber, g.fungsi, g.pesan, g.detail, g.versi, g.pengguna) order by g.waktu desc, g.id desc)
+      from (select * from public.lg_galat x
+            where (coalesce(p->>'dari', '') = '' or x.waktu >= (p->>'dari')::date)
+              and (coalesce(p->>'sampai', '') = '' or x.waktu < (p->>'sampai')::date + 1)
+            order by x.waktu desc, x.id desc limit bt) g), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: lg_galat_hapus(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_galat_hapus(p_rahasia text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  delete from public.lg_galat; get diagnostics n = row_count;
+  return n;
+end $$;
+
+
+--
+-- Name: lg_impor_reset(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_impor_reset(p_rahasia text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n int; m int;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  delete from public.lg_aktivitas where impor; get diagnostics n = row_count;
+  delete from public.lg_galat where impor; get diagnostics m = row_count;
+  return n + m;
+end $$;
+
+
+--
+-- Name: lg_tulis(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lg_tulis(p_rahasia text, p jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare n int := 0; m int := 0; imp boolean := coalesce((p->>'impor')::boolean, false);
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  insert into public.lg_aktivitas (waktu, peran, kelas, nama, aksi, detail, hasil, impor)
+  select private.lg_waktu(x->>0), left(coalesce(x->>1, ''), 40), left(coalesce(x->>2, ''), 80), left(coalesce(x->>3, ''), 120),
+    left(coalesce(x->>4, ''), 120), left(coalesce(x->>5, ''), 1000), case when x->>6 = 'GAGAL' then 'GAGAL' else 'OK' end, imp
+  from jsonb_array_elements(coalesce(p->'a', '[]')) x;
+  get diagnostics n = row_count;
+  insert into public.lg_galat (waktu, sumber, fungsi, pesan, detail, versi, pengguna, impor)
+  select private.lg_waktu(x->>0), left(coalesce(x->>1, ''), 40), left(coalesce(x->>2, ''), 120), left(coalesce(x->>3, ''), 1000),
+    left(coalesce(x->>4, ''), 3000), left(coalesce(x->>5, ''), 40), left(coalesce(x->>6, ''), 120), imp
+  from jsonb_array_elements(coalesce(p->'g', '[]')) x;
+  get diagnostics m = row_count;
+  if not imp and random() < 0.01 then
+    delete from public.lg_aktivitas where waktu < (now() at time zone 'Asia/Jakarta') - interval '400 days';
+    delete from public.lg_galat where waktu < (now() at time zone 'Asia/Jakarta') - interval '90 days';
+  end if;
+  return n + m;
+end $$;
+
+
+--
 -- Name: lokasi_kirim(text, text, double precision, double precision, double precision, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5850,6 +6348,33 @@ $$;
 
 
 --
+-- Name: nl_diskusi(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.nl_diskusi(p_rahasia text, p_dari text DEFAULT NULL::text, p_sampai text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_array(x.id_mapel, x.nama, x.jumlah, x.banyak)), '[]')
+    from (select a.id_mapel, a.nama, sum(a.angka) jumlah, count(a.angka) banyak
+            from (select j.id_mapel, j.nama,
+                         case when j.nilai is null or j.nilai = '' then null
+                              when j.nilai ~ '^[0-9]+$' then j.nilai::numeric
+                              when replace(btrim(j.nilai), ',', '.') ~ '^-?([0-9]+\.?[0-9]*|\.[0-9]+)$' then replace(btrim(j.nilai), ',', '.')::numeric
+                         end angka
+                    from public.bl_jawaban j
+                   where j.jenis = 'Diskusi'
+                     and (j.waktu_kirim is null
+                          or ((nullif(p_dari, '') is null or (j.waktu_kirim at time zone 'Asia/Jakarta')::date >= p_dari::date)
+                          and (nullif(p_sampai, '') is null or (j.waktu_kirim at time zone 'Asia/Jakarta')::date <= p_sampai::date)))) a
+           group by a.id_mapel, a.nama
+          having count(a.angka) > 0) x);
+end $_$;
+
+
+--
 -- Name: nl_kotor(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5967,6 +6492,34 @@ end $$;
 
 
 --
+-- Name: nl_staf_leger(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.nl_staf_leger(p_tanda text, p_q jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare s jsonb := private.sesi(p_tanda); v_rombel text; v_ms bigint := private.nl_dihitung(); v_basi boolean; v jsonb;
+begin
+  if s is null or s ->> 'jenis' <> 'staf' or jsonb_typeof(p_q) is distinct from 'object' or v_ms is null
+     or exists (select 1 from jsonb_object_keys(p_q) k where k not in ('idRombel', 'basi')) then
+    return jsonb_build_object('lama', true);
+  end if;
+  v_basi := not private.nl_segar()
+    or exists (select 1 from public.bl_antrean a where a.jenis = 'nl_input' and a.selesai is null and a.mati is null);
+  if v_basi and p_q -> 'basi' is distinct from 'true'::jsonb then return jsonb_build_object('lama', true, 'alasan', 'basi'); end if;
+  v_rombel := coalesce(p_q ->> 'idRombel', '');
+  if not exists (select 1 from public.nl_tampil t, jsonb_array_elements(t.isi -> 'rombelRapor') r
+                  where t.kunci = 'kelas:' || (s ->> 'id') and r ->> 'id' = v_rombel) then
+    return jsonb_build_object('lama', true, 'alasan', 'hak');
+  end if;
+  select isi into v from public.nl_tampil where kunci = 'leger:' || v_rombel;
+  if v is null then return jsonb_build_object('lama', true, 'alasan', 'kosong'); end if;
+  return v || jsonb_build_object('sumber_data', 'supabase', 'dihitung', v_ms, 'basi', v_basi);
+end $$;
+
+
+--
 -- Name: nl_staf_rekap(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5974,18 +6527,92 @@ CREATE FUNCTION public.nl_staf_rekap(p_tanda text, p_q jsonb) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare v_staf text; v jsonb;
+declare v_staf text; v jsonb; v_basi boolean; v_ms bigint := private.nl_dihitung();
 begin
   v_staf := private.tanda_staf(p_tanda);
-  if v_staf is null or jsonb_typeof(p_q) <> 'object' or not private.nl_segar()
-     or exists (select 1 from jsonb_object_keys(p_q) k where k not in ('idRombel', 'kodeMapel'))
-     or exists (select 1 from public.bl_antrean a where a.jenis = 'nl_input' and a.selesai is null) then
+  -- nilai yang baru diinput dan belum tersalin: jangan tampilkan salinan lama (tampak seperti gagal tersimpan)
+  if v_staf is null or jsonb_typeof(p_q) <> 'object'
+     or exists (select 1 from jsonb_object_keys(p_q) k where k not in ('idRombel', 'kodeMapel', 'basi'))
+     or exists (select 1 from public.bl_antrean a where a.jenis = 'nl_input' and a.selesai is null and a.mati is null) then
     return jsonb_build_object('lama', true);
+  end if;
+  v_basi := not private.nl_segar();
+  if v_basi and (p_q -> 'basi' is distinct from 'true'::jsonb or v_ms is null or private.sesi(p_tanda) is null) then
+    return jsonb_build_object('lama', true, 'alasan', 'basi');
   end if;
   v := private.nl_rekap(v_staf, coalesce(p_q ->> 'idRombel', ''), coalesce(p_q ->> 'kodeMapel', ''));
   if v is null then return jsonb_build_object('lama', true); end if;
-  return v || jsonb_build_object('sumber_data', 'supabase');
+  return v || jsonb_build_object('sumber_data', 'supabase', 'dihitung', v_ms, 'basi', v_basi);
 end $$;
+
+
+--
+-- Name: nl_staf_semester(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.nl_staf_semester(p_tanda text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare s jsonb := private.sesi(p_tanda); kl jsonb; per jsonb; bobot jsonb; v_ms bigint; v_mulai text; v_smt int; v jsonb;
+begin
+  if s is null or s ->> 'jenis' <> 'staf' or s ->> 'peran' not in ('Admin', 'Kepala Sekolah') then
+    return jsonb_build_object('lama', true, 'alasan', 'hak');
+  end if;
+  select isi into kl from public.nl_tampil where kunci = 'kelas:' || (s ->> 'id');
+  select ms into v_ms from public.nl_sinkron where tabel = 'tampil';
+  if kl is null or v_ms is null then return jsonb_build_object('lama', true, 'alasan', 'kosong'); end if;
+  per := kl -> 'periode'; bobot := kl -> 'aturan' -> 'bobot'; v_smt := (per ->> 'smt')::int;
+  -- semester genap: kalender tahun ajaran berikutnya belum ada di sini
+  if v_smt = 1 then select min(mulai_iso) into v_mulai from public.ta_sesi where smt = 2; end if;
+
+  with w as (
+    select t.isi -> 'kelas' kelas, x, x ->> 'nama' nama
+      from public.nl_tampil t cross join lateral jsonb_array_elements(t.isi -> 'wb') x
+     where t.kunci ~ '^rekap:[^:]+$'),
+  h as (
+    select kelas, count(*) siswa,
+           coalesce(jsonb_agg(nama order by nama) filter (where (bobot ->> 'uts')::numeric > 0 and x -> 'uts' ->> 'nilai' is null and not coalesce((x ->> 'akhirManual')::boolean, false)), '[]') uts,
+           coalesce(jsonb_agg(nama order by nama) filter (where (bobot ->> 'uas')::numeric > 0 and x -> 'uas' ->> 'nilai' is null and not coalesce((x ->> 'akhirManual')::boolean, false)), '[]') uas,
+           coalesce(jsonb_agg(nama order by nama) filter (where (bobot ->> 'diskusi')::numeric > 0 and x ->> 'diskusi' is null and not coalesce((x ->> 'akhirManual')::boolean, false)), '[]') diskusi,
+           coalesce(jsonb_agg(nama order by nama) filter (where (x ->> 'lengkap')::boolean and not (x ->> 'tuntas')::boolean), '[]') kkm
+      from w group by kelas),
+  -- input nilai yang ditolak saat disalin (terakhir per siswa) dan nilainya sekarang masih kosong atau berbeda
+  -- (koreksi yang hilang), kecuali sesudahnya ada input lain yang berhasil
+  f as (
+    select distinct on (a.data ->> 'idRombel', a.data ->> 'kodeMapel', a.data ->> 'jenis', e ->> 'idWb')
+           w.kelas, a.data ->> 'jenis' jenis, a.dibuat, w.nama, e ->> 'nilai' nilai, w.x -> lower(a.data ->> 'jenis') ->> 'nilai' kini, e ->> 'idWb' wb
+      from public.bl_antrean a cross join lateral jsonb_array_elements(a.data -> 'nilai') e
+      join w on w.kelas ->> 'idRombel' = a.data ->> 'idRombel' and w.kelas ->> 'kodeMapel' = a.data ->> 'kodeMapel' and w.x ->> 'idWb' = e ->> 'idWb'
+     where a.jenis = 'nl_input' and a.mati is not null and a.selesai is null and a.data ->> 'jenis' in ('UTS', 'UAS')
+       and e ->> 'nilai' ~ '^[0-9]+([.][0-9]+)?$' and (a.dibuat at time zone 'Asia/Jakarta')::date >= (per ->> 'dari')::date
+     order by a.data ->> 'idRombel', a.data ->> 'kodeMapel', a.data ->> 'jenis', e ->> 'idWb', a.dibuat desc),
+  g as (
+    select kelas, jenis, max(dibuat) dibuat, jsonb_agg(jsonb_build_object('nama', nama, 'nilai', nilai, 'kini', kini) order by nama) siswa
+      from f where (kini is null or kini::numeric <> nilai::numeric)
+       and not exists (select 1 from public.bl_antrean b cross join lateral jsonb_array_elements(b.data -> 'nilai') e
+                        where b.jenis = 'nl_input' and b.selesai is not null and b.dibuat > f.dibuat and b.data ->> 'jenis' = f.jenis
+                          and b.data ->> 'idRombel' = f.kelas ->> 'idRombel' and b.data ->> 'kodeMapel' = f.kelas ->> 'kodeMapel' and e ->> 'idWb' = f.wb)
+     group by kelas, jenis)
+  select jsonb_build_object(
+    'periode', per, 'peran', kl -> 'peran', 'dihitung', v_ms,
+    'basi', v_ms <= coalesce((select ms from public.nl_sinkron where tabel = 'kotor'), 0)
+            or exists (select 1 from public.bl_antrean where jenis = 'nl_input' and selesai is null and mati is null),
+    'mulaiBerikut', v_mulai, 'hariLagi', v_mulai::date - (now() at time zone 'Asia/Jakarta')::date,
+    'jumlahKelas', (select count(*) from h),
+    'nilai', (select coalesce(jsonb_agg(jsonb_build_object('kelas', kelas, 'siswa', siswa, 'uts', uts, 'uas', uas, 'diskusi', diskusi, 'kkm', kkm)
+                     order by kelas ->> 'namaRombel', kelas ->> 'namaMapel'), '[]')
+                from h where jsonb_array_length(uts || uas || diskusi || kkm) > 0),
+    'gagal', (select coalesce(jsonb_agg(jsonb_build_object('kelas', kelas, 'jenis', jenis, 'siswa', siswa,
+                     'tanggal', to_char(dibuat at time zone 'Asia/Jakarta', 'YYYY-MM-DD')) order by kelas ->> 'namaRombel', kelas ->> 'namaMapel'), '[]') from g),
+    'wali', (select coalesce(jsonb_agg(nama order by nama), '[]') from public.rombel where aktif and btrim(coalesce(tutor, '')) = ''),
+    'materi', case when v_smt = 1 then (
+        select coalesce(jsonb_agg(jsonb_build_object('idMapel', m.id_mapel, 'namaMapel', m.nama_mapel, 'idRombel', m.id_rombel) order by m.id_rombel, m.nama_mapel), '[]')
+          from public.bl_mapel m
+         where m.aktif and not exists (select 1 from public.bl_materi b where b.id_mapel = m.id_mapel and b.smt = 2 and b.jenis = 'Materi' and b.status = 'Aktif')) end
+  ) into v;
+  return v;
+end $_$;
 
 
 --
@@ -6181,14 +6808,14 @@ begin
              least(greatest(coalesce((x ->> 6)::int, 0), 0), 100000) l
         from (select x from jsonb_array_elements(p_isi -> 'b') x where jsonb_typeof(x) = 'array' limit 400) a
     ) b
-   where s in ('gas', 'sb', 'cadangan', 'pemicu', 'kuota', 'srv', 'rinci') and f ~ '^[A-Za-z0-9_]{1,60}$'
+   where s in ('gas', 'sb', 'cadangan', 'pemicu', 'kuota', 'srv', 'rinci', 'banding') and f ~ '^[A-Za-z0-9_]{1,60}$'
    group by s, f, k
   on conflict (hari, sumber, fn, kode, versi, pf) do update
     set n = o.n + excluded.n, total_ms = o.total_ms + excluded.total_ms, maks_ms = greatest(o.maks_ms, excluded.maks_ms), lambat = o.lambat + excluded.lambat;
   get diagnostics v_n = row_count;
   if random() < 0.01 then delete from public.ops_harian where hari < v_hari - 120; end if;
   return v_n;
-end; $_$;
+end $_$;
 
 
 --
@@ -6889,6 +7516,273 @@ $$;
 
 
 --
+-- Name: si_baca(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_baca(p_tanda text, p_nama text, p_id_materi text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare t record; x public.si_sesi; h public.si_hasil;
+begin
+  select * into t from private.tanda_v2(p_tanda);
+  if t.kunci_nama is null or private.norm_nama(p_nama) <> t.kunci_nama then return jsonb_build_object('lama', true, 'alasan', 'tanda'); end if;
+  x := private.si_untuk(t.id_rombel, p_id_materi);
+  if x.id_materi is null then return jsonb_build_object('ada', false); end if;
+  select * into h from public.si_hasil where id_rombel = t.id_rombel and id_materi = p_id_materi and kunci_nama = t.kunci_nama;
+  return jsonb_build_object('ada', true, 'isi', x.terbit - 'tutor', 'versi', x.versi, 'keadaan', coalesce(h.keadaan, '{}'::jsonb),
+    'maju', coalesce(h.maju, 0), 'versiKeadaan', coalesce(h.versi, 0), 'selesai', h.selesai is not null);
+end $$;
+
+
+--
+-- Name: si_diskusi(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_diskusi(p_tanda text, p_nama text, p_id_materi text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare t record; m public.bl_materi; v_id text; x public.si_sesi; h public.si_hasil;
+begin
+  select * into t from private.tanda_v2(p_tanda);
+  if t.kunci_nama is null or private.norm_nama(p_nama) <> t.kunci_nama then return jsonb_build_object('lama', true, 'alasan', 'tanda'); end if;
+  select * into m from public.bl_materi where id_materi = p_id_materi and jenis = 'Diskusi';
+  if not found then return jsonb_build_object('ringan', false); end if;
+  v_id := private.si_diskusi_ringan(t.id_rombel, t.kunci_nama, m);
+  if v_id is null then return jsonb_build_object('ringan', false); end if;
+  select * into x from public.si_sesi where id_materi = v_id;
+  select * into h from public.si_hasil where id_rombel = t.id_rombel and id_materi = v_id and kunci_nama = t.kunci_nama;
+  return jsonb_build_object('ringan', true, 'minKata', 50, 'isi', x.terbit - 'tutor', 'keadaan', h.keadaan);
+end $$;
+
+
+--
+-- Name: si_gambar_baca(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_gambar_baca(p_id text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare d bytea;
+begin
+  select data into d from public.si_gambar where id = p_id;
+  if d is null then return jsonb_build_object('ada', false); end if;
+  perform set_config('response.headers', '[{"Cache-Control": "public, max-age=31536000, immutable"}]', true);
+  return jsonb_build_object('ada', true, 'b64', translate(encode(d, 'base64'), E'\n', ''));
+end $$;
+
+
+--
+-- Name: si_simpan(text, text, text, integer, integer, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_simpan(p_tanda text, p_nama text, p_id_materi text, p_versi integer, p_maju integer, p_keadaan jsonb, p_selesai boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare t record; x public.si_sesi; v_maju int := greatest(0, least(coalesce(p_maju, 0), 6)); v_ubah int;
+begin
+  select * into t from private.tanda_v2(p_tanda);
+  if t.kunci_nama is null or private.norm_nama(p_nama) <> t.kunci_nama then return jsonb_build_object('lama', true, 'alasan', 'tanda'); end if;
+  if jsonb_typeof(p_keadaan) is distinct from 'object' or octet_length(p_keadaan::text) > 20000 then return jsonb_build_object('sukses', false, 'pesan', 'Jawaban terlalu panjang.'); end if;
+  x := private.si_untuk(t.id_rombel, p_id_materi);
+  if x.id_materi is null then return jsonb_build_object('sukses', false, 'pesan', 'Sesi interaktif ini sedang ditutup.'); end if;
+  if coalesce(p_versi, 0) <> x.versi then return jsonb_build_object('sukses', false, 'usang', true, 'pesan', 'Isi sesi ini baru diperbarui tutor.'); end if;
+  insert into public.si_hasil as h (id_rombel, id_materi, kunci_nama, id_mapel, nama, versi, maju, keadaan, selesai)
+  values (t.id_rombel, p_id_materi, t.kunci_nama, x.id_mapel, left(btrim(p_nama), 120), x.versi, v_maju, p_keadaan, case when p_selesai and v_maju = 6 then now() end)
+  on conflict (id_rombel, id_materi, kunci_nama) do update
+    set maju = excluded.maju, keadaan = excluded.keadaan, versi = excluded.versi, nama = excluded.nama, diubah = now(), selesai = coalesce(h.selesai, excluded.selesai)
+    where excluded.maju >= h.maju or excluded.versi > h.versi;
+  get diagnostics v_ubah = row_count;
+  return jsonb_build_object('sukses', true, 'lewat', v_ubah = 0);
+end $$;
+
+
+--
+-- Name: si_siswa_daftar(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_siswa_daftar(p_tanda text, p_nama text, p_id_mapel text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare t record;
+begin
+  select * into t from private.tanda_v2(p_tanda);
+  if t.kunci_nama is null or private.norm_nama(p_nama) <> t.kunci_nama then return jsonb_build_object('lama', true, 'alasan', 'tanda'); end if;
+  return jsonb_build_object('sesi', coalesce((
+    select jsonb_object_agg(s.id_materi, h.selesai is not null)
+      from public.si_sesi s
+      left join public.si_hasil h on h.id_rombel = t.id_rombel and h.id_materi = s.id_materi and h.kunci_nama = t.kunci_nama
+     where s.id_mapel = p_id_mapel and (private.si_untuk(t.id_rombel, s.id_materi)).id_materi is not null), '{}'::jsonb));
+end $$;
+
+
+--
+-- Name: si_staf_baca(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_baca(p_tanda text, p_id_mapel text, p_id_materi text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel); x public.si_sesi;
+begin
+  if h is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  select * into x from public.si_sesi where id_materi = p_id_materi and id_mapel = p_id_mapel;
+  return jsonb_build_object('ada', x.id_materi is not null, 'draf', x.draf, 'terbit', x.terbit, 'ubahKe', coalesce(x.ubah, 0), 'versi', coalesce(x.versi, 0),
+    'oleh', coalesce(x.oleh, ''), 'penerbit', coalesce(x.penerbit, ''), 'atur', h -> 'atur', 'ubah', h -> 'ubah',
+    'aktif', coalesce((select aktif from public.si_sakelar where id_mapel = p_id_mapel), false));
+end $$;
+
+
+--
+-- Name: si_staf_daftar(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_daftar(p_tanda text, p_id_mapel text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel);
+begin
+  if h is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  return jsonb_build_object('aktif', coalesce((select aktif from public.si_sakelar where id_mapel = p_id_mapel), false), 'atur', h -> 'atur', 'ubah', h -> 'ubah',
+    'sesi', coalesce((select jsonb_object_agg(id_materi, case when terbit is null then 'Draf' when terbit <> draf then 'Ada perubahan' else 'Terbit' end)
+                        from public.si_sesi where id_mapel = p_id_mapel), '{}'::jsonb),
+    'tanya', coalesce((select jsonb_object_agg(q.id_materi, q.t) from (select m.id_materi, private.si_tanya(m) t from public.bl_materi m
+                         where m.id_mapel = p_id_mapel and m.jenis = 'Diskusi') q where q.t <> ''), '{}'::jsonb));
+end $$;
+
+
+--
+-- Name: si_staf_gambar(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_gambar(p_tanda text, p_id_mapel text, p_b64 text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel); d bytea; v_id text; v_pakai bigint;
+begin
+  if h is null or not (h ->> 'ubah')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya tutor pengampu dan penyusun materi yang dapat mengunggah gambar sesi ini.'); end if;
+  if length(coalesce(p_b64, '')) > 170000 then return jsonb_build_object('sukses', false, 'pesan', 'Gambar terlalu besar.'); end if;
+  begin
+    d := decode(coalesce(p_b64, ''), 'base64');
+  exception when others then d := null;
+  end;
+  if d is null or substring(d from 1 for 3) <> '\xffd8ff'::bytea then return jsonb_build_object('sukses', false, 'pesan', 'Gambar tidak terbaca.'); end if;
+  -- Gambar yang tidak lagi dipakai draf maupun isi terbit dibuang; dua hari memberi waktu bagi penyunting yang belum menyimpan.
+  delete from public.si_gambar g where g.diubah < now() - interval '2 days'
+    and not exists (select 1 from public.si_sesi s where 'u:' || g.id in (s.draf ->> 'gambar', s.terbit ->> 'gambar'));
+  v_id := md5(d);
+  if not exists (select 1 from public.si_gambar where id = v_id) then
+    select coalesce(sum(octet_length(data)), 0) into v_pakai from public.si_gambar;
+    if v_pakai + octet_length(d) > 150 * 1048576::bigint or pg_database_size(current_database()) > 400 * 1048576::bigint then
+      return jsonb_build_object('sukses', false, 'penuh', true, 'pesan', 'Ruang penyimpanan gambar sudah penuh. Hubungi Admin.'); end if;
+  end if;
+  insert into public.si_gambar (id, id_mapel, data, oleh) values (v_id, p_id_mapel, d, h ->> 'nama') on conflict (id) do update set diubah = now();
+  return jsonb_build_object('sukses', true, 'id', v_id);
+end $$;
+
+
+--
+-- Name: si_staf_hasil(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_hasil(p_tanda text, p_id_mapel text, p_id_materi text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if private.si_hak(p_tanda, p_id_mapel) is null then return jsonb_build_object('lama', true, 'alasan', 'izin'); end if;
+  return jsonb_build_object('isi', (select coalesce(terbit, draf) from public.si_sesi where id_materi = p_id_materi and id_mapel = p_id_mapel),
+    'siswa', coalesce((select jsonb_agg(jsonb_build_object('nama', s.nama, 'mulai', h.kunci_nama is not null, 'maju', coalesce(h.maju, 0), 'selesai', h.selesai is not null,
+        'keadaan', coalesce(h.keadaan, '{}'::jsonb), 'waktu', coalesce(to_char(h.diubah at time zone 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI'), '')) order by s.nama)
+      from (select distinct on (w.kunci_nama) w.* from public.bl_siswa w join public.bl_mapel mp on mp.id_rombel = w.id_rombel and mp.id_mapel = p_id_mapel where btrim(w.nama) <> '') s
+      left join public.si_hasil h on h.id_rombel = s.id_rombel and h.kunci_nama = s.kunci_nama and h.id_materi = p_id_materi), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: si_staf_sakelar(text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_sakelar(p_tanda text, p_id_mapel text, p_aktif boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel);
+begin
+  if h is null or not (h ->> 'atur')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya Admin, Kepala Sekolah, dan Koordinator Kurikulum yang dapat mengubah sakelar ini.'); end if;
+  insert into public.si_sakelar (id_mapel, aktif, oleh) values (p_id_mapel, coalesce(p_aktif, false), h ->> 'nama')
+  on conflict (id_mapel) do update set aktif = excluded.aktif, oleh = excluded.oleh, diubah = now();
+  return jsonb_build_object('sukses', true, 'aktif', coalesce(p_aktif, false));
+end $$;
+
+
+--
+-- Name: si_staf_simpan(text, text, text, jsonb, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_simpan(p_tanda text, p_id_mapel text, p_id_materi text, p_isi jsonb, p_ubah_ke integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel); g text; v int;
+begin
+  if h is null or not (h ->> 'ubah')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya tutor pengampu dan penyusun materi yang dapat mengubah sesi ini.'); end if;
+  if not exists (select 1 from public.km_materi where id_materi = p_id_materi and id_mapel = p_id_mapel and jenis = 'Materi') then
+    return jsonb_build_object('sukses', false, 'pesan', 'Materi tidak ditemukan pada mata pelajaran ini.'); end if;
+  g := private.si_periksa(p_isi);
+  if g <> '' then return jsonb_build_object('sukses', false, 'pesan', g); end if;
+  if coalesce(p_ubah_ke, 0) = 0 then
+    insert into public.si_sesi (id_materi, id_mapel, draf, oleh) values (p_id_materi, p_id_mapel, p_isi, h ->> 'nama') on conflict do nothing returning ubah into v;
+  else
+    update public.si_sesi set draf = p_isi, oleh = h ->> 'nama', diubah = now(), ubah = ubah + 1
+     where id_materi = p_id_materi and id_mapel = p_id_mapel and ubah = p_ubah_ke returning ubah into v;
+  end if;
+  if v is null then return jsonb_build_object('sukses', false, 'usang', true, 'pesan', 'Sesi ini baru saja diubah orang lain. Muat ulang agar perubahannya tidak tertimpa.'); end if;
+  return jsonb_build_object('sukses', true, 'ubahKe', v);
+end $$;
+
+
+--
+-- Name: si_staf_terbit(text, text, text, boolean, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_staf_terbit(p_tanda text, p_id_mapel text, p_id_materi text, p_terbit boolean, p_ubah_ke integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare h jsonb := private.si_hak(p_tanda, p_id_mapel); v int;
+begin
+  if h is null or not (h ->> 'ubah')::boolean then return jsonb_build_object('sukses', false, 'pesan', 'Hanya tutor pengampu dan penyusun materi yang dapat menerbitkan sesi ini.'); end if;
+  update public.si_sesi set terbit = case when p_terbit then draf end, versi = case when p_terbit and terbit is distinct from draf then versi + 1 else versi end,
+      penerbit = h ->> 'nama', waktu_terbit = now()
+   where id_materi = p_id_materi and id_mapel = p_id_mapel and ubah = p_ubah_ke returning versi into v;
+  if v is null then return jsonb_build_object('sukses', false, 'usang', true, 'pesan', 'Sesi ini baru saja diubah orang lain. Muat ulang dan periksa dulu isinya.'); end if;
+  return jsonb_build_object('sukses', true, 'versi', v);
+end $$;
+
+
+--
+-- Name: si_tanya_diskusi(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.si_tanya_diskusi(p_id_materi text, p_rahasia text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return coalesce((select private.si_tanya(m) from public.bl_materi m where m.id_materi = p_id_materi and m.jenis = 'Diskusi'), '');
+end $$;
+
+
+--
 -- Name: siswa_kred_sinkron(text, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6965,6 +7859,187 @@ begin
     'tandaBelajar', v_pesan || '.' || encode(extensions.hmac(v_pesan, v_kunci, 'sha256'), 'hex'));
 end;
 $_$;
+
+
+--
+-- Name: srt_agenda_batal(text, bigint, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_batal(p_rahasia text, p_id bigint, p_alasan text, p_oleh text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare hasil public.srt_agenda;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if btrim(coalesce(p_alasan, '')) = '' then raise exception 'Alasan pembatalan wajib diisi.' using errcode = 'P0001'; end if;
+  update public.srt_agenda set batal = true, batal_oleh = left(coalesce(p_oleh, ''), 100), batal_pada = now(), batal_alasan = left(btrim(p_alasan), 300),
+    ref = case when ref is null or ref = '' then ref else ref || '#batal-' || id end
+  where id = p_id and not batal returning * into hasil;
+  if hasil.id is null then raise exception 'Nomor tidak ditemukan atau sudah dibatalkan.' using errcode = 'P0001'; end if;
+  return to_jsonb(hasil);
+end $$;
+
+
+--
+-- Name: srt_agenda_daftar(text, text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_daftar(p_rahasia text, p_register text, p_tahun integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(a) order by a.tanggal, a.kode_jenis, a.urut nulls first, a.id)
+    from public.srt_agenda a where a.register = p_register and a.tahun = p_tahun), '[]'::jsonb);
+end $$;
+
+
+--
+-- Name: srt_agenda_impor(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_impor(p_rahasia text, p jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare x jsonb; n int := 0;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  for x in select * from jsonb_array_elements(p) loop
+    if exists (select 1 from public.srt_agenda where register = x->>'register' and nomor = x->>'nomor'
+               and tanggal = (x->>'tanggal')::date and perihal = coalesce(x->>'perihal', '')) then continue; end if;
+    insert into public.srt_agenda (register, tanggal, tahun, jenis, kode_jenis, bagian, kode_bagian, urut, nomor, perihal, tujuan, sumber, ref, dibuat_oleh)
+    values (x->>'register', (x->>'tanggal')::date, extract(year from (x->>'tanggal')::date), x->>'jenis', x->>'kode_jenis', x->>'bagian',
+      x->>'kode_bagian', nullif(x->>'urut', '')::int, x->>'nomor', coalesce(x->>'perihal', ''), coalesce(x->>'tujuan', ''),
+      coalesce(x->>'sumber', 'impor'), nullif(x->>'ref', ''), coalesce(x->>'oleh', ''));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+
+--
+-- Name: srt_agenda_ref(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_ref(p_rahasia text, p_ref text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return (select to_jsonb(a) from public.srt_agenda a where a.ref = p_ref and coalesce(p_ref, '') <> '');
+end $$;
+
+
+--
+-- Name: srt_agenda_tambah(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_tambah(p_rahasia text, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r text := p->>'register'; tg date := (p->>'tanggal')::date; th int; kj text := p->>'kode_jenis';
+  kb text := p->>'kode_bagian'; u int; nm text := nullif(btrim(coalesce(p->>'nomor', '')), ''); hasil public.srt_agenda;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if coalesce(p->>'ref', '') <> '' then
+    select * into hasil from public.srt_agenda where ref = p->>'ref';
+    if found then return to_jsonb(hasil); end if;
+  end if;
+  if r is null or tg is null or coalesce(kj, '') = '' or coalesce(kb, '') = '' then raise exception 'data surat belum lengkap'; end if;
+  th := extract(year from tg);
+  perform pg_advisory_xact_lock(hashtext('srt|' || r || '|' || th || '|' || kj));
+  if nm is not null then
+    -- nomor khusus (format sendiri): dicatat apa adanya, tidak memakai/menggeser urutan otomatis
+    perform pg_advisory_xact_lock(hashtext('srtn|' || r));
+    if exists (select 1 from public.srt_agenda where register = r and upper(nomor) = upper(nm)) then
+      raise exception 'Nomor % sudah tercatat di agenda.', nm;
+    end if;
+    u := null;
+  else
+    select coalesce(max(urut), 0) + 1 into u from public.srt_agenda where register = r and tahun = th and kode_jenis = kj;
+    nm := lpad(u::text, 3, '0') || '/' || kj || case when kb = r then '' else '-' || kb end || '/' || r || '/'
+      || private.srt_romawi(extract(month from tg)::int) || '/' || th;
+  end if;
+  insert into public.srt_agenda (register, tanggal, tahun, jenis, kode_jenis, bagian, kode_bagian, urut, nomor, perihal, tujuan, sumber, ref, dibuat_oleh)
+  values (r, tg, th, p->>'jenis', kj, p->>'bagian', kb, u, nm, coalesce(p->>'perihal', ''), coalesce(p->>'tujuan', ''),
+    coalesce(nullif(p->>'sumber', ''), case when u is null then 'khusus' else 'manual' end), nullif(p->>'ref', ''), coalesce(p->>'oleh', ''))
+  returning * into hasil;
+  return to_jsonb(hasil);
+end $$;
+
+
+--
+-- Name: srt_agenda_ubah(text, bigint, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_agenda_ubah(p_rahasia text, p_id bigint, p_perihal text, p_tujuan text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare hasil public.srt_agenda;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  update public.srt_agenda set perihal = coalesce(p_perihal, perihal), tujuan = coalesce(p_tujuan, tujuan) where id = p_id returning * into hasil;
+  return to_jsonb(hasil);
+end $$;
+
+
+--
+-- Name: srt_kode_daftar(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_kode_daftar(p_rahasia text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('kelompok', k.kelompok, 'nama', k.nama, 'kode', k.kode, 'aktif', k.aktif, 'urut', k.urut,
+      'terkunci', (k.kelompok = 'jenis' and k.kode = 'SKet') or (k.kelompok = 'bagian' and k.kode in ('YSA', 'PKBM-TH')),
+      'dipakai', exists (select 1 from public.srt_agenda a where (k.kelompok = 'jenis' and a.kode_jenis = k.kode) or (k.kelompok = 'bagian' and a.kode_bagian = k.kode)))
+    order by k.kelompok, k.urut, k.nama) from public.srt_kode k), '[]'::jsonb);
+end $$;
+
+
+--
+-- Name: srt_kode_simpan(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.srt_kode_simpan(p_rahasia text, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare kl text := p->>'kelompok'; lama text := nullif(btrim(coalesce(p->>'nama_lama', '')), ''); nm text := btrim(coalesce(p->>'nama', ''));
+  kd text := btrim(coalesce(p->>'kode', '')); ak boolean := coalesce((p->>'aktif')::boolean, true); r public.srt_kode;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  if kl not in ('jenis', 'bagian') or nm = '' then raise exception 'Nama wajib diisi.'; end if;
+  if kd !~ '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$' then raise exception 'Kode hanya huruf, angka, titik atau tanda hubung (maks. 20), tanpa spasi atau garis miring.'; end if;
+  if exists (select 1 from public.srt_kode where kelompok = kl and upper(kode) = upper(kd) and nama is distinct from coalesce(lama, '')) then
+    raise exception 'Kode % sudah dipakai.', kd; end if;
+  if exists (select 1 from public.srt_kode where kelompok = kl and nama = nm and nama is distinct from coalesce(lama, '')) then
+    raise exception 'Nama % sudah ada.', nm; end if;
+  if lama is null then
+    insert into public.srt_kode (kelompok, nama, kode, aktif, urut, diubah_oleh)
+    values (kl, nm, kd, ak, coalesce((select max(urut) from public.srt_kode where kelompok = kl), 0) + 1, coalesce(p->>'oleh', ''))
+    returning * into r;
+  else
+    select * into r from public.srt_kode where kelompok = kl and nama = lama for update;
+    if not found then raise exception 'Data kode tidak ditemukan.'; end if;
+    if ((kl = 'jenis' and r.kode = 'SKet') or (kl = 'bagian' and r.kode in ('YSA', 'PKBM-TH'))) and (nm <> r.nama or kd <> r.kode or not ak) then
+      raise exception '% dipakai sistem; nama, kode & status tidak bisa diubah.', r.nama; end if;
+    if kd <> r.kode and exists (select 1 from public.srt_agenda a where (kl = 'jenis' and a.kode_jenis = r.kode) or (kl = 'bagian' and a.kode_bagian = r.kode)) then
+      raise exception 'Kode % sudah dipakai surat; tidak bisa diganti. Tambahkan kode baru lalu nonaktifkan yang lama.', r.kode; end if;
+    update public.srt_kode set nama = nm, kode = kd, aktif = ak, diubah_oleh = coalesce(p->>'oleh', ''), diubah = now()
+      where kelompok = kl and nama = lama returning * into r;
+  end if;
+  return to_jsonb(r);
+end $_$;
 
 
 --
@@ -9681,6 +10756,36 @@ CREATE TABLE public.buka_siswa (
 
 
 --
+-- Name: buku_sumber; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.buku_sumber (
+    id bigint NOT NULL,
+    id_mapel text NOT NULL,
+    judul text NOT NULL,
+    url text NOT NULL,
+    ket text DEFAULT ''::text NOT NULL,
+    tutor_saja boolean DEFAULT false NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: buku_sumber_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.buku_sumber ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.buku_sumber_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: enroll_mapel; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10381,6 +11486,185 @@ CREATE TABLE public.keu_wb (
 
 
 --
+-- Name: khd_harian; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.khd_harian (
+    id text NOT NULL,
+    urut bigint,
+    tanggal text DEFAULT ''::text NOT NULL,
+    warga_belajar text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    jam_datang text DEFAULT ''::text NOT NULL,
+    jam_pulang text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT khd_harian_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: khd_harian_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.khd_harian_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: khd_kode; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.khd_kode (
+    id text NOT NULL,
+    urut bigint,
+    kode text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    nama_tutor text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    berlaku_sampai text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    dipakai_oleh text DEFAULT ''::text NOT NULL,
+    dipakai_pada text DEFAULT ''::text NOT NULL,
+    sesi text DEFAULT ''::text NOT NULL,
+    CONSTRAINT khd_kode_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: khd_kode_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.khd_kode_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: khd_ks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.khd_ks (
+    id text NOT NULL,
+    urut bigint,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    jam text DEFAULT ''::text NOT NULL,
+    pengguna text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    lat text DEFAULT ''::text NOT NULL,
+    lng text DEFAULT ''::text NOT NULL,
+    akurasi text DEFAULT ''::text NOT NULL,
+    jarak text DEFAULT ''::text NOT NULL,
+    foto text DEFAULT ''::text NOT NULL,
+    cek_ai text DEFAULT ''::text NOT NULL,
+    tgl_mulai text DEFAULT ''::text NOT NULL,
+    tgl_selesai text DEFAULT ''::text NOT NULL,
+    tujuan text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diputus_oleh text DEFAULT ''::text NOT NULL,
+    diputus_pada text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    dicatat_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT khd_ks_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: khd_ks_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.khd_ks_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: khd_presensi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.khd_presensi (
+    id text NOT NULL,
+    urut bigint,
+    jadwal text DEFAULT ''::text NOT NULL,
+    warga_belajar text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    jam text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    lampiran text DEFAULT ''::text NOT NULL,
+    CONSTRAINT khd_presensi_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: khd_presensi_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.khd_presensi_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: khd_sesi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.khd_sesi (
+    id text NOT NULL,
+    urut bigint,
+    tanggal text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    mapel text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    kegiatan text DEFAULT ''::text NOT NULL,
+    jenis_asesmen text DEFAULT ''::text NOT NULL,
+    materi text DEFAULT ''::text NOT NULL,
+    tahun_pelajaran text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    dicatat_pada text DEFAULT ''::text NOT NULL,
+    jadwal text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    jam_hadir text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    lampiran text DEFAULT ''::text NOT NULL,
+    unit text DEFAULT ''::text NOT NULL,
+    CONSTRAINT khd_sesi_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: khd_sesi_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.khd_sesi_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: km_pengampu; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10405,6 +11689,79 @@ CREATE TABLE public.km_soal (
     kunci text DEFAULT ''::text NOT NULL,
     poin integer DEFAULT 100 NOT NULL
 );
+
+
+--
+-- Name: lg_aktivitas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.lg_aktivitas (
+    id bigint NOT NULL,
+    waktu timestamp without time zone NOT NULL,
+    peran text DEFAULT ''::text NOT NULL,
+    kelas text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    nama_norm text GENERATED ALWAYS AS (btrim(regexp_replace(lower(nama), '\s+'::text, ' '::text, 'g'::text))) STORED,
+    aksi text DEFAULT ''::text NOT NULL,
+    detail text DEFAULT ''::text NOT NULL,
+    hasil text DEFAULT 'OK'::text NOT NULL,
+    impor boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: lg_aktivitas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.lg_aktivitas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: lg_aktivitas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.lg_aktivitas_id_seq OWNED BY public.lg_aktivitas.id;
+
+
+--
+-- Name: lg_galat; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.lg_galat (
+    id bigint NOT NULL,
+    waktu timestamp without time zone NOT NULL,
+    sumber text DEFAULT ''::text NOT NULL,
+    fungsi text DEFAULT ''::text NOT NULL,
+    pesan text DEFAULT ''::text NOT NULL,
+    detail text DEFAULT ''::text NOT NULL,
+    versi text DEFAULT ''::text NOT NULL,
+    pengguna text DEFAULT ''::text NOT NULL,
+    impor boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: lg_galat_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.lg_galat_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: lg_galat_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.lg_galat_id_seq OWNED BY public.lg_galat.id;
 
 
 --
@@ -10567,6 +11924,208 @@ CREATE SEQUENCE public.mitra_tawar_urut_seq
 --
 
 CREATE SEQUENCE public.mitra_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: nilai; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nilai (
+    id text NOT NULL,
+    urut bigint,
+    tanggal text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    mapel text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    nilai text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    dicatat_oleh text DEFAULT ''::text NOT NULL,
+    CONSTRAINT nilai_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: nilai_dispensasi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nilai_dispensasi (
+    id text NOT NULL,
+    urut bigint,
+    wb text DEFAULT ''::text NOT NULL,
+    nama_wb text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    mapel text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    alasan text DEFAULT ''::text NOT NULL,
+    diberi_oleh text DEFAULT ''::text NOT NULL,
+    diberi_pada text DEFAULT ''::text NOT NULL,
+    aktif boolean DEFAULT false NOT NULL,
+    CONSTRAINT nilai_dispensasi_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: nilai_dispensasi_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.nilai_dispensasi_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: nilai_kenaikan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nilai_kenaikan (
+    id text NOT NULL,
+    urut bigint,
+    tahun text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    id_wb text DEFAULT ''::text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    keputusan text DEFAULT ''::text NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT nilai_kenaikan_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: nilai_kenaikan_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.nilai_kenaikan_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: nilai_remedial; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nilai_remedial (
+    id text NOT NULL,
+    urut bigint,
+    rencana text DEFAULT ''::text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    masa text DEFAULT ''::text NOT NULL,
+    nama_masa text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    nama_rombel text DEFAULT ''::text NOT NULL,
+    mapel text DEFAULT ''::text NOT NULL,
+    nama_mapel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    unit text DEFAULT ''::text NOT NULL,
+    nama_unit text DEFAULT ''::text NOT NULL,
+    nilai text DEFAULT ''::text NOT NULL,
+    kkm text DEFAULT ''::text NOT NULL,
+    bentuk text DEFAULT ''::text NOT NULL,
+    judul text DEFAULT ''::text NOT NULL,
+    instruksi text DEFAULT ''::text NOT NULL,
+    cara text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jam text DEFAULT ''::text NOT NULL,
+    lokasi text DEFAULT ''::text NOT NULL,
+    akses_mulai text DEFAULT ''::text NOT NULL,
+    akses_selesai text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    id_tutor text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    catatan_status text DEFAULT ''::text NOT NULL,
+    CONSTRAINT nilai_remedial_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: nilai_remedial_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.nilai_remedial_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: nilai_unit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nilai_unit (
+    id text NOT NULL,
+    urut bigint,
+    batch text DEFAULT ''::text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    tahun text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    nama_rombel text DEFAULT ''::text NOT NULL,
+    mapel text DEFAULT ''::text NOT NULL,
+    nama_mapel text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    unit text DEFAULT ''::text NOT NULL,
+    nama_unit text DEFAULT ''::text NOT NULL,
+    wb text DEFAULT ''::text NOT NULL,
+    nama_wb text DEFAULT ''::text NOT NULL,
+    nilai text DEFAULT ''::text NOT NULL,
+    nilai_lama text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    diisi_oleh text DEFAULT ''::text NOT NULL,
+    id_pengisi text DEFAULT ''::text NOT NULL,
+    bukti text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    pengampu text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    diputus_oleh text DEFAULT ''::text NOT NULL,
+    diputus_pada text DEFAULT ''::text NOT NULL,
+    catatan_putusan text DEFAULT ''::text NOT NULL,
+    CONSTRAINT nilai_unit_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: nilai_unit_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.nilai_unit_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: nilai_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.nilai_urut_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -11309,6 +12868,50 @@ ALTER TABLE public.ruang_pesan ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 
 
 --
+-- Name: si_gambar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.si_gambar (
+    id text NOT NULL,
+    id_mapel text NOT NULL,
+    data bytea NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: si_hasil; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.si_hasil (
+    id_rombel text NOT NULL,
+    id_materi text NOT NULL,
+    kunci_nama text NOT NULL,
+    id_mapel text NOT NULL,
+    nama text DEFAULT ''::text NOT NULL,
+    versi integer DEFAULT 0 NOT NULL,
+    maju integer DEFAULT 0 NOT NULL,
+    keadaan jsonb DEFAULT '{}'::jsonb NOT NULL,
+    mulai timestamp with time zone DEFAULT now() NOT NULL,
+    selesai timestamp with time zone,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: si_sakelar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.si_sakelar (
+    id_mapel text NOT NULL,
+    aktif boolean DEFAULT false NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: siswa; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11404,6 +13007,70 @@ CREATE SEQUENCE public.siswa_urut_seq
     NO MINVALUE
     NO MAXVALUE
     CACHE 1;
+
+
+--
+-- Name: srt_agenda; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.srt_agenda (
+    id bigint NOT NULL,
+    register text NOT NULL,
+    tanggal date NOT NULL,
+    tahun integer NOT NULL,
+    jenis text NOT NULL,
+    kode_jenis text NOT NULL,
+    bagian text NOT NULL,
+    kode_bagian text NOT NULL,
+    urut integer,
+    nomor text NOT NULL,
+    perihal text DEFAULT ''::text NOT NULL,
+    tujuan text DEFAULT ''::text NOT NULL,
+    sumber text DEFAULT 'manual'::text NOT NULL,
+    ref text,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat timestamp with time zone DEFAULT now() NOT NULL,
+    batal boolean DEFAULT false NOT NULL,
+    batal_oleh text DEFAULT ''::text NOT NULL,
+    batal_pada timestamp with time zone,
+    batal_alasan text DEFAULT ''::text NOT NULL,
+    CONSTRAINT srt_agenda_register_check CHECK ((register = ANY (ARRAY['YSA'::text, 'PKBM-TH'::text])))
+);
+
+
+--
+-- Name: srt_agenda_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.srt_agenda_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: srt_agenda_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.srt_agenda_id_seq OWNED BY public.srt_agenda.id;
+
+
+--
+-- Name: srt_kode; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.srt_kode (
+    kelompok text NOT NULL,
+    nama text NOT NULL,
+    kode text NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    urut integer DEFAULT 0 NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT srt_kode_kelompok_check CHECK ((kelompok = ANY (ARRAY['jenis'::text, 'bagian'::text])))
+);
 
 
 --
@@ -11642,6 +13309,512 @@ CREATE TABLE public.uj_token (
 
 
 --
+-- Name: ujd_aju; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujd_aju (
+    id text NOT NULL,
+    urut bigint,
+    waktu text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    id_mapel text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    jenis_ujian text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    alasan text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    tutor text DEFAULT ''::text NOT NULL,
+    waktu_tutor text DEFAULT ''::text NOT NULL,
+    catatan_tutor text DEFAULT ''::text NOT NULL,
+    id_permohonan text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujd_aju_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujd_aju_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujd_aju_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujd_akses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujd_akses (
+    id text NOT NULL,
+    urut bigint,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    mulai text DEFAULT ''::text NOT NULL,
+    selesai text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    id_permohonan text DEFAULT ''::text NOT NULL,
+    dibuka_oleh text DEFAULT ''::text NOT NULL,
+    waktu_dibuka text DEFAULT ''::text NOT NULL,
+    ronde text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujd_akses_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujd_akses_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujd_akses_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujd_hasil; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujd_hasil (
+    id text NOT NULL,
+    urut bigint,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    ronde text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    nilai text DEFAULT ''::text NOT NULL,
+    maks text DEFAULT ''::text NOT NULL,
+    persen text DEFAULT ''::text NOT NULL,
+    benar text DEFAULT ''::text NOT NULL,
+    total text DEFAULT ''::text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujd_hasil_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujd_hasil_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujd_hasil_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujd_jadwal; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujd_jadwal (
+    id text NOT NULL,
+    urut bigint,
+    id_mapel text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jam_mulai text DEFAULT ''::text NOT NULL,
+    durasi_menit text DEFAULT ''::text NOT NULL,
+    kkm text DEFAULT ''::text NOT NULL,
+    jumlah_soal text DEFAULT ''::text NOT NULL,
+    mudah text DEFAULT ''::text NOT NULL,
+    sedang text DEFAULT ''::text NOT NULL,
+    sulit text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    mode text DEFAULT ''::text NOT NULL,
+    terpusat text DEFAULT ''::text NOT NULL,
+    judul text DEFAULT ''::text NOT NULL,
+    masa text DEFAULT ''::text NOT NULL,
+    cakupan text DEFAULT ''::text NOT NULL,
+    slot text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujd_jadwal_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujd_jadwal_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujd_jadwal_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujd_perm; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujd_perm (
+    id text NOT NULL,
+    urut bigint,
+    waktu text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    id_mapel text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    jenis_ujian text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    diajukan_oleh text DEFAULT ''::text NOT NULL,
+    siswa text DEFAULT ''::text NOT NULL,
+    alasan text DEFAULT ''::text NOT NULL,
+    usulan_tanggal text DEFAULT ''::text NOT NULL,
+    usulan_jam text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    tujuan text DEFAULT ''::text NOT NULL,
+    waktu_disposisi text DEFAULT ''::text NOT NULL,
+    putusan text DEFAULT ''::text NOT NULL,
+    pemutus text DEFAULT ''::text NOT NULL,
+    waktu_putusan text DEFAULT ''::text NOT NULL,
+    catatan_putusan text DEFAULT ''::text NOT NULL,
+    akses_mulai text DEFAULT ''::text NOT NULL,
+    akses_selesai text DEFAULT ''::text NOT NULL,
+    dibuka_oleh text DEFAULT ''::text NOT NULL,
+    waktu_dibuka text DEFAULT ''::text NOT NULL,
+    catatan_admin text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujd_perm_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujd_perm_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujd_perm_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_ba; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_ba (
+    id text NOT NULL,
+    urut bigint,
+    masa text DEFAULT ''::text NOT NULL,
+    slot text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    id_pengawas text DEFAULT ''::text NOT NULL,
+    nama_pengawas text DEFAULT ''::text NOT NULL,
+    waktu text DEFAULT ''::text NOT NULL,
+    terdaftar text DEFAULT ''::text NOT NULL,
+    hadir text DEFAULT ''::text NOT NULL,
+    tidak_hadir text DEFAULT ''::text NOT NULL,
+    pelanggaran text DEFAULT ''::text NOT NULL,
+    keterangan text DEFAULT ''::text NOT NULL,
+    ttd text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_ba_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_ba_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_ba_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_langgar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_langgar (
+    id text NOT NULL,
+    urut bigint,
+    waktu text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    detail text DEFAULT ''::text NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_langgar_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_langgar_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_langgar_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_masa; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_masa (
+    id text NOT NULL,
+    urut bigint,
+    nama text DEFAULT ''::text NOT NULL,
+    jenis text DEFAULT ''::text NOT NULL,
+    semester text DEFAULT ''::text NOT NULL,
+    dari text DEFAULT ''::text NOT NULL,
+    sampai text DEFAULT ''::text NOT NULL,
+    peserta text DEFAULT ''::text NOT NULL,
+    cakupan text DEFAULT ''::text NOT NULL,
+    kkm text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    ditetapkan_oleh text DEFAULT ''::text NOT NULL,
+    ditetapkan_pada text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    syarat_bayar text DEFAULT ''::text NOT NULL,
+    kategori_bayar text DEFAULT ''::text NOT NULL,
+    id_tagihan text DEFAULT ''::text NOT NULL,
+    mode text DEFAULT ''::text NOT NULL,
+    pisah_unit text DEFAULT ''::text NOT NULL,
+    tempat text DEFAULT ''::text NOT NULL,
+    unit_tempat text DEFAULT ''::text NOT NULL,
+    sesi_nonaktif text DEFAULT ''::text NOT NULL,
+    perangkat text DEFAULT ''::text NOT NULL,
+    lokasi text DEFAULT ''::text NOT NULL,
+    nilai_terbuka text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_masa_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_masa_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_masa_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_pengawas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_pengawas (
+    id text NOT NULL,
+    urut bigint,
+    masa text DEFAULT ''::text NOT NULL,
+    slot text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    ruang text DEFAULT ''::text NOT NULL,
+    id_pengawas text DEFAULT ''::text NOT NULL,
+    nama_pengawas text DEFAULT ''::text NOT NULL,
+    diubah_oleh text DEFAULT ''::text NOT NULL,
+    diubah_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_pengawas_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_pengawas_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_pengawas_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_percobaan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_percobaan (
+    id text NOT NULL,
+    urut bigint,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    status text DEFAULT ''::text NOT NULL,
+    percobaan_pindah_tab text DEFAULT ''::text NOT NULL,
+    terkunci boolean DEFAULT false NOT NULL,
+    nilai_total text DEFAULT ''::text NOT NULL,
+    waktu_mulai text DEFAULT ''::text NOT NULL,
+    waktu_selesai text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_percobaan_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_percobaan_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_percobaan_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_slot; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_slot (
+    id text NOT NULL,
+    urut bigint,
+    masa text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jam text DEFAULT ''::text NOT NULL,
+    durasi text DEFAULT ''::text NOT NULL,
+    kode_mapel text DEFAULT ''::text NOT NULL,
+    nama_mapel text DEFAULT ''::text NOT NULL,
+    jumlah_soal text DEFAULT ''::text NOT NULL,
+    mudah text DEFAULT ''::text NOT NULL,
+    sedang text DEFAULT ''::text NOT NULL,
+    sulit text DEFAULT ''::text NOT NULL,
+    catatan text DEFAULT ''::text NOT NULL,
+    token text DEFAULT ''::text NOT NULL,
+    rombel text DEFAULT ''::text NOT NULL,
+    mode text DEFAULT ''::text NOT NULL,
+    tutup text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_slot_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_slot_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_slot_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_soal; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_soal (
+    id text NOT NULL,
+    urut bigint,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    pertanyaan text DEFAULT ''::text NOT NULL,
+    opsi_a text DEFAULT ''::text NOT NULL,
+    opsi_b text DEFAULT ''::text NOT NULL,
+    opsi_c text DEFAULT ''::text NOT NULL,
+    opsi_d text DEFAULT ''::text NOT NULL,
+    opsi_e text DEFAULT ''::text NOT NULL,
+    kunci_jawaban text DEFAULT ''::text NOT NULL,
+    poin text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_soal_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_soal_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_soal_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_tambah; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_tambah (
+    id text NOT NULL,
+    urut bigint,
+    waktu text DEFAULT ''::text NOT NULL,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    id_rombel text DEFAULT ''::text NOT NULL,
+    nama_siswa text DEFAULT ''::text NOT NULL,
+    menit text DEFAULT ''::text NOT NULL,
+    alasan text DEFAULT ''::text NOT NULL,
+    oleh text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_tambah_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_tambah_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_tambah_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ujm_unit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ujm_unit (
+    id text NOT NULL,
+    urut bigint,
+    id_ujian text DEFAULT ''::text NOT NULL,
+    masa text DEFAULT ''::text NOT NULL,
+    slot text DEFAULT ''::text NOT NULL,
+    unit text DEFAULT ''::text NOT NULL,
+    tanggal text DEFAULT ''::text NOT NULL,
+    jam text DEFAULT ''::text NOT NULL,
+    durasi text DEFAULT ''::text NOT NULL,
+    mode text DEFAULT ''::text NOT NULL,
+    dibuat_oleh text DEFAULT ''::text NOT NULL,
+    dibuat_pada text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ujm_unit_id_check CHECK ((btrim(id) <> ''::text))
+);
+
+
+--
+-- Name: ujm_unit_urut_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ujm_unit_urut_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: unit_belajar; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11761,6 +13934,27 @@ ALTER TABLE ONLY public.bl_antrean ALTER COLUMN id SET DEFAULT nextval('public.b
 --
 
 ALTER TABLE ONLY public.keu_paritas ALTER COLUMN id SET DEFAULT nextval('public.keu_paritas_id_seq'::regclass);
+
+
+--
+-- Name: lg_aktivitas id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lg_aktivitas ALTER COLUMN id SET DEFAULT nextval('public.lg_aktivitas_id_seq'::regclass);
+
+
+--
+-- Name: lg_galat id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lg_galat ALTER COLUMN id SET DEFAULT nextval('public.lg_galat_id_seq'::regclass);
+
+
+--
+-- Name: srt_agenda id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.srt_agenda ALTER COLUMN id SET DEFAULT nextval('public.srt_agenda_id_seq'::regclass);
 
 
 --
@@ -12052,6 +14246,14 @@ ALTER TABLE ONLY public.br_staf
 
 
 --
+-- Name: buku_sumber buku_sumber_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.buku_sumber
+    ADD CONSTRAINT buku_sumber_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: enroll_mapel enroll_mapel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12300,6 +14502,46 @@ ALTER TABLE ONLY public.keu_wb
 
 
 --
+-- Name: khd_harian khd_harian_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.khd_harian
+    ADD CONSTRAINT khd_harian_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: khd_kode khd_kode_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.khd_kode
+    ADD CONSTRAINT khd_kode_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: khd_ks khd_ks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.khd_ks
+    ADD CONSTRAINT khd_ks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: khd_presensi khd_presensi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.khd_presensi
+    ADD CONSTRAINT khd_presensi_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: khd_sesi khd_sesi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.khd_sesi
+    ADD CONSTRAINT khd_sesi_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: km_materi km_materi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12321,6 +14563,22 @@ ALTER TABLE ONLY public.km_pengampu
 
 ALTER TABLE ONLY public.km_soal
     ADD CONSTRAINT km_soal_pkey PRIMARY KEY (id_soal);
+
+
+--
+-- Name: lg_aktivitas lg_aktivitas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lg_aktivitas
+    ADD CONSTRAINT lg_aktivitas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: lg_galat lg_galat_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lg_galat
+    ADD CONSTRAINT lg_galat_pkey PRIMARY KEY (id);
 
 
 --
@@ -12385,6 +14643,46 @@ ALTER TABLE ONLY public.mitra
 
 ALTER TABLE ONLY public.mitra_tawar
     ADD CONSTRAINT mitra_tawar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nilai_dispensasi nilai_dispensasi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nilai_dispensasi
+    ADD CONSTRAINT nilai_dispensasi_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nilai_kenaikan nilai_kenaikan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nilai_kenaikan
+    ADD CONSTRAINT nilai_kenaikan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nilai nilai_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nilai
+    ADD CONSTRAINT nilai_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nilai_remedial nilai_remedial_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nilai_remedial
+    ADD CONSTRAINT nilai_remedial_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nilai_unit nilai_unit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nilai_unit
+    ADD CONSTRAINT nilai_unit_pkey PRIMARY KEY (id);
 
 
 --
@@ -12676,6 +14974,38 @@ ALTER TABLE ONLY public.ruang_pesan
 
 
 --
+-- Name: si_gambar si_gambar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.si_gambar
+    ADD CONSTRAINT si_gambar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: si_hasil si_hasil_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.si_hasil
+    ADD CONSTRAINT si_hasil_pkey PRIMARY KEY (id_rombel, id_materi, kunci_nama);
+
+
+--
+-- Name: si_sakelar si_sakelar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.si_sakelar
+    ADD CONSTRAINT si_sakelar_pkey PRIMARY KEY (id_mapel);
+
+
+--
+-- Name: si_sesi si_sesi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.si_sesi
+    ADD CONSTRAINT si_sesi_pkey PRIMARY KEY (id_materi);
+
+
+--
 -- Name: siswa_nonaktif siswa_nonaktif_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12697,6 +15027,22 @@ ALTER TABLE ONLY public.siswa_pin
 
 ALTER TABLE ONLY public.siswa
     ADD CONSTRAINT siswa_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: srt_agenda srt_agenda_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.srt_agenda
+    ADD CONSTRAINT srt_agenda_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: srt_kode srt_kode_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.srt_kode
+    ADD CONSTRAINT srt_kode_pkey PRIMARY KEY (kelompok, nama);
 
 
 --
@@ -12836,6 +15182,118 @@ ALTER TABLE ONLY public.uj_token
 
 
 --
+-- Name: ujd_aju ujd_aju_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujd_aju
+    ADD CONSTRAINT ujd_aju_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujd_akses ujd_akses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujd_akses
+    ADD CONSTRAINT ujd_akses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujd_hasil ujd_hasil_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujd_hasil
+    ADD CONSTRAINT ujd_hasil_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujd_jadwal ujd_jadwal_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujd_jadwal
+    ADD CONSTRAINT ujd_jadwal_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujd_perm ujd_perm_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujd_perm
+    ADD CONSTRAINT ujd_perm_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_ba ujm_ba_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_ba
+    ADD CONSTRAINT ujm_ba_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_langgar ujm_langgar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_langgar
+    ADD CONSTRAINT ujm_langgar_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_masa ujm_masa_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_masa
+    ADD CONSTRAINT ujm_masa_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_pengawas ujm_pengawas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_pengawas
+    ADD CONSTRAINT ujm_pengawas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_percobaan ujm_percobaan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_percobaan
+    ADD CONSTRAINT ujm_percobaan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_slot ujm_slot_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_slot
+    ADD CONSTRAINT ujm_slot_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_soal ujm_soal_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_soal
+    ADD CONSTRAINT ujm_soal_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_tambah ujm_tambah_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_tambah
+    ADD CONSTRAINT ujm_tambah_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ujm_unit ujm_unit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ujm_unit
+    ADD CONSTRAINT ujm_unit_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: unit_belajar unit_belajar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12946,6 +15404,13 @@ CREATE INDEX buka_siswa_cari ON public.buka_siswa USING btree (id_mapel, kunci_n
 
 
 --
+-- Name: buku_sumber_mapel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX buku_sumber_mapel ON public.buku_sumber USING btree (id_mapel);
+
+
+--
 -- Name: enroll_mapel_aktif_unik; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -13051,6 +15516,27 @@ CREATE INDEX keu_trx_tagihan ON public.keu_trx USING btree (tagihan) WHERE (tagi
 
 
 --
+-- Name: khd_harian_tanggal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX khd_harian_tanggal ON public.khd_harian USING btree (tanggal, warga_belajar);
+
+
+--
+-- Name: khd_presensi_jadwal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX khd_presensi_jadwal ON public.khd_presensi USING btree (jadwal);
+
+
+--
+-- Name: khd_sesi_tanggal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX khd_sesi_tanggal ON public.khd_sesi USING btree (tanggal);
+
+
+--
 -- Name: km_materi_mapel; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -13065,10 +15551,45 @@ CREATE INDEX km_soal_ujian ON public.km_soal USING btree (id_ujian, urut);
 
 
 --
+-- Name: lg_aktivitas_nama_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX lg_aktivitas_nama_ix ON public.lg_aktivitas USING btree (nama_norm, waktu DESC);
+
+
+--
+-- Name: lg_aktivitas_waktu_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX lg_aktivitas_waktu_ix ON public.lg_aktivitas USING btree (waktu DESC);
+
+
+--
+-- Name: lg_galat_waktu_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX lg_galat_waktu_ix ON public.lg_galat USING btree (waktu DESC);
+
+
+--
 -- Name: m_wb_rombel; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX m_wb_rombel ON public.m_wb USING btree (id_rombel);
+
+
+--
+-- Name: nilai_rombel_mapel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX nilai_rombel_mapel ON public.nilai USING btree (rombel, mapel);
+
+
+--
+-- Name: nilai_wb; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX nilai_wb ON public.nilai USING btree (wb);
 
 
 --
@@ -13156,6 +15677,41 @@ CREATE INDEX ruang_pesan_ruang_ms ON public.ruang_pesan USING btree (ruang, ms);
 
 
 --
+-- Name: si_sesi_mapel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX si_sesi_mapel ON public.si_sesi USING btree (id_mapel);
+
+
+--
+-- Name: srt_agenda_ref_uk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX srt_agenda_ref_uk ON public.srt_agenda USING btree (ref) WHERE (ref IS NOT NULL);
+
+
+--
+-- Name: srt_agenda_tahun_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX srt_agenda_tahun_ix ON public.srt_agenda USING btree (register, tahun);
+
+
+--
+-- Name: srt_agenda_urut_uk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX srt_agenda_urut_uk ON public.srt_agenda USING btree (register, tahun, kode_jenis, urut) WHERE (urut IS NOT NULL);
+
+
+--
+-- Name: srt_kode_kode_uk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX srt_kode_kode_uk ON public.srt_kode USING btree (kelompok, upper(kode));
+
+
+--
 -- Name: tugas_tambahan_pengguna; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -13174,6 +15730,34 @@ CREATE INDEX uj_akses_siswa ON public.uj_akses USING btree (id_ujian, id_rombel,
 --
 
 CREATE INDEX uj_kode_kode ON public.uj_kode USING btree (kode);
+
+
+--
+-- Name: ujd_akses_ujian; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ujd_akses_ujian ON public.ujd_akses USING btree (id_ujian);
+
+
+--
+-- Name: ujd_hasil_ujian; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ujd_hasil_ujian ON public.ujd_hasil USING btree (id_ujian);
+
+
+--
+-- Name: ujm_percobaan_ujian; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ujm_percobaan_ujian ON public.ujm_percobaan USING btree (id_ujian);
+
+
+--
+-- Name: ujm_slot_masa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ujm_slot_masa ON public.ujm_slot USING btree (masa);
 
 
 --
@@ -13660,6 +16244,76 @@ CREATE TRIGGER keu_va_urut BEFORE INSERT OR UPDATE ON public.keu_va FOR EACH ROW
 
 
 --
+-- Name: khd_harian khd_harian_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_harian_jejak AFTER INSERT OR DELETE OR UPDATE ON public.khd_harian FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: khd_harian khd_harian_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_harian_urut BEFORE INSERT OR UPDATE ON public.khd_harian FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: khd_kode khd_kode_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_kode_jejak AFTER INSERT OR DELETE OR UPDATE ON public.khd_kode FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: khd_kode khd_kode_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_kode_urut BEFORE INSERT OR UPDATE ON public.khd_kode FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: khd_ks khd_ks_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_ks_jejak AFTER INSERT OR DELETE OR UPDATE ON public.khd_ks FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: khd_ks khd_ks_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_ks_urut BEFORE INSERT OR UPDATE ON public.khd_ks FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: khd_presensi khd_presensi_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_presensi_jejak AFTER INSERT OR DELETE OR UPDATE ON public.khd_presensi FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: khd_presensi khd_presensi_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_presensi_urut BEFORE INSERT OR UPDATE ON public.khd_presensi FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: khd_sesi khd_sesi_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_sesi_jejak AFTER INSERT OR DELETE OR UPDATE ON public.khd_sesi FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: khd_sesi khd_sesi_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER khd_sesi_urut BEFORE INSERT OR UPDATE ON public.khd_sesi FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
 -- Name: mapel mapel_jejak; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13692,6 +16346,76 @@ CREATE TRIGGER mitra_tawar_urut BEFORE INSERT OR UPDATE ON public.mitra_tawar FO
 --
 
 CREATE TRIGGER mitra_urut BEFORE INSERT OR UPDATE ON public.mitra FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: nilai_dispensasi nilai_dispensasi_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_dispensasi_jejak AFTER INSERT OR DELETE OR UPDATE ON public.nilai_dispensasi FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: nilai_dispensasi nilai_dispensasi_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_dispensasi_urut BEFORE INSERT OR UPDATE ON public.nilai_dispensasi FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: nilai nilai_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_jejak AFTER INSERT OR DELETE OR UPDATE ON public.nilai FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: nilai_kenaikan nilai_kenaikan_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_kenaikan_jejak AFTER INSERT OR DELETE OR UPDATE ON public.nilai_kenaikan FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: nilai_kenaikan nilai_kenaikan_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_kenaikan_urut BEFORE INSERT OR UPDATE ON public.nilai_kenaikan FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: nilai_remedial nilai_remedial_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_remedial_jejak AFTER INSERT OR DELETE OR UPDATE ON public.nilai_remedial FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: nilai_remedial nilai_remedial_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_remedial_urut BEFORE INSERT OR UPDATE ON public.nilai_remedial FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: nilai_unit nilai_unit_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_unit_jejak AFTER INSERT OR DELETE OR UPDATE ON public.nilai_unit FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: nilai_unit nilai_unit_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_unit_urut BEFORE INSERT OR UPDATE ON public.nilai_unit FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: nilai nilai_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER nilai_urut BEFORE INSERT OR UPDATE ON public.nilai FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
 
 
 --
@@ -13958,6 +16682,202 @@ CREATE TRIGGER uj_hasil_ke_status AFTER INSERT OR UPDATE ON public.uj_hasil FOR 
 --
 
 CREATE TRIGGER uj_sesi_ke_status AFTER INSERT OR UPDATE ON public.uj_sesi FOR EACH ROW EXECUTE FUNCTION private.ul_ke_status();
+
+
+--
+-- Name: ujd_aju ujd_aju_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_aju_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujd_aju FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujd_aju ujd_aju_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_aju_urut BEFORE INSERT OR UPDATE ON public.ujd_aju FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujd_akses ujd_akses_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_akses_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujd_akses FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujd_akses ujd_akses_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_akses_urut BEFORE INSERT OR UPDATE ON public.ujd_akses FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujd_hasil ujd_hasil_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_hasil_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujd_hasil FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujd_hasil ujd_hasil_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_hasil_urut BEFORE INSERT OR UPDATE ON public.ujd_hasil FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujd_jadwal ujd_jadwal_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_jadwal_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujd_jadwal FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujd_jadwal ujd_jadwal_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_jadwal_urut BEFORE INSERT OR UPDATE ON public.ujd_jadwal FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujd_perm ujd_perm_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_perm_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujd_perm FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujd_perm ujd_perm_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujd_perm_urut BEFORE INSERT OR UPDATE ON public.ujd_perm FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_ba ujm_ba_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_ba_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_ba FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_ba ujm_ba_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_ba_urut BEFORE INSERT OR UPDATE ON public.ujm_ba FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_langgar ujm_langgar_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_langgar_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_langgar FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_langgar ujm_langgar_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_langgar_urut BEFORE INSERT OR UPDATE ON public.ujm_langgar FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_masa ujm_masa_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_masa_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_masa FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_masa ujm_masa_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_masa_urut BEFORE INSERT OR UPDATE ON public.ujm_masa FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_pengawas ujm_pengawas_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_pengawas_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_pengawas FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_pengawas ujm_pengawas_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_pengawas_urut BEFORE INSERT OR UPDATE ON public.ujm_pengawas FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_percobaan ujm_percobaan_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_percobaan_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_percobaan FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_percobaan ujm_percobaan_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_percobaan_urut BEFORE INSERT OR UPDATE ON public.ujm_percobaan FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_slot ujm_slot_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_slot_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_slot FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_slot ujm_slot_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_slot_urut BEFORE INSERT OR UPDATE ON public.ujm_slot FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_soal ujm_soal_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_soal_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_soal FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_soal ujm_soal_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_soal_urut BEFORE INSERT OR UPDATE ON public.ujm_soal FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_tambah ujm_tambah_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_tambah_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_tambah FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_tambah ujm_tambah_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_tambah_urut BEFORE INSERT OR UPDATE ON public.ujm_tambah FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
+
+
+--
+-- Name: ujm_unit ujm_unit_jejak; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_unit_jejak AFTER INSERT OR DELETE OR UPDATE ON public.ujm_unit FOR EACH ROW EXECUTE FUNCTION private.induk2_jejak('id');
+
+
+--
+-- Name: ujm_unit ujm_unit_urut; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ujm_unit_urut BEFORE INSERT OR UPDATE ON public.ujm_unit FOR EACH ROW EXECUTE FUNCTION private.keu_urut();
 
 
 --
@@ -14248,6 +17168,12 @@ ALTER TABLE public.buka_massal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.buka_siswa ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: buku_sumber; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.buku_sumber ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: enroll_mapel; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -14434,6 +17360,36 @@ ALTER TABLE public.keu_va ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.keu_wb ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: khd_harian; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.khd_harian ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: khd_kode; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.khd_kode ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: khd_ks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.khd_ks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: khd_presensi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.khd_presensi ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: khd_sesi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.khd_sesi ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: km_materi; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -14450,6 +17406,18 @@ ALTER TABLE public.km_pengampu ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.km_soal ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: lg_aktivitas; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lg_aktivitas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: lg_galat; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lg_galat ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: lokasi_siswa; Type: ROW SECURITY; Schema: public; Owner: -
@@ -14498,6 +17466,36 @@ ALTER TABLE public.mitra ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.mitra_tawar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: nilai; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nilai ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: nilai_dispensasi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nilai_dispensasi ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: nilai_kenaikan; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nilai_kenaikan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: nilai_remedial; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nilai_remedial ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: nilai_unit; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nilai_unit ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: nl_sinkron; Type: ROW SECURITY; Schema: public; Owner: -
@@ -14716,6 +17714,30 @@ ALTER TABLE public.ruang_hadir ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ruang_pesan ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: si_gambar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.si_gambar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: si_hasil; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.si_hasil ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: si_sakelar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.si_sakelar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: si_sesi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.si_sesi ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: siswa; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -14732,6 +17754,18 @@ ALTER TABLE public.siswa_nonaktif ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.siswa_pin ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: srt_agenda; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.srt_agenda ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: srt_kode; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.srt_kode ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: staf_profil; Type: ROW SECURITY; Schema: public; Owner: -
@@ -14834,6 +17868,90 @@ ALTER TABLE public.uj_tambah ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.uj_token ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujd_aju; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujd_aju ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujd_akses; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujd_akses ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujd_hasil; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujd_hasil ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujd_jadwal; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujd_jadwal ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujd_perm; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujd_perm ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_ba; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_ba ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_langgar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_langgar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_masa; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_masa ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_pengawas; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_pengawas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_percobaan; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_percobaan ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_slot; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_slot ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_soal; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_soal ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_tambah; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_tambah ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ujm_unit; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ujm_unit ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: unit_belajar; Type: ROW SECURITY; Schema: public; Owner: -
