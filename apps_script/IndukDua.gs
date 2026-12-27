@@ -569,7 +569,7 @@ function in2Muat_(jenis) {
     js = in2Daftar_(true).filter(function(j) { return !ada[j]; });
     if (js.indexOf(jenis) < 0) js.push(jenis);
   }
-  var r = bljRpc_('induk2_semua', { p_jenis: js }), data = IN2_MEMO_.data || {};
+  var r = bljRpcBaca_('induk2_semua', { p_jenis: js }), data = IN2_MEMO_.data || {};
   if (r && r.kode === 200 && r.data && js.every(function(j) { return Array.isArray(r.data[j]); })) {
     in2IsiMemo_(r.data, js);
     return;
@@ -997,7 +997,7 @@ function in2TulisSheet_(j, rows) {
 function in2Salin_(paksa) {
   var js = in2Daftar_(true);
   if (!js.length) return null;
-  var r = bljRpc_('induk2_semua', { p_jenis: js });
+  var r = bljRpcBaca_('induk2_semua', { p_jenis: js });
   if (!r || r.kode !== 200 || !r.data || !js.every(function(j) { return Array.isArray(r.data[j]); })) return 'gagal';
   // v1.166.0: hasil yang sama dipakai untuk memo baca (pemicu tidak memanggil induk2_semua lagi)
   if (IN2_MEMO_.semua && !IN2_MEMO_.data) { try { in2IsiMemo_(r.data, js); } catch (eM) { IN2_MEMO_.data = null; } }
