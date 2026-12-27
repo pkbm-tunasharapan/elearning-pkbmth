@@ -25,21 +25,27 @@ function dpkKirimBerkas_(id) {
 }
 
 // Dipanggil alat di komputer sekolah. b64 = berkas .xlsx yang sama dengan yang biasa diunggah manual.
-function waDapodikKirim(kunci, b64) {
+// mapelB64 (v1.195.0, boleh kosong): rombel & mapel Dapodik (DapodikMapel.gs). Kosong = daftar mapel dari kiriman sebelumnya dipertahankan.
+function waDapodikKirim(kunci, b64, mapelB64) {
   kunci = String(kunci || '');
   var sidik = DPKK.POLA.test(kunci) ? sha256_(kunci) : '';
   var tolak = function() { throw new Error('Kunci pengiriman Dapodik tidak berlaku. Buat kunci baru di menu Impor Dapodik.'); };
   if (!sidik || dpkKirimAtur_().sidik !== sidik) tolak();   // sebelum membaca isi kiriman
   if (String(b64 || '').length > DPK.MAKS_BYTE * 4 / 3 + 4) throw new Error('File terlalu besar (maksimal 8 MB).');
-  var pd = dpkBacaXlsx_(b64);
+  var pd = dpkBacaXlsx_(b64), mp = dpmBacaKiriman_(mapelB64);
   return dpkKirimKunci_(function(a) {
     if (a.sidik !== sidik) tolak();
-    var waktu = absWaktu_(), isi = JSON.stringify({ waktu: waktu, pd: pd }), f = dpkKirimBerkas_(a.berkas);
+    var waktu = absWaktu_(), f = dpkKirimBerkas_(a.berkas), mpLama = null;
+    if (mp) mp.waktu = waktu;
+    else if (f && a.mapelRombel) { try { mpLama = JSON.parse(f.getBlob().getDataAsString('UTF-8')).mp || null; } catch (e) {} }
+    var isi = JSON.stringify({ waktu: waktu, pd: pd, mp: mp || mpLama });
     if (f) f.setContent(isi); else f = DriveApp.createFile(DPKK.NAMA, isi, 'application/json');
     a.berkas = f.getId(); a.waktu = waktu; a.jumlah = pd.length;
+    if (mp) { a.mapelRombel = mp.rombel.length; a.mapelWaktu = waktu; }
+    else if (!mpLama) { delete a.mapelRombel; delete a.mapelWaktu; }
     dpkKirimSimpanAtur_(a);
-    catat_('Sistem', '', 'Alat Dapodik', 'Kiriman Dapodik', pd.length + ' peserta didik diterima (belum diterapkan)', 'OK');
-    return { jumlah: pd.length, waktu: waktu };
+    catat_('Sistem', '', 'Alat Dapodik', 'Kiriman Dapodik', pd.length + ' peserta didik' + (mp ? ' dan mapel ' + mp.rombel.length + ' rombel' : '') + ' diterima (belum diterapkan)', 'OK');
+    return { jumlah: pd.length, waktu: waktu, rombelMapel: mp ? mp.rombel.length : 0 };
   });
 }
 
@@ -53,7 +59,8 @@ function dpkSumber_(b64, namaFile) {
 }
 
 function dpkKirimInfo_(a) {
-  return { kunciAktif: !!a.sidik, kunciDibuat: a.dibuat || '', kunciOleh: a.oleh || '', ada: !!a.berkas, waktu: a.waktu || '', jumlah: a.jumlah || 0 };
+  return { kunciAktif: !!a.sidik, kunciDibuat: a.dibuat || '', kunciOleh: a.oleh || '', ada: !!a.berkas, waktu: a.waktu || '', jumlah: a.jumlah || 0,
+    mapelRombel: a.mapelRombel || 0, mapelWaktu: a.mapelWaktu || '' };
 }
 function waAdminDapodikTerkirim(token) {
   wajibAdmin_(token);

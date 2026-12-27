@@ -6853,6 +6853,81 @@ tes('kiriman Dapodik: kunci hanya bisa mengirim, kiriman disimpan tanpa mengubah
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); }
 });
 
+tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tidak menghapus daftar lama', () => {
+  const g = konteks, asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });
+  const gagal = (f, pola) => { let e = ''; try { f(); } catch (x) { e = x.message; } if (!pola.test(e)) throw new Error('galat ' + pola + ', didapat "' + e + '"'); };
+  const U = g.Utilities, uLama = { b: U.newBlob, d: U.base64Decode };
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
+  const kls = (r, prog, kode, nama) => ({ idRombel: 'R' + r, namaRombel: r, program: prog, kodeMapel: kode, namaMapel: nama, namaTutor: 'T' });
+  const kelas = [kls('C10', 'PKT-C', 'MTK', 'Matematika'), kls('C10', 'PKT-C', 'EKO', 'Ekonomi'), kls('C10', 'PKT-C', 'INF', 'Informatika'), kls('C10', 'PKT-C', 'SOS', 'Sosiologi'),
+    kls('C11', 'PKT-C', 'INF', 'Informatika'), kls('A4', 'PKT-A', 'PAI', 'Pendidikan Agama Islam dan Budi Pekerti')];
+  const mp = { semester: '20261', rombel: [
+    { id: 'x', nama: 'C 10', jenis: 'Kelas', mapel: [{ id: 'p1', kode: '401000000', nama: 'Matematika (Umum)', guru: 'Guru', jam: '2' }, { id: 'p2', kode: 700201090, nama: 'Komputer Aplikasi Perkantoran', jam: '' }, { id: 'p3', kode: '400300000', nama: 'EKONOMI', jam: 2 }] },
+    { id: 'y', nama: 'C11', mapel: [] }, { id: 'z', nama: 'Pilihan 1', jenis: 'Matpel Pilihan', mapel: [] }, { nama: '' }, null] };
+  let berkas = null, leger = null;
+  const sis = (id, nama, rombel, status) => ({ baris: Number(id.slice(1)) + 1, id, nama, nisn: '9' + id.slice(1), nik: '', tgl: '', rombel, status });
+  try {
+    props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPM.PROP);
+    U.base64Decode = (s) => Array.from(Buffer.from(s, 'base64')); U.newBlob = (b) => ({ getDataAsString: () => Buffer.from(b).toString('utf8') });
+    ganti({
+      catat_: () => {}, wajibAdmin_: (t) => { if (t !== 'ADM') throw new Error('Fitur ini khusus admin.'); return { id: 'U1', nama: 'Admin Uji', peran: 'Admin' }; },
+      absKelas_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: 'Ganjil' }),
+      dpkBacaXlsx_: () => [{ nama: 'Ani', nisn: '91', rombel: 'C10' }, { nama: 'Budi', nisn: '92', rombel: 'C11' }, { nama: 'Cici', nisn: '93', rombel: 'C10' }, { nama: 'Tamu', nisn: '999', rombel: 'C10' }],
+      dpkDataSim_: () => ({ sim: [sis('W1', 'Ani', 'RC10', 'Aktif'), sis('W2', 'Budi', 'RC10', 'Aktif'), sis('W3', 'Cici', 'RC11', 'Aktif'), sis('W4', 'Dodi', 'RC10', 'Aktif'), sis('W5', 'Eka', 'RC10', 'Keluar')], rombelSim: { RC10: 'C10', RC11: 'C11' } }),
+      waStafLeger: (t, q) => { leger = q; return { wb: [{ nama: 'Ani', nilai: { MTK: 80, EKO: null, INF: 0 } }, { nama: 'Budi', nilai: { MTK: 90, EKO: 70 } }] }; },
+      DriveApp: { createFile: (n, isi) => (berkas = { isi, getId: () => 'F1', isTrashed: () => false, setContent: (x) => { berkas.isi = x; }, getBlob: () => ({ getDataAsString: () => berkas.isi }) }), getFileById: () => berkas },
+    });
+    const k = g.waAdminDapodikKunciBuat('ADM').kunci;
+    ['waAdminDapodikMapelBaca', 'waAdminDapodikMapelPasang', 'waAdminDapodikMapelRinci'].forEach((f) => gagal(() => g[f]('SISWA', 'x', 'y', 'z'), /khusus admin/));
+    sama(g.waAdminDapodikMapelBaca('ADM'), { ada: false, adaSiswa: false });
+    sama(g.waDapodikKirim(k, 'x').rombelMapel, 0, 'alat lama tetap diterima');
+    sama(g.waAdminDapodikMapelBaca('ADM'), { ada: false, adaSiswa: true });
+    gagal(() => g.waDapodikKirim(k, 'x', b64({ rombel: 'a' })), /tidak bisa dibaca/);
+    sama(g.waDapodikKirim(k, 'x', b64(mp)).rombelMapel, 3);
+    g.waDapodikKirim(k, 'x', '');
+    sama(g.waAdminDapodikTerkirim('ADM').mapelRombel, 3, 'mapel lama dipertahankan');
+    let d = g.waAdminDapodikMapelBaca('ADM');
+    const st = (r) => d.rombel.find((x) => x.nama === r).mapel.map((m) => m.kode + ':' + m.status).join(' ');
+    sama([d.periode.semester, d.semesterBeda, d.rombel.map((r) => r.nama + r.adaDapodik), d.rombelLain.map((r) => r.nama)], ['Ganjil', '', ['A4false', 'C10true', 'C11true'], ['Pilihan 1']]);
+    sama([st('C10'), st('C11'), st('A4')], ['MTK:cocok EKO:cocok INF:belum SOS:belum', 'INF:belum', 'PAI:belum']);
+    sama(d.rombel[1].sisa.map((x) => x.kode), ['700201090']);
+    d = g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'INF', '700201090');
+    sama([st('C10'), st('C11'), d.rombel[1].sisa], ['MTK:cocok EKO:cocok INF:cocok SOS:belum', 'INF:belum', []]);
+    gagal(() => g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '700201090'), /sudah dipasangkan dengan INF/);
+    gagal(() => g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'XXX', '-'), /tidak ditemukan/);
+    gagal(() => g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '<b>'), /tidak dikenali/);
+    d = g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '400300000');   // pilihan admin mengalahkan cocok otomatis
+    sama([st('C10'), d.rombel[1].mapel[1].bentrok], ['MTK:cocok EKO:belum INF:cocok SOS:cocok', 'Sosiologi']);
+    d = g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '-');
+    sama(st('C10'), 'MTK:cocok EKO:cocok INF:cocok SOS:lewati');
+    const r = g.waAdminDapodikMapelRinci('ADM', 'RC10');
+    sama([leger.idRombel, leger.tahun, leger.semester], ['RC10', '2026/2027', 'Ganjil']);
+    sama([r.siswa, r.siswaCocok, r.siswaMasalah.map((x) => x.nama + '=' + x.sebab)], [3, 1, ['Budi=Di Dapodik rombelnya C11', 'Cici=Di TH.E-Course rombelnya C11', 'Dodi=Belum ada di Dapodik', 'Tamu=Ada di Dapodik, tidak ada di Data Induk']]);
+    sama(r.nilaiKosong.map((x) => x.mapel + ':' + x.jumlah + ':' + x.nama), ['Ekonomi:1:Ani', 'Informatika:1:Budi'], 'nilai 0 bukan kosong, mapel yang dilewati tidak diperiksa');
+    // acuan & penyamaan nama
+    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '');
+    d = g.waAdminDapodikMapelBaca('ADM');
+    sama(d.acuan.length, 19, '17 tetap + 2 mapel baru dari kiriman');
+    sama(d.bedaNama.map((x) => [x.kode, x.namaDapodik, x.aman, x.sebab].join('|')), ['EKO|EKONOMI|true|', 'MTK|Matematika (Umum)|true|', 'INF|Komputer Aplikasi Perkantoran|false|sambungan']);
+    const simpan = []; ganti({ indSimpanInti_: (p, t, x) => { simpan.push([t, x._id, x['NAMA MAPEL']]); kelas.forEach((k) => { if (k.kodeMapel === x._id) k.namaMapel = x['NAMA MAPEL']; }); } });
+    gagal(() => g.waAdminDapodikMapelSamakan('SISWA', ['MTK']), /khusus admin/);
+    gagal(() => g.waAdminDapodikMapelSamakan('ADM', ['INF', 'PAI']), /Tidak ada nama/);
+    d = g.waAdminDapodikMapelSamakan('ADM', ['MTK', 'INF']);
+    sama([simpan, d.disamakan, d.bedaNama.map((x) => x.kode)], [[['mapel', 'MTK', 'Matematika (Umum)']], 1, ['EKO', 'INF']]);
+    sama(st('C10').slice(0, 9), 'MTK:cocok');
+    Object.keys(g.DPM.KODE).forEach((k) => { if (!g.DPM.NAMA[g.DPM.KODE[k]]) throw new Error('tanpa nama resmi: ' + k); });
+    sama([g.izAksi_('waAdminDapodikMapelSamakan'), g.memoBolehFn_('waAdminDapodikMapelSamakan'), g.PERF.TANPA_HAPUS.waAdminDapodikMapelSamakan], ['ubah', false, undefined], 'dijalankan sebagai fungsi tulis');
+    g.waStafLeger = () => { throw new Error('belum berjalan'); };
+    sama(g.waAdminDapodikMapelRinci('ADM', 'RC10').galatNilai, 'belum berjalan');
+    gagal(() => g.waAdminDapodikMapelRinci('ADM', 'R-LAIN'), /tidak ditemukan/);
+    g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Genap' });
+    sama(g.waAdminDapodikMapelBaca('ADM').semesterBeda, 'Genap 2026/2027');
+    sama([g.izAksi_('waAdminDapodikMapelBaca'), g.izAksi_('waAdminDapodikMapelRinci'), g.izAksi_('waAdminDapodikMapelPasang')], ['lihat', 'lihat', 'ubah']);
+  } finally {
+    Object.keys(asli).forEach((n) => { g[n] = asli[n]; }); U.newBlob = uLama.b; U.base64Decode = uLama.d; props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPM.PROP);
+  }
+});
+
 // v1.180.0: leger per rombel ikut disalin ke Supabase oleh putaran salinan nilai (NilaiSupabase.gs)
 tes('nsbData_: leger tiap rombel sama persis dengan waStafLeger, rekap kelas hanya dihitung sekali', () => {
   const asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });

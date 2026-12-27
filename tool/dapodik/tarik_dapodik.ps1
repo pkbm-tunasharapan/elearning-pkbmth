@@ -1,7 +1,7 @@
 # Penarik data peserta didik dari Web Service resmi aplikasi Dapodik di komputer ini (BACA SAJA).
 # Hasil: dikirim ke TH.E-Course (bila kunci pengiriman sudah diisi), atau berkas .xlsx berformat "Daftar Peserta Didik"
 # untuk menu Impor Dapodik / Laporan Data Induk vs Dapodik.
-# - Dari Dapodik hanya memanggil GET /WebService/getPesertaDidik. Tidak menyentuh database Dapodik.
+# - Dari Dapodik hanya memanggil GET /WebService/getPesertaDidik dan getRombonganBelajar (mapel per rombel). Tidak menyentuh database Dapodik.
 # - Data hanya dikirim ke server TH.E-Course lewat HTTPS. Server menyimpannya; Data Induk baru berubah setelah admin menekan Terapkan.
 # - Alamat Dapodik dibatasi ke komputer ini (localhost), pengalihan alamat dan proxy dimatikan, supaya token tidak terkirim ke tempat lain.
 # - Token dan kunci pengiriman disimpan terenkripsi (DPAPI): hanya bisa dibuka oleh pengguna Windows yang sama di komputer yang sama.
@@ -79,12 +79,12 @@ function Read-Jawaban($Res) {
 }
 
 # Apps Script memproses POST lalu mengalihkan ke alamat jawaban; alamat itu diambil dengan GET tanpa kunci maupun data.
-function Send-KeCourse([string]$Kunci, [string]$Berkas, [int]$Jumlah) {
+function Send-KeCourse([string]$Kunci, [string]$Berkas, [int]$Jumlah, [string]$Mapel) {
   $uri = [Uri]$Server
   if (-not (Test-AlamatServer $uri)) { Stop-Pesan 'Alamat server TH.E-Course tidak dikenali. Data tidak dikirim.' }
   [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
   # base64 dan kunci hanya berisi huruf aman, jadi JSON cukup dirangkai
-  $isi = [System.Text.Encoding]::ASCII.GetBytes('{"fn":"waDapodikKirim","args":["' + $Kunci + '","' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Berkas)) + '"]}')
+  $isi = [System.Text.Encoding]::ASCII.GetBytes('{"fn":"waDapodikKirim","args":["' + $Kunci + '","' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Berkas)) + '","' + $Mapel + '"]}')
   $res = $null
   try {
     for ($i = 0; $i -le 5; $i++) {
@@ -128,10 +128,11 @@ function Write-Log([string]$Teks) {
   } catch { }
 }
 
-function Get-DataDapodik([string]$Token) {
+# $Fungsi: nama layanan Web Service; $Apa: sebutannya di pesan
+function Get-DataDapodik([string]$Token, [string]$Fungsi = 'getPesertaDidik', [string]$Apa = 'peserta didik') {
   $uri = [Uri]$Alamat
   if (-not $uri.IsLoopback -or $uri.Scheme -ne 'http') { Stop-Pesan 'Alamat Dapodik harus di komputer ini, mis. http://localhost:5774' }
-  $url = '{0}/WebService/getPesertaDidik?npsn={1}' -f $Alamat.TrimEnd('/'), [Uri]::EscapeDataString($Npsn)
+  $url = '{0}/WebService/{1}?npsn={2}' -f $Alamat.TrimEnd('/'), $Fungsi, [Uri]::EscapeDataString($Npsn)
   $req = [System.Net.HttpWebRequest][System.Net.WebRequest]::Create($url)
   $req.Method = 'GET'; $req.Timeout = 180000; $req.ReadWriteTimeout = 180000
   $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.Accept = 'application/json'
@@ -149,11 +150,11 @@ function Get-DataDapodik([string]$Token) {
   # Dapodik menjawab penolakan sebagai teks biasa dengan HTTP 200
   if ($teks -match '^\s*Access denied') { Stop-Pesan 'Dapodik menolak akses. Periksa token, NPSN, dan izin alamat IP di menu Web Service, lalu jalankan dengan -GantiToken.' }
   try { $data = $teks | ConvertFrom-Json } catch { Stop-Pesan 'Jawaban Dapodik bukan data yang dikenali.' }
-  if ($null -eq $data -or -not ($data.PSObject.Properties.Name -contains 'rows')) { Stop-Pesan 'Jawaban Dapodik tidak berisi daftar peserta didik. Periksa token dan NPSN.' }
+  if ($null -eq $data -or -not ($data.PSObject.Properties.Name -contains 'rows')) { Stop-Pesan ('Jawaban Dapodik tidak berisi daftar {0}. Periksa token dan NPSN.' -f $Apa) }
   $baris = @($data.rows | Where-Object { $null -ne $_ })
-  if (-not $baris.Count) { Stop-Pesan 'Dapodik mengembalikan 0 peserta didik. Tidak ada berkas yang dibuat.' }
+  if (-not $baris.Count) { Stop-Pesan ('Dapodik mengembalikan 0 {0}. Tidak ada berkas yang dibuat.' -f $Apa) }
   if (($data.PSObject.Properties.Name -contains 'results') -and [int]$data.results -gt $baris.Count) {
-    Stop-Pesan ('Data tidak lengkap: Dapodik menyebut {0} peserta didik tetapi hanya mengirim {1}. Tidak ada berkas yang dibuat.' -f $data.results, $baris.Count)
+    Stop-Pesan ('Data tidak lengkap: Dapodik menyebut {0} {2} tetapi hanya mengirim {1}. Tidak ada berkas yang dibuat.' -f $data.results, $baris.Count, $Apa)
   }
   return ,$baris
 }
@@ -168,6 +169,33 @@ function Get-Nilai($Baris, [string[]]$Nama) {
     }
   }
   return ''
+}
+
+# Mapel (pembelajaran) per rombel, semester terbaru saja. Hasil: @{ b64; rombel; mapel }
+function Get-MapelDapodik([string]$Token) {
+  $baris = Get-DataDapodik $Token 'getRombonganBelajar' 'rombel'
+  $smt = ''
+  foreach ($r in $baris) { $s = Get-Nilai $r @('semester_id'); if ([string]::CompareOrdinal($s, $smt) -gt 0) { $smt = $s } }
+  $rombel = New-Object System.Collections.ArrayList; $n = 0; $adaIsian = $false
+  foreach ($r in $baris) {
+    if ((Get-Nilai $r @('semester_id')) -ne $smt) { continue }
+    $isi = New-Object System.Collections.ArrayList
+    $p = $r.PSObject.Properties['pembelajaran']
+    if ($p) {
+      $adaIsian = $true
+      foreach ($m in @($p.Value)) {
+        if ($null -eq $m) { continue }
+        [void]$isi.Add([ordered]@{ id = (Get-Nilai $m @('pembelajaran_id')); kode = (Get-Nilai $m @('mata_pelajaran_id')); nama = (Get-Nilai $m @('mata_pelajaran_id_str', 'nama_mata_pelajaran'))
+          lokal = (Get-Nilai $m @('nama_mata_pelajaran')); guru = (Get-Nilai $m @('ptk_id_str', 'ptk_terdaftar_id_str')); jam = (Get-Nilai $m @('jam_mengajar_per_minggu')) })
+        $n++
+      }
+    }
+    [void]$rombel.Add([ordered]@{ id = (Get-Nilai $r @('rombongan_belajar_id')); nama = (Get-Nilai $r @('nama')); tingkat = (Get-Nilai $r @('tingkat_pendidikan_id_str', 'tingkat_pendidikan_id'))
+      jenis = (Get-Nilai $r @('jenis_rombel_str', 'jenis_rombel')); mapel = $isi.ToArray() })
+  }
+  if (-not $adaIsian) { Stop-Pesan 'Web Service tidak menyediakan mapel per rombel (isian "pembelajaran").' }
+  $teks = ConvertTo-Json -InputObject ([ordered]@{ semester = $smt; rombel = $rombel.ToArray() }) -Depth 6 -Compress
+  return @{ b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($teks)); rombel = $rombel.Count; mapel = $n }
 }
 
 # Judul (tingkat 1), subjudul (tingkat 2), nama isian Web Service, wajib ada
@@ -238,6 +266,12 @@ try {
   $kunci = Get-KunciKirim
   Write-Host 'Mengambil data peserta didik dari Dapodik...'
   $baris = Get-DataDapodik $token
+  # mapel hanya untuk pengiriman langsung; bila gagal, data siswa tetap dikirim
+  $mapel = $null; $galatMapel = ''
+  if ($kunci) {
+    Write-Host 'Mengambil mapel per rombel dari Dapodik...'
+    try { $mapel = Get-MapelDapodik $token } catch { $galatMapel = $_.Exception.Message }
+  }
   $token = $null
 
   # kolom yang tidak disediakan Web Service TIDAK ditulis, supaya impor tidak menganggapnya kosong
@@ -280,7 +314,7 @@ try {
   if ($kunci) {
     Write-Host 'Mengirim ke TH.E-Course...'
     $sementara = Join-Path ([System.IO.Path]::GetTempPath()) ('dapodik-' + [Guid]::NewGuid().ToString('N') + '.xlsx')
-    try { Save-Xlsx $sementara $tabel; Send-KeCourse $kunci $sementara $jumlah }
+    try { Save-Xlsx $sementara $tabel; Send-KeCourse $kunci $sementara $jumlah $(if ($mapel) { $mapel.b64 } else { '' }) }
     catch { $galatKirim = $_.Exception.Message }
     finally { if (Test-Path -LiteralPath $sementara) { Remove-Item -LiteralPath $sementara -Force } }
     $kunci = $null
@@ -301,6 +335,8 @@ try {
   if ($ganda) { Write-Host ('Perhatian: {0} baris berulang untuk peserta didik yang sama dilewati (rombel pertama yang dipakai).' -f $ganda) }
   if ($tanpaNama) { Write-Host ('Perhatian: {0} baris tanpa nama dilewati.' -f $tanpaNama) }
   if ($tanpa.Count) { Write-Host ('Tidak disediakan Web Service, jadi tidak disertakan: ' + ($tanpa -join ', ') + '.') }
+  if ($mapel) { Write-Host ('Mapel di Dapodik: {0} mapel di {1} rombel.' -f $mapel.mapel, $mapel.rombel) }
+  if ($galatMapel) { Write-Host ('Perhatian: daftar mapel tidak ikut terkirim. ' + $galatMapel) }
   if ($berkas) {
     Write-Host ('Berkas: ' + $berkas)
     Write-Host 'Berkas ini berisi NIK dan data pribadi. Hapus setelah selesai dipakai.'

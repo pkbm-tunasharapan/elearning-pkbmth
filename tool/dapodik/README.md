@@ -1,7 +1,8 @@
 # Penarik data siswa Dapodik
 
 Mengambil daftar peserta didik dari **Web Service resmi Dapodik** di komputer yang sama, lalu mengirimnya ke TH.E-Course
-(atau membuat `.xlsx`) untuk menu *Impor Dapodik* dan *Laporan Data Induk vs Dapodik*. Dapodik hanya dibaca, tidak diubah.
+(atau membuat `.xlsx`) untuk menu *Impor Dapodik* dan *Laporan Data Induk vs Dapodik*. Pengiriman langsung juga membawa mapel per rombel
+(`getRombonganBelajar`) untuk menu *Mapel vs Dapodik*; bila mapel gagal diambil, data siswa tetap dikirim. Dapodik hanya dibaca, tidak diubah.
 
 ## Pemakaian
 
