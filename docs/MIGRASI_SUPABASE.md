@@ -849,6 +849,11 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.195.2 — Mapel pilihan Dapodik
+
+- Kiriman pertama: 17 rombel = 9 rombel biasa + 8 rombel "Matapelajaran Pilihan" (C11/C12 × EKO, GEO, SOS, TIK). Rombel pilihan digabung ke rombel induknya
+  (bagian nama sebelum `-`); nama rombelnya disimpan di `dapodik.rombel` karena nilai mapel itu kelak masuk ke rombel tersebut.
+
 ## v1.195.1 — Pembacaan Supabase yang melewati batas waktu
 
 - Gejala: `in2Muat_: induk2_semua gagal (HTTP 500)`, `canceling statement due to statement timeout` (batas 3 detik peran anon), terutama saat sepi.

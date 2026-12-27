@@ -6904,6 +6904,11 @@ tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tid
     sama([leger.idRombel, leger.tahun, leger.semester], ['RC10', '2026/2027', 'Ganjil']);
     sama([r.siswa, r.siswaCocok, r.siswaMasalah.map((x) => x.nama + '=' + x.sebab)], [3, 1, ['Budi=Di Dapodik rombelnya C11', 'Cici=Di TH.E-Course rombelnya C11', 'Dodi=Belum ada di Dapodik', 'Tamu=Ada di Dapodik, tidak ada di Data Induk']]);
     sama(r.nilaiKosong.map((x) => x.mapel + ':' + x.jumlah + ':' + x.nama), ['Ekonomi:1:Ani', 'Informatika:1:Budi'], 'nilai 0 bukan kosong, mapel yang dilewati tidak diperiksa');
+    // mapel pilihan (rombel tersendiri "C11-...") ikut rombel induknya, termasuk saat namanya diberi spasi
+    const pil = g.dpmBanding_(kelas, [{ nama: 'C11', jenis: 'Kelas', mapel: [] }, { nama: 'C11-TIK', jenis: 'Matapelajaran Pilihan', mapel: [{ id: 'q', kode: '700106100', nama: 'Informatika', jam: 5 }] },
+      { nama: 'C 10 - EKO', jenis: 'Matapelajaran Pilihan', mapel: [{ id: 'r', kode: '401250100', nama: 'Ekonomi' }] }, { nama: 'C11-X', jenis: 'Kelas', mapel: [] }], {});
+    const c11 = pil.rombel.find((r) => r.nama === 'C11').mapel[0];
+    sama([c11.status, c11.dapodik.rombel, c11.dapodik.id, pil.rombel.find((r) => r.nama === 'C10').adaDapodik, pil.rombelLain.map((r) => r.nama)], ['cocok', 'C11-TIK', 'q', false, ['C 10 - EKO', 'C11-X']]);
     // acuan & penyamaan nama
     g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '');
     d = g.waAdminDapodikMapelBaca('ADM');

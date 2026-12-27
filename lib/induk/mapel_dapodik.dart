@@ -192,7 +192,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
       'cocok' => (
           Icons.check_circle_rounded,
           Colors.green.shade700,
-          [teks(dp['nama']), if (teks(dp['guru']).isNotEmpty) teks(dp['guru']), angka(dp['jam']) > 0 ? '${angka(dp['jam'])} jam' : 'jam masih 0'].join(' · ')
+          [teks(dp['nama']), if (teks(dp['rombel']).isNotEmpty) 'rombel ${teks(dp['rombel'])}', if (teks(dp['guru']).isNotEmpty) teks(dp['guru']), angka(dp['jam']) > 0 ? '${angka(dp['jam'])} jam' : 'jam masih 0'].join(' · ')
         ),
       'lewati' => (Icons.remove_circle_outline_rounded, cs.outline, 'Tidak dikirim ke Dapodik'),
       _ => (
