@@ -55,9 +55,17 @@ function dpmPeriode_(s) {
 
 // kelas: [{idRombel, namaRombel, program, kodeMapel, namaMapel, namaTutor}] (Data Induk); dp: rombel Dapodik; pas: pasangan pilihan admin.
 // status mapel: 'cocok' | 'belum' (belum ada di rombel itu di Dapodik / belum berpasangan) | 'lewati'
+// Mapel pilihan berada di rombel tersendiri di Dapodik (jenis "Matapelajaran Pilihan", mis. "C11-EKO"): ikut rombel induknya (C11).
+function dpmInduk_(r) {
+  var n = dpmRombel_(r.nama);
+  return /pilihan/i.test(r.jenis || '') && n.indexOf('-') > 0 ? n.slice(0, n.indexOf('-')) : '';
+}
 function dpmBanding_(kelas, dp, pas) {
-  var perNama = {}, dipakai = {}, rombel = {}, urut = [];
-  dp.forEach(function(r) { var k = dpmRombel_(r.nama); (perNama[k] = perNama[k] || []).push(r); });
+  var perNama = {}, pilihan = {}, dipakai = {}, rombel = {}, urut = [];
+  dp.forEach(function(r) {
+    var k = dpmRombel_(r.nama), induk = dpmInduk_(r);
+    if (induk) (pilihan[induk] = pilihan[induk] || []).push(r); else (perNama[k] = perNama[k] || []).push(r);
+  });
   kelas.forEach(function(k) {
     if (!rombel[k.idRombel]) { rombel[k.idRombel] = { id: k.idRombel, nama: k.namaRombel, program: k.program, kelas: [] }; urut.push(k.idRombel); }
     rombel[k.idRombel].kelas.push(k);
@@ -65,14 +73,18 @@ function dpmBanding_(kelas, dp, pas) {
   var hasil = urut.map(function(id) {
     var r = rombel[id], cocokR = perNama[dpmRombel_(r.nama)] || [], ambil = {}, baris = [];
     if (cocokR.length) dipakai[dpmRombel_(r.nama)] = true;
+    // rombel biasa didahulukan; mapel pilihan membawa nama rombelnya (nilainya kelak masuk ke rombel itu)
     cocokR.forEach(function(d) { baris = baris.concat(d.mapel); });
+    (cocokR.length ? pilihan[dpmRombel_(r.nama)] || [] : []).forEach(function(d) {
+      d.mapel.forEach(function(m) { baris.push({ id: m.id, kode: m.kode, nama: m.nama, lokal: m.lokal, guru: m.guru, jam: m.jam, rombel: d.nama }); });
+    });
     var cari = function(kode) { return baris.filter(function(m) { return m.kode === kode; })[0] || null; };
     var mapel = r.kelas.map(function(k) {
       var pilih = pas[r.program + '|' + k.kodeMapel] || '', x = { kode: k.kodeMapel, nama: k.namaMapel, tutor: k.namaTutor || '', pilihan: pilih, status: 'belum', dapodik: null };
       if (pilih === '-') { x.status = 'lewati'; return x; }
       var d = pilih ? cari(pilih) : (DPM.KODE[k.kodeMapel] && cari(DPM.KODE[k.kodeMapel])) ||
         baris.filter(function(m) { return dpmNama_(m.nama) === dpmNama_(k.namaMapel) || (m.lokal && dpmNama_(m.lokal) === dpmNama_(k.namaMapel)); })[0];
-      if (d) { x.status = 'cocok'; x.dapodik = { id: d.id, kode: d.kode, nama: d.nama, guru: d.guru, jam: d.jam }; (ambil[d.kode] = ambil[d.kode] || []).push(x); }
+      if (d) { x.status = 'cocok'; x.dapodik = { id: d.id, kode: d.kode, nama: d.nama, guru: d.guru, jam: d.jam }; if (d.rombel) x.dapodik.rombel = d.rombel; (ambil[d.kode] = ambil[d.kode] || []).push(x); }
       return x;
     });
     // satu mapel Dapodik hanya boleh menerima nilai dari satu mapel; pilihan admin didahulukan dari cocok otomatis
@@ -87,7 +99,7 @@ function dpmBanding_(kelas, dp, pas) {
     return { id: r.id, nama: r.nama, program: r.program, adaDapodik: cocokR.length > 0, jumlah: n, mapel: mapel, sisa: Object.keys(sisa).map(function(k) { return sisa[k]; }) };
   });
   hasil.sort(function(a, b) { return String(a.nama).localeCompare(String(b.nama), 'id', { numeric: true }); });
-  return { rombel: hasil, rombelLain: dp.filter(function(r) { return !dipakai[dpmRombel_(r.nama)]; }).map(function(r) { return { nama: r.nama, jenis: r.jenis, mapel: r.mapel.length }; }) };
+  return { rombel: hasil, rombelLain: dp.filter(function(r) { return !dipakai[dpmInduk_(r) || dpmRombel_(r.nama)]; }).map(function(r) { return { nama: r.nama, jenis: r.jenis, mapel: r.mapel.length }; }) };
 }
 
 // Acuan nama resmi: {kode: nama} dari seluruh mapel di kiriman, ditambah daftar tetap di atas.
