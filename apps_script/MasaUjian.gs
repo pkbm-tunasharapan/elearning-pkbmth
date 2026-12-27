@@ -810,6 +810,7 @@ function waStafMasaHadirBukaMapel(token, idMasa, kode, alasan) {
 // v1.131.0: aplikasi siswa melaporkan lokasi palsu (fake GPS / mock location) yang terdeteksi saat "Cek lokasi".
 // Dicatat ke log pengawas (sekali per 10 menit per siswa per ujian agar tidak membanjiri log).
 function waUjianLokasiPalsu(idUjian, idRombel, nama, info) {
+  sjgPeriksa_('waUjianLokasiPalsu', nama, idRombel);
   idUjian = String(idUjian || '').trim(); idRombel = String(idRombel || '').trim(); nama = String(nama || '').trim();
   if (!idUjian || !idRombel || !nama) return { sukses: false };
   var j = ujJadwalDariUjian_(idUjian);

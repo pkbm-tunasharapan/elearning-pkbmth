@@ -480,6 +480,7 @@ function ujStatus_(j, idRombel, nama) {
 
 // ---------------- pembungkus endpoint siswa ----------------
 function waStatusUjian(idUjian, idRombel, idMapel, nama) {
+  sjgPeriksa_('waStatusUjian', nama, idRombel);
   // v1.104.2: dipanggil aplikasi (Supabase tidak punya status segar) -> hasilnya sekaligus disimpan ke uj_status,
   // sehingga panggilan berikutnya siswa ini kembali lewat Supabase (tidak 10+ detik lagi).
   var segar = !UJS_MEMO_ && globalThis.__API_FN === 'waStatusUjian' && !globalThis.__INTIP && typeof ujsSegarSatu_ === 'function' && bljKunci_();
@@ -509,6 +510,7 @@ function waStatusUjianInti_(idUjian, idRombel, idMapel, nama) {
 }
 
 function waMulaiUjian(idUjian, idRombel, idMapel, nama, kodeAkses, pin, tokenUjian, perangkat, lokasi) {
+  sjgPeriksa_('waMulaiUjian', nama, idRombel);
   // E2: status Supabase hanya ditandai basi bila ujian benar-benar dimulai (atau galat tak terduga).
   // Penolakan biasa (PIN/kode salah, belum dibuka, kelayakan) tidak mengubah data siswa; perubahan tab AKSES
   // sudah menandai basi sendiri lewat ujUbah_ -> ujsBerubah_.
@@ -642,6 +644,7 @@ function ujGerbangMulai_(j, idMapel, idRombel, nama, kodeAkses, tokenUjian) {
 }
 
 function waSubmitUjian(payload) {
+  sjgPeriksa_('waSubmitUjian', payload && payload.nama, payload && payload.idRombel);
   try { return waSubmitUjianInti_(payload); }
   finally { try { if (payload) ujsBasi_(payload.idUjian, payload.idRombel, payload.nama, true); } catch (eS) {} }   // E2
 }

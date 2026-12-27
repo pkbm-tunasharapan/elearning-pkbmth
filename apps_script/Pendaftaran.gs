@@ -487,6 +487,7 @@ function waLogin(nama, kataSandi) {
 
 // ---------- pembungkus pencatat log untuk fungsi siswa yang sudah ada ----------
 function waSubmitJawaban(payload) {
+  sjgPeriksa_('waSubmitJawaban', payload && payload.nama, payload && payload.idRombel);
   MATERI_MEMO_ = {};   // v1.88.1: sheet Materi cukup dibaca sekali per kiriman
   try { return waSubmitJawabanInti_(payload); } finally { MATERI_MEMO_ = null; }
 }
@@ -522,6 +523,7 @@ function waMulaiUjianLama_(idUjian, idRombel, idMapel, nama, kodeAkses) {
 }
 
 function waLaporPindahTab(idUjian, idRombel, nama, kodeAkses, jenis) {
+  sjgPeriksa_('waLaporPindahTab', nama, idRombel);
   try { return waLaporPindahTabInti_(idUjian, idRombel, nama, kodeAkses, jenis); }
   finally { try { ujsBasi_(idUjian, idRombel, nama, true); } catch (eS) {} }   // E2
 }

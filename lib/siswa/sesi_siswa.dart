@@ -94,6 +94,7 @@ class SesiSiswa extends ChangeNotifier {
   Future<void> muat() async {
     Api.instance.siapkanArgs = _siapkanArgs;
     Api.instance.pulihkanArgs = _pulihkanArgs;
+    Api.instance.tandaSiswa = () => {'s': token, 't': teks(data['tandaBelajar'])};
     try {
       final sp = await SharedPreferences.getInstance();
       kodeAkses = sp.getString('siswaKode') ?? '';
@@ -210,7 +211,13 @@ class SesiSiswa extends ChangeNotifier {
   Future<List<dynamic>?> _pulihkanArgs(String fn, List<dynamic> args) async {
     if (!masuk || ModeLihat.instance.aktif || _tanpaPulih.contains(fn)) return null;
     final i = _posisiToken(args);
-    if (i < 0) return null;
+    if (i < 0) {
+      // v1.194.0: tanda masuk ada di luar args; perbarui lalu kirim ulang permintaan yang sama
+      if (!Api.fnTandaSiswa.contains(fn)) return null;
+      final lama = '$token|${teks(data['tandaBelajar'])}';
+      await _perpanjang();
+      return !masuk || lama == '$token|${teks(data['tandaBelajar'])}' ? null : args;
+    }
     if (args[i] == token) await _perpanjang();
     return !masuk || token.isEmpty || args[i] == token ? null : _tukar(args, i, token);
   }

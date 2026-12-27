@@ -60,6 +60,7 @@ function doPost(e) {
       API_FN_SAAT_INI_ = fn;
       SHEET_MEMO_ = memoBolehFn_(fn) ? {} : null;   // v1.88.4: fungsi baca -> tiap sheet cukup dibaca sekali
       globalThis.__API_FN = fn; globalThis.__API_ARGS = args; globalThis.__API_V = String(body.v || ""); globalThis.__DINAS = false; globalThis.__INTIP = false; globalThis.__STAF_P = null; globalThis.__AI_PAKSA = '';
+      globalThis.__API_SIS = body.sis && typeof body.sis === 'object' ? body.sis : null;   // v1.194.0: tanda masuk siswa (JagaSiswa.gs)
       if (body.intip && typeof intipJaga_ === 'function') intipJaga_(fn, String(body.intip));   // v1.81.0: Lihat sebagai (hanya baca)
       // Rancangan 03a: fungsi tulis -> semua tulisan keuangannya dikirim ke Supabase sekaligus di akhir (gagal satu = tidak ada yang tersimpan)
       var hasilFn = !memoBolehFn_(fn) && !body.intip ? in2KeuJalan_(function() { return globalThis[fn].apply(null, args); }) : globalThis[fn].apply(null, args);

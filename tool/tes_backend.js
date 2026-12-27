@@ -6998,5 +6998,54 @@ tes('satu email satu akun: ditolak bila milik orang lain, data lama dan orang ya
   } finally { nama.forEach((k) => { g[k] = asli[k]; }); }
 });
 
+// v1.194.0: fungsi siswa lama hanya menerima tanda masuk milik siswa yang disebut
+tes('jaga siswa: tanda sah/habis/palsu/milik siswa lain, mode catat dan mode wajib, ujian berkode akses tidak terputus', () => {
+  const nama = ['bljKunci_', 'opsCatat_', 'opsSimpan_', 'riwayatCache_', 'taDibukaUntuk_', '__API_SIS', '__API_FN', '__API_V', '__INTIP', 'HtmlService', 'mtAktif_', 'pastikanSemuaSheetAda'], asli = {};
+  nama.forEach((k) => { asli[k] = g[k]; });
+  const blobAsli = Utilities.newBlob, wajibAsli = g.SJG.WAJIB, catat = [];
+  const galat = (f) => { try { f(); return ''; } catch (e) { return String(e.message); } };
+  try {
+    Utilities.newBlob = (x) => { const b = Buffer.from(x); return { getBytes: () => Array.from(b).map((n) => (n > 127 ? n - 256 : n)), getDataAsString: () => b.toString('utf8') }; };
+    Object.assign(g, { bljKunci_: () => 'kunci-uji', opsCatat_: (s, f, ms, k) => { catat.push(f + '|' + k); }, opsSimpan_: () => { catat.push('simpan'); },
+      riwayatCache_: () => ({}), taDibukaUntuk_: () => [], __API_FN: 'x', __API_V: '1.194.0', __INTIP: false });
+    const ani = g.bljTanda_('Ani Ñ', 'R1'), sesi = 'S'.repeat(72);
+    cache.put('sis_' + sesi, JSON.stringify({ nama: 'Ani Ñ', idRombel: 'R1' }));
+    const habis = (() => { const p = 'v2.' + (Date.now() - 1000) + '.' + ani.split('.').slice(2, 4).join('.'); return p + '.' + g.bljHex_(Utilities.computeHmacSha256Signature(p, 'kunci-uji')); })();
+    const h = (sis, n, r) => { g.__API_SIS = sis; return g.sjgHasil_(n, r); };
+    sama([h({ t: ani }, 'ani  ñ', 'R1'), h({ s: sesi }, 'Ani Ñ', 'R1'), h({ t: habis, s: sesi }, 'Ani Ñ', 'R1'), h({ t: ani }, undefined)], ['ok', 'ok', 'ok', 'ok'], 'sah');
+    sama([h({ t: ani }, 'Budi', 'R1'), h({ s: sesi }, 'Ani Ñ', 'R2'), h({ t: ani }, '', 'R1')], ['beda', 'beda', 'beda'], 'milik siswa lain');
+    sama([h({ t: habis }, 'Ani Ñ', 'R1'), h({ t: ani.slice(0, -1) + (ani.endsWith('0') ? '1' : '0') }, 'Ani Ñ', 'R1'), h({ s: '', t: '' }, 'Ani Ñ', 'R1'), h({ s: 'S'.repeat(50) }, 'Ani Ñ', 'R1')], Array(4).fill('basi'), 'habis / palsu');
+    sama([h(null, 'Ani Ñ', 'R1'), h('teks', 'Ani Ñ', 'R1')], ['kosong', 'kosong'], 'tanpa tanda');
+    // mode catat: tidak menolak
+    g.SJG.WAJIB = false; g.__API_SIS = null; catat.length = 0;
+    sama([typeof g.waGetRiwayatJawaban('MP1', 'Ani Ñ'), catat], ['object', ['waGetRiwayatJawaban|sjg:kosong v1.194.0']], 'mode catat');
+    g.__API_FN = ''; g.__API_V = ''; catat.length = 0; g.sjgPeriksa_('waGetMateri');
+    sama(catat, ['waGetMateri|sjg:kosong vweb', 'simpan'], 'halaman web lama tercatat');
+    // mode wajib
+    g.SJG.WAJIB = true; g.__API_FN = 'x';
+    const baca = (sis, n) => galat(() => { g.__API_SIS = sis; g.waGetRiwayatJawaban('MP1', n); });
+    sama([baca({ t: ani }, 'Ani Ñ'), baca({ t: ani }, 'Budi'), baca({ t: habis }, 'Ani Ñ'), /versi lama/.test(baca(null, 'Ani Ñ'))], ['', 'SESI_HABIS', 'SESI_HABIS', true], 'mode wajib');
+    g.__API_SIS = null;
+    sama(Object.keys(g.SJG.KODE_AKSES).map((f) => galat(() => g.sjgPeriksa_(f, 'Ani Ñ', 'R1'))), ['', '', '', ''], 'ujian berkode akses tidak terputus');
+    g.__INTIP = { jenis: 'siswa' };
+    sama(baca(null, 'Ani Ñ'), '', 'mode lihat');
+    g.__INTIP = false;
+    let isi = ''; const keluar = { setTitle: () => keluar, addMetaTag: () => keluar, isi: () => isi };
+    Object.assign(g, { mtAktif_: () => false, pastikanSemuaSheetAda: () => {}, HtmlService: { createHtmlOutput: (x) => { isi = x; return keluar; }, createTemplateFromFile: () => { throw new Error('halaman lama terbuka'); } } });
+    g.doGet({ parameter: {} });
+    sama(/href="https:\/\/pkbm-tunasharapan\.github\.io\/elearning-pkbmth\/"/.test(isi), true, 'halaman lama diarahkan');
+  } finally { nama.forEach((k) => { g[k] = asli[k]; }); g.SJG.WAJIB = wajibAsli; Utilities.newBlob = blobAsli; }
+});
+tes('jaga siswa: daftar di aplikasi sama dengan fungsi yang memeriksa di server', () => {
+  const src = berkas.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n').replace(/\r/g, '');
+  const server = [...src.matchAll(/function (wa\w+)\([^)]*\) \{\n(?:  payload = payload \|\| \{\};\n)?  sjgPeriksa_\('(wa\w+)'/g)];
+  server.forEach((m) => sama(m[1], m[2], 'nama fungsi'));
+  sama(server.length, (src.match(/^  sjgPeriksa_\(/gm) || []).length, 'semua di baris pertama');
+  const blok = /fnTandaSiswa = \{([^}]*)\}/.exec(fs.readFileSync(path.join(akar, 'lib', 'api.dart'), 'utf8'))[1];
+  const app = [...blok.matchAll(/'(wa\w+)'/g)].map((m) => m[1]);
+  // waKirimChat & waPollRombel hanya dipakai halaman web lama
+  sama(server.map((m) => m[1]).filter((f) => f !== 'waKirimChat' && f !== 'waPollRombel').sort(), app.sort());
+});
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

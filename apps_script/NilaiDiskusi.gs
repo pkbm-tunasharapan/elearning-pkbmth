@@ -570,6 +570,7 @@ function bacaRoster_(idRombel) {
 }
 // Dipanggil halaman siswa saat membuka sebuah materi. Gagal diam-diam: tidak boleh mengganggu siswa.
 function waTandaiBaca(idRombel, idMapel, nama, idMateri) {
+  sjgPeriksa_('waTandaiBaca', nama, idRombel);
   try {
     idRombel = String(idRombel || '').trim(); idMateri = String(idMateri || '').trim();
     if (!idRombel || !idMateri || !nama) return { sukses: false };

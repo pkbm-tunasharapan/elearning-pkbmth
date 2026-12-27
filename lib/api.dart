@@ -130,6 +130,15 @@ class Api {
   Future<List<dynamic>> Function(String fn, List<dynamic> args)? siapkanArgs;
   Future<List<dynamic>?> Function(String fn, List<dynamic> args)? pulihkanArgs;
 
+  /// v1.194.0: fungsi siswa yang hanya menyebut nama + rombel; permintaannya disertai tanda masuk siswa ([tandaSiswa]).
+  /// Daftarnya sama dengan pemanggil sjgPeriksa_ di apps_script (dijaga tool/tes_backend.js).
+  static const fnTandaSiswa = {
+    'waGetMateri', 'waGetRiwayatJawaban', 'waSimpanDraftDiskusi', 'waGetDraftDiskusi', 'waSubmitJawaban', 'waTandaiBaca', 'waAbsenIsi',
+    'waRuangPoll', 'waRuangKirim', 'waRuangCek', 'waUlangTahun', 'waUcapkanUlangTahun', 'waSiswaKalender', 'waMediaAjarSiswa',
+    'waStatusUjian', 'waMulaiUjian', 'waSubmitUjian', 'waLaporPindahTab', 'waUjianDetak', 'waUjianLokasiPalsu', 'waUjianAjukan',
+  };
+  Map<String, String> Function()? tandaSiswa;
+
   /// v1.81.0: kunci mode "Lihat sebagai" (Admin, hanya baca). Bila terisi, dikirim di setiap permintaan;
   /// server hanya mengizinkan fungsi baca.
   String? intip;
@@ -255,7 +264,8 @@ class Api {
   }
 
   Future<dynamic> call(String fn, [List<dynamic> args = const [], Duration batas = const Duration(seconds: 120)]) async {
-    String isi(List<dynamic> a) => jsonEncode({'fn': fn, 'args': a, 'v': kVersi, 'pf': kIsWeb ? 'web' : 'android', if (intip != null) 'intip': intip});
+    String isi(List<dynamic> a) => jsonEncode({'fn': fn, 'args': a, 'v': kVersi, 'pf': kIsWeb ? 'web' : 'android', if (intip != null) 'intip': intip,
+          if (fnTandaSiswa.contains(fn) && tandaSiswa != null) 'sis': tandaSiswa!()});
     String? kunci(List<dynamic> a) => bolehCache(fn) ? '$fn|${jsonEncode(a)}' : null;
     final kunciCache = kunci(args);
     if (kunciCache != null && Zone.current[zonaMode] == 'cache') {
