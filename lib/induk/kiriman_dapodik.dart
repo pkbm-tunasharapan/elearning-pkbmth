@@ -107,7 +107,7 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Kunci ini hanya tampil sekali. Di komputer Dapodik, tempel kunci ini saat diminta alat Dapodik. '
-                'Kunci hanya bisa mengirim data Dapodik, tidak bisa membaca atau mengubah data lain.'),
+                'Kunci hanya bisa mengirim data Dapodik dan mengambil nilai yang baru Anda siapkan untuk Dapodik, tidak bisa mengubah data lain.'),
             const SizedBox(height: 12),
             SelectableText(kunci, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
           ]),

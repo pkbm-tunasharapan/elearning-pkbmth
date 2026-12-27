@@ -1,7 +1,15 @@
 import 'package:elearning_staf/induk/mapel_dapodik.dart';
+import 'package:elearning_staf/induk/nilai_dapodik.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('ringkasan kirim nilai: hanya jumlah yang ada, batal dan gagal terlihat', () {
+    expect(ringkasNilaiDapodik({}), '');
+    expect(ringkasNilaiDapodik({'waktu': 'W', 'batal': true}), 'Kirim nilai dibatalkan W');
+    expect(ringkasNilaiDapodik({'waktu': 'W', 'baru': 3, 'gagal': 1, 'pesan': 'MTK: ditolak'}), 'Nilai dikirim W: 3 baru, 1 GAGAL. MTK: ditolak');
+    expect(ringkasNilaiDapodik({'waktu': 'W'}), 'Nilai dikirim W: tidak ada yang ditulis');
+  });
+
   test('daftar mapel kurang: hanya yang belum ada, rombel tanpa Dapodik disebut', () {
     final t = daftarMapelKurang({
       'rombel': [

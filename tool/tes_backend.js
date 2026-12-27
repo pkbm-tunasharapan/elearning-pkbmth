@@ -6853,6 +6853,56 @@ tes('kiriman Dapodik: kunci hanya bisa mengirim, kiriman disimpan tanpa mengubah
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); }
 });
 
+tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambil dengan kunci, laporan hanya jumlah', () => {
+  const g = konteks, asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });
+  const gagal = (f, pola) => { let e = ''; try { f(); } catch (x) { e = x.message; } if (!pola.test(e)) throw new Error('galat ' + pola + ', didapat "' + e + '"'); };
+  const kls = (kode, nama) => ({ idRombel: 'RC11', namaRombel: 'C11', program: 'PKT-C', kodeMapel: kode, namaMapel: nama, namaTutor: 'T' });
+  const kelas = [kls('MTK', 'Matematika'), kls('EKO', 'Ekonomi'), kls('SEJ', 'Sejarah')];
+  const sis = (n, nama, rombel, status) => ({ baris: n + 1, id: 'W' + n, nama, nisn: '9' + n, nik: '', tgl: '', rombel, status });
+  let kini = 'Ganjil', pd = null, jejak = '';
+  const mp = { semester: '20261', rombel: [{ id: 'r1', nama: 'C11', jenis: 'Kelas', mapel: [{ id: 'p1', kode: '401000000', nama: 'Matematika (Umum)' }] },
+    { id: 'r2', nama: 'C11-EKO', jenis: 'Matapelajaran Pilihan', mapel: [{ id: 'p2', kode: '401250100', nama: 'Ekonomi' }] }] };
+  try {
+    props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPN.PROP); props.deleteProperty(g.DPM.PROP);
+    pd = [{ nama: 'ANI', nisn: '91', tgl: '2010-01-01', rombel: 'C11' }, { nama: 'BUDI', nisn: '92', rombel: 'C 11' }, { nama: 'CICI', nisn: '93', rombel: 'C10' }, { nama: 'DODI', nisn: '94', rombel: 'C11' }];
+    ganti({
+      catat_: (...a) => { jejak += JSON.stringify(a); }, wajibAdmin_: (t) => { if (t !== 'ADM') throw new Error('Fitur ini khusus admin.'); return { id: 'U1', nama: 'Admin Uji', peran: 'Admin' }; },
+      absKelas_: () => kelas, nilKelasRapor_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: kini }), nilKtx_: () => ({}), dpmKiriman_: () => ({ pd, mp }),
+      dpkDataSim_: () => ({ sim: [sis(1, 'Ani', 'RC11', 'Aktif'), sis(2, 'Budi', 'RC11', 'Aktif'), sis(3, 'Cici', 'RC11', 'Aktif'), sis(4, 'Dodi', 'RC11', 'Keluar'), sis(5, 'Eka', 'RC10', 'Aktif')], rombelSim: { RC11: 'C11' } }),
+      waStafLeger: () => ({ aturan: { kkm: 70 }, wb: [{ idWb: 'W1', nilai: { MTK: 0, EKO: 80, SEJ: 70 } }, { idWb: 'W2', nilai: { MTK: 90, EKO: null } }, { idWb: 'W3', nilai: { MTK: 75, EKO: 75 } }] }),
+      nilRekapKelas_: (k, kl) => (kl.kodeMapel === 'EKO' ? [{ idWb: 'W1', akhir: 80, lengkap: false }] : [{ idWb: 'W1', akhir: 0, lengkap: true }, { idWb: 'W2', akhir: 90, lengkap: true }]),
+    });
+    gagal(() => g.waAdminDapodikNilaiSiapkan('SISWA', 'RC11', ['MTK']), /khusus admin/);
+    gagal(() => g.waAdminDapodikNilaiBaca('SISWA'), /khusus admin/);
+    gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK']), /Kunci pengiriman/);
+    const kunci = g.waAdminDapodikKunciBuat('ADM').kunci;
+    sama(g.waDapodikNilaiAmbil(kunci), { ada: false }, 'belum ada yang disiapkan');
+    gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RX', ['MTK']), /tidak ditemukan/);
+    gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['SEJ']), /Tidak ada mapel/);
+    gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']), /Belum ada nilai akhir/);   // satu-satunya nilainya masih sementara
+    const h = g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK', 'EKO', 'SEJ']);
+    sama([h.nilai, h.siswa, h.tanpaDapodik, h.mapel.map((m) => [m.kode, m.rombel, m.siap, m.kosong, m.sementara].join(' '))], [2, 2, ['Cici'], ['MTK C11 2 0 0', 'EKO C11-EKO 0 1 1']]);
+    gagal(() => g.waDapodikNilaiAmbil('dpk1_' + '0'.repeat(64)), /tidak berlaku/);
+    const p = g.waDapodikNilaiAmbil(kunci);
+    sama([p.id === h.id, p.semester, p.rombel, p.kkm], [true, '20261', 'C11', 70]);
+    sama(p.mapel.map((m) => [m.kode, m.rombelId, m.pembelajaranId, m.kodeDapodik].join(' ')), ['MTK r1 p1 401000000', 'EKO r2 p2 401250100']);
+    sama(p.siswa, [{ nisn: '91', nama: 'ANI', tgl: '2010-01-01', n: [0, null] }, { nisn: '92', nama: 'BUDI', tgl: '', n: [90, null] }], 'nama & NISN versi Dapodik, nilai 0 ikut');
+    sama(g.waDapodikNilaiAmbil(kunci), { ada: false }, 'hanya sekali ambil');
+    gagal(() => g.waDapodikNilaiLapor('x', h.id, {}), /tidak berlaku/);
+    gagal(() => g.waDapodikNilaiLapor(kunci, 'lain', {}), /tidak dikenali/);
+    g.waDapodikNilaiLapor(kunci, h.id, { batal: false, pesan: 'x'.repeat(999), mapel: [{ kode: 'MTK', baru: 1, ubah: 1, sama: 0, gagal: -5, lewat: 'a' }, { kode: 'LAIN', baru: 9 }] });
+    const b = g.waAdminDapodikNilaiBaca('ADM').RC11;
+    sama([b.id === h.id, b.mapel, b.baru, b.ubah, b.gagal, b.lewat, b.batal, b.pesan.length], [true, 1, 1, 1, 0, 0, false, 200]);
+    gagal(() => g.waDapodikNilaiLapor(kunci, h.id, {}), /tidak dikenali/);
+    kini = 'Genap';
+    sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']).nilai, 1, 'semester yang sudah lewat dianggap final');
+    pd.push({ nama: 'ANI', nisn: '91', rombel: 'C11' });
+    sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK']).tanpaDapodik, ['Ani', 'Cici'], 'siswa ganda di Dapodik tidak ditebak');
+    sama(/dpk1_|ANI|BUDI/.test(jejak), false, 'log tanpa kunci dan nama siswa');
+    sama([g.API_FLUTTER.TAMBAHAN.waDapodikNilaiAmbil, g.API_FLUTTER.TAMBAHAN.waDapodikNilaiLapor, g.izAksi_('waAdminDapodikNilaiSiapkan'), g.izAksi_('waAdminDapodikNilaiBaca')], [true, true, 'ubah', 'lihat']);
+  } finally { Object.keys(asli).forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPN.PROP); }
+});
+
 tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tidak menghapus daftar lama', () => {
   const g = konteks, asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });
   const gagal = (f, pola) => { let e = ''; try { f(); } catch (x) { e = x.message; } if (!pola.test(e)) throw new Error('galat ' + pola + ', didapat "' + e + '"'); };

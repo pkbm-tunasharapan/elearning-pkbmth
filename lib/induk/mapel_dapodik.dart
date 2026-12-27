@@ -5,11 +5,13 @@ import '../api.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'kiriman_dapodik.dart';
+import 'nilai_dapodik.dart';
 
 String? get _t => Sesi.instance.token;
 
 /// v1.195.0: mapel tiap rombel di TH.E-Course dibandingkan dengan Pembelajaran di Dapodik (server: DapodikMapel.gs).
-/// Yang disimpan hanya pasangan mapel, dan nama mapel di Data Induk bila admin menyamakannya. Dapodik dan nilai tidak diubah.
+/// Yang disimpan hanya pasangan mapel, dan nama mapel di Data Induk bila admin menyamakannya.
+/// v1.196.0: nilai akhir bisa dikirim ke Dapodik per rombel (nilai_dapodik.dart).
 class MapelDapodikScreen extends StatefulWidget {
   const MapelDapodikScreen({super.key});
 
@@ -184,6 +186,11 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
     );
   }
 
+  Future<void> _kirimNilai(Map<String, dynamic> r) async {
+    await KirimNilaiDapodik.buka(context, r);
+    if (mounted) await _muat();
+  }
+
   Widget _barisMapel(Map<String, dynamic> r, Map<String, dynamic> m) {
     final cs = Theme.of(context).colorScheme;
     final st = teks(m['status']), dp = peta(m['dapodik']);
@@ -233,7 +240,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
           child: const Padding(
             padding: EdgeInsets.all(14),
             child: Text('Mapel tiap rombel dibandingkan dengan menu Rombongan Belajar > Pembelajaran di Dapodik. '
-                'Mapel yang belum ada di sana perlu diisi dulu supaya nilainya punya tempat. Dapodik dan nilai tidak diubah dari sini.'),
+                'Mapel yang belum ada di sana perlu diisi dulu supaya nilainya punya tempat. Nilai baru ditulis ke Dapodik lewat Kirim nilai, setelah dikonfirmasi di komputer Dapodik.'),
           ),
         ),
         const SizedBox(height: 8),
@@ -281,6 +288,11 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
                       ].join(' · ')),
                 children: [
                   for (final m in daftar(r['mapel']).map(peta)) _barisMapel(r, m),
+                  if (peta(peta(d['nilaiTerkirim'])[teks(r['id'])]).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Text(ringkasNilaiDapodik(peta(peta(d['nilaiTerkirim'])[teks(r['id'])])), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                    ),
                   if (daftar(r['sisa']).isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -290,7 +302,11 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
                     alignment: Alignment.centerRight,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: OutlinedButton.icon(onPressed: () => _periksa(r), icon: const Icon(Icons.fact_check_outlined, size: 18), label: const Text('Periksa siswa & nilai')),
+                      child: Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.end, children: [
+                        OutlinedButton.icon(onPressed: () => _periksa(r), icon: const Icon(Icons.fact_check_outlined, size: 18), label: const Text('Periksa siswa & nilai')),
+                        if (KirimNilaiDapodik.bisa && angka(peta(r['jumlah'])['cocok']) > 0)
+                          FilledButton.tonalIcon(onPressed: () => _kirimNilai(r), icon: const Icon(Icons.upload_rounded, size: 18), label: const Text('Kirim nilai')),
+                      ]),
                     ),
                   ),
                 ],

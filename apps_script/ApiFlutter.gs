@@ -15,6 +15,8 @@ var API_FLUTTER = {
     waSbAntrean: true,
     // alat Tarik-Dapodik di komputer sekolah; hanya menyimpan kiriman, diperiksa dengan kunci perangkat (DapodikKirim.gs)
     waDapodikKirim: true,
+    // paket nilai yang disiapkan admin (sekali ambil) & laporan hasilnya, kunci perangkat yang sama (DapodikNilai.gs)
+    waDapodikNilaiAmbil: true, waDapodikNilaiLapor: true,
     // staf
     waUrlStaf: true, waPimpinanUjianPutusan: true,
     // pemberitahuan / broadcast (siswa & staf; Broadcast.gs)
