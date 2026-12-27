@@ -840,3 +840,11 @@ Tanpa SQL; pemeriksaan di `apps_script/JagaSiswa.gs`.
 - Pada 23 fungsi siswa di Apps Script, aplikasi kini menyertakan tanda masuk siswa (`sis`: token sesi dan tanda belajar) dan server memeriksa bahwa tanda itu milik siswa yang disebut.
 - `SJG.WAJIB = false`: hanya dicatat, belum ada yang ditolak, karena APK lama belum mengirim tanda. Pantau `ops_harian` sumber `rinci`, kode `sjg:<hasil> v<versi>` (`vweb` = halaman web siswa lama).
 - Bila `sjg:kosong` sudah tidak ada pada hari belajar biasa, ubah menjadi `true` lalu rilis. Halaman web siswa lama ikut diarahkan ke aplikasi web. Fungsi ujian yang sudah meminta kode akses tetap hanya dicatat.
+
+## v1.194.1 — Penggolongan izin lihat dan ubah dilengkapi
+
+Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
+
+- 13 fungsi yang menyimpan data kini tergolong izin **ubah**: buka/tutup pendaftaran, reset data, setujui semua kerangka, putusan pendaftaran mandiri, aturan pajak, isian SK laporan, terbitkan semua media ajar, verifikasi berkas referral, penerbitan Surat Keterangan Sekolah, buka/tutup tagihan, serta penyusunan rencana, bacaan, dan bank soal kurikulum.
+- Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
+- Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
