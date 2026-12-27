@@ -1,8 +1,8 @@
-# Penarik data siswa Dapodik
+# Alat Dapodik: tarik data siswa & mapel, kirim nilai
 
 Mengambil daftar peserta didik dari **Web Service resmi Dapodik** di komputer yang sama, lalu mengirimnya ke TH.E-Course
 (atau membuat `.xlsx`) untuk menu *Impor Dapodik* dan *Laporan Data Induk vs Dapodik*. Pengiriman langsung juga membawa mapel per rombel
-(`getRombonganBelajar`) untuk menu *Mapel vs Dapodik*; bila mapel gagal diambil, data siswa tetap dikirim. Dapodik hanya dibaca, tidak diubah.
+(`getRombonganBelajar`) untuk menu *Mapel vs Dapodik*; bila mapel gagal diambil, data siswa tetap dikirim. Tarikan hanya membaca Dapodik.
 
 ## Pemakaian
 
@@ -25,7 +25,16 @@ Pilihan lain: `-GantiToken`, `-GantiKunci`, `-Npsn 12345678`.
 3. Setelah itu tekan **Tarik dari Dapodik** di web dan izinkan browser membuka alatnya. Pratinjau terbuka sendiri setelah kiriman diterima.
 
 Pemasang mendaftarkan tautan `thecourse-dapodik:` di HKCU. Isi tautan tidak diteruskan ke alat, jadi situs lain paling jauh hanya memicu
-tarikan biasa. Setelah alat diperbarui, unduh dan pasang lagi. Mencopot beserta token dan kuncinya: `Pasang-Alat-Dapodik.cmd -Copot`.
+tarikan biasa atau membuka pengiriman nilai yang baru disiapkan admin (tetap menunggu ketikan `KIRIM`). Setelah alat diperbarui, unduh dan pasang lagi. Mencopot beserta token dan kuncinya: `Pasang-Alat-Dapodik.cmd -Copot`.
+
+## Kirim nilai
+
+1. Di web (Admin, komputer Dapodik), buka **Mapel vs Dapodik**, buka satu rombel, lalu tekan **Kirim nilai**. Pilih mapelnya dan tekan **Siapkan**.
+2. Tekan **Buka alat Dapodik** (atau jalankan `Tarik-Dapodik.cmd -Nilai`). Alat membaca Dapodik dan menampilkan jumlah nilai yang baru, diganti, sama, dan dilewati.
+3. Ketik `KIRIM` untuk menulis. Jawaban lain membatalkan tanpa mengubah apa pun.
+
+Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan. Mata evaluasi dibuat bila belum ada. Setelah ditulis, tiap mapel dibaca ulang;
+bila ada yang tidak tersimpan, mapel berikutnya tidak dikirim. Buat cadangan (backup) Dapodik sebelum pengiriman pertama.
 
 ## Terjadwal
 
@@ -39,7 +48,7 @@ Jalankan sekali secara manual dulu supaya token dan kunci tersimpan, lalu buat t
 ## Pengaman
 
 - Token dan kunci disimpan terenkripsi di `.thecourse-dapodik` (folder pengguna), hanya terbaca oleh pengguna Windows yang sama.
-- Kunci hanya bisa mengirim. Server menyimpan sidiknya saja; admin bisa mengganti atau mencabutnya di menu Impor Dapodik.
+- Kunci hanya bisa mengirim data dan mengambil sekali nilai yang baru disiapkan admin (30 menit). Server menyimpan sidiknya saja; admin bisa mengganti atau mencabutnya di menu Impor Dapodik.
 - Server menyimpan satu kiriman terakhir di Drive pemilik Apps Script (`DapodikKirim.gs`). Mencabut kunci memindahkannya ke Sampah Drive.
 - Alamat Dapodik selain komputer ini dan alamat server selain Google Apps Script ditolak. Data tidak lengkap tidak dikirim.
 - Kolom yang tidak disediakan Web Service tidak ditulis. Saat impor biodata, isian yang kosong atau tidak ada di berkas tidak menghapus

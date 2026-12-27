@@ -1,7 +1,8 @@
-# Penarik data peserta didik dari Web Service resmi aplikasi Dapodik di komputer ini (BACA SAJA).
+# Penghubung TH.E-Course dengan Web Service resmi aplikasi Dapodik di komputer ini: menarik peserta didik & mapel, dan mengirim nilai.
 # Hasil: dikirim ke TH.E-Course (bila kunci pengiriman sudah diisi), atau berkas .xlsx berformat "Daftar Peserta Didik"
 # untuk menu Impor Dapodik / Laporan Data Induk vs Dapodik.
-# - Dari Dapodik hanya memanggil GET /WebService/getPesertaDidik dan getRombonganBelajar (mapel per rombel). Tidak menyentuh database Dapodik.
+# - Tarikan biasa hanya memanggil GET getPesertaDidik dan getRombonganBelajar. Tidak menyentuh database Dapodik.
+# - Menulis ke Dapodik hanya bila admin sudah menyiapkan nilai di web DAN operator mengetik KIRIM di jendela ini (Invoke-KirimNilai).
 # - Data hanya dikirim ke server TH.E-Course lewat HTTPS. Server menyimpannya; Data Induk baru berubah setelah admin menekan Terapkan.
 # - Alamat Dapodik dibatasi ke komputer ini (localhost), pengalihan alamat dan proxy dimatikan, supaya token tidak terkirim ke tempat lain.
 # - Token dan kunci pengiriman disimpan terenkripsi (DPAPI): hanya bisa dibuka oleh pengguna Windows yang sama di komputer yang sama.
@@ -16,6 +17,7 @@ param(
   [switch]$Excel,      # hanya membuat berkas, tidak mengirim
   [switch]$Otomatis,   # untuk Penjadwal Tugas: tidak bertanya, wajib terkirim, hasil dicatat di log.txt
   [switch]$DariWeb,    # dibuka tombol "Tarik dari Dapodik" di web (pasang.ps1)
+  [switch]$Nilai,      # hanya mengirim nilai yang sudah disiapkan di web
   [switch]$TanpaBuka
 )
 $ErrorActionPreference = 'Stop'
@@ -79,12 +81,11 @@ function Read-Jawaban($Res) {
 }
 
 # Apps Script memproses POST lalu mengalihkan ke alamat jawaban; alamat itu diambil dengan GET tanpa kunci maupun data.
-function Send-KeCourse([string]$Kunci, [string]$Berkas, [int]$Jumlah, [string]$Mapel) {
+function Invoke-Course([string]$Fungsi, [string]$Isian) {
   $uri = [Uri]$Server
   if (-not (Test-AlamatServer $uri)) { Stop-Pesan 'Alamat server TH.E-Course tidak dikenali. Data tidak dikirim.' }
   [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
-  # base64 dan kunci hanya berisi huruf aman, jadi JSON cukup dirangkai
-  $isi = [System.Text.Encoding]::ASCII.GetBytes('{"fn":"waDapodikKirim","args":["' + $Kunci + '","' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Berkas)) + '","' + $Mapel + '"]}')
+  $isi = [System.Text.Encoding]::UTF8.GetBytes('{"fn":"' + $Fungsi + '","args":' + $Isian + '}')
   $res = $null
   try {
     for ($i = 0; $i -le 5; $i++) {
@@ -114,7 +115,12 @@ function Send-KeCourse([string]$Kunci, [string]$Berkas, [int]$Jumlah, [string]$M
     if ("$($j.error)" -match 'Fungsi tidak diizinkan') { Stop-Pesan 'Server TH.E-Course belum mendukung pengiriman langsung.' }
     Stop-Pesan ('Server TH.E-Course menolak: {0}' -f $j.error)
   }
-  if ([int]$j.data.jumlah -ne $Jumlah) { Stop-Pesan ('Server mencatat {0} peserta didik, seharusnya {1}.' -f $j.data.jumlah, $Jumlah) }
+  return $j.data
+}
+function Send-KeCourse([string]$Kunci, [string]$Berkas, [int]$Jumlah, [string]$Mapel) {
+  # base64 dan kunci hanya berisi huruf aman, jadi JSON cukup dirangkai
+  $d = Invoke-Course 'waDapodikKirim' ('["' + $Kunci + '","' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Berkas)) + '","' + $Mapel + '"]')
+  if ([int]$d.jumlah -ne $Jumlah) { Stop-Pesan ('Server mencatat {0} peserta didik, seharusnya {1}.' -f $d.jumlah, $Jumlah) }
 }
 
 # Log tanpa data pribadi, hanya untuk -Otomatis
@@ -128,11 +134,12 @@ function Write-Log([string]$Teks) {
   } catch { }
 }
 
-# $Fungsi: nama layanan Web Service; $Apa: sebutannya di pesan
-function Get-DataDapodik([string]$Token, [string]$Fungsi = 'getPesertaDidik', [string]$Apa = 'peserta didik') {
+# $Fungsi: nama layanan Web Service; $Apa: sebutannya di pesan; $Tambahan: isian alamat lain (&a=b); $BolehKosong: 0 baris bukan galat
+function Get-DataDapodik([string]$Token, [string]$Fungsi = 'getPesertaDidik', [string]$Apa = 'peserta didik', [string]$Tambahan = '', [bool]$BolehKosong = $false) {
   $uri = [Uri]$Alamat
   if (-not $uri.IsLoopback -or $uri.Scheme -ne 'http') { Stop-Pesan 'Alamat Dapodik harus di komputer ini, mis. http://localhost:5774' }
   $url = '{0}/WebService/{1}?npsn={2}' -f $Alamat.TrimEnd('/'), $Fungsi, [Uri]::EscapeDataString($Npsn)
+  $url += $Tambahan
   $req = [System.Net.HttpWebRequest][System.Net.WebRequest]::Create($url)
   $req.Method = 'GET'; $req.Timeout = 180000; $req.ReadWriteTimeout = 180000
   $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.Accept = 'application/json'
@@ -152,7 +159,7 @@ function Get-DataDapodik([string]$Token, [string]$Fungsi = 'getPesertaDidik', [s
   try { $data = $teks | ConvertFrom-Json } catch { Stop-Pesan 'Jawaban Dapodik bukan data yang dikenali.' }
   if ($null -eq $data -or -not ($data.PSObject.Properties.Name -contains 'rows')) { Stop-Pesan ('Jawaban Dapodik tidak berisi daftar {0}. Periksa token dan NPSN.' -f $Apa) }
   $baris = @($data.rows | Where-Object { $null -ne $_ })
-  if (-not $baris.Count) { Stop-Pesan ('Dapodik mengembalikan 0 {0}. Tidak ada berkas yang dibuat.' -f $Apa) }
+  if (-not $baris.Count -and -not $BolehKosong) { Stop-Pesan ('Dapodik mengembalikan 0 {0}. Tidak ada berkas yang dibuat.' -f $Apa) }
   if (($data.PSObject.Properties.Name -contains 'results') -and [int]$data.results -gt $baris.Count) {
     Stop-Pesan ('Data tidak lengkap: Dapodik menyebut {0} {2} tetapi hanya mengirim {1}. Tidak ada berkas yang dibuat.' -f $data.results, $baris.Count, $Apa)
   }
@@ -211,6 +218,211 @@ $KOLOM = @(
   @('Rombel Saat Ini', '', @('nama_rombel'), $true), @('Sekolah Asal', '', @('sekolah_asal'), $false), @('Anak ke-berapa', '', @('anak_keberapa'), $false)
 )
 
+# ---------- kirim nilai (paket disiapkan admin di web, server: DapodikNilai.gs) ----------
+# Satu-satunya bagian yang MENULIS ke Dapodik, lewat Web Service resmi: postMatevRapor (mata evaluasi, bila belum ada) dan postNilai.
+# Tidak ada yang ditulis sebelum operator mengetik KIRIM. Setelah menulis, nilai dibaca ulang; hanya yang terbukti tersimpan dihitung berhasil.
+function Get-Angka($Baris, [string]$Nama) {
+  $s = Get-Nilai $Baris @($Nama); $n = [decimal]0
+  if ($s -and [decimal]::TryParse($s.Replace(',', '.'), [System.Globalization.NumberStyles]::Number, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$n)) { return $n }
+  return $null
+}
+
+function Send-KeDapodik([string]$Token, [string]$Fungsi, [string]$Semester, $Data) {
+  $url = '{0}/WebService/{1}npsn={2}&semester_id={3}' -f $Alamat.TrimEnd('/'), $Fungsi, [Uri]::EscapeDataString($Npsn), $Semester
+  $uri = [Uri]$url
+  if (-not $uri.IsLoopback -or $uri.Scheme -ne 'http') { Stop-Pesan 'Alamat Dapodik harus di komputer ini, mis. http://localhost:5774' }
+  $isi = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Data -Depth 3 -Compress))
+  $pesan = ''
+  for ($i = 0; $i -lt 2; $i++) {
+    if ($i) { Start-Sleep -Milliseconds 1500 }
+    $res = $null; $teks = ''; $kode = 0
+    try {
+      $req = [System.Net.HttpWebRequest][System.Net.WebRequest]::Create($uri)
+      $req.Method = 'POST'; $req.ContentType = 'application/json'; $req.Timeout = 60000; $req.ReadWriteTimeout = 60000
+      $req.AllowAutoRedirect = $false; $req.Proxy = $null; $req.Accept = 'application/json'; $req.ContentLength = $isi.Length
+      $req.Headers.Add('Authorization', 'Bearer ' + $Token)
+      $s = $req.GetRequestStream(); try { $s.Write($isi, 0, $isi.Length) } finally { $s.Dispose() }
+      try { $res = $req.GetResponse() } catch [System.Net.WebException] { $res = $_.Exception.Response; if (-not $res) { throw } }
+      $kode = [int]$res.StatusCode; $teks = Read-Jawaban $res
+    } catch { $pesan = 'Dapodik tidak menjawab.'; continue } finally { if ($res) { $res.Close() } }
+    # jawabannya bisa JSON atau teks bergaya {'success' : true, ...}
+    if ($kode -eq 200 -and $teks -match '["'']success["'']\s*:\s*"?true') { return '' }
+    $pesan = 'HTTP {0}: {1}' -f $kode, (($teks -replace '<[^>]*>', ' ') -replace '\s+', ' ').Trim()
+    if ($pesan.Length -gt 180) { $pesan = $pesan.Substring(0, 180) }
+    # penolakan yang jelas tidak diulang; gangguan sementara diulang sekali (nilai_id sama, jadi tidak dobel)
+    if ($kode -lt 500 -and $teks -match '["'']success["'']') { break }
+  }
+  return $pesan
+}
+
+# Nilai rapor yang sudah ada untuk satu mata evaluasi: @{ anggota_rombel_id = baris }
+function Get-NilaiDapodik([string]$Token, [string]$Semester, [string]$IdEvaluasi) {
+  $peta = @{}
+  foreach ($r in (Get-DataDapodik $Token 'getNilai' 'nilai' ('&semester_id=' + $Semester + '&table=rapor&id_evaluasi=' + $IdEvaluasi) $true)) {
+    if ((Get-Nilai $r @('soft_delete')) -eq '1') { continue }
+    # bila penyaring diabaikan server, baris mata evaluasi lain tidak ikut terbaca
+    $e = Get-Nilai $r @('id_evaluasi'); if ($e -and $e -ne $IdEvaluasi) { continue }
+    $a = Get-Nilai $r @('anggota_rombel_id'); if ($a -and -not $peta.ContainsKey($a)) { $peta[$a] = $r }
+  }
+  return $peta
+}
+
+# Akun Dapodik yang dicatat sebagai pengubah: sama dengan mata evaluasi yang sudah ada, atau satu-satunya Operator Sekolah.
+function Get-Pengubah([string]$Token, [string]$Semester, $Matev) {
+  foreach ($m in $Matev) { $u = Get-Nilai $m @('updater_id'); if ($u) { return $u } }
+  $op = @{}
+  foreach ($p in (Get-DataDapodik $Token 'getPengguna' 'pengguna' ('&semester_id=' + $Semester))) {
+    $u = Get-Nilai $p @('pengguna_id')
+    if ($u -and (Get-Nilai $p @('peran_id_str')) -match 'operator sekolah') { $op[$u] = $true }
+  }
+  if ($op.Count -eq 1) { return @($op.Keys)[0] }
+  Stop-Pesan 'Akun pengubah tidak bisa ditentukan. Buat satu mata evaluasi rapor lewat menu Nilai di Dapodik, lalu siapkan nilai lagi.'
+}
+
+function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
+  $id = Get-Nilai $Paket @('id'); $smt = Get-Nilai $Paket @('semester'); $kkm = Get-Angka $Paket 'kkm'
+  if ($smt -notmatch '^\d{5}$' -or $id -notmatch '^[0-9A-Za-z-]{8,64}$') { Stop-Pesan 'Paket nilai tidak dikenali.' }
+  $lapor = [ordered]@{ batal = $false; pesan = ''; mapel = @() }
+  $kirimLapor = { [void](Invoke-Course 'waDapodikNilaiLapor' ('["' + $Kunci + '","' + $id + '",' + (ConvertTo-Json -InputObject $lapor -Depth 4 -Compress) + ']')) }
+  try {
+    Write-Host ('KIRIM NILAI {0} ke Dapodik, semester {1}. Disiapkan oleh {2}.' -f (Get-Nilai $Paket @('rombel')), $smt, (Get-Nilai $Paket @('oleh')))
+    Write-Host 'Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan.'
+    Write-Host 'Membaca Dapodik...'
+    $rombel = @{}
+    foreach ($r in (Get-DataDapodik $Token 'getRombonganBelajar' 'rombel')) { if ((Get-Nilai $r @('semester_id')) -eq $smt) { $rombel[(Get-Nilai $r @('rombongan_belajar_id'))] = $r } }
+    $perNisn = @{}; $perNama = @{}
+    foreach ($r in (Get-DataDapodik $Token)) {
+      $pd = Get-Nilai $r @('peserta_didik_id'); if (-not $pd) { continue }
+      $n = Get-Nilai $r @('nisn'); if ($n) { if (-not $perNisn.ContainsKey($n)) { $perNisn[$n] = @{} }; $perNisn[$n][$pd] = $true }
+      $k = ((Get-Nilai $r @('nama')) -replace '\s+', ' ').ToLowerInvariant() + '|' + (Get-Nilai $r @('tanggal_lahir'))
+      if (-not $perNama.ContainsKey($k)) { $perNama[$k] = @{} }; $perNama[$k][$pd] = $true
+    }
+    # mata evaluasi yang dibuat dari template maupun tidak
+    $matev = @{}
+    foreach ($t in 1, 0) {
+      foreach ($m in (Get-DataDapodik $Token 'getMatevNilai' 'mata evaluasi' ('&semester_id=' + $smt + '&a_dari_template=' + $t) $true)) {
+        if ((Get-Nilai $m @('soft_delete')) -ne '1') { $matev[(Get-Nilai $m @('id_evaluasi'))] = $m }
+      }
+    }
+
+    $siswa = @($Paket.siswa); $rencana = @(); $jumlah = @{ baru = 0; ubah = 0 }; $i = -1
+    Write-Host ''
+    foreach ($m in @($Paket.mapel)) {
+      $i++
+      $x = @{ kode = (Get-Nilai $m @('kode')); nama = (Get-Nilai $m @('nama')); evaluasi = ''; buat = $null; tulis = @(); baru = 0; ubah = 0; sama = 0; gagal = 0; lewat = 0; sebab = '' }
+      $rencana += $x
+      $adaNilai = @($siswa | Where-Object { $null -ne @($_.n)[$i] })
+      $rbId = Get-Nilai $m @('rombelId'); $pbId = Get-Nilai $m @('pembelajaranId'); $kd = Get-Nilai $m @('kodeDapodik')
+      $r = $rombel[$rbId]; $pb = $null; $anggota = @{}
+      if ($r) {
+        if ($r.PSObject.Properties['pembelajaran']) { $pb = @($r.pembelajaran | Where-Object { $_ -and (Get-Nilai $_ @('pembelajaran_id')) -eq $pbId -and (Get-Nilai $_ @('mata_pelajaran_id')) -eq $kd })[0] }
+        if ($r.PSObject.Properties['anggota_rombel']) { foreach ($a in @($r.anggota_rombel)) { if ($a) { $anggota[(Get-Nilai $a @('peserta_didik_id'))] = Get-Nilai $a @('anggota_rombel_id') } } }
+      }
+      $milik = @($matev.Values | Where-Object { (Get-Nilai $_ @('rombongan_belajar_id')) -eq $rbId -and ((Get-Nilai $_ @('pembelajaran_id')) -eq $pbId -or (Get-Nilai $_ @('mata_pelajaran_id')) -eq $kd) })
+      if (-not $pb) { $x.sebab = 'mapel ini sudah berubah di Dapodik, tarik lagi datanya' }
+      elseif (-not $anggota.Count) { $x.sebab = 'anggota rombel tidak terbaca' }
+      elseif ($milik.Count -gt 1) { $x.sebab = 'ada lebih dari satu mata evaluasi untuk mapel ini di Dapodik' }
+      if ($x.sebab) { $x.lewat = $adaNilai.Count; Write-Host ('  {0}: DILEWATI, {1}' -f $x.nama, $x.sebab); continue }
+      $lama = @{}
+      if ($milik.Count) { $x.evaluasi = Get-Nilai $milik[0] @('id_evaluasi'); $lama = Get-NilaiDapodik $Token $smt $x.evaluasi }
+      else {
+        $x.evaluasi = [Guid]::NewGuid().ToString(); $nama = Get-Nilai $pb @('mata_pelajaran_id_str', 'nama_mata_pelajaran')
+        if (-not $nama) { $nama = $x.nama }; if ($nama.Length -gt 50) { $nama = $nama.Substring(0, 50) }
+        $urut = 0; foreach ($e in $matev.Values) { if ((Get-Nilai $e @('rombongan_belajar_id')) -eq $rbId) { $u = Get-Angka $e 'no_urut'; if ($null -ne $u -and $u -gt $urut) { $urut = [int]$u } } }
+        foreach ($e in $rencana) { if ($e.buat -and $e.buat.rombongan_belajar_id -eq $rbId -and $e.buat.no_urut -gt $urut) { $urut = $e.buat.no_urut } }
+        $x.buat = [ordered]@{ id_evaluasi = $x.evaluasi; nm_mata_evaluasi = $nama; a_dari_template = 1; no_urut = $urut + 1; kkm_kognitif = $kkm; kkm_psikomotorik = $kkm
+          rombongan_belajar_id = $rbId; mata_pelajaran_id = $kd; pembelajaran_id = $pbId }
+      }
+      $tanpa = @()
+      foreach ($s in $adaNilai) {
+        $v = [decimal]@($s.n)[$i]; $pd = $null; $n = Get-Nilai $s @('nisn')
+        $calon = if ($n) { $perNisn[$n] } else { $perNama[((Get-Nilai $s @('nama')) -replace '\s+', ' ').ToLowerInvariant() + '|' + (Get-Nilai $s @('tgl'))] }
+        if ($calon -and $calon.Count -eq 1) { $pd = @($calon.Keys)[0] }
+        $ag = if ($pd) { $anggota[$pd] } else { '' }
+        if (-not $ag) { $x.lewat++; $tanpa += (Get-Nilai $s @('nama')); continue }
+        $l = $lama[$ag]
+        if ($l) {
+          if ((Get-Angka $l 'nilai_kognitif_angka') -eq $v -and (Get-Angka $l 'nilai_psim_angka') -eq $v) { $x.sama++; continue }
+          # nilai yang dibekukan di Dapodik tidak diganti
+          if ((Get-Angka $l 'a_beku') -eq 1) { $x.lewat++; $tanpa += ((Get-Nilai $s @('nama')) + ' (nilai dibekukan)'); continue }
+          $x.ubah++; $nid = Get-Nilai $l @('nilai_id'); $ke = Get-Angka $l 'rapor_ke'
+        } else { $x.baru++; $nid = [Guid]::NewGuid().ToString(); $ke = 1 }
+        if ($null -eq $ke) { $ke = 1 }
+        $x.tulis += ,@{ id = $nid; anggota = $ag; v = $v; ke = $ke; lama = [bool]$l }
+      }
+      $jumlah.baru += $x.baru; $jumlah.ubah += $x.ubah
+      Write-Host ('  {0}: {1} baru, {2} diganti, {3} sudah sama, {4} dilewati{5}' -f $x.nama, $x.baru, $x.ubah, $x.sama, $x.lewat, $(if ($x.buat -and $x.tulis.Count) { ' (mata evaluasi dibuat)' } else { '' }))
+      if ($tanpa.Count) { Write-Host ('    Dilewati (tidak ada di rombel ini di Dapodik, kecuali disebut lain): ' + ($tanpa -join ', ')) }
+    }
+    Write-Host ''
+
+    $total = $jumlah.baru + $jumlah.ubah
+    if ($total) {
+      $pengubah = Get-Pengubah $Token $smt $matev.Values
+      if ($jumlah.ubah) { Write-Host ('PERHATIAN: {0} nilai yang sudah ada di Dapodik akan DIGANTI.' -f $jumlah.ubah) }
+      $jawab = Read-Host ('Ketik KIRIM untuk menulis {0} nilai ke Dapodik, atau Enter untuk membatalkan' -f $total)
+      if ("$jawab".Trim() -cne 'KIRIM') {
+        $lapor.batal = $true; & $kirimLapor
+        Write-Host 'DIBATALKAN. Tidak ada yang diubah di Dapodik.'
+        return $true
+      }
+    } else { Write-Host 'Tidak ada nilai baru untuk ditulis.' }
+
+    $henti = ''
+    foreach ($x in $rencana) {
+      if (-not $x.tulis.Count) { continue }
+      $rencanaBaru = $x.baru; $rencanaUbah = $x.ubah; $x.baru = 0; $x.ubah = 0
+      if ($henti) { $x.gagal = $rencanaBaru + $rencanaUbah; continue }
+      Write-Host ('Mengirim {0}...' -f $x.nama)
+      $kini = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
+      # last_sync lama: ditandai belum tersinkron, supaya ikut terkirim saat operator menekan Sinkronisasi
+      $jejak = [ordered]@{ create_date = $kini; last_update = $kini; soft_delete = 0; last_sync = '1901-01-01 00:00:00'; updater_id = $pengubah }
+      $galat = ''
+      if ($x.buat) {
+        foreach ($k in $jejak.Keys) { $x.buat[$k] = $jejak[$k] }
+        $galat = Send-KeDapodik $Token 'postMatevRapor?' $smt $x.buat
+      }
+      if (-not $galat) {
+        $beruntun = 0
+        foreach ($t in $x.tulis) {
+          $b = [ordered]@{ nilai_id = $t.id; id_evaluasi = $x.evaluasi; anggota_rombel_id = $t.anggota; nilai_kognitif_angka = $t.v; nilai_psim_angka = $t.v; a_beku = 0; rapor_ke = $t.ke }
+          foreach ($k in $jejak.Keys) { if ($k -ne 'create_date' -or -not $t.lama) { $b[$k] = $jejak[$k] } }
+          $g = Send-KeDapodik $Token 'postNilai?table=rapor&' $smt $b
+          if ($g) { if (-not $galat) { $galat = $g }; $beruntun++; if ($beruntun -ge 3) { break } } else { $beruntun = 0 }
+        }
+      }
+      # bukti: dibaca ulang dari Dapodik
+      $isi = @{}; $terbaca = $true
+      try { $isi = Get-NilaiDapodik $Token $smt $x.evaluasi } catch { $terbaca = $false; if (-not $galat) { $galat = 'hasil tidak bisa dibaca ulang: ' + $_.Exception.Message } }
+      $separuh = 0
+      foreach ($t in $x.tulis) {
+        $l = $isi[$t.anggota]
+        $kog = $l -and (Get-Angka $l 'nilai_kognitif_angka') -eq $t.v; $psi = $l -and (Get-Angka $l 'nilai_psim_angka') -eq $t.v
+        if ($kog -and $psi) { if ($t.lama) { $x.ubah++ } else { $x.baru++ } } else { $x.gagal++; if ($kog) { $separuh++ } }
+      }
+      if ($separuh) { $galat = ('{0} nilai hanya tersimpan di Pengetahuan, Keterampilan tidak. ' -f $separuh) + $galat }
+      if ($x.gagal) {
+        if (-not $galat) { $galat = 'nilai tidak ditemukan saat dibaca ulang' }
+        $henti = $x.nama + ': ' + $galat
+        Write-Host ('  {0} tersimpan, {1} GAGAL. {2}' -f ($x.baru + $x.ubah), $x.gagal, $galat)
+      } else { Write-Host ('  {0} nilai tersimpan dan sudah dibaca ulang.' -f ($x.baru + $x.ubah)) }
+    }
+    if ($henti) { $lapor.pesan = $henti }
+    $lapor.mapel = @($rencana | ForEach-Object { [ordered]@{ kode = $_.kode; baru = $_.baru; ubah = $_.ubah; sama = $_.sama; gagal = $_.gagal; lewat = $_.lewat } })
+    try { & $kirimLapor } catch { Write-Host ('Perhatian: hasil tidak terkirim ke TH.E-Course. ' + $_.Exception.Message) }
+    $h = @{ baru = 0; ubah = 0; sama = 0; gagal = 0; lewat = 0 }
+    foreach ($x in $rencana) { foreach ($k in @($h.Keys)) { $h[$k] += $x[$k] } }
+    Write-Host ''
+    Write-Host ('Ringkasan: {0} baru, {1} diganti, {2} sudah sama, {3} dilewati, {4} gagal.' -f $h.baru, $h.ubah, $h.sama, $h.lewat, $h.gagal)
+    if ($henti) { Write-Host 'Pengiriman dihentikan di mapel yang gagal. Aman diulang: nilai yang sudah tersimpan tidak dobel.'; return $false }
+    Write-Host 'NILAI SELESAI. Periksa di Dapodik menu Nilai, lalu lakukan Sinkronisasi seperti biasa.'
+    return $true
+  } catch {
+    if (-not $lapor.pesan) { $lapor.pesan = 'Berhenti: ' + $_.Exception.Message; try { & $kirimLapor } catch { } }
+    throw
+  }
+}
+
 function Get-HurufKolom([int]$N) { $s = ''; while ($N -gt 0) { $r = ($N - 1) % 26; $s = [string][char](65 + $r) + $s; $N = [int](($N - 1 - $r) / 26) }; return $s }
 function Get-TeksXml([string]$S) { return [System.Security.SecurityElement]::Escape(($S -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]', '')) }
 
@@ -264,6 +476,18 @@ try {
   }
   $token = Get-TokenDapodik
   $kunci = Get-KunciKirim
+  # tombol web yang sama dipakai untuk tarikan dan kirim nilai: nilai didahulukan bila admin baru saja menyiapkannya
+  if ($kunci -and ($Nilai -or $DariWeb)) {
+    $paket = $null
+    try { $paket = Invoke-Course 'waDapodikNilaiAmbil' ('["' + $kunci + '"]') } catch { if ($Nilai) { throw } }
+    if ($paket -and (Get-Nilai $paket @('ada')) -eq 'True') {
+      $beres = Invoke-KirimNilai $token $kunci $paket
+      $token = $null; $kunci = $null
+      if ($DariWeb) { [void](Read-Host 'Tekan Enter untuk menutup') }
+      if ($beres) { exit 0 } else { exit 1 }
+    }
+  }
+  if ($Nilai) { Stop-Pesan 'Belum ada nilai yang disiapkan. Di web TH.E-Course buka Mapel vs Dapodik, pilih rombel, lalu tekan Kirim nilai.' }
   Write-Host 'Mengambil data peserta didik dari Dapodik...'
   $baris = Get-DataDapodik $token
   # mapel hanya untuk pengiriman langsung; bila gagal, data siswa tetap dikirim

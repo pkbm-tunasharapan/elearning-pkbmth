@@ -24,13 +24,16 @@ const siswa = (i, x) => Object.assign({ peserta_didik_id: 'pd-' + i, nama: 'Sisw
   nik: '32090' + (10000000000 + i), tempat_lahir: 'Cirebon', tanggal_lahir: '2010-05-04', agama_id_str: 'Islam', nomor_telepon_seluler: '081200000001', nomor_telepon_rumah: null,
   nama_ayah: 'Ayah', pekerjaan_ayah_id_str: 'Petani', nama_ibu: 'Ibu', pekerjaan_ibu_id_str: '', nama_wali: null, pekerjaan_wali_id_str: null, sekolah_asal: 'SDN 1', anak_keberapa: 2, nama_rombel: 'B 9' }, x || {});
 const KUNCI = 'dpk1_' + 'ab'.repeat(32);
+let dpk = null;   // Dapodik tiruan yang menyimpan nilai (tes kirim nilai)
 let jawab, jawabMapel, minta, terima, balas;   // balas: jawaban server TH.E-Course tiruan
 const srv = http.createServer((q, r) => {
   if (q.url.startsWith('/exec') || q.url.startsWith('/hasil')) {
     let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { terima.push([q.method, q.url, b, q.headers.authorization]); balas(q, r, b); });
     return;
   }
-  minta.push([q.method, q.url, q.headers.authorization]); (q.url.startsWith('/WebService/getRombonganBelajar') ? jawabMapel : jawab)(q, r);
+  minta.push([q.method, q.url, q.headers.authorization]);
+  if (dpk) { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => dpk(q, r, b)); return; }
+  (q.url.startsWith('/WebService/getRombonganBelajar') ? jawabMapel : jawab)(q, r);
 });
 // seperti Apps Script: POST -> 302 -> GET jawaban
 const course = (isi) => (q, r) => { if (q.method === 'POST') { r.statusCode = 302; r.setHeader('Location', '/hasil?x=1'); r.end(); } else r.end(JSON.stringify(isi)); };
@@ -38,13 +41,56 @@ const belajar = (i, x) => Object.assign({ pembelajaran_id: 'pb-' + i, mata_pelaj
 const ROMBEL = [{ rombongan_belajar_id: 'rb-1', nama: 'B 9', semester_id: '20261', tingkat_pendidikan_id_str: 'Kelas 9', jenis_rombel_str: 'Kelas', pembelajaran: [belajar(1), belajar(2, { jam_mengajar_per_minggu: null })] },
   { rombongan_belajar_id: 'rb-2', nama: 'B 8', semester_id: '20261', pembelajaran: [belajar(3)] }, { rombongan_belajar_id: 'rb-3', nama: 'B 7', semester_id: '20261', pembelajaran: [] },
   { rombongan_belajar_id: 'rb-0', nama: 'B 9', semester_id: '20252', pembelajaran: [belajar(9)] }];
+// Dapodik tiruan: menyimpan mata evaluasi & nilai seperti Web Service asli (balasan bergaya teks PHP)
+function dapodikTiruan(o) {
+  const st = { matev: o.matev || [], nilai: o.nilai || [], post: [] };
+  const rombel = [{ rombongan_belajar_id: 'rb-11', nama: 'C11', semester_id: '20261', pembelajaran: [{ pembelajaran_id: 'pb-mtk', mata_pelajaran_id: 401000000, mata_pelajaran_id_str: 'Matematika (Umum)' }, { pembelajaran_id: 'pb-bin', mata_pelajaran_id: 300110000, mata_pelajaran_id_str: 'Bahasa Indonesia' }],
+    anggota_rombel: [1, 2, 3].map((i) => ({ anggota_rombel_id: 'ag-' + i, peserta_didik_id: 'pd-' + i })) },
+  { rombongan_belajar_id: 'rb-eko', nama: 'C11-EKO', semester_id: '20261', pembelajaran: [{ pembelajaran_id: 'pb-eko', mata_pelajaran_id: 401250100, mata_pelajaran_id_str: 'Ekonomi' }], anggota_rombel: [{ anggota_rombel_id: 'ae-1', peserta_didik_id: 'pd-1' }] }];
+  st.fungsi = (q, r, b) => {
+    const u = new URL(q.url, 'http://x'), fn = u.pathname.split('/').pop(), p = u.searchParams, kirim = (rows) => r.end(JSON.stringify({ results: rows.length, rows }));
+    if (q.headers.authorization !== 'Bearer ' + TOKEN || p.get('npsn') !== 'P9908207') return r.end('Access denied');
+    if (fn === 'getPesertaDidik') return kirim([1, 2, 3, 4].map((i) => siswa(i, { nama_rombel: 'C11' })));
+    if (fn === 'getRombonganBelajar') return kirim(rombel);
+    if (fn === 'getPengguna') return kirim(o.pengguna || [{ pengguna_id: 'op-1', peran_id_str: 'Operator Sekolah', password: 'RAHASIA' }, { pengguna_id: 'ks', peran_id_str: 'Kepala Sekolah' }]);
+    if (p.get('semester_id') !== '20261') return r.end('{"success":false}');
+    if (fn === 'getMatevNilai') return kirim(st.matev.filter((m) => String(m.a_dari_template) === p.get('a_dari_template')));
+    if (fn === 'getNilai') return kirim(st.nilai.filter((n) => p.get('table') === 'rapor' && n.id_evaluasi === p.get('id_evaluasi')));
+    const d = JSON.parse(b); st.post.push([fn, d]);
+    if (o.tolak && o.tolak(fn, d, st)) { r.statusCode = 200; return r.end("{'success' : false, 'message' : 'ditolak uji'}"); }
+    if (fn === 'postMatevRapor') st.matev.push(d);
+    else if (fn === 'postNilai' && p.get('table') === 'rapor') {
+      const x = Object.assign({}, d); if (o.tanpaPsim) delete x.nilai_psim_angka;
+      x.nilai_kognitif_angka = Number(d.nilai_kognitif_angka).toFixed(2);
+      const ada = st.nilai.find((n) => n.nilai_id === d.nilai_id); if (ada) Object.assign(ada, x); else st.nilai.push(x);
+    } else { r.statusCode = 404; return r.end('x'); }
+    r.end("{'success' : true, 'message' : 'ok'}");
+  };
+  return st;
+}
+const PAKET = { ada: true, id: 'paket-uji-0001', semester: '20261', rombel: 'C11', oleh: 'Admin', kkm: 70,
+  mapel: [{ kode: 'MTK', nama: 'Matematika', rombelId: 'rb-11', pembelajaranId: 'pb-mtk', kodeDapodik: '401000000' }, { kode: 'BIND', nama: 'Bahasa Indonesia', rombelId: 'rb-11', pembelajaranId: 'pb-bin', kodeDapodik: '300110000' },
+    { kode: 'EKO', nama: 'Ekonomi', rombelId: 'rb-eko', pembelajaranId: 'pb-eko', kodeDapodik: '401250100' }],
+  siswa: [{ nisn: '0010000001', nama: 'Siswa 1', tgl: '2010-05-04', n: [80, 0, 91] }, { nisn: '', nama: 'siswa  2', tgl: '2010-05-04', n: [75, null, 60] }, { nisn: '0010000003', nama: 'Siswa 3', tgl: '2010-05-04', n: [88, 90, null] },
+    { nisn: '0010000004', nama: 'Siswa 4', tgl: '2010-05-04', n: [70, null, null] }] };
+// server TH.E-Course tiruan untuk paket nilai; laporan disimpan di st.lapor
+const courseNilai = (st, paket) => { let isi; return (q, r, b) => {
+  if (q.method !== 'POST') return r.end(JSON.stringify(isi));
+  const d = JSON.parse(b);
+  if (d.fn === 'waDapodikNilaiAmbil') isi = { ok: true, data: d.args[0] === KUNCI && paket ? paket : { ada: false } };
+  else if (d.fn === 'waDapodikNilaiLapor') { st.lapor = d.args; isi = { ok: true, data: { diterima: true } }; }
+  else isi = { ok: true, data: { jumlah: 30 } };
+  r.statusCode = 302; r.setHeader('Location', '/hasil?x=1'); r.end();
+}; };
+
 const json = (rows, hasil) => (q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ results: hasil === undefined ? rows.length : hasil, rows })); };
 
-function jalan(exe, folder, alamat, kirim) {
+function jalan(exe, folder, alamat, kirim, masuk) {
   return new Promise((ok, tolak) => {
     const c = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tarik_dapodik.ps1'), '-Alamat', alamat || 'http://localhost:' + srv.address().port, '-Folder', folder, '-TanpaBuka'].concat(kirim || ['-Excel']),
       { env: Object.assign({}, process.env, { DAPODIK_TOKEN: TOKEN, DAPODIK_KUNCI_KIRIM: KUNCI, TEMP: sementara, TMP: sementara }) });
     let t = ''; c.stdout.on('data', (d) => { t += d; }); c.stderr.on('data', (d) => { t += d; });
+    if (masuk !== undefined) c.stdin.end(masuk);
     c.on('error', tolak); c.on('close', (kode) => ok({ kode, t, berkas: fs.existsSync(folder) ? fs.readdirSync(folder) : [] }));
   });
 }
@@ -126,10 +172,51 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         const c = pasang('-Copot');
         cek(exe + ': pencopotan membuang alat dan token saja', c.kode === 0 && JSON.stringify(fs.readdirSync(rumah)) === '["milik-lain.txt"]' && /False/.test(ps('-Command', `Test-Path -LiteralPath '${reg}\\thecourse-dapodik'`).t), c);
       } finally { ps('-Command', `if (Test-Path -LiteralPath '${reg}') { Remove-Item -LiteralPath '${reg}' -Recurse -Force }`); }
-      terima = []; balas = course({ ok: true, data: { jumlah: 30 } });
+      terima = []; balas = courseNilai({}, null);   // tidak ada nilai yang disiapkan -> tarikan biasa
       const dua = await Promise.all([jalan(exe, folder(), null, tujuan.concat('-DariWeb')), jalan(exe, folder(), null, tujuan.concat('-DariWeb'))]);
       cek(exe + ': dari web dibuka dua kali bersamaan -> hanya satu yang mengirim', dua.filter((x) => x.kode === 0 && /TERKIRIM/.test(x.t)).length === 1 && dua.filter((x) => x.kode === 1 && /Tarikan lain/.test(x.t)).length === 1 &&
-        terima.filter((x) => x[0] === 'POST').length === 1, dua);
+        terima.filter((x) => /waDapodikKirim"/.test(x[2])).length === 1, dua);
+
+      // ---------- kirim nilai ----------
+      const nilaiJalan = async (o, masuk, pilihan, paket) => {
+        const st = dapodikTiruan(o); dpk = st.fungsi; minta = []; terima = []; balas = courseNilai(st, paket === undefined ? PAKET : paket);
+        try { st.h = await jalan(exe, folder(), null, tujuan.concat(pilihan || '-Nilai'), masuk); } finally { dpk = null; }
+        st.jml = (x) => { const m = ((st.lapor || [])[2] || {}).mapel || []; return m.map((k) => [k.kode, k.baru, k.ubah, k.sama, k.gagal, k.lewat].join(' ')).join('|'); };
+        return st;
+      };
+      let k = await nilaiJalan({}, 'KIRIM\n');
+      cek(exe + ': nilai terkirim, laporan benar', k.h.kode === 0 && /NILAI SELESAI/.test(k.h.t) && k.jml() === 'MTK 3 0 0 0 1|BIND 2 0 0 0 0|EKO 1 0 0 0 1' && k.lapor[1] === PAKET.id && k.lapor[2].batal === false, [k.h, k.lapor]);
+      cek(exe + ': Pengetahuan = Keterampilan, nilai 0 ikut, kosong tidak', JSON.stringify(k.nilai.map((n) => [n.anggota_rombel_id, Number(n.nilai_kognitif_angka), n.nilai_psim_angka])) ===
+        JSON.stringify([['ag-1', 80, 80], ['ag-2', 75, 75], ['ag-3', 88, 88], ['ag-1', 0, 0], ['ag-3', 90, 90], ['ae-1', 91, 91]]), k.nilai);
+      cek(exe + ': mata evaluasi dibuat di rombel masing-masing atas nama operator', JSON.stringify(k.matev.map((m) => [m.nm_mata_evaluasi, m.rombongan_belajar_id, m.pembelajaran_id, m.no_urut, m.kkm_kognitif, m.kkm_psikomotorik, m.updater_id])) ===
+        JSON.stringify([['Matematika (Umum)', 'rb-11', 'pb-mtk', 1, 70, 70, 'op-1'], ['Bahasa Indonesia', 'rb-11', 'pb-bin', 2, 70, 70, 'op-1'], ['Ekonomi', 'rb-eko', 'pb-eko', 1, 70, 70, 'op-1']]), k.matev);
+      cek(exe + ': rahasia tidak tercetak, laporan tanpa nama siswa', !k.h.t.includes(TOKEN) && !k.h.t.includes(KUNCI) && !k.h.t.includes('RAHASIA') && !JSON.stringify(terima).includes(TOKEN) && !JSON.stringify(k.lapor).includes('Siswa'), k.h.t);
+      const isiAwal = () => ({ matev: JSON.parse(JSON.stringify(k.matev)), nilai: JSON.parse(JSON.stringify(k.nilai)) });
+      let u = await nilaiJalan(isiAwal(), '');
+      cek(exe + ': diulang -> sudah sama, tidak menulis apa pun', u.h.kode === 0 && !u.post.length && u.jml() === 'MTK 0 0 3 0 1|BIND 0 0 2 0 0|EKO 0 0 1 0 1', [u.h, u.lapor]);
+      const beda = isiAwal(); beda.nilai[0].nilai_psim_angka = 10; beda.nilai[1].nilai_kognitif_angka = '20'; beda.nilai[1].a_beku = 1; beda.matev[1].a_dari_template = 0;
+      u = await nilaiJalan(beda, 'KIRIM\n');
+      cek(exe + ': nilai lama yang beda diganti di baris yang sama, yang dibekukan tidak', /akan DIGANTI/.test(u.h.t) && u.post.length === 1 && u.post[0][1].nilai_id === k.nilai[0].nilai_id && u.nilai.length === 6 && u.jml() === 'MTK 0 1 1 0 2|BIND 0 0 2 0 0|EKO 0 0 1 0 1', [u.h, u.post, u.lapor]);
+      for (const [nama, masuk] of [['Enter', '\n'], ['huruf kecil', 'kirim\n'], ['tanpa masukan', '']]) {
+        u = await nilaiJalan({}, masuk);
+        cek(exe + ': konfirmasi ' + nama + ' -> batal, Dapodik tidak ditulis', u.h.kode === 0 && !u.post.length && /DIBATALKAN/.test(u.h.t) && u.lapor[2].batal === true, [u.h, u.post, u.lapor]);
+      }
+      u = await nilaiJalan({ tanpaPsim: true }, 'KIRIM\n');
+      cek(exe + ': Keterampilan tidak tersimpan -> ketahuan dan berhenti di mapel pertama', u.h.kode === 1 && /hanya tersimpan di Pengetahuan/.test(u.h.t) && u.post.length === 4 && u.jml() === 'MTK 0 0 0 3 1|BIND 0 0 0 2 0|EKO 0 0 0 1 1' && /Keterampilan tidak/.test(u.lapor[2].pesan), [u.h, u.lapor]);
+      u = await nilaiJalan({ tolak: (fn) => fn === 'postMatevRapor' }, 'KIRIM\n');
+      cek(exe + ': mata evaluasi ditolak -> nilai tidak dikirim, tidak diulang', u.h.kode === 1 && u.post.length === 1 && !u.nilai.length && /ditolak uji/.test(u.h.t), [u.h, u.post]);
+      u = await nilaiJalan({ tolak: (fn, d) => d.anggota_rombel_id === 'ag-2' }, 'KIRIM\n');
+      cek(exe + ': satu nilai ditolak -> yang lain di mapel itu tersimpan, mapel berikutnya ditahan', u.h.kode === 1 && u.jml() === 'MTK 2 0 0 1 1|BIND 0 0 0 2 0|EKO 0 0 0 1 1', [u.h, u.lapor]);
+      u = await nilaiJalan({ pengguna: [{ pengguna_id: 'a', peran_id_str: 'Operator Sekolah' }, { pengguna_id: 'b', peran_id_str: 'Operator Sekolah' }] }, 'KIRIM\n');
+      cek(exe + ': dua operator tanpa mata evaluasi -> tidak menebak', u.h.kode === 1 && !u.post.length && /Akun pengubah/.test(u.h.t) && /Akun pengubah/.test(u.lapor[2].pesan), u.h);
+      const ganda = isiAwal(); ganda.matev.push(Object.assign({}, ganda.matev[0], { id_evaluasi: 'lain' }));
+      const paketGeser = JSON.parse(JSON.stringify(PAKET)); paketGeser.mapel[1].pembelajaranId = 'pb-hilang';
+      u = await nilaiJalan(ganda, '', '-Nilai', paketGeser);
+      cek(exe + ': mata evaluasi ganda dan mapel yang berubah dilewati', u.h.kode === 0 && !u.post.length && u.jml() === 'MTK 0 0 0 0 4|BIND 0 0 0 0 2|EKO 0 0 1 0 1' && /lebih dari satu mata evaluasi/.test(u.h.t) && /sudah berubah/.test(u.h.t), [u.h, u.lapor]);
+      u = await nilaiJalan({}, 'KIRIM\n\n', '-DariWeb');
+      cek(exe + ': tombol web mendahulukan nilai yang disiapkan', u.h.kode === 0 && /NILAI SELESAI/.test(u.h.t) && !terima.some((x) => /waDapodikKirim"/.test(x[2])), u.h);
+      u = await nilaiJalan({}, '', '-Nilai', null);
+      cek(exe + ': -Nilai tanpa paket -> berhenti', u.h.kode === 1 && /Belum ada nilai yang disiapkan/.test(u.h.t) && !minta.length, u.h);
 
       const tanpaNik = siswa(1); delete tanpaNik.nik;
       const tolak = [['akses ditolak', (q, r) => r.end('Access denied - You are not authorized'), /menolak akses/], ['data tidak lengkap', json([siswa(1)], 5), /tidak lengkap/],

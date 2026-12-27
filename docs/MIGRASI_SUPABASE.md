@@ -849,6 +849,17 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.196.0 — Kirim nilai ke Dapodik
+
+Tanpa SQL; server `apps_script/DapodikNilai.gs`, layar `lib/induk/nilai_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.
+
+- Alur: Mapel vs Dapodik > rombel > **Kirim nilai** > pilih mapel > alat terbuka, membaca Dapodik, menampilkan jumlah baru/diganti/sama/dilewati > operator mengetik `KIRIM`.
+- Nilai akhir diisikan sama ke Pengetahuan (`nilai_kognitif_angka`) dan Keterampilan (`nilai_psim_angka`), keputusan 28 Des 2026. Nilai yang komponennya belum lengkap tidak ikut.
+- Ditulis lewat Web Service resmi `postMatevRapor` (mata evaluasi, bila belum ada; KKM dari aturan nilai) dan `postNilai?table=rapor`, satu nilai per panggilan, bentuk datanya mengikuti e-Rapor.
+  Tidak ada dokumentasi resminya; penyimpanan Keterampilan lewat layanan ini belum pernah dipastikan. Karena itu tiap mapel dibaca ulang (`getNilai`), dan pengiriman berhenti bila ada yang tidak tersimpan.
+- Mengulang aman: baris nilai yang sudah ada dipakai lagi, yang sama tidak ditulis, yang dibekukan (`a_beku`) tidak diganti.
+- Paket disimpan di cache server 30 menit dan dihapus begitu diambil. Laporan balik hanya berisi jumlah (Script Property `DAPODIK_NILAI`).
+
 ## v1.195.2 — Mapel pilihan Dapodik
 
 - Kiriman pertama: 17 rombel = 9 rombel biasa + 8 rombel "Matapelajaran Pilihan" (C11/C12 × EKO, GEO, SOS, TIK). Rombel pilihan digabung ke rombel induknya

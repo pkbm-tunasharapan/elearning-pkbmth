@@ -73,10 +73,12 @@ function dpmBanding_(kelas, dp, pas) {
   var hasil = urut.map(function(id) {
     var r = rombel[id], cocokR = perNama[dpmRombel_(r.nama)] || [], ambil = {}, baris = [];
     if (cocokR.length) dipakai[dpmRombel_(r.nama)] = true;
-    // rombel biasa didahulukan; mapel pilihan membawa nama rombelnya (nilainya kelak masuk ke rombel itu)
-    cocokR.forEach(function(d) { baris = baris.concat(d.mapel); });
+    // rombel biasa didahulukan; mapel pilihan membawa nama rombelnya (nilainya masuk ke rombel itu)
+    cocokR.forEach(function(d) {
+      d.mapel.forEach(function(m) { baris.push({ id: m.id, kode: m.kode, nama: m.nama, lokal: m.lokal, guru: m.guru, jam: m.jam, rombelId: d.id }); });
+    });
     (cocokR.length ? pilihan[dpmRombel_(r.nama)] || [] : []).forEach(function(d) {
-      d.mapel.forEach(function(m) { baris.push({ id: m.id, kode: m.kode, nama: m.nama, lokal: m.lokal, guru: m.guru, jam: m.jam, rombel: d.nama }); });
+      d.mapel.forEach(function(m) { baris.push({ id: m.id, kode: m.kode, nama: m.nama, lokal: m.lokal, guru: m.guru, jam: m.jam, rombelId: d.id, rombel: d.nama }); });
     });
     var cari = function(kode) { return baris.filter(function(m) { return m.kode === kode; })[0] || null; };
     var mapel = r.kelas.map(function(k) {
@@ -84,7 +86,7 @@ function dpmBanding_(kelas, dp, pas) {
       if (pilih === '-') { x.status = 'lewati'; return x; }
       var d = pilih ? cari(pilih) : (DPM.KODE[k.kodeMapel] && cari(DPM.KODE[k.kodeMapel])) ||
         baris.filter(function(m) { return dpmNama_(m.nama) === dpmNama_(k.namaMapel) || (m.lokal && dpmNama_(m.lokal) === dpmNama_(k.namaMapel)); })[0];
-      if (d) { x.status = 'cocok'; x.dapodik = { id: d.id, kode: d.kode, nama: d.nama, guru: d.guru, jam: d.jam }; if (d.rombel) x.dapodik.rombel = d.rombel; (ambil[d.kode] = ambil[d.kode] || []).push(x); }
+      if (d) { x.status = 'cocok'; x.dapodik = { id: d.id, kode: d.kode, nama: d.nama, guru: d.guru, jam: d.jam, rombelId: d.rombelId || '' }; if (d.rombel) x.dapodik.rombel = d.rombel; (ambil[d.kode] = ambil[d.kode] || []).push(x); }
       return x;
     });
     // satu mapel Dapodik hanya boleh menerima nilai dari satu mapel; pilihan admin didahulukan dari cocok otomatis
@@ -143,6 +145,7 @@ function dpmSusun_() {
   var h = dpmBanding_(kelas, mp.rombel, pas), per = dpmPeriode_(mp.semester), kini = nilPeriode_();
   h.bedaNama = dpmBedaNama_(kelas, acuan, pas);
   h.acuan = Object.keys(acuan).map(function(k) { return { kode: k, nama: acuan[k] }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); });
+  h.nilaiTerkirim = dpnAtur_().hasil || {};   // DapodikNilai.gs
   h.ada = true; h.waktu = mp.waktu || ''; h.periode = per;
   h.semesterBeda = !!per && (per.tahun !== kini.tahun || per.semester !== kini.semester) ? kini.semester + ' ' + kini.tahun : '';
   return h;

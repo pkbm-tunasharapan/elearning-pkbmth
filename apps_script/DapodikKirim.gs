@@ -1,7 +1,7 @@
 // ============================================================================
 // KIRIMAN DAPODIK: alat tool/dapodik di komputer sekolah mengirim tarikan terakhir ke sini (tanpa unggah manual).
-// - Kunci perangkat dibuat admin, tampil sekali, dan hanya sidik SHA-256-nya yang disimpan. Kunci itu HANYA bisa
-//   mengirim (waDapodikKirim): tidak bisa membaca atau menerapkan apa pun. Satu kunci berlaku; membuat baru = yang lama mati.
+// - Kunci perangkat dibuat admin, tampil sekali, dan hanya sidik SHA-256-nya yang disimpan. Kunci itu hanya bisa
+//   mengirim (waDapodikKirim) dan mengambil sekali paket nilai yang baru disiapkan admin (DapodikNilai.gs); tidak bisa menerapkan apa pun. Satu kunci berlaku; membuat baru = yang lama mati.
 // - Kiriman hanya DISIMPAN (satu berkas JSON di Drive pemilik skrip, tidak dibagikan, ditimpa tiap kiriman). Data Induk baru berubah
 //   setelah admin membuka pratinjau lalu menekan Terapkan (Dapodik.gs).
 // ============================================================================
