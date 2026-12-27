@@ -150,7 +150,8 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
     if (d == null) {
       isi = _galat.isEmpty ? 'Memeriksa kiriman...' : _galat;
     } else if (ada) {
-      isi = '${angka(d['jumlah'])} peserta didik, diterima ${teks(d['waktu'])}';
+      isi = '${angka(d['jumlah'])} peserta didik, diterima ${teks(d['waktu'])}'
+          '${angka(d['mapelRombel']) > 0 ? '. Mapel ${angka(d['mapelRombel'])} rombel, diterima ${teks(d['mapelWaktu'])}' : ''}';
     } else if (kunci) {
       isi = 'Belum ada kiriman. Tarik data dari komputer Dapodik.';
     } else {

@@ -60,6 +60,7 @@ import 'pengguna/peran_izin.dart';
 import 'pemeliharaan/sistem.dart';
 import 'api.dart';
 import 'induk/laporan_dapodik.dart';
+import 'induk/mapel_dapodik.dart';
 import 'induk/lengkapi_pemutakhiran.dart';
 import 'nilai/diskusi_templat.dart';
 import 'screens/penyelesaian_admin.dart';
@@ -99,7 +100,7 @@ const Map<String, String> indukMenu = {
   'usulanJadwal': 'jadwal', 'aturJadwal': 'jadwal',
   'nilaiUnit': 'nilaiRapor', 'templatDiskusi': 'nilaiRapor',
   'rencanaRemedial': 'masaUjian', 'susulan': 'masaUjian',
-  'imporDapodik': 'dataInduk', 'laporanDapodik': 'dataInduk', 'lengkapiPemutakhiran': 'dataInduk',
+  'imporDapodik': 'dataInduk', 'laporanDapodik': 'dataInduk', 'mapelDapodik': 'nilaiRapor', 'lengkapiPemutakhiran': 'dataInduk',
   'kwitansi': 'keuangan', 'vaCustom': 'keuangan',
   'daftarSetuju': 'daftar',
   'referral': 'referralAdmin', 'promosi': 'referralAdmin',
@@ -303,6 +304,7 @@ final List<MenuApp> semuaMenu = [
   MenuApp(id: 'bukuSumber', judul: 'Buku Sumber', ikon: Icons.auto_stories_outlined, peran: _semua, native: () => const BukuSumberScreen()), // v1.191.0
   MenuApp(id: 'imporDapodik', judul: 'Impor Dapodik', ikon: Icons.cloud_upload_outlined, peran: _admin, native: () => const ImporDapodikScreen()),
   MenuApp(id: 'laporanDapodik', judul: 'Laporan Data Induk vs Dapodik', ikon: Icons.compare_arrows_rounded, peran: _admin, native: () => const LaporanDapodikScreen()),
+  MenuApp(id: 'mapelDapodik', judul: 'Mapel vs Dapodik', ikon: Icons.rule_rounded, peran: _admin, native: () => const MapelDapodikScreen()), // v1.195.0
   MenuApp(id: 'lengkapiPemutakhiran', judul: 'Lengkapi dari Pemutakhiran', ikon: Icons.playlist_add_check_rounded, peran: _admin, native: () => const LengkapiPemutakhiranScreen()),
   MenuApp(
       id: 'suratDiterima',
@@ -437,6 +439,7 @@ const _grupMenu = <String, String>{
   'daftarSetuju': 'Warga Belajar',
   'imporDapodik': 'Warga Belajar',
   'laporanDapodik': 'Warga Belajar',
+  'mapelDapodik': 'Warga Belajar',
   'lengkapiPemutakhiran': 'Warga Belajar',
   'suratDiterima': 'Warga Belajar',
   'suratAktif': 'Warga Belajar',
@@ -493,6 +496,7 @@ const _kataKunci = <String, String>{
   'dataInduk': 'siswa warga belajar wb nisn nik',
   'imporDapodik': 'import excel xlsx dapodik biodata',
   'lengkapiPemutakhiran': 'pemutakhiran lengkapi isi kosong nik nisn biodata orang tua alamat spreadsheet',
+  'mapelDapodik': 'dapodik mata pelajaran pembelajaran rombel nilai rapor sinkron pasangan cocok',
   'laporanDapodik': 'dapodik selisih beda cocok perbaiki laporan data induk belum terdaftar',
   'suratDiterima': 'surat keterangan diterima suket pendaftaran siswa baru cetak nomor',
   'suratAktif': 'surat keterangan sekolah aktif siswa suket rombel kelas cetak nomor kop ttd kepala',

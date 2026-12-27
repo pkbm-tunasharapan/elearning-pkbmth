@@ -848,3 +848,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - 13 fungsi yang menyimpan data kini tergolong izin **ubah**: buka/tutup pendaftaran, reset data, setujui semua kerangka, putusan pendaftaran mandiri, aturan pajak, isian SK laporan, terbitkan semua media ajar, verifikasi berkas referral, penerbitan Surat Keterangan Sekolah, buka/tutup tagihan, serta penyusunan rencana, bacaan, dan bank soal kurikulum.
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
+
+## v1.195.0 — Mapel vs Dapodik
+
+Tanpa SQL; server `apps_script/DapodikMapel.gs`, layar `lib/induk/mapel_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.
+
+- Alat Tarik-Dapodik ikut mengambil mapel per rombel (`getRombonganBelajar`, isian `pembelajaran`) dan menyertakannya di kiriman yang sama. Alat lama tetap diterima; daftar mapel dari kiriman sebelumnya dipertahankan.
+- Rombel dicocokkan dari nama, mapel dari kode referensi Dapodik atau nama. Sisanya dipilih admin sekali per program (Script Property `DAPODIK_PASANGAN`, `-` = tidak dikirim).
+- **Periksa siswa & nilai** menampilkan siswa yang tidak cocok dan nilai akhir yang kosong pada semester Dapodik yang ditarik.
+- Tidak mengubah Dapodik, Data Induk, atau nilai. Pengiriman nilai ke Dapodik belum ada: layanan tulis Web Service dan aturan pembagian nilai Pengetahuan/Keterampilan belum dipastikan.

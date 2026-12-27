@@ -24,16 +24,20 @@ const siswa = (i, x) => Object.assign({ peserta_didik_id: 'pd-' + i, nama: 'Sisw
   nik: '32090' + (10000000000 + i), tempat_lahir: 'Cirebon', tanggal_lahir: '2010-05-04', agama_id_str: 'Islam', nomor_telepon_seluler: '081200000001', nomor_telepon_rumah: null,
   nama_ayah: 'Ayah', pekerjaan_ayah_id_str: 'Petani', nama_ibu: 'Ibu', pekerjaan_ibu_id_str: '', nama_wali: null, pekerjaan_wali_id_str: null, sekolah_asal: 'SDN 1', anak_keberapa: 2, nama_rombel: 'B 9' }, x || {});
 const KUNCI = 'dpk1_' + 'ab'.repeat(32);
-let jawab, minta, terima, balas;   // balas: jawaban server TH.E-Course tiruan
+let jawab, jawabMapel, minta, terima, balas;   // balas: jawaban server TH.E-Course tiruan
 const srv = http.createServer((q, r) => {
   if (q.url.startsWith('/exec') || q.url.startsWith('/hasil')) {
     let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { terima.push([q.method, q.url, b, q.headers.authorization]); balas(q, r, b); });
     return;
   }
-  minta.push([q.method, q.url, q.headers.authorization]); jawab(q, r);
+  minta.push([q.method, q.url, q.headers.authorization]); (q.url.startsWith('/WebService/getRombonganBelajar') ? jawabMapel : jawab)(q, r);
 });
 // seperti Apps Script: POST -> 302 -> GET jawaban
 const course = (isi) => (q, r) => { if (q.method === 'POST') { r.statusCode = 302; r.setHeader('Location', '/hasil?x=1'); r.end(); } else r.end(JSON.stringify(isi)); };
+const belajar = (i, x) => Object.assign({ pembelajaran_id: 'pb-' + i, mata_pelajaran_id: 300110000 + i, mata_pelajaran_id_str: 'Mapel ' + i, nama_mata_pelajaran: 'Lokal ' + i, ptk_id_str: 'Guru \u00e9', jam_mengajar_per_minggu: '4' }, x || {});
+const ROMBEL = [{ rombongan_belajar_id: 'rb-1', nama: 'B 9', semester_id: '20261', tingkat_pendidikan_id_str: 'Kelas 9', jenis_rombel_str: 'Kelas', pembelajaran: [belajar(1), belajar(2, { jam_mengajar_per_minggu: null })] },
+  { rombongan_belajar_id: 'rb-2', nama: 'B 8', semester_id: '20261', pembelajaran: [belajar(3)] }, { rombongan_belajar_id: 'rb-3', nama: 'B 7', semester_id: '20261', pembelajaran: [] },
+  { rombongan_belajar_id: 'rb-0', nama: 'B 9', semester_id: '20252', pembelajaran: [belajar(9)] }];
 const json = (rows, hasil) => (q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ results: hasil === undefined ? rows.length : hasil, rows })); };
 
 function jalan(exe, folder, alamat, kirim) {
@@ -56,7 +60,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       let n = 0; const folder = () => path.join(dasar, exe + (++n));
       const rows = Array.from({ length: 1500 }, (_, i) => siswa(i + 1));
       rows[0].nama = 'Nur\u2019aini <A> & "B" \u00e9'; rows[1].nisn = null; rows[2].nama_rombel = null; rows.push(siswa(1, { nama_rombel: 'B 8' }));
-      minta = []; jawab = json(rows); terima = [];
+      minta = []; jawab = json(rows); jawabMapel = json(ROMBEL); terima = [];
       let h;
       try { h = await jalan(exe, folder()); } catch (e) { console.log('  lewat ' + exe + ' tidak terpasang'); continue; }
       cek(exe + ': selesai, satu berkas', h.kode === 0 && h.berkas.length === 1, h);
@@ -84,7 +88,19 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': token Dapodik tidak ikut terkirim; rahasia tidak tercetak', !JSON.stringify(terima).includes(TOKEN) && !h.t.includes(TOKEN) && !h.t.includes(KUNCI), h.t);
       const pk = g.dpkPesertaDidik_(g.dpkBacaSheet_(unzip(Buffer.from((kirim.args || [])[1] || '', 'base64'))['xl/worksheets/sheet1.xml'], []));
       cek(exe + ': isi kiriman sama dengan berkas Excel', JSON.stringify(pk) === JSON.stringify(pd), pk.length);
+      const mp = JSON.parse(Buffer.from((kirim.args || [])[2] || '', 'base64').toString('utf8') || '{}');
+      cek(exe + ': mapel semester terbaru ikut terkirim', kirim.args.length === 3 && minta.map((x) => x[1]).join() === '/WebService/getPesertaDidik?npsn=P9908207,/WebService/getRombonganBelajar?npsn=P9908207' &&
+        JSON.stringify(mp) === JSON.stringify({ semester: '20261', rombel: [{ id: 'rb-1', nama: 'B 9', tingkat: 'Kelas 9', jenis: 'Kelas', mapel: [{ id: 'pb-1', kode: '300110001', nama: 'Mapel 1', lokal: 'Lokal 1', guru: 'Guru \u00e9', jam: '4' },
+          { id: 'pb-2', kode: '300110002', nama: 'Mapel 2', lokal: 'Lokal 2', guru: 'Guru \u00e9', jam: '' }] },
+        { id: 'rb-2', nama: 'B 8', tingkat: '', jenis: '', mapel: [{ id: 'pb-3', kode: '300110003', nama: 'Mapel 3', lokal: 'Lokal 3', guru: 'Guru \u00e9', jam: '4' }] }, { id: 'rb-3', nama: 'B 7', tingkat: '', jenis: '', mapel: [] }] }) &&
+        /3 mapel di 3 rombel/.test(h.t), [mp, minta, h.t]);
       jawab = json(rows.slice(0, 30));   // cukup data kecil untuk sisanya
+      balas = course({ ok: true, data: { jumlah: 30 } });
+      for (const [nama, j] of [['ditolak', (q, r) => { r.statusCode = 404; r.end(); }], ['tanpa isian pembelajaran', json([{ nama: 'B 9', semester_id: '20261' }])]]) {
+        terima = []; jawabMapel = j; h = await jalan(exe, folder(), null, tujuan);
+        cek(exe + ': mapel ' + nama + ' -> siswa tetap terkirim, ada peringatan', h.kode === 0 && /TERKIRIM/.test(h.t) && /mapel tidak ikut terkirim/.test(h.t) && JSON.parse(terima[0][2]).args[2] === '', h);
+      }
+      jawabMapel = json(ROMBEL);
       const gagalKirim = [['kunci ditolak', course({ ok: false, error: 'Kunci pengiriman Dapodik tidak berlaku.' }), /tidak berlaku/], ['server lama', course({ ok: false, error: 'Fungsi tidak diizinkan: waDapodikKirim' }), /belum mendukung/],
         ['jumlah tidak cocok', course({ ok: true, data: { jumlah: 3 } }), /mencatat 3/], ['jawaban bukan JSON', (q, r) => r.end('<html>'), /tidak dikenali/],
         ['HTTP 500', (q, r) => { r.statusCode = 500; r.end(); }, /HTTP 500/], ['dialihkan ke luar', (q, r) => { r.statusCode = 302; r.setHeader('Location', 'https://contoh.test/x'); r.end(); }, /alamat yang tidak dikenali/]];
