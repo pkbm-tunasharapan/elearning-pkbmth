@@ -837,6 +837,6 @@ Tanpa SQL; perubahan di `apps_script/EmailTunggal.gs`.
 
 Tanpa SQL; pemeriksaan di `apps_script/JagaSiswa.gs`.
 
-- 23 fungsi siswa di Apps Script mengenali siswa hanya dari nama dan ID rombel. Aplikasi kini menyertakan tanda masuk siswa (`sis`: token sesi dan tanda belajar) dan server memeriksa bahwa tanda itu milik siswa yang disebut.
+- Pada 23 fungsi siswa di Apps Script, aplikasi kini menyertakan tanda masuk siswa (`sis`: token sesi dan tanda belajar) dan server memeriksa bahwa tanda itu milik siswa yang disebut.
 - `SJG.WAJIB = false`: hanya dicatat, belum ada yang ditolak, karena APK lama belum mengirim tanda. Pantau `ops_harian` sumber `rinci`, kode `sjg:<hasil> v<versi>` (`vweb` = halaman web siswa lama).
 - Bila `sjg:kosong` sudah tidak ada pada hari belajar biasa, ubah menjadi `true` lalu rilis. Halaman web siswa lama ikut diarahkan ke aplikasi web. Fungsi ujian yang sudah meminta kode akses tetap hanya dicatat.

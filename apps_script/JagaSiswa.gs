@@ -1,6 +1,5 @@
 // ============================================================================
-// JAGA SISWA (v1.194.0): fungsi siswa lama mengenali siswa hanya dari nama + ID rombel yang dikirim, sehingga siapa pun
-// yang tahu nama seorang siswa bisa memanggilnya. Kini aplikasi menyertakan tanda masuk siswa di permintaan
+// JAGA SISWA (v1.194.0): aplikasi menyertakan tanda masuk siswa di permintaan
 // ("sis": {s: token sesi Apps Script, t: tanda belajar}); salah satunya harus sah dan milik siswa yang disebut.
 // ----------------------------------------------------------------------------
 // WAJIB=false : hanya mencatat (ops_harian, sumber "rinci", kode "sjg:<hasil> v<versi>"), tidak menolak siapa pun.
