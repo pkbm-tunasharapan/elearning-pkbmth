@@ -99,6 +99,7 @@ function waStafUcapkanUlangTahun(token, idWb, pesan) {
 
 // ---------- siswa (nama + ID rombel e-learning, sama seperti Chatroom Rombel) ----------
 function waUlangTahun(nama, idRombel) {
+  sjgPeriksa_('waUlangTahun', nama, idRombel);
   ruangSiswa_(nama, idRombel, 'ROMBEL');
   var saya = normNama_(nama), rbSaya = String(idRombel).trim();
   var d = ultDaftar_();
@@ -112,6 +113,7 @@ function waUlangTahun(nama, idRombel) {
 }
 
 function waUcapkanUlangTahun(nama, idRombel, idWb, pesan) {
+  sjgPeriksa_('waUcapkanUlangTahun', nama, idRombel);
   var k = ruangSiswa_(nama, idRombel, 'ROMBEL');
   nama = String(nama).trim();
   var x = ultDaftar_().filter(function(u) { return u.idWb === String(idWb || ''); })[0];

@@ -77,6 +77,7 @@ function pwCekToken_(j, idRombel, nama, tokenUjian) {
 // ---------- detak siswa ----------
 var PW_KAV_ = {};
 function waUjianDetak(idUjian, idRombel, nama, kodeAkses, perangkat) {
+  sjgPeriksa_('waUjianDetak', nama, idRombel);
   var c = CacheService.getScriptCache(), kk = 'pw_ka_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, idRombel + '|' + nama + '|' + kodeAkses));
   if (!c.get(kk)) {
     if (!cekKodeAksesSiswa_(idRombel, nama, kodeAkses)) return { sukses: false };

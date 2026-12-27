@@ -165,11 +165,13 @@ function kirimRuang_(kunci, nama, peran, pesan) {
 
 // ---------- endpoint siswa ----------
 function waRuangPoll(nama, idRombel, kunci, sejakMs) {
+  sjgPeriksa_('waRuangPoll', nama, idRombel);
   var k = ruangSiswa_(nama, idRombel, kunci);
   return pollRuang_(k, String(nama).trim(), 'Siswa', sejakMs);
 }
 
 function waRuangKirim(nama, idRombel, kunci, pesan) {
+  sjgPeriksa_('waRuangKirim', nama, idRombel);
   var k = ruangSiswa_(nama, idRombel, kunci);
   return kirimRuang_(k, String(nama).trim(), 'Siswa', pesan);
 }
@@ -265,6 +267,7 @@ function notifPetaStaf_(token, p) {
 
 // sejakNilaiMs (opsional): batas bawah untuk nilai baru dari tutor (lihat nvBaru_). 0 = beberapa hari terakhir.
 function waRuangCek(nama, idRombel, sejakMs, sejakNilaiMs) {
+  sjgPeriksa_('waRuangCek', nama, idRombel);
   ruangSiswa_(nama, idRombel, 'ROMBEL');
   // v1.42.0: jalur cepat - tidak ada chat/nilai baru sejak pemeriksaan terakhir
   if (kcpTakAdaBaru_(sejakMs, sejakNilaiMs)) return { baru: [], nilai: [], sekarangMs: Date.now(), cepat: true };

@@ -23,6 +23,7 @@ class _Server {
   Completer<void>? tahan;
   Map<String, dynamic> sb = {'lama': true};
   final panggilan = <String>[];
+  final tanda = <String, dynamic>{};
 
   Future<http.Response> jawab(http.Request q) async {
     http.Response j(Object o) => http.Response(jsonEncode(o), 200, headers: {'content-type': 'application/json; charset=utf-8'});
@@ -34,6 +35,8 @@ class _Server {
     final b = jsonDecode(q.body) as Map, fn = '${b['fn']}', args = b['args'] as List;
     panggilan.add('$fn:${args.isEmpty ? '' : args.first}');
     Object ok(Object d) => {'ok': true, 'data': d};
+    tanda[fn] = b['sis'];
+    if (Api.fnTandaSiswa.contains(fn)) return j(peta(b['sis'])['s'] == sah ? ok({'nilai': 7}) : {'ok': false, 'error': 'SESI_HABIS'});
     switch (fn) {
       case 'waPulihSesiSiswa':
         await tahan?.future;
@@ -122,6 +125,17 @@ void main() {
       s.data = {...s.data, 'tandaBelajar': ''};
       await expectLater(Api.instance('waProfilSiswa', ['MATI']), throwsA(isA<ApiException>()));
       expect(sv.jumlah('waProfilSiswa'), 1);
+    });
+  });
+
+  test('fungsi bernama siswa menyertakan tanda masuk; ditolak server: tanda diperbarui dan diulang sekali', () async {
+    final sv = _Server()..sah = 'BARU4';
+    await buka(sv, 'DICABUT4', _jam, () async {
+      expect((await Api.instance('waStatusUjian', ['U1', 'R1', 'M1', 'Siswa Uji']) as Map)['nilai'], 7);
+      expect(sv.jumlah('waStatusUjian'), 2);
+      expect(sv.tanda['waStatusUjian'], {'s': 'BARU4', 't': 'v2.uji'});
+      await Api.instance('waProfilSiswa', ['BARU4']);
+      expect(sv.tanda['waProfilSiswa'], isNull);
     });
   });
 

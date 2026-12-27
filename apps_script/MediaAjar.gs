@@ -366,6 +366,7 @@ function waStafMediaAjarHapus(token, idMedia) {
 
 // ---------- siswa ----------
 function waMediaAjarSiswa(nama, idRombel, idMapel, idMateri) {
+  sjgPeriksa_('waMediaAjarSiswa', nama, idRombel);
   ruangSiswa_(nama, idRombel, 'ROMBEL');
   if (!mapelMilikRombel_(idMapel, idRombel)) throw new Error('Mapel ini bukan untuk kelas Anda.');
   var b = maBaca_().baris.filter(function(x) {

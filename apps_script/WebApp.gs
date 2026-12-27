@@ -48,6 +48,7 @@ function doGet(e) {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
+  if (SJG.WAJIB) return sjgHalaman_();   // v1.194.0: halaman siswa lama tidak mengirim tanda masuk
   return HtmlService.createTemplateFromFile('Login')
     .evaluate()
     .setTitle('PKBM Tunas Harapan - Belajar Mandiri')
@@ -79,6 +80,7 @@ function waLoginAsli_(nama, tanggalLahir) {
 }
 
 function waGetMateri(idMapel) {
+  sjgPeriksa_('waGetMateri');
   var daftar = taFilterMateriSiswa_(getMateriAktifUntukMapel_(idMapel));
   daftar.forEach(function(x) { if (x.judul) x.judul = bersihCite_(x.judul); if (x.konten) x.konten = bersihCite_(x.konten); });
   daftar = (typeof ujTandaiMateri_ === 'function') ? ujTandaiMateri_(daftar) : daftar;
@@ -98,6 +100,7 @@ function riwayatPrim_(x) {
 // Cache gugur bila data berubah (versi data), bila siswa itu mengirim jawaban/ujian/absensi (riwayatLupakan_), atau setelah 5 menit.
 // Sesi yang dibuka tutor/susulan (__buka) dan waktu server selalu dihitung langsung.
 function waGetRiwayatJawaban(idMapel, nama) {
+  sjgPeriksa_('waGetRiwayatJawaban', nama);
   var out = riwayatCache_(idMapel, nama);
   out.__buka = taDibukaUntuk_(idMapel, nama);
   out.__sekarang = new Date().getTime();
@@ -233,10 +236,12 @@ function jwbCariBaris_(sh, idMateri, nama) {
 // ---- Chatroom & status online per rombel (implementasi di Chat.gs) ----
 
 function waKirimChat(idRombel, nama, pesan) {
+  sjgPeriksa_('waKirimChat', nama, idRombel);
   return waKirimChat_(idRombel, nama, pesan);
 }
 
 function waPollRombel(idRombel, nama, sejakMs) {
+  sjgPeriksa_('waPollRombel', nama, idRombel);
   return waPollRombel_(idRombel, nama, sejakMs);
 }
 
@@ -293,6 +298,7 @@ function draftPeriksa_(idRombel, idMapel, idMateri, nama) {
 
 function waSimpanDraftDiskusi(payload) {
   payload = payload || {};
+  sjgPeriksa_('waSimpanDraftDiskusi', payload.nama, payload.idRombel);
   var idRombel = String(payload.idRombel || '').trim(), idMapel = String(payload.idMapel || '').trim(), idMateri = String(payload.idMateri || '').trim();
   var nama = draftPeriksa_(idRombel, idMapel, idMateri, payload.nama);
   var gerbang = taGerbang_(idMapel, idMateri, nama, 0);
@@ -317,6 +323,7 @@ function waSimpanDraftDiskusi(payload) {
 }
 
 function waGetDraftDiskusi(idRombel, idMapel, idMateri, nama) {
+  sjgPeriksa_('waGetDraftDiskusi', nama, idRombel);
   nama = draftPeriksa_(String(idRombel || '').trim(), String(idMapel || '').trim(), String(idMateri || '').trim(), nama);
   var sh = pastikanSheetDraft_();
   var baris = draftCariBaris_(sh, String(idRombel).trim(), idMateri, nama);

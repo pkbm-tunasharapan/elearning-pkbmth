@@ -832,3 +832,11 @@ Tanpa SQL; perubahan di `apps_script/EmailTunggal.gs`.
 - Berlaku lintas jenis akun: siswa, tutor/staf, dan mitra promotor. Orang yang punya akun siswa sekaligus akun staf kini harus memakai dua email.
 - Dua siswa bernama sama tetapi tanggal lahirnya berbeda dianggap dua akun. Dua akun staf dibedakan dari ID-nya.
 - Diperiksa juga saat mitra mendaftar, penawaran dijadikan mitra, dan pendaftaran lewat link referral. Email calon yang sejak itu dipakai akun lain dikosongkan saat pendaftarannya disetujui.
+
+## v1.194.0 — Tanda masuk untuk fungsi siswa lama
+
+Tanpa SQL; pemeriksaan di `apps_script/JagaSiswa.gs`.
+
+- Pada 23 fungsi siswa di Apps Script, aplikasi kini menyertakan tanda masuk siswa (`sis`: token sesi dan tanda belajar) dan server memeriksa bahwa tanda itu milik siswa yang disebut.
+- `SJG.WAJIB = false`: hanya dicatat, belum ada yang ditolak, karena APK lama belum mengirim tanda. Pantau `ops_harian` sumber `rinci`, kode `sjg:<hasil> v<versi>` (`vweb` = halaman web siswa lama).
+- Bila `sjg:kosong` sudah tidak ada pada hari belajar biasa, ubah menjadi `true` lalu rilis. Halaman web siswa lama ikut diarahkan ke aplikasi web. Fungsi ujian yang sudah meminta kode akses tetap hanya dicatat.

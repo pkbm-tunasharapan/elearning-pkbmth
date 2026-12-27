@@ -46,6 +46,16 @@ function bljTanda_(nama, idRombel) {
   } catch (e) { return ''; }
 }
 
+// Isi tanda belajar yang sah dan belum habis: {k: nama ternormalisasi, r: ID rombel}; selain itu null.
+function bljTandaBaca_(tanda) {
+  var b = String(tanda || '').split('.');
+  if (b.length !== 5 || b[0] !== 'v2' || !(Number(b[1]) >= Date.now())) return null;
+  var k = bljKunci_(), pesan = b.slice(0, 4).join('.');
+  if (!k || bljHex_(Utilities.computeHmacSha256Signature(pesan, k, Utilities.Charset.UTF_8)) !== b[4]) return null;
+  var dariHex = function(h) { var by = []; for (var i = 0; i < h.length; i += 2) by.push(parseInt(h.substr(i, 2), 16) << 24 >> 24); return Utilities.newBlob(by).getDataAsString('UTF-8'); };
+  return { k: dariHex(b[2]), r: dariHex(b[3]) };
+}
+
 // Tanda staf: st1.<exp_ms>.<hex id pengguna>.<hmac-sha256 hex> (penilaian diskusi di Supabase).
 function bljTandaStaf_(idPengguna) {
   try {
@@ -81,12 +91,9 @@ function bljKredSinkron_(paksa) {
 // Siswa yang login lewat Supabase belum punya token sesi Apps Script (dipakai menu yang masih di sini: profil, kisi,
 // kelayakan, tagihan, kartu, PIN, ...). Aplikasi menukar tanda belajar yang sah dengan token itu di latar belakang.
 function waSesiDariTanda(tanda) {
-  var b = String(tanda || '').split('.'), k = bljKunci_();
-  if (b.length !== 5 || b[0] !== 'v2' || !k || Number(b[1]) < Date.now()) return { sukses: false };
-  var pesan = b.slice(0, 4).join('.');
-  if (bljHex_(Utilities.computeHmacSha256Signature(pesan, k, Utilities.Charset.UTF_8)) !== b[4]) return { sukses: false };
-  var dariHex = function(h) { var by = []; for (var i = 0; i < h.length; i += 2) by.push(parseInt(h.substr(i, 2), 16) << 24 >> 24); return Utilities.newBlob(by).getDataAsString('UTF-8'); };
-  var kn = dariHex(b[2]), rb = dariHex(b[3]), nama = '';
+  var d = bljTandaBaca_(tanda);
+  if (!d) return { sukses: false };
+  var kn = d.k, rb = d.r, nama = '';
   getSheetData(CONFIG.SHEETS.SISWA).forEach(function(r, i) { if (i > 0 && !nama && sTeks_(r[0]).trim() === rb && normNama_(r[1]) === kn) nama = String(r[1]).trim(); });
   if (!nama) return { sukses: false };
   return { sukses: true, sesi: ssBuat_({ nama: nama, idRombel: rb }) };
@@ -812,7 +819,7 @@ function ujsSinkron_() {
         if (Date.now() - mulai > UJS.BATAS_MS) break;
         var sw = daftar[i];
         try {
-          var r = waStatusUjian(u, sw.r, idMapel, sw.nama);
+          var r = waStatusUjianInti_(u, sw.r, idMapel, sw.nama);
           if (!r || !r.sukses || !r.uj || !r.uj._bahan) continue;
           var bahan = r.uj._bahan;
           delete r.uj._bahan;
@@ -1391,7 +1398,7 @@ function belajarUji() {
   });
   var j = {};
   try { j = JSON.parse(res.getContentText()); } catch (e) {}
-  var lama = waGetRiwayatJawaban(m, nama);
+  var lama = riwayatCache_(m, nama);
   var a = Object.keys((j && j.data) || {}).filter(function(x) { return x.indexOf('__') !== 0; }).sort().join(',');
   var b = Object.keys(lama).filter(function(x) { return x.indexOf('__') !== 0; }).sort().join(',');
   Logger.log('HTTP ' + res.getResponseCode() + ', sah=' + (j && j.sah) + ', butir sama=' + (a === b) + ' (' + a.split(',').length + ' butir)');

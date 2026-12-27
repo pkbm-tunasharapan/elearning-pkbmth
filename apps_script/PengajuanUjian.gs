@@ -314,6 +314,7 @@ function waStafUjianPerubahanAjukan(token, idMapel, d) {
 
 // ---------------- siswa mengajukan ----------------
 function waUjianAjukan(idRombel, nama, idUjian, alasan) {
+  sjgPeriksa_('waUjianAjukan', nama, idRombel);
   nama = String(nama || '').trim(); idRombel = String(idRombel || '').trim();
   if (!nama || !idRombel || !siswaTerdaftar_(nama, idRombel)) throw new Error('Siswa tidak dikenali.');
   var j = ujJadwalDariUjian_(idUjian);
@@ -675,6 +676,7 @@ function abRiwayatSiswa_(idMapel, nama) {
 
 // payload: { idRombel, idMapel, nama, idMateri }  (idMateri = "ABS|semester|sesi")
 function waAbsenIsi(payload) {
+  sjgPeriksa_('waAbsenIsi', payload && payload.nama, payload && payload.idRombel);
   var p = payload || {};
   var idRombel = String(p.idRombel || '').trim(), idMapel = String(p.idMapel || '').trim(), nama = String(p.nama || '').trim();
   var gagal = function(pesan) {
@@ -1185,6 +1187,7 @@ function waStafKalender(token, idRombel, segar) {
 
 // Halaman siswa: hanya siswa yang terdaftar pada rombel itu.
 function waSiswaKalender(idRombel, nama, segar) {
+  sjgPeriksa_('waSiswaKalender', nama, idRombel);
   var id = String(idRombel || '').trim(), kn = normNama_(nama), sah = false;
   getSheetData(CONFIG.SHEETS.SISWA).forEach(function(r, i) {
     if (i === 0) return;
