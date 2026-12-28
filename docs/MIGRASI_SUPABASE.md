@@ -849,6 +849,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.197.0 — Mapel setara untuk Dapodik
+
+- Mapel yang hanya ada di Dapodik (misalnya Keterampilan Komputer Aplikasi) bisa mengambil nilai mapel TH.E-Course yang setara (Informatika), walau mapel itu sudah punya pasangan sendiri.
+  Dipilih admin di Mapel vs Dapodik, sekali per program (`DAPODIK_PASANGAN`: `"PKT-C|+<kode Dapodik>": "<kode mapel>"`). Pasangan langsung selalu didahulukan.
+- Di paket nilai, kodenya gabungan `INF+<kode Dapodik>`, jadi bisa dikirim terpisah dari mapel sumbernya. Alat di komputer Dapodik tidak berubah.
+
 ## v1.196.1 — Daftar mata evaluasi kosong di Dapodik
 
 Hanya alat `tool/dapodik`; perlu diunduh dan dipasang ulang.

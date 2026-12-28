@@ -6894,13 +6894,33 @@ tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambi
     const b = g.waAdminDapodikNilaiBaca('ADM').RC11;
     sama([b.id === h.id, b.mapel, b.baru, b.ubah, b.gagal, b.lewat, b.batal, b.pesan.length], [true, 1, 1, 1, 0, 0, false, 200]);
     gagal(() => g.waDapodikNilaiLapor(kunci, h.id, {}), /tidak dikenali/);
+    // mapel setara: nilai MTK juga mengisi mapel yang hanya ada di Dapodik
+    mp.rombel[0].mapel.push({ id: 'p9', kode: '700201090', nama: 'Hitung Terapan' });
+    ganti({ dpkKirimBerkas_: () => null });
+    let r11 = () => g.dpmBanding_(kelas, mp.rombel, g.dpmPasangan_()).rombel[0];
+    sama([r11().setara, r11().sisa.map((x) => x.kode)], [[], ['700201090']]);
+    gagal(() => g.waAdminDapodikMapelSetara('SISWA', 'PKT-C', '700201090', 'MTK'), /khusus admin/);
+    gagal(() => g.waAdminDapodikMapelSetara('ADM', 'PKT-C', '700201090', 'XXX'), /tidak ditemukan/);
+    gagal(() => g.waAdminDapodikMapelSetara('ADM', 'PKT-C', 'abc', 'MTK'), /tidak dikenali/);
+    const u = g.waAdminDapodikMapelSetara('ADM', 'PKT-C', '700201090', 'MTK').rombel[0];
+    sama([u.setara.map((x) => [x.kode, x.namaSumber, x.dapodik.id, x.dapodik.rombelId].join(' ')), u.sisa, u.mapel[0].dapodik.kode], [['MTK+700201090 Matematika p9 r1'], [], '401000000'], 'pasangan utama tetap');
+    sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK']).mapel.length, 1, 'setara hanya ikut bila dipilih');
+    const st = g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK', 'MTK+700201090']), ps = g.waDapodikNilaiAmbil(kunci);
+    sama([st.nilai, ps.mapel.map((m) => [m.kode, m.pembelajaranId, m.kodeDapodik].join(' ')), ps.siswa.map((x) => x.n)], [4, ['MTK p1 401000000', 'MTK+700201090 p9 700201090'], [[0, 0], [90, 90]]]);
+    g.waDapodikNilaiLapor(kunci, st.id, { mapel: [{ kode: 'MTK+700201090', baru: 2 }] });
+    sama(g.waAdminDapodikNilaiBaca('ADM').RC11.baru, 2);
+    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SEJ', '700201090');
+    sama([r11().setara, r11().mapel[2].status], [[], 'cocok'], 'pasangan langsung didahulukan');
+    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SEJ', '');
+    g.waAdminDapodikMapelSetara('ADM', 'PKT-C', '700201090', '');
+    sama([r11().setara, r11().sisa.length, g.izAksi_('waAdminDapodikMapelSetara')], [[], 1, 'ubah']);
     kini = 'Genap';
     sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']).nilai, 1, 'semester yang sudah lewat dianggap final');
     pd.push({ nama: 'ANI', nisn: '91', rombel: 'C11' });
     sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK']).tanpaDapodik, ['Ani', 'Cici'], 'siswa ganda di Dapodik tidak ditebak');
     sama(/dpk1_|ANI|BUDI/.test(jejak), false, 'log tanpa kunci dan nama siswa');
     sama([g.API_FLUTTER.TAMBAHAN.waDapodikNilaiAmbil, g.API_FLUTTER.TAMBAHAN.waDapodikNilaiLapor, g.izAksi_('waAdminDapodikNilaiSiapkan'), g.izAksi_('waAdminDapodikNilaiBaca')], [true, true, 'ubah', 'lihat']);
-  } finally { Object.keys(asli).forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPN.PROP); }
+  } finally { Object.keys(asli).forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPN.PROP); props.deleteProperty(g.DPM.PROP); }
 });
 
 tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tidak menghapus daftar lama', () => {
