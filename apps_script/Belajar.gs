@@ -468,6 +468,7 @@ function bljPemicu0_() {
   if (PropertiesService.getScriptProperties().getProperty('BLJ_PEMICU_MENIT') !== String(BLJ.PEMICU_MENIT)) bljPastikanPemicu_();
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
+  try { salTugasPemicu_(); } catch (eSg) {}   // v1.200.0: penyegaran yang tertunda ikut langkah pemicu di bawah
   opsLangkah_('bljAntreanProses_');
   try { bljAntreanMatiLapor_(); } catch (eAm) {}   // Fase 0.5: laporkan antrean mati ke Log Galat
   try { if (typeof lgImporSekali_ === 'function') lgImporSekali_(); } catch (eLg) {}   // v1.171.0: isi tab log lama -> Supabase (sekali)
@@ -538,7 +539,7 @@ function waSbAntrean() {
   var c = CacheService.getScriptCache();
   if (c.get('blj_antrean')) { c.put('blj_antrean_lagi', '1', 300); return { jalan: true }; }
   c.put('blj_antrean', '1', 300);
-  var total = 0, mulai = Date.now(), sepi = 0, kerja = 0;
+  var total = 0, mulai = Date.now(), sepi = 0, kerja = 0, milik = true;
   try {
     while (Date.now() - mulai < 4 * 60000) {
       c.remove('blj_antrean_lagi');
@@ -546,12 +547,20 @@ function waSbAntrean() {
       var n = bljAntreanProses_();
       kerja += Date.now() - tk;
       total += n;
+      // v1.200.0: penyegaran salinan bisa puluhan detik -> kunci antrean dilepas dulu supaya kiriman siswa tidak ikut menunggu
+      if (typeof salAdaTugas_ === 'function' && salAdaTugas_()) {
+        c.remove('blj_antrean'); milik = false;
+        salTugasJalan_(mulai);
+        if (c.get('blj_antrean')) break;   // sudah ada eksekusi lain yang menguras antrean
+        c.put('blj_antrean', '1', 300); milik = true; sepi = 0;
+        continue;
+      }
       if (n || c.get('blj_antrean_lagi')) { sepi = 0; continue; }
       if (++sepi > 3) break;
       Utilities.sleep(8000);
     }
   } finally {
-    c.remove('blj_antrean');
+    if (milik) c.remove('blj_antrean');
     try { opsCatat_('pemicu', 'waSbAntrean', Date.now() - mulai); opsCatat_('pemicu', 'waSbAntrean_kerja', kerja); opsSimpan_(); } catch (eO) {}   // Fase 0.4
   }
   return { diproses: total };
@@ -564,6 +573,7 @@ function bljAntreanProses_() {
   try { return bljAntreanProses0_(); } finally {
     if (typeof iksKmTundaKirim_ === 'function') iksKmTundaKirim_();
     if (typeof nsbTundaKirim_ === 'function') nsbTundaKirim_();   // Tahap 3
+    try { if (typeof salSesudah_ === 'function') salSesudah_(false); } catch (eSal) {}   // v1.200.0: isian antrean yang diterapkan -> salinan basi
     PW_SB_TUNDA_ = false; if (typeof pwSbLogKirim_ === 'function') pwSbLogKirim_();
     try { if (typeof ulKirim_ === 'function') ulKirim_(); } catch (eUl) {}   // UL1: sesudah salinan ke sheet selesai
   }
@@ -583,12 +593,13 @@ function bljAntreanProses0_() {
         else if (x.jenis === 'masuk') catat_('Siswa', x.data.idRombel, x.data.nama, 'Masuk', (x.data.cara ? x.data.cara + ' ' : '') + '(Supabase)', 'OK');
         else if (x.jenis === 'staf_masuk') catat_(x.data.peran, x.data.id, x.data.nama, 'Masuk', '(Supabase)', 'OK');   // Tahap 0
         else if (x.jenis === 'buka_sesi' || x.jenis === 'buka_cabut') iksBukaSalin_(x.jenis, x.data);   // Tahap 1
-        else if (x.jenis === 'km_tulis') iksKmTulis_(x.data);   // Tahap 1: materi & soal
+        else if (x.jenis === 'km_tulis') { iksKmTulis_(x.data); salUbah_('materi', { id: x.data.idMapel }); }   // Tahap 1: materi & soal
         else if (x.jenis === 'nl_input') nsbInput_(x.data);   // Tahap 3: input nilai dari Supabase
-        else if (x.jenis === 'ah_tulis') ahsTerapkan_(x.data);   // Tahap 4: absensi harian dari Supabase
+        else if (x.jenis === 'ah_tulis') { ahsTerapkan_(x.data); salUbah_('ahr'); }   // Tahap 4: absensi harian dari Supabase
         else if (x.jenis === 'ind_simpan') itsIndSimpan_(x.data);   // v1.157.0: simpan Data Induk dari Supabase
         else if (x.jenis === 'ind_nonaktif') itsIndNonaktif_(x.data);
         else if (x.jenis === 'pdm_putus') itsPdmPutus_(x.data);   // v1.157.0: persetujuan pendaftaran mandiri
+        else if (x.jenis === 'segar') salTugas_(x.data);   // v1.200.0: penyegaran salinan sesudah penyimpanan (dikerjakan setelah antrean)
         else if (x.jenis === 'pelanggaran') pwCatat_(x.data.idUjian, x.data.idRombel, x.data.nama, x.data.jenis, x.data.detail, x.data.oleh);
         else if (x.jenis.indexOf('ujian_') === 0) {   // E3a: status di Supabase sudah benar -> jangan tandai basi
           try { if (x.data && x.data.idUjian && typeof ulTandai_ === 'function') ulTandai_(x.data.idUjian, x.data.idRombel, x.data.nama); } catch (eUl) {}   // UL1
@@ -612,7 +623,7 @@ function bljAntreanProses0_() {
     if (absWb.length) {
       try {
         absWbSalinBanyak_(absWb.map(function(x) { return x.data; }));
-        absWb.forEach(function(x) { selesai.push(x.id); });
+        absWb.forEach(function(x) { selesai.push(x.id); salUbah_('pwb', { isi: x.data }); });
       } catch (eW) {
         absWb.forEach(function(x) { galat.push({ id: x.id, galat: 'absen_wb: ' + String(eW && eW.message || eW) }); });
         try { pmlCatatGalat_('pemicu', 'waSbAntrean', 'absen_wb: ' + String(eW && eW.message || eW), eW && eW.stack, '', ''); } catch (e3) {}
@@ -681,6 +692,7 @@ function bljSalinAbsensi_(d) {
   } finally { kunci.releaseLock(); }
   try { catat_('Siswa', d.idRombel, d.nama, 'Absensi', 'mapel ' + d.idMapel + ', ' + (d.sesi || '') + ' (Supabase)', 'OK'); } catch (e) {}
   if (typeof riwayatLupakan_ === 'function') riwayatLupakan_(d.nama);
+  salSiswa_(normNama_(d.nama));   // v1.200.0
 }
 
 // E1: perangkat ujian terdaftar & tambahan waktu -> Supabase (detak ujian dibaca di sana). Tidak pernah melempar galat.
@@ -861,8 +873,10 @@ function ujsSinkron_() {
 // baru) tiap 10 menit. br_beranda di Supabase menyajikannya.
 var BRS = { SELANG_MS: 120 * 60000, BATAS_MS: 200000, KOTOR: 'brs_kotor', PROP_AKHIR: 'BRS_AKHIR', PROP_TGL: 'BRS_TGL', PROP_KURSOR: 'BRS_KURSOR' };
 
-function brsKotor_(idRombel, nama) {
+// identitas = true: sesi/profil/PIN siswa itu juga berubah (bukan hanya berandanya).
+function brsKotor_(idRombel, nama, identitas) {
   if (!nama) return;
+  if (typeof salSiswa_ === 'function') salSiswa_(normNama_(nama), identitas);   // v1.200.0: langsung ditandai basi di akhir permintaan
   try {
     var c = CacheService.getScriptCache(), a = JSON.parse(c.get(BRS.KOTOR) || '[]'), k = normNama_(nama);
     if (a.indexOf(k) >= 0) return;
@@ -1354,6 +1368,7 @@ function bljSalinNilai_(d) {
       if (data.k.penilai >= 0) data.sh.getRange(b.baris, data.k.penilai + 1).setValue(d.oleh);
       if (data.k.waktuNilai >= 0) data.sh.getRange(b.baris, data.k.waktuNilai + 1).setValue(new Date());
       log.appendRow([d.waktu, String(d.idMapel), String(d.idMateri), b.siswa, x.skorAi === '' ? '' : Number(x.skorAi), skor, String(x.alasanAi || ''), d.oleh]);
+      salSiswa_(normNama_(b.siswa));   // v1.200.0
       kabar.push({ rombel: b.rombel, idMapel: String(d.idMapel), mapel: d.mapel, idMateri: String(d.idMateri), judul: d.judul, siswa: b.siswa, nilai: skor, oleh: d.oleh });
     });
   } finally { kunci.releaseLock(); }

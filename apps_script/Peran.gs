@@ -1161,7 +1161,7 @@ function siswaTambahBaru_() {
 // ===== Sinkron otomatis SIM SETARA -> Belajar Mandiri (dijalankan pemicu waktu) =====
 function sinkronSimSetara() {
   var t0 = Date.now();   // Fase 0.4: durasi pemicu -> ops_harian
-  try { jalankanSinkron_(false); } finally { try { opsCatat_('pemicu', 'sinkronSimSetara', Date.now() - t0); opsSimpan_(); } catch (eO) {} }
+  try { jalankanSinkron_(false); } finally { try { salSesudah_(); } catch (eSal) {} try { opsCatat_('pemicu', 'sinkronSimSetara', Date.now() - t0); opsSimpan_(); } catch (eO) {} }
 }
 
 // Tombol 'Sinkron dengan SIM SETARA' di panel admin: menjalankan sinkron lengkap sekarang juga.

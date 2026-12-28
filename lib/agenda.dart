@@ -9,11 +9,13 @@ import 'widgets.dart';
 /// Kartu "Agenda & Informasi" di beranda. Data dari server (waStafBeranda / waSiswaBeranda):
 /// {kartu: [{judul, ikon, menu, ringkas, item: [{t, s, n, w}], kosong}]}.
 class AgendaBeranda extends StatefulWidget {
-  const AgendaBeranda({super.key, required this.kunci, required this.muat, this.onPilih, this.bolehMenu = const {}, this.onPilihItem, this.simpanLokal});
+  const AgendaBeranda({super.key, required this.kunci, required this.muat, this.segar, this.onPilih, this.bolehMenu = const {}, this.onPilihItem, this.simpanLokal});
   final String kunci;
   /// v1.104.3: kunci simpanan di HP (beranda staf): data terakhir tampil seketika saat aplikasi dibuka.
   final String? simpanLokal;
   final Future<dynamic> Function(bool paksa) muat;
+  /// v1.200.0: dipanggil bila hasil [muat] ditandai `basi` (ada perubahan sesudah dihitung): isinya tampil dulu, lalu diganti.
+  final Future<dynamic> Function()? segar;
   final void Function(String menu)? onPilih;
   final Set<String> bolehMenu;
   /// v1.93.1: butir yang membawa tujuan sendiri (mis. ujian: mp/uj) bisa diketuk langsung.
@@ -59,9 +61,12 @@ class _AgendaBerandaState extends State<AgendaBeranda> {
       final paksa = AgendaBeranda._paksa;
       AgendaBeranda._paksa = false;
       final d = peta(await widget.muat(paksa));
-      AgendaBeranda._cache[widget.kunci] = d;
-      if (widget.simpanLokal != null) SimpanLokal.tulis(widget.simpanLokal!, d);
-      if (mounted) setState(() { _d = d; _galat = null; });
+      _pasang(d);
+      if (d['basi'] == true && widget.segar != null && mounted) {
+        try {
+          _pasang(peta(await widget.segar!()));
+        } catch (_) {}   // yang tampil tetap isi sebelumnya
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _galat = e.ramah);
     } catch (e) {
@@ -69,6 +74,12 @@ class _AgendaBerandaState extends State<AgendaBeranda> {
     } finally {
       _sibuk = false;
     }
+  }
+
+  void _pasang(Map<String, dynamic> d) {
+    AgendaBeranda._cache[widget.kunci] = d;
+    if (widget.simpanLokal != null) SimpanLokal.tulis(widget.simpanLokal!, d);
+    if (mounted) setState(() { _d = d; _galat = null; });
   }
 
   @override

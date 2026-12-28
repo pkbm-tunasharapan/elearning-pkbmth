@@ -11,6 +11,8 @@ var EDL = { MAKS_BARIS: 300 };
 function onEdit(e) {
   try { perfGantiVersi_(); } catch (errV) {}   // v1.88.3: edit di tab mana pun -> cache berversi (beranda, dll.) dihitung ulang
   try { edlBuangCache_(e); } catch (err) {}
+  // v1.200.0: pemicu sederhana tidak boleh memanggil Supabase; salinannya disegarkan bljPemicu berikutnya (paling lama 10 menit)
+  try { bljKotor_(); CacheService.getScriptCache().put('sal_tunda', 'induk,materi,bdn', 21600); } catch (errS) {}
 }
 
 function edlBuangCache_(e) {

@@ -47,6 +47,11 @@ class _DasborLembagaState extends State<DasborLembaga> {
         final tanda = await TandaStaf.ambil(Sesi.instance.token);
         if (tanda.isNotEmpty) sb = await rpcBelajar('br_dasbor_baca', {'p_tanda': tanda});
       }
+      // v1.200.0: salinan yang basi tampil dulu, lalu diganti hitungan terbaru
+      if (sb != null && sb['basi'] == true) {
+        if (mounted) setState(() => _d = sb);
+        sb = null;
+      }
       final d = sb ?? peta(await Api.instance('waStafDasbor', [Sesi.instance.token, paksa]));
       SimpanLokal.tulis(_kunciLokal, d);
       if (mounted) setState(() => _d = d);

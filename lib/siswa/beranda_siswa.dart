@@ -147,6 +147,11 @@ class _BerandaIsi extends StatelessWidget {
                   IngatUjian.jadwalkan(peta(r)['ingat']);   // v1.138.0: pengingat ujian di HP
                   return r;
                 },
+                segar: () async {
+                  final r = await Api.instance('waSiswaBeranda', [s.token, false], const Duration(minutes: 2));
+                  IngatUjian.jadwalkan(peta(r)['ingat']);
+                  return r;
+                },
                 onPilih: (m) {
                   if (m == 'kalender') Navigator.of(context).push(MaterialPageRoute(builder: (_) => KalenderSiswaScreen(idRombel: s.idRombel, nama: s.nama)));
                 },

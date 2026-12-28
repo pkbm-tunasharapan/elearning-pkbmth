@@ -173,6 +173,8 @@ function pemicuOtoNilai() {
   try { onJalankan_('Sistem (jadwal harian)'); } catch (e) {
     try { pmlCatatGalat_('server', 'pemicuOtoNilai', String(e && e.message || e), String(e && e.stack || ''), '', 'Sistem'); } catch (e2) {}
   }
+  salNilaiStaf_(); SAL_SUDAH_.nsb = false;   // v1.200.0
+  try { salSesudah_(); } catch (eSal) {}   // v1.200.0
 }
 
 function onJalankan_(oleh, saring) {

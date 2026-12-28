@@ -92,6 +92,8 @@ function doPost(e) {
     // v1.17: catat galat server (kecuali sesi habis / maintenance) ke tab Log Galat.
     if (!/SESI_HABIS|MAINTENANCE|MODE_LIHAT|Mode lihat/.test(pesanGalat) && typeof pmlCatatGalat_ === 'function') pmlCatatGalat_('server', fn, pesanGalat, err && err.stack, '', '');
   }
+  // v1.200.0: ada yang ditulis lewat jalur mana pun -> semua salinan terkait basi (SalinanSegar.gs; juga bila gagal di tengah)
+  try { salSesudah_(false, out && out.ok && !globalThis.__INTIP ? fn : '', args); } catch (eSal) {}
   try { if (fn && typeof opsCatat_ === 'function') opsCatat_('srv', fn.replace(/[^A-Za-z0-9_]/g, '').slice(0, 60) || 'lain', Date.now() - t0, out && out.ok ? '' : 'galat'); } catch (eSrv) {}   // Tahap 1 kinerja
   if (typeof perfSetelah_ === 'function') perfSetelah_(fn, Date.now() - t0, !!(out && out.ok));
   try { if (typeof lgKirim_ === 'function') lgKirim_(); } catch (eLg) {}   // v1.171.0: log permintaan ini -> Supabase sekali kirim
@@ -211,7 +213,7 @@ function waProfilSiswaSimpan(token, data) {
     profilBarisSiswa_(s).forEach(function(x) { sh.getRange(x.baris, 5).setNumberFormat('@').setValue(kontak); });
   }
   try { catat_('Siswa', s.idRombel, s.nama, 'Ubah profil', '', 'OK'); } catch (e) {}
-  if (typeof brsKotor_ === 'function') brsKotor_(s.idRombel, s.nama);   // profil di Supabase disalin ulang
+  if (typeof brsKotor_ === 'function') brsKotor_(s.idRombel, s.nama, true);   // profil di Supabase disalin ulang
   return { sukses: true, email: h.email, hp: h.hp, foto: h.foto };
 }
 
@@ -4685,7 +4687,9 @@ function brdIzinKsMenunggu_() {
 
 // ---------- staf ----------
 function waStafBeranda(token, paksa) {
-  return brdStaf_(stafDariToken_(token), token, paksa);
+  var p = stafDariToken_(token), t0 = Date.now(), d = brdStaf_(p, token, paksa);
+  salBerandaStaf_(p, d, t0);   // v1.200.0
+  return d;
 }
 // v1.92.8: inti beranda staf; dipakai juga hitungan massal untuk Supabase (bstSinkron_).
 function brdStaf_(p, token, paksa) {
@@ -4781,7 +4785,9 @@ function tglIndoBrd_(iso) { return brdTglPendek_(iso); }
 
 // ---------- siswa ----------
 function waSiswaBeranda(token, paksa) {
-  return brdSiswa_(siswaDariSesi_(token), paksa);
+  var s = siswaDariSesi_(token), t0 = Date.now(), d = brdSiswa_(s, paksa);
+  salBerandaSiswa_(s, d, t0);   // v1.200.0: hasil terbaru langsung menggantikan salinan yang basi
+  return d;
 }
 // v1.92.8 (R1): inti beranda siswa; dipakai juga hitungan massal untuk Supabase (brsSinkron_). s: {nama, idRombel}
 function brdSiswa_(s, paksa) {
@@ -5181,10 +5187,7 @@ function indSegarkan_(tab) {
   var out = { siswa: 0 };
   try { CacheService.getScriptCache().removeAll(['abs_kelas3_*', 'abs_kelas2_*', 'abs_kelas_*']); } catch (e) {}
   // v1.78.0: Enroll Mapel / Rombel berubah -> e-learning langsung mengikuti
-  if (tab === 'ENROLL MAPEL' || tab === 'ROMBEL') {
-    try { ditSelaraskan_(); } catch (e2) {}
-    try { nsbTandai_(); } catch (e4) {}   // v1.199.0: salinan nilai (leger, Kesiapan Semester) dihitung ulang di pemicu berikutnya
-  }
+  if (tab === 'ENROLL MAPEL' || tab === 'ROMBEL') { try { ditSelaraskan_(); } catch (e2) {} }
   // v1.92.5: warga belajar baru / dibetulkan (nama, tanggal lahir, rombel) langsung masuk tab Siswa e-learning,
   // jadi bisa login tanpa menunggu Sinkron Data Induk. Baris yang sudah ada tidak diubah.
   if (tab === 'WARGA BELAJAR' && !IND_TUNDA_SISWA_) {

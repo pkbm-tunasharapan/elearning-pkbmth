@@ -794,6 +794,7 @@ function in2KirimOp_(ops, utuh) {
     throw new Error('Data tidak tersimpan (Supabase: ' + pesan + '). Coba lagi.');
   }
   try { CacheService.getScriptCache().put(IN2.CACHE_KOTOR, '1', 21600); } catch (eC) {}
+  ops.forEach(function(o) { salUbah_(o.tabel, o); });
   return r.data;
 }
 // Rancangan 02c: akun staf berubah -> salinan login (m_staf + staf_kred, induk_set 'staf') dikirim SEKARANG,

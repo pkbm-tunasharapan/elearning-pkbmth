@@ -437,6 +437,7 @@ class Beranda extends StatelessWidget {
                     }
                     return Api.instance('waStafBeranda', [s.token, paksa], const Duration(minutes: 2));
                   },
+                  segar: () => Api.instance('waStafBeranda', [s.token, false], const Duration(minutes: 2)),
                   onPilih: onPilih,
                   bolehMenu: {for (final m in menu) m.id},
                 ),

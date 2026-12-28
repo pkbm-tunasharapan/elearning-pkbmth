@@ -111,6 +111,7 @@ function nsbSesudah_(fn) {
   nsbTandai_();
 }
 function nsbTandai_() {
+  SAL_SUDAH_.nsb = true;
   try {
     PropertiesService.getScriptProperties().setProperty(NSB.PROP_KOTOR, String(Date.now()));
     bljRpc_('nl_kotor', {});
@@ -125,6 +126,7 @@ function nsbInput_(d) {
   try { if (typeof izPeriksa_ === 'function') p = izPeriksa_(p) || p; } catch (eI) {}
   nilInputInti_(p, { idRombel: d.idRombel, kodeMapel: d.kodeMapel, jenis: d.jenis, nilai: d.nilai || [] });
   NSB_TUNDA_ = true;
+  salNilaiStaf_();   // v1.200.0: beranda & pencapaian siswa ikut basi
 }
 function nsbTundaKirim_() {
   if (!NSB_TUNDA_) return;

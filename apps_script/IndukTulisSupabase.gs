@@ -16,6 +16,7 @@ function itsTulisStaf_(d) {
 // karena Supabase sudah memegang isi terbaru), tabel induk siswa/rombel disalin segera.
 function itsTulisSesudah_(tabel) {
   try { PropertiesService.getScriptProperties().setProperty(ITS.PROP_KOTOR, String(Date.now())); } catch (e) {}
+  try { salSesudah_(true); } catch (eS) {}   // v1.199.1: salinan nilai ikut basi
   if (tabel === 'wb' || tabel === 'rombel') {
     try { if (typeof iksIndukSegera_ === 'function') iksIndukSegera_(); } catch (e1) {}
     try { if (typeof ksbKotor_ === 'function') ksbKotor_(); } catch (e2) {}

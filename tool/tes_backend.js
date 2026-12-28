@@ -3710,14 +3710,94 @@ tes('data induk: warga belajar disimpan -> langsung masuk tab Siswa (login); sim
   } finally { Object.assign(g, asli); }
 });
 
-tes('v1.199.0: Enroll Mapel berubah -> status mapel & salinan nilai langsung diperbarui', () => {
-  const asli = { ditSelaraskan_: g.ditSelaraskan_, nsbTandai_: g.nsbTandai_, bljRpc_: g.bljRpc_, bljKotor_: g.bljKotor_ };
-  let tanda = 0, kotor = 0; const rpc = [];
+tes('v1.200.0: tulisan lewat jalur mana pun menandai semua salinan terkait sekali per permintaan', () => {
+  const nama = ['itsTandai_', 'nsbTandai_', 'bljRpc_', 'pmlCatatGalat_', 'bljKunci_', 'bljKotor_', 'perfGantiVersi_', 'CacheService'], asli = {};
+  nama.forEach(n => { asli[n] = g[n]; });
+  let its = 0, nsb = 0, kotor = 0, versi = 0, jawab = { kode: 200, data: [{ ok: true }] }, tanda = [];
+  const c = {};
+  const flush = (...a) => { its = nsb = kotor = versi = 0; tanda = []; g.salSesudah_(...a); return tanda[0] || null; };
+  const urut = a => [...a].sort();
   try {
-    g.nsbTandai_ = () => { tanda++; };
-    g.ditSelaraskan_ = () => { throw new Error('gagal'); };
-    g.indSegarkan_('ENROLL MAPEL'); g.indSegarkan_('ROMBEL'); g.indSegarkan_('TUTOR');
-    sama(tanda, 2, 'ditandai walau penyelarasan gagal; tabel lain tidak');
+    Object.assign(g, { itsTandai_: () => { its++; }, nsbTandai_: () => { nsb++; }, pmlCatatGalat_: () => {}, bljKunci_: () => 'k', bljKotor_: () => { kotor++; }, perfGantiVersi_: () => { versi++; },
+      CacheService: { getScriptCache: () => ({ get: k => c[k] || null, put: (k, v) => { c[k] = v; }, remove: k => { delete c[k]; } }) },
+      bljRpc_: (f, d) => { if (f === 'salinan_tandai') { tanda.push(d); return { kode: 200, data: { siswa: d.p_identitas ? ['ani'] : [] } }; } return jawab; } });
+    flush();
+    sama(flush(), null, 'tanpa tulisan: tidak ada penanda');
+    // pendaftaran dari form pemutakhiran (jalur yang dulu lolos)
+    for (let i = 0; i < 5; i++) g.wbuKirimOp_([{ aksi: 'tambah', id: 'WB-1A', isi: { nama: 'Ani Budi', nik: '3201000000000001', id_rombel: 'ROM-A2' } }]);
+    let d = flush(false, 'waAdminImporPemutakhiranCalon', ['tok-1', { baris: 3 }]);
+    sama([its, nsb, tanda.length], [1, 1, 1], 'banyak tulisan = satu penanda');
+    sama(urut(d.p_teks), ['ROM-A2', 'WB-1A'], 'hanya ID; NIK, nama, dan token tidak ikut');
+    sama([d.p_beranda, d.p_identitas, urut(d.p_tugas)], [true, true, ['bdn', 'induk', 'materi']]);
+    ['stafBeranda', 'dasbor', 'kartu', 'kelayakan', 'masaStaf'].forEach(j => sama(d.p_jenis.includes(j), true, j));
+    sama(JSON.parse(c[g.BRS.KOTOR]), ['ani'], 'siswa terdampak dihitung ulang');
+    sama(flush(), null, 'tanda tidak terbawa ke permintaan berikutnya');
+    g.in2KirimOp_([{ tabel: 'enroll', id: 'E-1', isi: { aktif: false } }]); d = flush();
+    sama([its, nsb, d.p_semua, d.p_jenis.includes('stafProfil'), d.p_jenis.includes('bdn'), versi, kotor], [1, 1, true, true, true, 1, 1]);
+    // pembayaran (webhook, tanpa nama fungsi): hanya siswa itu
+    g.in2KirimOp_([{ tabel: 'trx', id: 'TRX-9', isi: { wb: 'WB-2B', jumlah: 50000 } }], true); d = flush(false, '');
+    sama([its, nsb, d.p_beranda, d.p_identitas, d.p_semua, d.p_tugas.length, d.p_jenis], [0, 0, true, false, false, 0, ['stafBeranda']]);
+    sama([urut(d.p_teks), versi], [['TRX-9', 'WB-2B'], 0], 'snapshot materi tidak ikut basi');
+    // ujian siswa: tidak menandai salinan umum
+    ['pcu', 'ujh', 'ujk', 'plu', 'nil'].forEach(t => g.in2KirimOp_([{ tabel: t, id: 'X-1', isi: {} }]));
+    sama([flush(false, 'waKirimUjian', ['tok']), its, nsb, versi], [null, 0, 0, 0]);
+    g.brsKotor_('ROM-A2', 'Ani  Budi'); d = flush();
+    sama([d.p_siswa, d.p_sesi, d.p_jenis], [['ani budi'], [], ['stafBeranda']]);
+    g.brsKotor_('ROM-A2', 'Ani Budi', true); g.brsKotor_('ROM-A2', 'Ani Budi'); sama(flush().p_sesi, ['ani budi'], 'PIN/profil');
+    // nilai oleh staf
+    g.in2KirimOp_([{ tabel: 'nil', id: 'N-1', isi: { wb: 'WB-1A' } }]); d = flush(false, 'waStafNilaiInput', ['tok', {}]);
+    sama([nsb, d.p_jenis.includes('pencapaian')], [1, true]);
+    g.salNilaiStaf_(); g.in2KirimOp_([{ tabel: 'nil', id: 'N-1', isi: {} }]); d = flush();
+    sama([nsb, d.p_jenis.includes('pencapaian')], [0, true], 'antrean nl_input: salinan nilai dihitung ulang sendiri');
+    // penyimpanan langsung ke Spreadsheet dikenali dari nama fungsi
+    d = flush(false, 'waStafBukaSesi', ['tok', 'MP-MTK-A2', { siswa: 'Ani' }]); sama([d.p_teks, d.p_tugas.includes('induk'), versi], [['MP-MTK-A2'], true, 1]);
+    d = flush(false, 'waStafMateriStatus', ['tok', 'MP-MTK-A2', 'MT-1']); sama([d.p_beranda, d.p_tugas.includes('materi')], [true, false], 'materi mapel itu sudah dikirim');
+    sama(flush(false, 'waStafKurikulumImporManual', ['tok', {}]).p_tugas.includes('materi'), true);
+    ['waStafLogin', 'waStafRaporPdf', 'waStafMasaRinci', 'waStafDiskusiTemplatPratinjau', 'waAdminDapodikPratinjau', 'waSiswaBeranda', 'waSimpanDraftDiskusi'].forEach(f => sama(flush(false, f, ['tok']), null, f));
+    // gagal tersimpan / antrean Data Induk
+    g.wbuKirimOp_([{ aksi: 'ubah', id: 'WB-1' }]); flush(true); sama([its, nsb], [0, 1], 'daftar sudah diperbarui Supabase');
+    jawab = { kode: 500 };
+    try { g.wbuKirimOp_([{ aksi: 'ubah', id: 'WB-1' }]); } catch (e) {}
+    sama(flush(), null, 'yang gagal tersimpan tidak menandai');
+    // penanda dari daftar nama fungsi tidak digandakan
+    Object.assign(g, { itsTandai_: asli.itsTandai_, nsbTandai_: asli.nsbTandai_ });
+    const rpc = []; g.bljRpc_ = f => { rpc.push(f); return { kode: 200, data: [{ ok: true }] }; };
+    g.wbuKirimOp_([{ aksi: 'ubah', id: 'WB-1' }]); g.itsSesudah_('waStafIndukSimpan'); g.salSesudah_();
+    sama(rpc, ['wb_tulis', 'ind_kotor', 'nl_kotor', 'salinan_tandai']);
+  } finally { Object.assign(g, asli); g.salSesudah_(); }
+});
+
+tes('v1.200.0: tugas segar dikerjakan sekali, tanpa memicu dirinya sendiri', () => {
+  const nama = ['iksIndukSegera_', 'bljKredSinkron_', 'salAcuan_', 'iksSalin_', 'iksBukaData_', 'ahsKirim_', 'aisUlangTahun_', 'bljIzinSidik_', 'bljIzinSegarkan_', 'bdnKirim_', 'iksMateri_', 'bljKotor_',
+    'salBuangMemo_', 'pmlCatatGalat_', 'bljRpc_', 'bljKunci_', 'CacheService', 'PropertiesService'], asli = {};
+  nama.forEach(n => { asli[n] = g[n]; });
+  const c = {}, p = { BLJ_IZIN_SIDIK: 'lama', IKS_KM_AKHIR: '5' }; let log = [], rpc = 0;
+  const catat = (n, h) => () => { log.push(n); return h; };
+  try {
+    Object.assign(g, { salBuangMemo_: catat('memo'), iksIndukSegera_: () => { log.push('induk'); g.in2KirimOp_([{ tabel: 'rombel', id: 'ROM-A2', isi: {} }]); }, bljKredSinkron_: catat('kred'), salAcuan_: () => { throw new Error('putus'); },
+      iksSalin_: catat('buka'), iksBukaData_: () => [], ahsKirim_: catat('absensi'), aisUlangTahun_: catat('ult'), bljIzinSidik_: () => 'baru', bljIzinSegarkan_: catat('izin', { kode: 200 }), bdnKirim_: catat('bdn', true),
+      iksMateri_: catat('materi'), bljKotor_: catat('kotor'), pmlCatatGalat_: catat('galat'), bljKunci_: () => 'k', bljRpc_: () => { rpc++; return { kode: 200, data: [{ ok: true }] }; },
+      CacheService: { getScriptCache: () => ({ get: k => c[k] || null, put: (k, v) => { c[k] = v; }, remove: k => { delete c[k]; } }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: k => p[k] || null, setProperty: (k, v) => { p[k] = v; }, deleteProperty: k => { delete p[k]; } }) } });
+    g.salTugas_({ d: ['induk'] }); g.salTugas_({ d: ['bdn', 'induk'] }); sama(g.salAdaTugas_(), true);
+    g.salTugasJalan_(Date.now());
+    sama(log, ['memo', 'induk', 'kred', 'galat', 'buka', 'absensi', 'ult', 'izin'], 'satu langkah gagal tidak menghentikan yang lain; bdn ikut izin');
+    sama([g.salAdaTugas_(), c.sal_jalan], [false, undefined]);
+    rpc = 0; g.salSesudah_(); sama(rpc, 0, 'penyegaran tidak menandai apa pun');
+    // izin tidak berubah -> hanya lingkup belum dinilai
+    log = []; p.BLJ_IZIN_SIDIK = 'baru'; g.salTugas_({ d: ['bdn', 'materi'] }); g.salTugasJalan_(Date.now()); sama(log, ['memo', 'bdn', 'materi']);
+    // yang sedang berjalan mengerjakan titipan; waktu habis -> pemicu berikutnya
+    log = []; c.sal_jalan = '1'; g.salTugas_({ d: ['materi', 'bdn'] }); g.salTugasJalan_(Date.now()); sama([log, c.sal_tunda], [[], 'materi,bdn']);
+    delete c.sal_jalan; g.salTugasPemicu_(); sama([log, p.IKS_KM_AKHIR, c.bdn_kotor, c.sal_tunda], [['kotor'], undefined, '1', undefined]);
+    log = []; g.salTugasPemicu_(); sama(log, [], 'tidak ada tugas');
+    g.salTugas_({ d: ['induk'] }); g.salTugasJalan_(Date.now() - 200000); sama([log, c.sal_tunda], [[], 'induk']);
+  } finally { Object.assign(g, asli); g.salSesudah_(); }
+});
+
+tes('v1.199.0: Enroll Mapel berubah -> status mapel langsung diperbarui', () => {
+  const asli = { bljRpc_: g.bljRpc_, bljKotor_: g.bljKotor_ };
+  let kotor = 0; const rpc = [];
+  try {
     g.bljKotor_ = () => { kotor++; };
     g.bljRpc_ = (f, d) => { rpc.push([f, d]); return { kode: 200, data: 1 }; };
     g.ditKirimStatus_([{ idMapel: 'MP-BING-A2', status: 'Nonaktif' }, { idMapel: 'MP-MTK-A2', status: 'Aktif' }]);

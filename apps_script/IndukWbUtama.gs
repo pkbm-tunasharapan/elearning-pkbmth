@@ -240,6 +240,7 @@ function wbuKirimOp_(ops) {
     throw new Error('Data Induk tidak tersimpan (Supabase: ' + pesan + '). Coba lagi.');
   }
   try { CacheService.getScriptCache().put('wbu_kotor', '1', 21600); } catch (eC) {}
+  ops.forEach(function(o) { salUbah_(o.aksi === 'bio' ? 'bio' : 'wb', o); });
   return r.data;
 }
 // Antrean penulisan massal: operasi untuk ID yang sama digabung.

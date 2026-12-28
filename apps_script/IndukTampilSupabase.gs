@@ -78,6 +78,10 @@ function itsPemicu_(paksa) {
 // Dari doPost: penyimpanan data induk / pendaftaran / biodata -> salinan basi sampai dihitung ulang (pemicu berikutnya).
 function itsSesudah_(fn) {
   if (!fn || !ITS.POLA_KOTOR.test(fn)) return;
+  itsTandai_();
+}
+function itsTandai_() {
+  SAL_SUDAH_.its = true;
   try {
     PropertiesService.getScriptProperties().setProperty(ITS.PROP_KOTOR, String(Date.now()));
     bljRpc_('ind_kotor', {});

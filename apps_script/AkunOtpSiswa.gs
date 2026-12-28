@@ -176,7 +176,7 @@ function waSiswaEmailVerifikasi(token, sesi, kode) {
     var sh = getSheet(CONFIG.SHEETS.SISWA);
     profilBarisSiswa_(s).forEach(function(x) { if (!sTeks_(x.r[4]).trim()) sh.getRange(x.baris, 5).setNumberFormat('@').setValue(c.d.email); });
   } catch (eS) {}
-  if (typeof brsKotor_ === 'function') brsKotor_(s.idRombel, s.nama);   // profil di Supabase disalin ulang
+  if (typeof brsKotor_ === 'function') brsKotor_(s.idRombel, s.nama, true);   // profil di Supabase disalin ulang
   try { catat_('Siswa', s.idRombel, s.nama, 'Email terverifikasi', maskEmail_(c.d.email), 'OK'); } catch (e) {}
   return { sukses: true, ada: true, emailMasked: maskEmail_(c.d.email), perlu: false, wajib: false, baru: !ada };
 }

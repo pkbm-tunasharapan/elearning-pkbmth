@@ -44,6 +44,7 @@ function bdnKirim_() {
 }
 // Dari bljPemicu: penyalinan awal sekali (selanjutnya ikut izin staf).
 function bdnPemicu_() {
-  if (!pndRahasia_() || PropertiesService.getScriptProperties().getProperty('BDN_SIAP_V1') === '1') return;
-  bdnKirim_();
+  var c = CacheService.getScriptCache(), kotor = c.get('bdn_kotor');   // v1.200.0: penyegaran yang tidak sempat dikerjakan waSbAntrean
+  if (!pndRahasia_() || (!kotor && PropertiesService.getScriptProperties().getProperty('BDN_SIAP_V1') === '1')) return;
+  if (bdnKirim_() && kotor) c.remove('bdn_kotor');
 }

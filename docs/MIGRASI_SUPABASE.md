@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.200.0 — Semua salinan mengikuti perubahan seketika
+
+SQL `31_salinan_realtime.sql` (diterapkan lebih dulu). Aturan umum sekarang: **penanda basi dipasang dari tempat menulis**, bukan dari daftar nama fungsi.
+
+- Gejala: siswa yang didaftarkan dari form pemutakhiran tidak tampil di Data Induk sampai ±30 menit. Penanda lama memakai daftar nama fungsi, dan ±80 fungsi simpan (termasuk bayar tagihan, bayar honor, buka sesi, dispensasi) tidak membuang cache apa pun.
+- `wbuKirimOp_` / `in2KirimOp_` / `brsKotor_` mencatat tabel, ID, dan siswa yang disentuh. `salSesudah_` (`SalinanSegar.gs`, akhir `doPost` dan akhir putaran antrean) menandai semua salinan terkait sekali per permintaan lewat `salinan_tandai`. Tabel yang ditulis terus-menerus oleh siswa saat ujian tidak menandai salinan umum.
+- Salinan yang basi:
+  - Data Induk, nilai, sesi/profil/login siswa, lingkup "belum dinilai": langsung dibaca dari Apps Script.
+  - Beranda siswa/staf dan dasbor (hitungannya 3–14 detik): salinan lama tampil dulu dengan `basi: true`, lalu aplikasi mengambil yang terbaru; hasilnya sekaligus menggantikan salinan.
+- Salinan tanpa jalur cadangan (login, daftar siswa/mapel/materi, izin menilai, sesi yang dibuka, konteks absensi) disegarkan tugas `segar` di `bl_antrean`: menyisipkan baris membangunkan `waSbAntrean` dalam hitungan detik. Pemicu 10 menit tetap menjadi cadangan.
+- Sasaran penandaan beranda dicari dari ID yang disentuh (siswa, rombel, mapel, materi), supaya satu simpanan tidak membuat beranda semua siswa dihitung ulang.
+
 ## v1.199.0 — Kesiapan Semester langsung mengikuti Enroll Mapel
 
 SQL `30_kesiapan_realtime.sql`; SQL dan aplikasi boleh diterapkan dalam urutan apa pun.
