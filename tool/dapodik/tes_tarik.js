@@ -182,7 +182,7 @@ const bagian = process.argv[3], ikut = (b) => !bagian || bagian === b;
         const p1 = pasang(), p2 = pasang();
         const isiReg = ps('-Command', `$k = Get-Item -LiteralPath '${reg}\\thecourse-dapodik'; $k.GetValue(''); $k.GetValueNames() -contains 'URL Protocol'; (Get-Item -LiteralPath '${reg}\\thecourse-dapodik\\shell\\open\\command').GetValue('')`).t.trim().split(/\r?\n/);
         cek(exe + ': alat terpasang (boleh diulang)', p1.kode === 0 && p2.kode === 0 && fs.existsSync(path.join(rumah, 'tarik_dapodik.ps1')) && /^URL:/.test(isiReg[0]) && isiReg[1] === 'True', [p1, p2, isiReg]);
-        cek(exe + ': perintah tautan tetap, isi tautan tidak diteruskan', isiReg[2].endsWith('-File "' + path.join(rumah, 'tarik_dapodik.ps1') + '" -DariWeb -Jendela') && /conhost\.exe" ".*powershell\.exe" .*-WindowStyle Hidden/.test(isiReg[2]) && !isiReg[2].includes('%'), isiReg[2]);
+        cek(exe + ': perintah tautan tetap, isi tautan tidak diteruskan', isiReg[2].endsWith('-File "' + path.join(rumah, 'tarik_dapodik.ps1') + '" -DariWeb -Jendela') && /conhost\.exe" --headless ".*powershell\.exe" /.test(isiReg[2]) && !isiReg[2].includes('%'), isiReg[2]);
         fs.writeFileSync(path.join(rumah, 'token.txt'), 'x'); fs.writeFileSync(path.join(rumah, 'milik-lain.txt'), 'x');
         const c = pasang('-Copot');
         cek(exe + ': pencopotan membuang alat dan token saja', c.kode === 0 && JSON.stringify(fs.readdirSync(rumah)) === '["milik-lain.txt"]' && /False/.test(ps('-Command', `Test-Path -LiteralPath '${reg}\\thecourse-dapodik'`).t), c);
@@ -265,6 +265,13 @@ const bagian = process.argv[3], ikut = (b) => !bagian || bagian === b;
       const simpan = ['token.txt', 'kunci-kirim.txt'].map((n) => { try { return fs.readFileSync(path.join(rumahJ, '.thecourse-dapodik', n), 'utf8'); } catch (e) { return ''; } });
       cek(exe + ': jendela -> token & kunci diminta, terenkripsi, lalu terkirim dan menutup sendiri', h.kode === 0 && /TERKIRIM/.test(h.t) && /\[1\].*Tempel token.*\[2\].*Tempel kunci/s.test(h.ui) && simpan.every((x) => x.length > 50 && !x.includes(TOKEN) && !x.includes(KUNCI)) &&
         !(h.t + h.ui).includes(TOKEN) && !(h.t + h.ui).includes(KUNCI), [h, simpan.map((x) => x.length)]);
+      }
+
+      // pemasang: kabar terpasang di jendela yang sama, tanpa menarik data
+      if (ikut('jendela')) {
+        terima = []; minta = [];
+        h = await jalan(exe, folder(), null, tujuan.concat('-Jendela', '-Terpasang'), '', 'Tidak');
+        cek(exe + ': jendela -> kabar terpasang, Dapodik dan server tidak dihubungi', h.kode === 0 && /Alat Dapodik terpasang\./.test(h.ui) && !terima.length && !minta.length, [h, terima, minta]);
       }
 
       if (!ikut('tarik')) continue;

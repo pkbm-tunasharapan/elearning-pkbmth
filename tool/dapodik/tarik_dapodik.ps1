@@ -19,7 +19,8 @@ param(
   [switch]$DariWeb,    # dibuka tombol "Tarik dari Dapodik" di web (pasang.ps1)
   [switch]$Nilai,      # hanya mengirim nilai yang sudah disiapkan di web
   [switch]$Cek,        # hanya membaca: memeriksa layanan nilai Dapodik, tanpa nama siswa
-  [switch]$Jendela,    # tampil sebagai jendela Windows, bukan teks (dipakai tombol web)
+  [switch]$Jendela,    # tampil sebagai jendela Windows, bukan teks (dipakai tombol web dan berkas .wsf)
+  [switch]$Terpasang,  # dari pasang.ps1: mengabarkan alat sudah terpasang; token dan kunci diminta bila belum ada, tanpa menarik data
   [switch]$TanpaBuka
 )
 $ErrorActionPreference = 'Stop'
@@ -192,7 +193,7 @@ function Save-Rahasia([string]$Nama, $Aman) {
 function Get-TokenDapodik {
   if ($env:DAPODIK_TOKEN) { return $env:DAPODIK_TOKEN }
   if (-not $GantiToken) { $t = Get-Tersimpan 'token.txt' '-GantiToken'; if ($t) { return $t } }
-  if ($Otomatis) { Stop-Pesan 'Token Dapodik belum diisi. Jalankan Tarik-Dapodik.cmd sekali secara manual.' }
+  if ($Otomatis) { Stop-Pesan 'Token Dapodik belum diisi. Jalankan Tarik-Dapodik.wsf sekali secara manual.' }
   $aman = Read-Rahasia 'Tempel token Web Service Dapodik. Token dibuat di aplikasi Dapodik, menu Pengaturan > Web Service.' 'Token (tidak ditampilkan)' 'Batal'
   if ($aman.Length -eq 0) { Stop-Pesan 'Token kosong.' }
   Save-Rahasia 'token.txt' $aman
@@ -209,7 +210,7 @@ function Get-KunciKirim {
     if ($k -cnotmatch $pola) { Stop-Pesan 'Kunci pengiriman tersimpan tidak dikenali. Jalankan lagi dengan -GantiKunci.' }
     return $k
   }
-  if ($Otomatis) { Stop-Pesan 'Kunci pengiriman belum diisi. Jalankan Tarik-Dapodik.cmd sekali secara manual.' }
+  if ($Otomatis) { Stop-Pesan 'Kunci pengiriman belum diisi. Jalankan Tarik-Dapodik.wsf sekali secara manual.' }
   $aman = Read-Rahasia 'Tempel kunci pengiriman. Kunci dibuat admin di TH.E-Course, menu Impor Dapodik.' 'Kunci (tidak ditampilkan), atau Enter untuk membuat Excel saja' 'Buat Excel saja'
   if ($aman.Length -eq 0) { return '' }
   $k = (Get-TeksRahasia $aman).Trim()
@@ -697,7 +698,7 @@ try {
     $satu = New-Object System.Threading.Mutex($true, ('Local\TheCourseDapodik' + $(if (([Uri]$Server).IsLoopback) { ([Uri]$Server).Port })), [ref]$baru)
     if (-not $baru) {
       Write-Host 'Tarikan lain masih berjalan.'
-      if ($Jendela) { [void](New-Object -ComObject WScript.Shell).Popup('Jendela alat Dapodik masih terbuka. Selesaikan atau tutup dulu jendela itu.', 8, 'TH.E-Course - Dapodik', 48) } else { Start-Sleep -Seconds 2 }
+      if ($Jendela) { [void](New-Object -ComObject WScript.Shell).Popup('Jendela alat Dapodik masih terbuka. Selesaikan atau tutup dulu jendela itu.', 8, 'TH.E-Course - Dapodik', 4144) } else { Start-Sleep -Seconds 2 }
       exit 1
     }
   }
@@ -705,6 +706,13 @@ try {
   $token = Get-TokenDapodik
   if ($Cek) { Show-CekNilai $token; exit 0 }
   $kunci = Get-KunciKirim
+  if ($Terpasang) {
+    $ada = [bool]$kunci; $token = $null; $kunci = $null
+    Set-Jendela @{ mode = 'selesai'; nada = 'baik'; teks = 'Alat Dapodik terpasang. Tombol "Tarik dari Dapodik" dan "Kirim nilai" di web sudah bisa dipakai di komputer ini.'
+      catatan = $(if ($ada) { '' } else { 'Kunci pengiriman belum diisi, jadi tarikan hanya membuat berkas Excel dan nilai belum bisa dikirim.' }) }
+    Wait-Baca $true
+    exit 0
+  }
   # tombol web yang sama dipakai untuk tarikan dan kirim nilai: nilai didahulukan bila admin baru saja menyiapkannya
   if ($kunci -and ($Nilai -or $DariWeb)) {
     $paket = $null
@@ -815,8 +823,8 @@ try {
 } catch {
   Write-Host ('GAGAL: ' + $_.Exception.Message)
   Write-Log ('GAGAL: ' + $_.Exception.Message)
-  if ($Jendela -and -not $script:JD) { [void](New-Object -ComObject WScript.Shell).Popup($_.Exception.Message, 0, 'TH.E-Course - Dapodik', 48) }
-  Set-Jendela @{ mode = 'selesai'; nada = 'buruk'; teks = 'Gagal. ' + $_.Exception.Message; catatan = ($script:CATATAN -join "`n") }
+  if ($Jendela -and -not $script:JD) { [void](New-Object -ComObject WScript.Shell).Popup($_.Exception.Message, 0, 'TH.E-Course - Dapodik', 4144) }
+  Set-Jendela @{ mode = 'selesai'; nada = 'buruk'; teks = $(if ($Terpasang) { 'Alat sudah terpasang, tetapi belum siap dipakai. ' } else { 'Gagal. ' }) + $_.Exception.Message; catatan = ($script:CATATAN -join "`n") }
   Wait-Baca $false
   exit 1
 }

@@ -3,7 +3,7 @@ import pathlib
 import sys
 import zipfile
 
-BERKAS = ['Pasang-Alat-Dapodik.cmd', 'pasang.ps1', 'Tarik-Dapodik.cmd', 'tarik_dapodik.ps1']
+BERKAS = ['Pasang-Alat-Dapodik.wsf', 'pasang.ps1', 'Tarik-Dapodik.wsf', 'tarik_dapodik.ps1']
 
 
 def kemas(tujuan):
