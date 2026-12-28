@@ -18,6 +18,7 @@ param(
   [switch]$Otomatis,   # untuk Penjadwal Tugas: tidak bertanya, wajib terkirim, hasil dicatat di log.txt
   [switch]$DariWeb,    # dibuka tombol "Tarik dari Dapodik" di web (pasang.ps1)
   [switch]$Nilai,      # hanya mengirim nilai yang sudah disiapkan di web
+  [switch]$Cek,        # hanya membaca: memeriksa layanan nilai Dapodik, tanpa nama siswa
   [switch]$TanpaBuka
 )
 $ErrorActionPreference = 'Stop'
@@ -146,7 +147,15 @@ function Get-DataDapodik([string]$Token, [string]$Fungsi = 'getPesertaDidik', [s
   $req.Headers.Add('Authorization', 'Bearer ' + $Token)
   try { $res = $req.GetResponse() }
   catch [System.Net.WebException] {
-    if ($_.Exception.Response) { Stop-Pesan ('Dapodik menolak permintaan (HTTP {0}). Periksa token dan NPSN.' -f [int]$_.Exception.Response.StatusCode) }
+    $r = $_.Exception.Response
+    if ($r) {
+      $kode = [int]$r.StatusCode; $alasan = ''
+      try { $alasan = ((((Read-Jawaban $r) -replace '<[^>]*>', ' ') -replace '\s+', ' ').Trim()).Replace($Token, '***') } catch { } finally { $r.Close() }
+      # untuk mata evaluasi, Dapodik menjawab 400 "Template tidak ditemukan" bila datanya memang 0 baris
+      if ($BolehKosong -and $kode -eq 400 -and $alasan -match '"success"\s*:\s*false' -and $alasan -match 'tidak ditemukan') { return ,@() }
+      if ($alasan.Length -gt 200) { $alasan = $alasan.Substring(0, 200) }
+      Stop-Pesan ('Dapodik menolak permintaan {0} (HTTP {1}). {2}' -f $Fungsi, $kode, $(if ($alasan) { 'Alasannya: ' + $alasan } else { 'Periksa token dan NPSN.' }))
+    }
     Stop-Pesan 'Dapodik tidak bisa dihubungi. Pastikan aplikasi Dapodik terpasang dan layanannya berjalan.'
   }
   try {
@@ -346,8 +355,8 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
           # nilai yang dibekukan di Dapodik tidak diganti
           if ((Get-Angka $l 'a_beku') -eq 1) { $x.lewat++; $tanpa += ((Get-Nilai $s @('nama')) + ' (nilai dibekukan)'); continue }
           $x.ubah++; $nid = Get-Nilai $l @('nilai_id'); $ke = Get-Angka $l 'rapor_ke'
-        } else { $x.baru++; $nid = [Guid]::NewGuid().ToString(); $ke = 1 }
-        if ($null -eq $ke) { $ke = 1 }
+        } else { $x.baru++; $nid = [Guid]::NewGuid().ToString(); $ke = 0 }
+        if ($null -eq $ke) { $ke = 0 }   # 0 = sama dengan nilai yang diisi lewat aplikasi Dapodik
         $x.tulis += ,@{ id = $nid; anggota = $ag; v = $v; ke = $ke; lama = [bool]$l }
       }
       $jumlah.baru += $x.baru; $jumlah.ubah += $x.ubah
@@ -423,6 +432,40 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
   }
 }
 
+# Pemeriksaan layanan nilai (baca saja). Yang dicetak hanya jumlah baris, nama isian, dan pesan Dapodik.
+function Show-CekNilai([string]$Token) {
+  $coba = {
+    param([string]$Fungsi, [string]$Tambahan)
+    Write-Host ('{0} {1}' -f $Fungsi, $Tambahan)
+    try {
+      $b = Get-DataDapodik $Token $Fungsi 'baris' $Tambahan $true
+      Write-Host ('  {0} baris. Isian: {1}' -f $b.Count, $(if ($b.Count) { @($b[0].PSObject.Properties.Name) -join ', ' } else { '-' }))
+      return ,$b
+    } catch { Write-Host ('  ' + $_.Exception.Message); return ,@() }
+  }
+  $rb = & $coba 'getRombonganBelajar' ''
+  $smt = ''; foreach ($r in $rb) { $x = Get-Nilai $r @('semester_id'); if ([string]::CompareOrdinal($x, $smt) -gt 0) { $smt = $x } }
+  $q = '&semester_id=' + $smt; $m = @()
+  foreach ($t in '', ($q), ($q + '&a_dari_template=1'), ($q + '&a_dari_template=0')) { $h = & $coba 'getMatevNilai' $t; if (-not $m.Count) { $m = $h } }
+  $sebaran = { param($Baris, [string[]]$Nama) foreach ($k in $Nama) { Write-Host ('  {0}: {1}' -f $k, (@($Baris | ForEach-Object { $v = Get-Nilai $_ @($k); if ($v) { $v } else { '(kosong)' } } | Group-Object | Select-Object -First 20 | ForEach-Object { '{0} x{1}' -f $_.Name, $_.Count }) -join '; ')) } }
+  & $sebaran $m @('nm_mata_evaluasi', 'a_dari_template', 'no_urut', 'kkm_kognitif', 'kkm_psikomotorik', 'soft_delete', 'last_sync')
+  foreach ($x in $m) { if (-not (Get-Angka $x 'kkm_kognitif') -or -not (Get-Angka $x 'kkm_psikomotorik')) { Write-Host ('  KKM masih 0: ' + (Get-Nilai $x @('nm_mata_evaluasi'))) } }
+  $nama = @{}; foreach ($r in $rb) { $nama[(Get-Nilai $r @('rombongan_belajar_id'))] = Get-Nilai $r @('nama') }
+  foreach ($x in ($m | Group-Object { $nama[(Get-Nilai $_ @('rombongan_belajar_id'))] })) { Write-Host ('  {0}: {1} mata evaluasi' -f $x.Name, $x.Count) }
+  if ($m.Count) {
+    $e = '&id_evaluasi=' + (Get-Nilai $m[0] @('id_evaluasi'))
+    foreach ($t in ($q + '&table=rapor' + $e), ($q + '&table=rapor&id_evaluasi=' + [Guid]::NewGuid().ToString())) {
+      $n = & $coba 'getNilai' $t
+      if ($n.Count) {
+        foreach ($k in 'nilai_kognitif_angka', 'nilai_kognitif_huruf', 'ket_kognitif', 'nilai_psim_angka', 'nilai_psim_huruf', 'ket_psim', 'nilai_afektif_angka') { Write-Host ('  {0}: {1} terisi' -f $k, @($n | Where-Object { Get-Nilai $_ @($k) }).Count) }
+        & $sebaran $n @('a_beku', 'rapor_ke', 'soft_delete', 'last_sync')
+      }
+    }
+  }
+  $p = & $coba 'getPengguna' $q
+  Write-Host ('  peran: ' + (@($p | ForEach-Object { Get-Nilai $_ @('peran_id_str') } | Group-Object | ForEach-Object { '{0} x{1}' -f $_.Name, $_.Count }) -join '; '))
+}
+
 function Get-HurufKolom([int]$N) { $s = ''; while ($N -gt 0) { $r = ($N - 1) % 26; $s = [string][char](65 + $r) + $s; $N = [int](($N - 1 - $r) / 26) }; return $s }
 function Get-TeksXml([string]$S) { return [System.Security.SecurityElement]::Escape(($S -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]', '')) }
 
@@ -475,6 +518,7 @@ try {
     if (-not $baru) { Write-Host 'Tarikan lain masih berjalan.'; Start-Sleep -Seconds 2; exit 1 }
   }
   $token = Get-TokenDapodik
+  if ($Cek) { Show-CekNilai $token; exit 0 }
   $kunci = Get-KunciKirim
   # tombol web yang sama dipakai untuk tarikan dan kirim nilai: nilai didahulukan bila admin baru saja menyiapkannya
   if ($kunci -and ($Nilai -or $DariWeb)) {

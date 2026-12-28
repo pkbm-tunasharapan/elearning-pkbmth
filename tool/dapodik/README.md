@@ -15,7 +15,7 @@ Mengambil daftar peserta didik dari **Web Service resmi Dapodik** di komputer ya
 Tanpa kunci (tekan Enter) atau dengan `-Excel`, hasilnya berkas di folder `Dapodik TH.E-Course` untuk diunggah manual. Berkas yang sama
 dibuat bila pengiriman gagal. Hapus berkasnya setelah selesai, karena berisi NIK dan data pribadi.
 
-Pilihan lain: `-GantiToken`, `-GantiKunci`, `-Npsn 12345678`.
+Pilihan lain: `-Cek` (memeriksa layanan nilai, hanya membaca), `-GantiToken`, `-GantiKunci`, `-Npsn 12345678`.
 
 ## Tombol di web
 
