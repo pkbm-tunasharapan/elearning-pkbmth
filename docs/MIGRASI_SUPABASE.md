@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.196.1 — Daftar mata evaluasi kosong di Dapodik
+
+Hanya alat `tool/dapodik`; perlu diunduh dan dipasang ulang.
+
+- `getMatevNilai` di Dapodik 2027 menjawab HTTP 400 `Template tidak ditemukan` bila hasilnya 0 baris. Alat menganggapnya penolakan dan berhenti sebelum menulis. Sekarang dibaca sebagai kosong; penolakan lain tetap menghentikan alat dan alasannya ditampilkan.
+- Nilai yang diisi lewat aplikasi Dapodik memakai `rapor_ke` 0 dan `a_beku` 0; alat mengikutinya.
+- `Tarik-Dapodik.cmd -Cek` memeriksa layanan nilai tanpa menulis dan tanpa menampilkan nama siswa.
+
 ## v1.196.0 — Kirim nilai ke Dapodik
 
 Tanpa SQL; server `apps_script/DapodikNilai.gs`, layar `lib/induk/nilai_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.

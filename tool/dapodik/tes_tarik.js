@@ -54,7 +54,12 @@ function dapodikTiruan(o) {
     if (fn === 'getRombonganBelajar') return kirim(rombel);
     if (fn === 'getPengguna') return kirim(o.pengguna || [{ pengguna_id: 'op-1', peran_id_str: 'Operator Sekolah', password: 'RAHASIA' }, { pengguna_id: 'ks', peran_id_str: 'Kepala Sekolah' }]);
     if (p.get('semester_id') !== '20261') return r.end('{"success":false}');
-    if (fn === 'getMatevNilai') return kirim(st.matev.filter((m) => String(m.a_dari_template) === p.get('a_dari_template')));
+    if (o.rusak === fn) { r.statusCode = 400; return r.end('{"success":false,"message":"Token ' + TOKEN + ' bermasalah"}'); }
+    if (fn === 'getMatevNilai') {   // seperti Dapodik asli: 0 baris dijawab HTTP 400
+      const m = st.matev.filter((x) => !p.get('a_dari_template') || String(x.a_dari_template) === p.get('a_dari_template'));
+      if (m.length) return kirim(m);
+      r.statusCode = 400; return r.end('{"success":false,"http_code":400,"status_code":"Bad Request","message":"Template tidak ditemukan"}');
+    }
     if (fn === 'getNilai') return kirim(st.nilai.filter((n) => p.get('table') === 'rapor' && n.id_evaluasi === p.get('id_evaluasi')));
     const d = JSON.parse(b); st.post.push([fn, d]);
     if (o.tolak && o.tolak(fn, d, st)) { r.statusCode = 200; return r.end("{'success' : false, 'message' : 'ditolak uji'}"); }
@@ -190,6 +195,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         JSON.stringify([['ag-1', 80, 80], ['ag-2', 75, 75], ['ag-3', 88, 88], ['ag-1', 0, 0], ['ag-3', 90, 90], ['ae-1', 91, 91]]), k.nilai);
       cek(exe + ': mata evaluasi dibuat di rombel masing-masing atas nama operator', JSON.stringify(k.matev.map((m) => [m.nm_mata_evaluasi, m.rombongan_belajar_id, m.pembelajaran_id, m.no_urut, m.kkm_kognitif, m.kkm_psikomotorik, m.updater_id])) ===
         JSON.stringify([['Matematika (Umum)', 'rb-11', 'pb-mtk', 1, 70, 70, 'op-1'], ['Bahasa Indonesia', 'rb-11', 'pb-bin', 2, 70, 70, 'op-1'], ['Ekonomi', 'rb-eko', 'pb-eko', 1, 70, 70, 'op-1']]), k.matev);
+      cek(exe + ': rapor_ke dan a_beku sama dengan isian aplikasi Dapodik', k.nilai.every((n) => n.rapor_ke === 0 && n.a_beku === 0), k.nilai);
       cek(exe + ': rahasia tidak tercetak, laporan tanpa nama siswa', !k.h.t.includes(TOKEN) && !k.h.t.includes(KUNCI) && !k.h.t.includes('RAHASIA') && !JSON.stringify(terima).includes(TOKEN) && !JSON.stringify(k.lapor).includes('Siswa'), k.h.t);
       const isiAwal = () => ({ matev: JSON.parse(JSON.stringify(k.matev)), nilai: JSON.parse(JSON.stringify(k.nilai)) });
       let u = await nilaiJalan(isiAwal(), '');
@@ -209,11 +215,18 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': satu nilai ditolak -> yang lain di mapel itu tersimpan, mapel berikutnya ditahan', u.h.kode === 1 && u.jml() === 'MTK 2 0 0 1 1|BIND 0 0 0 2 0|EKO 0 0 0 1 1', [u.h, u.lapor]);
       u = await nilaiJalan({ pengguna: [{ pengguna_id: 'a', peran_id_str: 'Operator Sekolah' }, { pengguna_id: 'b', peran_id_str: 'Operator Sekolah' }] }, 'KIRIM\n');
       cek(exe + ': dua operator tanpa mata evaluasi -> tidak menebak', u.h.kode === 1 && !u.post.length && /Akun pengubah/.test(u.h.t) && /Akun pengubah/.test(u.lapor[2].pesan), u.h);
+      for (const fn of ['getMatevNilai', 'getNilai']) {
+        u = await nilaiJalan(Object.assign(isiAwal(), { rusak: fn }), 'KIRIM\n');
+        cek(exe + ': ' + fn + ' ditolak dengan alasan lain -> berhenti, alasan tampil tanpa token', u.h.kode === 1 && !u.post.length && u.h.t.includes(fn + ' (HTTP 400). Alasannya: ') && /bermasalah/.test(u.h.t) && !u.h.t.includes(TOKEN) && !JSON.stringify(u.lapor).includes(TOKEN), [u.h, u.lapor]);
+      }
+      u = await nilaiJalan(isiAwal(), '', '-Cek');
+      cek(exe + ': -Cek hanya membaca, tanpa nama siswa dan rahasia', u.h.kode === 0 && !u.post.length && !terima.length && minta.every((x) => x[0] === 'GET') && /C11: 2 mata evaluasi/.test(u.h.t) && !/Siswa \d|RAHASIA|Berkas:/.test(u.h.t) && !u.h.t.includes(TOKEN), u.h);
       const ganda = isiAwal(); ganda.matev.push(Object.assign({}, ganda.matev[0], { id_evaluasi: 'lain' }));
       const paketGeser = JSON.parse(JSON.stringify(PAKET)); paketGeser.mapel[1].pembelajaranId = 'pb-hilang';
       u = await nilaiJalan(ganda, '', '-Nilai', paketGeser);
       cek(exe + ': mata evaluasi ganda dan mapel yang berubah dilewati', u.h.kode === 0 && !u.post.length && u.jml() === 'MTK 0 0 0 0 4|BIND 0 0 0 0 2|EKO 0 0 1 0 1' && /lebih dari satu mata evaluasi/.test(u.h.t) && /sudah berubah/.test(u.h.t), [u.h, u.lapor]);
-      u = await nilaiJalan({}, 'KIRIM\n\n', '-DariWeb');
+      // tes powershell & pwsh yang berjalan bersamaan memakai penjaga jendela ganda yang sama: tunggu giliran
+      for (let i = 0; i < 8; i++) { u = await nilaiJalan({}, 'KIRIM\n\n', '-DariWeb'); if (!/Tarikan lain/.test(u.h.t)) break; }
       cek(exe + ': tombol web mendahulukan nilai yang disiapkan', u.h.kode === 0 && /NILAI SELESAI/.test(u.h.t) && !terima.some((x) => /waDapodikKirim"/.test(x[2])), u.h);
       u = await nilaiJalan({}, '', '-Nilai', null);
       cek(exe + ': -Nilai tanpa paket -> berhenti', u.h.kode === 1 && /Belum ada nilai yang disiapkan/.test(u.h.t) && !minta.length, u.h);
