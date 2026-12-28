@@ -108,6 +108,9 @@ function nsbPemicu_(paksa) {
 // Dari doPost: fungsi yang mengubah nilai/kehadiran/pemetaan -> salinan basi sampai dihitung ulang.
 function nsbSesudah_(fn) {
   if (!fn || !NSB.POLA_DOMAIN.test(fn) || !NSB.POLA_TULIS.test(fn)) return;
+  nsbTandai_();
+}
+function nsbTandai_() {
   try {
     PropertiesService.getScriptProperties().setProperty(NSB.PROP_KOTOR, String(Date.now()));
     bljRpc_('nl_kotor', {});
