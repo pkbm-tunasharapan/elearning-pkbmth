@@ -58,26 +58,34 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
   }
 
   Future<void> _pasang(Map<String, dynamic> r, Map<String, dynamic> m) async {
-    final pilihan = teks(m['pilihan']), program = teks(r['program']);
+    final pilihan = teks(m['pilihan']), program = teks(r['program']), rombel = teks(r['nama']), sisa = pilihan == '-' ? <Map<String, dynamic>>[] : daftar(r['sisa']).map(peta).toList();
     final kode = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
         title: Text('Pasangan ${teks(m['nama'])} di Dapodik'),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text('Berlaku untuk semua rombel $program dan diingat untuk tarikan berikutnya.', style: const TextStyle(fontSize: 12.5)),
-          ),
-          for (final s in daftar(r['sisa']).map(peta))
+          if (sisa.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('Pasangan mapel berlaku untuk semua rombel $program dan diingat untuk tarikan berikutnya.', style: const TextStyle(fontSize: 12.5)),
+            ),
+          for (final s in sisa)
             SimpleDialogOption(onPressed: () => Navigator.pop(c, teks(s['kode'])), child: Text('${teks(s['nama'])} (${teks(s['kode'])})')),
-          if (pilihan != '-') SimpleDialogOption(onPressed: () => Navigator.pop(c, '-'), child: const Text('Tidak dikirim ke Dapodik')),
-          if (pilihan.isNotEmpty) SimpleDialogOption(onPressed: () => Navigator.pop(c, ''), child: const Text('Hapus pilihan, cocokkan otomatis')),
+          if (pilihan != '-') SimpleDialogOption(onPressed: () => Navigator.pop(c, '-'), child: Text('Tidak dikirim ke Dapodik (hanya $rombel)')),
+          if (pilihan == '-') SimpleDialogOption(onPressed: () => Navigator.pop(c, '+'), child: Text('Kirim lagi untuk $rombel')),
+          if (pilihan.isNotEmpty && pilihan != '-') SimpleDialogOption(onPressed: () => Navigator.pop(c, ''), child: const Text('Hapus pilihan, cocokkan otomatis')),
           SimpleDialogOption(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
         ],
       ),
     );
     if (kode == null || !mounted) return;
-    final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikMapelPasang', [_t, program, teks(m['kode']), kode])), teksProses: 'Menyimpan pasangan...');
+    // '-' dan '+' hanya untuk rombel ini (v1.198.1); selain itu pasangan satu program
+    final h = await jalankan(
+        context,
+        () async => peta(kode == '-' || kode == '+'
+            ? await Api.instance('waAdminDapodikMapelLewati', [_t, teks(r['id']), teks(m['kode']), kode == '-'])
+            : await Api.instance('waAdminDapodikMapelPasang', [_t, program, teks(m['kode']), kode])),
+        teksProses: 'Menyimpan pasangan...');
     if (h.ok && mounted) setState(() => _d = h.data);
   }
 
@@ -226,7 +234,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
           Colors.green.shade700,
           [teks(dp['nama']), if (teks(dp['rombel']).isNotEmpty) 'rombel ${teks(dp['rombel'])}', if (teks(dp['guru']).isNotEmpty) teks(dp['guru']), angka(dp['jam']) > 0 ? '${angka(dp['jam'])} jam' : 'jam masih 0'].join(' · ')
         ),
-      'lewati' => (Icons.remove_circle_outline_rounded, cs.outline, 'Tidak dikirim ke Dapodik'),
+      'lewati' => (Icons.remove_circle_outline_rounded, cs.outline, 'Tidak dikirim ke Dapodik untuk rombel ini'),
       _ => (
           Icons.error_outline_rounded,
           cs.error,

@@ -849,6 +849,11 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.198.1 — "Tidak dikirim ke Dapodik" per rombel
+
+- Pilihan ini sekarang hanya berlaku untuk rombel yang dibuka (`DAPODIK_PASANGAN`: `"#<id rombel>|BING": "-"`, fungsi `waAdminDapodikMapelLewati`). Contoh: Bahasa Inggris belum ada di A2, tetapi sudah ada di A4 sampai A6.
+- Pilihan lama yang tersimpan per program diabaikan dan perlu ditandai ulang di rombelnya. Pasangan mapel dan mapel setara tetap per program.
+
 ## v1.198.0 — Alat Dapodik tampil sebagai jendela
 
 Alat `tool/dapodik` perlu diunduh dan dipasang ulang sekali; tautan di Windows ikut berubah.
@@ -907,7 +912,7 @@ Tanpa SQL; server `apps_script/DapodikNilai.gs`, layar `lib/induk/nilai_dapodik.
 Tanpa SQL; server `apps_script/DapodikMapel.gs`, layar `lib/induk/mapel_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.
 
 - Alat Tarik-Dapodik ikut mengambil mapel per rombel (`getRombonganBelajar`, isian `pembelajaran`) dan menyertakannya di kiriman yang sama. Alat lama tetap diterima; daftar mapel dari kiriman sebelumnya dipertahankan.
-- Rombel dicocokkan dari nama, mapel dari kode referensi Dapodik atau nama. Sisanya dipilih admin sekali per program (Script Property `DAPODIK_PASANGAN`, `-` = tidak dikirim).
+- Rombel dicocokkan dari nama, mapel dari kode referensi Dapodik atau nama. Sisanya dipilih admin sekali per program (Script Property `DAPODIK_PASANGAN`, `-` = tidak dikirim; sejak v1.198.1 per rombel).
 - **Periksa siswa & nilai** menampilkan siswa yang tidak cocok dan nilai akhir yang kosong pada semester Dapodik yang ditarik.
 - **Acuan mapel** disusun dari semua rombel yang ditarik ditambah daftar tetap di `DPM.NAMA`. **Nama berbeda** menyamakan NAMA MAPEL Data Induk dengan nama resmi setelah pratinjau; kode mapel tetap.
   Data Induk dan e-learning dihubungkan lewat nama (`absNormNama_`, `kunciMapel_`), jadi nama yang kuncinya berubah ditolak dan cukup dipasangkan.

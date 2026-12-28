@@ -3,7 +3,9 @@
 // NAMA MAPEL di Data Induk bila admin memilih menyamakannya. Dapodik dan nilai tidak diubah.
 // - Sumber: rombel & pembelajaran (mapel) dari alat Tarik-Dapodik, ikut di kiriman terakhir (DapodikKirim.gs, isian mp).
 // - Rombel dicocokkan dari namanya. Mapel dicocokkan dari kode referensi Dapodik atau nama; sisanya dipilih admin sekali per program
-//   (Script Property DAPODIK_PASANGAN: {"PKT-C|INF": "700201090"}, "-" = tidak dikirim ke Dapodik).
+//   (Script Property DAPODIK_PASANGAN: {"PKT-C|INF": "700201090"}).
+// - v1.198.1: "tidak dikirim ke Dapodik" berlaku per ROMBEL ({"#<id rombel>|BING": "-"}), karena mapel yang sama bisa ada di A5 tetapi belum di A2.
+//   Pilihan lama per program ({"PKT-A|BING": "-"}) diabaikan.
 // - v1.197.0: mapel yang hanya ada di Dapodik bisa mengambil nilai mapel TH.E-Course yang setara, walau mapel itu sudah berpasangan
 //   ({"PKT-C|+700201090": "INF"}): satu nilai mengisi dua mapel Dapodik. Selalu pilihan admin, tidak pernah ditebak.
 // - Di Dapodik nilai menempel ke pembelajaran rombel. Mapel yang belum ada di sana belum punya tempat nilai.
@@ -49,6 +51,13 @@ function dpmBacaKiriman_(b64) {
 function dpmPasangan_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(DPM.PROP) || '{}') || {}; } catch (e) { return {}; }
 }
+function dpmKunciLewati_(idRombel, kodeMapel) { return '#' + idRombel + '|' + kodeMapel; }
+// Pilihan admin untuk satu mapel di satu rombel: '-' (rombel ini tidak dikirim) | kode Dapodik (berlaku satu program) | ''
+function dpmPilih_(pas, k) {
+  if (pas[dpmKunciLewati_(k.idRombel, k.kodeMapel)] === '-') return '-';
+  var x = pas[k.program + '|' + k.kodeMapel] || '';
+  return x === '-' ? '' : x;
+}
 // "20261" -> 2026/2027 Ganjil
 function dpmPeriode_(s) {
   var m = /^(\d{4})([12])$/.exec(String(s || ''));
@@ -84,7 +93,7 @@ function dpmBanding_(kelas, dp, pas) {
     });
     var cari = function(kode) { return baris.filter(function(m) { return m.kode === kode; })[0] || null; };
     var mapel = r.kelas.map(function(k) {
-      var pilih = pas[r.program + '|' + k.kodeMapel] || '', x = { kode: k.kodeMapel, nama: k.namaMapel, tutor: k.namaTutor || '', pilihan: pilih, status: 'belum', dapodik: null };
+      var pilih = dpmPilih_(pas, k), x = { kode: k.kodeMapel, nama: k.namaMapel, tutor: k.namaTutor || '', pilihan: pilih, status: 'belum', dapodik: null };
       if (pilih === '-') { x.status = 'lewati'; return x; }
       var d = pilih ? cari(pilih) : (DPM.KODE[k.kodeMapel] && cari(DPM.KODE[k.kodeMapel])) ||
         baris.filter(function(m) { return dpmNama_(m.nama) === dpmNama_(k.namaMapel) || (m.lokal && dpmNama_(m.lokal) === dpmNama_(k.namaMapel)); })[0];
@@ -126,7 +135,7 @@ function dpmBedaNama_(kelas, acuan, pas) {
   var per = {}, urut = [], perNama = {};
   Object.keys(acuan).forEach(function(k) { if (!perNama[dpmNama_(acuan[k])]) perNama[dpmNama_(acuan[k])] = k; });
   kelas.forEach(function(k) {
-    var pilih = pas[k.program + '|' + k.kodeMapel] || '';
+    var pilih = dpmPilih_(pas, k);
     if (!per[k.kodeMapel]) { per[k.kodeMapel] = { kode: k.kodeMapel, nama: k.namaMapel, dp: {} }; urut.push(k.kodeMapel); }
     if (pilih === '-') return;
     var kd = pilih || (acuan[DPM.KODE[k.kodeMapel]] ? DPM.KODE[k.kodeMapel] : '') || perNama[dpmNama_(k.namaMapel)] || '';
@@ -165,16 +174,17 @@ function waAdminDapodikMapelBaca(token) {
   return dpmSusun_();
 }
 
-// kodeDapodik: kode mapel Dapodik | '-' (tidak dikirim) | '' (kembali ke pencocokan otomatis). Berlaku untuk semua rombel program itu.
+// kodeDapodik: kode mapel Dapodik | '' (kembali ke pencocokan otomatis). Berlaku untuk semua rombel program itu.
 function waAdminDapodikMapelPasang(token, program, kodeMapel, kodeDapodik) {
   var p = wajibAdmin_(token);
   program = String(program || '').trim(); kodeMapel = String(kodeMapel || '').trim(); kodeDapodik = String(kodeDapodik || '').trim();
   if (!absKelas_('').some(function(k) { return k.program === program && k.kodeMapel === kodeMapel; })) throw new Error('Mapel tidak ditemukan di program ini.');
-  if (kodeDapodik && !/^(-|\d{4,12})$/.test(kodeDapodik)) throw new Error('Kode mapel Dapodik tidak dikenali.');
+  if (kodeDapodik === '-') throw new Error('Pilihan tidak dikirim sekarang berlaku per rombel. Muat ulang halaman ini, lalu pilih lagi.');   // aplikasi lama
+  if (kodeDapodik && !/^\d{4,12}$/.test(kodeDapodik)) throw new Error('Kode mapel Dapodik tidak dikenali.');
   var kunci = program + '|' + kodeMapel;
   dpkKirimKunci_(function() {
     var pas = dpmPasangan_();
-    if (kodeDapodik && kodeDapodik !== '-') {
+    if (kodeDapodik) {
       var lain = Object.keys(pas).filter(function(k) { return k !== kunci && k.indexOf(program + '|') === 0 && pas[k] === kodeDapodik; })[0];
       if (lain) throw new Error('Mapel Dapodik itu sudah dipasangkan dengan ' + lain.split('|')[1] + '. Lepaskan dulu pasangannya.');
     }
@@ -182,6 +192,21 @@ function waAdminDapodikMapelPasang(token, program, kodeMapel, kodeDapodik) {
     PropertiesService.getScriptProperties().setProperty(DPM.PROP, JSON.stringify(pas));
   });
   catat_(p.peran, '', p.nama, 'Pasangan mapel Dapodik', kunci + ' -> ' + (kodeDapodik || 'otomatis'), 'OK');
+  return dpmSusun_();
+}
+
+// lewati true = mapel ini tidak dikirim ke Dapodik untuk rombel ini saja; false = dikirim lagi. Pasangan satu program tidak berubah.
+function waAdminDapodikMapelLewati(token, idRombel, kodeMapel, lewati) {
+  var p = wajibAdmin_(token);
+  idRombel = String(idRombel || '').trim(); kodeMapel = String(kodeMapel || '').trim(); lewati = lewati === true;
+  var k = absKelas_('').filter(function(x) { return x.idRombel === idRombel && x.kodeMapel === kodeMapel; })[0];
+  if (!k) throw new Error('Mapel tidak ditemukan di rombel ini.');
+  dpkKirimKunci_(function() {
+    var pas = dpmPasangan_(), kunci = dpmKunciLewati_(idRombel, kodeMapel);
+    if (lewati) pas[kunci] = '-'; else delete pas[kunci];
+    PropertiesService.getScriptProperties().setProperty(DPM.PROP, JSON.stringify(pas));
+  });
+  catat_(p.peran, '', p.nama, 'Pasangan mapel Dapodik', k.namaRombel + ' ' + kodeMapel + ' -> ' + (lewati ? 'tidak dikirim' : 'dikirim'), 'OK');
   return dpmSusun_();
 }
 
