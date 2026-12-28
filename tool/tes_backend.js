@@ -6853,7 +6853,7 @@ tes('kiriman Dapodik: kunci hanya bisa mengirim, kiriman disimpan tanpa mengubah
   } finally { nama.forEach((n) => { g[n] = asli[n]; }); props.deleteProperty(g.DPKK.PROP); }
 });
 
-tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambil dengan kunci, laporan hanya jumlah', () => {
+tes('kirim nilai Dapodik: paket berisi semua nilai akhir yang cocok (termasuk sementara), sekali ambil dengan kunci, laporan hanya jumlah', () => {
   const g = konteks, asli = {}, ganti = (o) => Object.keys(o).forEach((k) => { asli[k] = g[k]; g[k] = o[k]; });
   const gagal = (f, pola) => { let e = ''; try { f(); } catch (x) { e = x.message; } if (!pola.test(e)) throw new Error('galat ' + pola + ', didapat "' + e + '"'); };
   const kls = (kode, nama) => ({ idRombel: 'RC11', namaRombel: 'C11', program: 'PKT-C', kodeMapel: kode, namaMapel: nama, namaTutor: 'T' });
@@ -6867,10 +6867,10 @@ tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambi
     pd = [{ nama: 'ANI', nisn: '91', tgl: '2010-01-01', rombel: 'C11' }, { nama: 'BUDI', nisn: '92', rombel: 'C 11' }, { nama: 'CICI', nisn: '93', rombel: 'C10' }, { nama: 'DODI', nisn: '94', rombel: 'C11' }];
     ganti({
       catat_: (...a) => { jejak += JSON.stringify(a); }, wajibAdmin_: (t) => { if (t !== 'ADM') throw new Error('Fitur ini khusus admin.'); return { id: 'U1', nama: 'Admin Uji', peran: 'Admin' }; },
-      absKelas_: () => kelas, nilKelasRapor_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: kini }), nilKtx_: () => ({}), dpmKiriman_: () => ({ pd, mp }),
+      absKelas_: () => kelas, nilKelasRapor_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: kini, smt: kini === 'Genap' ? 2 : 1, dari: '2026-07-01', sampai: '2026-12-31' }), nilKtx_: (per) => ({ per }), dpmKiriman_: () => ({ pd, mp }),
       dpkDataSim_: () => ({ sim: [sis(1, 'Ani', 'RC11', 'Aktif'), sis(2, 'Budi', 'RC11', 'Aktif'), sis(3, 'Cici', 'RC11', 'Aktif'), sis(4, 'Dodi', 'RC11', 'Keluar'), sis(5, 'Eka', 'RC10', 'Aktif')], rombelSim: { RC11: 'C11' } }),
       waStafLeger: () => ({ aturan: { kkm: 70 }, wb: [{ idWb: 'W1', nilai: { MTK: 0, EKO: 80, SEJ: 70 } }, { idWb: 'W2', nilai: { MTK: 90, EKO: null } }, { idWb: 'W3', nilai: { MTK: 75, EKO: 75 } }] }),
-      nilRekapKelas_: (k, kl) => (kl.kodeMapel === 'EKO' ? [{ idWb: 'W1', akhir: 80, lengkap: false }] : [{ idWb: 'W1', akhir: 0, lengkap: true }, { idWb: 'W2', akhir: 90, lengkap: true }]),
+      nilRekapKelas_: (k, kl) => (kl.kodeMapel === 'EKO' ? [{ idWb: 'W1', akhir: 80, lengkap: false }] : [{ idWb: 'W1', akhir: 0, lengkap: true }, { idWb: 'W2', akhir: 90, lengkap: !!(k.per.smt && k.per.dari && k.per.sampai) }]),   // W2: UAS hanya online, terbaca bila periodenya utuh
     });
     gagal(() => g.waAdminDapodikNilaiSiapkan('SISWA', 'RC11', ['MTK']), /khusus admin/);
     gagal(() => g.waAdminDapodikNilaiBaca('SISWA'), /khusus admin/);
@@ -6879,14 +6879,14 @@ tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambi
     sama(g.waDapodikNilaiAmbil(kunci), { ada: false }, 'belum ada yang disiapkan');
     gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RX', ['MTK']), /tidak ditemukan/);
     gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['SEJ']), /Tidak ada mapel/);
-    gagal(() => g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']), /Belum ada nilai akhir/);   // satu-satunya nilainya masih sementara
+    { const e = g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']); sama([e.nilai, e.mapel[0].sementara], [1, 1], 'nilai sementara ikut dan diberitahukan'); g.waDapodikNilaiAmbil(kunci); }
     const h = g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK', 'EKO', 'SEJ']);
-    sama([h.nilai, h.siswa, h.tanpaDapodik, h.mapel.map((m) => [m.kode, m.rombel, m.siap, m.kosong, m.sementara].join(' '))], [2, 2, ['Cici'], ['MTK C11 2 0 0', 'EKO C11-EKO 0 1 1']]);
+    sama([h.nilai, h.siswa, h.tanpaDapodik, h.mapel.map((m) => [m.kode, m.rombel, m.siap, m.kosong, m.sementara].join(' '))], [3, 2, ['Cici'], ['MTK C11 2 0 0', 'EKO C11-EKO 1 1 1']]);
     gagal(() => g.waDapodikNilaiAmbil('dpk1_' + '0'.repeat(64)), /tidak berlaku/);
     const p = g.waDapodikNilaiAmbil(kunci);
     sama([p.id === h.id, p.semester, p.rombel, p.kkm], [true, '20261', 'C11', 70]);
     sama(p.mapel.map((m) => [m.kode, m.rombelId, m.pembelajaranId, m.kodeDapodik].join(' ')), ['MTK r1 p1 401000000', 'EKO r2 p2 401250100']);
-    sama(p.siswa, [{ nisn: '91', nama: 'ANI', tgl: '2010-01-01', n: [0, null] }, { nisn: '92', nama: 'BUDI', tgl: '', n: [90, null] }], 'nama & NISN versi Dapodik, nilai 0 ikut');
+    sama(p.siswa, [{ nisn: '91', nama: 'ANI', tgl: '2010-01-01', n: [0, 80] }, { nisn: '92', nama: 'BUDI', tgl: '', n: [90, null] }], 'nama & NISN versi Dapodik, nilai 0 ikut');
     sama(g.waDapodikNilaiAmbil(kunci), { ada: false }, 'hanya sekali ambil');
     gagal(() => g.waDapodikNilaiLapor('x', h.id, {}), /tidak berlaku/);
     gagal(() => g.waDapodikNilaiLapor(kunci, 'lain', {}), /tidak dikenali/);
@@ -6915,7 +6915,7 @@ tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambi
     g.waAdminDapodikMapelSetara('ADM', 'PKT-C', '700201090', '');
     sama([r11().setara, r11().sisa.length, g.izAksi_('waAdminDapodikMapelSetara')], [[], 1, 'ubah']);
     kini = 'Genap';
-    sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']).nilai, 1, 'semester yang sudah lewat dianggap final');
+    sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['EKO']).nilai, 1, 'semester yang sudah lewat tetap bisa dikirim');
     pd.push({ nama: 'ANI', nisn: '91', rombel: 'C11' });
     sama(g.waAdminDapodikNilaiSiapkan('ADM', 'RC11', ['MTK']).tanpaDapodik, ['Ani', 'Cici'], 'siswa ganda di Dapodik tidak ditebak');
     sama(/dpk1_|ANI|BUDI/.test(jejak), false, 'log tanpa kunci dan nama siswa');

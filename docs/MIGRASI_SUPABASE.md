@@ -849,6 +849,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.197.1 — Semua nilai akhir ikut terkirim ke Dapodik
+
+- Nilai yang masih sementara (komponen belum lengkap) sekarang ikut dikirim, keputusan 28 Des 2026. Jumlahnya ditampilkan sebelum pengiriman. Bila nilainya berubah nanti, kirim ulang mapel itu untuk menggantinya.
+- Siswa yang UTS/UAS-nya hanya dari ujian online dianggap "masih sementara" sehingga nilainya tertinggal. Penyebabnya periode dari Dapodik hanya berisi tahun dan semester; sekarang dipakai periode utuh dari `nilPeriode_`.
+- Percobaan pertama di Dapodik asli (C11 Bahasa Indonesia, 28 Des 2026): 10 nilai tersimpan, Pengetahuan = Keterampilan, sama dengan leger. Dua siswa tertinggal karena galat di atas; kirim ulang mapel itu, nilai yang sudah sama tidak ditulis lagi.
+- `tarik_dapodik.ps1 -Cek` menampilkan isi nilai per mata evaluasi (jumlah saja, tanpa nama siswa). Alat tidak wajib dipasang ulang.
+
 ## v1.197.0 — Mapel setara untuk Dapodik
 
 - Mapel yang hanya ada di Dapodik (misalnya Keterampilan Komputer Aplikasi) bisa mengambil nilai mapel TH.E-Course yang setara (Informatika), walau mapel itu sudah punya pasangan sendiri.
@@ -868,7 +875,7 @@ Hanya alat `tool/dapodik`; perlu diunduh dan dipasang ulang.
 Tanpa SQL; server `apps_script/DapodikNilai.gs`, layar `lib/induk/nilai_dapodik.dart`, alat `tool/dapodik`. Alat di komputer Dapodik harus diunduh dan dipasang ulang sekali.
 
 - Alur: Mapel vs Dapodik > rombel > **Kirim nilai** > pilih mapel > alat terbuka, membaca Dapodik, menampilkan jumlah baru/diganti/sama/dilewati > operator mengetik `KIRIM`.
-- Nilai akhir diisikan sama ke Pengetahuan (`nilai_kognitif_angka`) dan Keterampilan (`nilai_psim_angka`), keputusan 28 Des 2026. Nilai yang komponennya belum lengkap tidak ikut.
+- Nilai akhir diisikan sama ke Pengetahuan (`nilai_kognitif_angka`) dan Keterampilan (`nilai_psim_angka`), keputusan 28 Des 2026. Nilai yang komponennya belum lengkap tidak ikut (berubah di v1.197.1: ikut dikirim).
 - Ditulis lewat Web Service resmi `postMatevRapor` (mata evaluasi, bila belum ada; KKM dari aturan nilai) dan `postNilai?table=rapor`, satu nilai per panggilan, bentuk datanya mengikuti e-Rapor.
   Tidak ada dokumentasi resminya; penyimpanan Keterampilan lewat layanan ini belum pernah dipastikan. Karena itu tiap mapel dibaca ulang (`getNilai`), dan pengiriman berhenti bila ada yang tidak tersimpan.
 - Mengulang aman: baris nilai yang sudah ada dipakai lagi, yang sama tidak ditulis, yang dibekukan (`a_beku`) tidak diganti.
