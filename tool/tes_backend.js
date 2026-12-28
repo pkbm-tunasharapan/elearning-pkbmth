@@ -6968,8 +6968,19 @@ tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tid
     gagal(() => g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '<b>'), /tidak dikenali/);
     d = g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '400300000');   // pilihan admin mengalahkan cocok otomatis
     sama([st('C10'), d.rombel[1].mapel[1].bentrok], ['MTK:cocok EKO:belum INF:cocok SOS:cocok', 'Sosiologi']);
-    d = g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '-');
+    // tidak dikirim: per rombel, pasangan satu program tidak ikut berubah
+    gagal(() => g.waAdminDapodikMapelLewati('SISWA', 'RC10', 'SOS', true), /khusus admin/);
+    gagal(() => g.waAdminDapodikMapelLewati('ADM', 'RC11', 'SOS', true), /tidak ditemukan/);
+    gagal(() => g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '-'), /per rombel/);
+    d = g.waAdminDapodikMapelLewati('ADM', 'RC11', 'INF', true);
+    sama([st('C10'), st('C11'), d.rombel[2].mapel[0].pilihan, d.bedaNama.some((x) => x.kode === 'INF')], ['MTK:cocok EKO:belum INF:cocok SOS:cocok', 'INF:lewati', '-', true], 'C10 tidak ikut dilewati');
+    d = g.waAdminDapodikMapelLewati('ADM', 'RC11', 'INF', false);
+    sama([st('C11'), d.rombel[2].mapel[0].pilihan], ['INF:belum', '700201090'], 'kembali ke pasangan programnya');
+    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '');
+    d = g.waAdminDapodikMapelLewati('ADM', 'RC10', 'SOS', true);
     sama(st('C10'), 'MTK:cocok EKO:cocok INF:cocok SOS:lewati');
+    const lama = g.dpmBanding_(kelas, [{ nama: 'C10', jenis: 'Kelas', mapel: [{ id: 'q', kode: '401000000', nama: 'Matematika' }] }], { 'PKT-C|MTK': '-', 'PKT-C|EKO': '-' });
+    sama(lama.rombel.find((x) => x.nama === 'C10').mapel.slice(0, 2).map((x) => x.status + x.pilihan), ['cocok', 'belum'], 'pilihan lama per program diabaikan');
     const r = g.waAdminDapodikMapelRinci('ADM', 'RC10');
     sama([leger.idRombel, leger.tahun, leger.semester], ['RC10', '2026/2027', 'Ganjil']);
     sama([r.siswa, r.siswaCocok, r.siswaMasalah.map((x) => x.nama + '=' + x.sebab)], [3, 1, ['Budi=Di Dapodik rombelnya C11', 'Cici=Di TH.E-Course rombelnya C11', 'Dodi=Belum ada di Dapodik', 'Tamu=Ada di Dapodik, tidak ada di Data Induk']]);
@@ -6980,7 +6991,7 @@ tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tid
     const c11 = pil.rombel.find((r) => r.nama === 'C11').mapel[0];
     sama([c11.status, c11.dapodik.rombel, c11.dapodik.id, pil.rombel.find((r) => r.nama === 'C10').adaDapodik, pil.rombelLain.map((r) => r.nama)], ['cocok', 'C11-TIK', 'q', false, ['C 10 - EKO', 'C11-X']]);
     // acuan & penyamaan nama
-    g.waAdminDapodikMapelPasang('ADM', 'PKT-C', 'SOS', '');
+    g.waAdminDapodikMapelLewati('ADM', 'RC10', 'SOS', false);
     d = g.waAdminDapodikMapelBaca('ADM');
     sama(d.acuan.length, 19, '17 tetap + 2 mapel baru dari kiriman');
     sama(d.bedaNama.map((x) => [x.kode, x.namaDapodik, x.aman, x.sebab].join('|')), ['EKO|EKONOMI|true|', 'MTK|Matematika (Umum)|true|', 'INF|Komputer Aplikasi Perkantoran|false|sambungan']);
@@ -6997,7 +7008,7 @@ tes('mapel vs Dapodik: cocok otomatis, pasangan diingat, kiriman tanpa mapel tid
     gagal(() => g.waAdminDapodikMapelRinci('ADM', 'R-LAIN'), /tidak ditemukan/);
     g.nilPeriode_ = () => ({ tahun: '2026/2027', semester: 'Genap' });
     sama(g.waAdminDapodikMapelBaca('ADM').semesterBeda, 'Genap 2026/2027');
-    sama([g.izAksi_('waAdminDapodikMapelBaca'), g.izAksi_('waAdminDapodikMapelRinci'), g.izAksi_('waAdminDapodikMapelPasang')], ['lihat', 'lihat', 'ubah']);
+    sama([g.izAksi_('waAdminDapodikMapelBaca'), g.izAksi_('waAdminDapodikMapelRinci'), g.izAksi_('waAdminDapodikMapelPasang'), g.izAksi_('waAdminDapodikMapelLewati')], ['lihat', 'lihat', 'ubah', 'ubah']);
   } finally {
     Object.keys(asli).forEach((n) => { g[n] = asli[n]; }); U.newBlob = uLama.b; U.base64Decode = uLama.d; props.deleteProperty(g.DPKK.PROP); props.deleteProperty(g.DPM.PROP);
   }
