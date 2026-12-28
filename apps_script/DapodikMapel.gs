@@ -4,6 +4,8 @@
 // - Sumber: rombel & pembelajaran (mapel) dari alat Tarik-Dapodik, ikut di kiriman terakhir (DapodikKirim.gs, isian mp).
 // - Rombel dicocokkan dari namanya. Mapel dicocokkan dari kode referensi Dapodik atau nama; sisanya dipilih admin sekali per program
 //   (Script Property DAPODIK_PASANGAN: {"PKT-C|INF": "700201090"}, "-" = tidak dikirim ke Dapodik).
+// - v1.197.0: mapel yang hanya ada di Dapodik bisa mengambil nilai mapel TH.E-Course yang setara, walau mapel itu sudah berpasangan
+//   ({"PKT-C|+700201090": "INF"}): satu nilai mengisi dua mapel Dapodik. Selalu pilihan admin, tidak pernah ditebak.
 // - Di Dapodik nilai menempel ke pembelajaran rombel. Mapel yang belum ada di sana belum punya tempat nilai.
 // ============================================================================
 var DPM = {
@@ -96,9 +98,16 @@ function dpmBanding_(kelas, dp, pas) {
       ambil[kd].forEach(function(x) { if (x !== tetap) { x.status = 'belum'; x.dapodik = null; x.bentrok = tetap.nama; } });
     });
     var sisa = {}, n = { cocok: 0, belum: 0, lewati: 0 };
-    baris.forEach(function(m) { if (!ambil[m.kode]) sisa[m.kode] = { kode: m.kode, nama: m.nama, jam: m.jam }; });
+    var setara = [];
+    baris.forEach(function(m) {
+      if (ambil[m.kode] || sisa[m.kode] || setara.some(function(x) { return x.dapodik.kode === m.kode; })) return;
+      var sumber = pas[r.program + '|+' + m.kode] || '', k = sumber && r.kelas.filter(function(y) { return y.kodeMapel === sumber; })[0];
+      // kode gabungan membedakannya dari pengiriman mapel sumbernya sendiri (DapodikNilai.gs)
+      if (k) setara.push({ kode: sumber + '+' + m.kode, sumber: sumber, namaSumber: k.namaMapel, nama: m.nama, dapodik: { id: m.id, kode: m.kode, nama: m.nama, guru: m.guru, jam: m.jam, rombelId: m.rombelId || '', rombel: m.rombel || '' } });
+      else sisa[m.kode] = { kode: m.kode, nama: m.nama, jam: m.jam };
+    });
     mapel.forEach(function(x) { n[x.status]++; });
-    return { id: r.id, nama: r.nama, program: r.program, adaDapodik: cocokR.length > 0, jumlah: n, mapel: mapel, sisa: Object.keys(sisa).map(function(k) { return sisa[k]; }) };
+    return { id: r.id, nama: r.nama, program: r.program, adaDapodik: cocokR.length > 0, jumlah: n, mapel: mapel, setara: setara, sisa: Object.keys(sisa).map(function(k) { return sisa[k]; }) };
   });
   hasil.sort(function(a, b) { return String(a.nama).localeCompare(String(b.nama), 'id', { numeric: true }); });
   return { rombel: hasil, rombelLain: dp.filter(function(r) { return !dipakai[dpmInduk_(r) || dpmRombel_(r.nama)]; }).map(function(r) { return { nama: r.nama, jenis: r.jenis, mapel: r.mapel.length }; }) };
@@ -173,6 +182,22 @@ function waAdminDapodikMapelPasang(token, program, kodeMapel, kodeDapodik) {
     PropertiesService.getScriptProperties().setProperty(DPM.PROP, JSON.stringify(pas));
   });
   catat_(p.peran, '', p.nama, 'Pasangan mapel Dapodik', kunci + ' -> ' + (kodeDapodik || 'otomatis'), 'OK');
+  return dpmSusun_();
+}
+
+// Mapel yang hanya ada di Dapodik mengambil nilai mapel TH.E-Course yang setara. kodeMapel '' = batal. Berlaku untuk semua rombel program itu.
+function waAdminDapodikMapelSetara(token, program, kodeDapodik, kodeMapel) {
+  var p = wajibAdmin_(token);
+  program = String(program || '').trim(); kodeMapel = String(kodeMapel || '').trim(); kodeDapodik = String(kodeDapodik || '').trim();
+  if (!/^\d{4,12}$/.test(kodeDapodik)) throw new Error('Kode mapel Dapodik tidak dikenali.');
+  if (!absKelas_('').some(function(k) { return k.program === program && (!kodeMapel || k.kodeMapel === kodeMapel); })) throw new Error('Mapel tidak ditemukan di program ini.');
+  var kunci = program + '|+' + kodeDapodik;
+  dpkKirimKunci_(function() {
+    var pas = dpmPasangan_();
+    if (kodeMapel) pas[kunci] = kodeMapel; else delete pas[kunci];
+    PropertiesService.getScriptProperties().setProperty(DPM.PROP, JSON.stringify(pas));
+  });
+  catat_(p.peran, '', p.nama, 'Mapel setara Dapodik', program + ' ' + kodeDapodik + ' <- ' + (kodeMapel || 'dibatalkan'), 'OK');
   return dpmSusun_();
 }
 

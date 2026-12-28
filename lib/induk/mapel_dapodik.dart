@@ -81,6 +81,31 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
     if (h.ok && mounted) setState(() => _d = h.data);
   }
 
+  /// Mapel yang hanya ada di Dapodik mengambil nilai mapel TH.E-Course yang setara; pasangan utama mapel itu tidak berubah.
+  Future<void> _setara(Map<String, dynamic> r, String kodeDapodik, String namaDapodik, String sekarang) async {
+    final program = teks(r['program']);
+    final kode = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text('Ambil nilai untuk $namaDapodik'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text('Pilih mapel TH.E-Course yang setara. Nilai akhirnya juga diisikan ke mapel ini saat nilai dikirim. Berlaku untuk semua rombel $program.',
+                style: const TextStyle(fontSize: 12.5)),
+          ),
+          for (final m in daftar(r['mapel']).map(peta))
+            SimpleDialogOption(onPressed: () => Navigator.pop(c, teks(m['kode'])), child: Text('${teks(m['nama'])}${teks(m['kode']) == sekarang ? ' (dipakai sekarang)' : ''}')),
+          if (sekarang.isNotEmpty) SimpleDialogOption(onPressed: () => Navigator.pop(c, ''), child: const Text('Jangan ambil nilai')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
+        ],
+      ),
+    );
+    if (kode == null || kode == sekarang || !mounted) return;
+    final h = await jalankan(context, () async => peta(await Api.instance('waAdminDapodikMapelSetara', [_t, program, kodeDapodik, kode])), teksProses: 'Menyimpan mapel setara...');
+    if (h.ok && mounted) setState(() => _d = h.data);
+  }
+
   /// Pratinjau nama lama -> nama Dapodik. Nama yang akan memutus sambungan ke e-learning hanya ditampilkan.
   Future<void> _samakan(List<Map<String, dynamic>> beda) async {
     final pilih = {for (final x in beda) if (x['aman'] == true) teks(x['kode'])};
@@ -284,6 +309,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
                     : [
                         '${angka(peta(r['jumlah'])['cocok'])} cocok',
                         if (angka(peta(r['jumlah'])['belum']) > 0) '${angka(peta(r['jumlah'])['belum'])} belum ada',
+                        if (daftar(r['setara']).isNotEmpty) '${daftar(r['setara']).length} setara',
                         if (angka(peta(r['jumlah'])['lewati']) > 0) '${angka(peta(r['jumlah'])['lewati'])} tidak dikirim',
                       ].join(' · ')),
                 children: [
@@ -293,10 +319,26 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                       child: Text(ringkasNilaiDapodik(peta(peta(d['nilaiTerkirim'])[teks(r['id'])])), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
                     ),
+                  for (final m in daftar(r['setara']).map(peta))
+                    ListTile(
+                      dense: true,
+                      leading: Icon(Icons.link_rounded, color: Colors.green.shade700),
+                      title: Text(teks(m['nama'])),
+                      subtitle: Text(['Nilai dari ${teks(m['namaSumber'])}', if (teks(peta(m['dapodik'])['rombel']).isNotEmpty) 'rombel ${teks(peta(m['dapodik'])['rombel'])}'].join(' · ')),
+                      trailing: TextButton(onPressed: () => _setara(r, teks(peta(m['dapodik'])['kode']), teks(m['nama']), teks(m['sumber'])), child: const Text('Ubah')),
+                    ),
                   if (daftar(r['sisa']).isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: Text('Hanya ada di Dapodik: ${daftar(r['sisa']).map((x) => teks(peta(x)['nama'])).join(', ')}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                      child: Text('Hanya ada di Dapodik', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                    ),
+                  for (final x in daftar(r['sisa']).map(peta))
+                    ListTile(
+                      dense: true,
+                      leading: Icon(Icons.help_outline_rounded, color: cs.outline),
+                      title: Text(teks(x['nama'])),
+                      subtitle: const Text('Belum menerima nilai'),
+                      trailing: TextButton(onPressed: () => _setara(r, teks(x['kode']), teks(x['nama']), ''), child: const Text('Ambil nilai dari...')),
                     ),
                   Align(
                     alignment: Alignment.centerRight,

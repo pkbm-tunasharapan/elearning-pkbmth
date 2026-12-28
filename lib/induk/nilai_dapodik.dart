@@ -40,7 +40,10 @@ class KirimNilaiDapodik extends StatefulWidget {
 }
 
 class _KirimNilaiDapodikState extends State<KirimNilaiDapodik> {
-  late final List<Map<String, dynamic>> _mapel = daftar(widget.rombel['mapel']).map(peta).where((m) => teks(m['status']) == 'cocok').toList();
+  late final List<Map<String, dynamic>> _mapel = [
+    ...daftar(widget.rombel['mapel']).map(peta).where((m) => teks(m['status']) == 'cocok'),
+    ...daftar(widget.rombel['setara']).map(peta),
+  ];
   late final Set<String> _pilih = {for (final m in _mapel) teks(m['kode'])};
   Map<String, dynamic>? _siap, _hasil;
   bool _menunggu = false, _takKunjung = false;
@@ -89,6 +92,11 @@ class _KirimNilaiDapodikState extends State<KirimNilaiDapodik> {
     }
   }
 
+  String _ket(Map<String, dynamic> m) => [
+        if (teks(m['namaSumber']).isNotEmpty) 'Nilai dari ${teks(m['namaSumber'])}',
+        if (teks(peta(m['dapodik'])['rombel']).isNotEmpty) 'Masuk ke rombel ${teks(peta(m['dapodik'])['rombel'])}',
+      ].join(' · ');
+
   List<Widget> _isiPilih() => [
         const Text('Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan. Untuk percobaan pertama, pilih satu mapel saja.'),
         const SizedBox(height: 4),
@@ -104,7 +112,7 @@ class _KirimNilaiDapodikState extends State<KirimNilaiDapodik> {
             value: _pilih.contains(teks(m['kode'])),
             onChanged: (v) => setState(() => v == true ? _pilih.add(teks(m['kode'])) : _pilih.remove(teks(m['kode']))),
             title: Text(teks(m['nama'])),
-            subtitle: teks(peta(m['dapodik'])['rombel']).isEmpty ? null : Text('Masuk ke rombel ${teks(peta(m['dapodik'])['rombel'])}'),
+            subtitle: _ket(m).isEmpty ? null : Text(_ket(m)),
           ),
       ];
 
