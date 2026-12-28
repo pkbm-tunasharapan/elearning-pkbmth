@@ -126,7 +126,7 @@ class _KirimNilaiDapodikState extends State<KirimNilaiDapodik> {
         Text([
           '${teks(m['nama'])}: ${angka(m['siap'])} siap',
           if (angka(m['kosong']) > 0) '${angka(m['kosong'])} belum ada nilai',
-          if (angka(m['sementara']) > 0) '${angka(m['sementara'])} masih sementara (komponen nilai belum lengkap)',
+          if (angka(m['sementara']) > 0) '${angka(m['sementara'])} di antaranya masih sementara (komponen belum lengkap) dan tetap dikirim',
         ].join(', ')),
       if (tanpa.isNotEmpty) ...[
         const SizedBox(height: 8),

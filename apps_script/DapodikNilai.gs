@@ -3,7 +3,7 @@
 // - Server tidak bisa menjangkau Dapodik (localhost). Admin menyiapkan paket satu rombel di sini; alat tool/dapodik mengambilnya sekali
 //   dengan kunci perangkat, menampilkan ringkasan, dan baru menulis ke Web Service Dapodik setelah operator mengetik KIRIM.
 // - Kunci perangkat hanya bisa mengambil paket yang baru disiapkan admin (30 menit, sekali ambil), bukan nilai lain.
-// - Nilai yang masih sementara (komponen belum lengkap) tidak ikut. Nilai di TH.E-Course tidak diubah.
+// - v1.197.1: nilai yang masih sementara (komponen belum lengkap) IKUT dikirim; jumlahnya hanya diberitahukan. Nilai di TH.E-Course tidak diubah.
 // ============================================================================
 var DPN = { PROP: 'DAPODIK_NILAI', CK: 'dapodik_nilai_paket', UMUR: 1800, MAKS: 95000, LAPOR_MENIT: 180 };
 
@@ -59,7 +59,7 @@ function waAdminDapodikNilaiSiapkan(token, idRombel, daftarKode) {
     var ada = false, n = mapel.map(function(m, i) {
       var v = (nilai[w.id] || {})[m.sumber];
       if (typeof v !== 'number' || !(v >= 0 && v <= 100)) { hit[i].kosong++; return null; }
-      if (sem[w.id + '|' + m.sumber]) { hit[i].sementara++; return null; }
+      if (sem[w.id + '|' + m.sumber]) hit[i].sementara++;   // bagian dari 'siap'
       hit[i].siap++; ada = true; return v;
     });
     if (ada) siswa.push({ nisn: x.nisn || '', nama: x.nama, tgl: x.tgl || '', n: n });
