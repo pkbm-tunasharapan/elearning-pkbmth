@@ -41,13 +41,15 @@ begin
 
   if p_beranda or p_identitas then
     select coalesce(array_agg(distinct r), '{}') into v_rombel from (
+      -- rombel e-learning (ROM-...) dan rombel Data Induk (ID acak) memakai ID yang berbeda; dihubungkan lewat nama siswanya
       select id r from public.m_rombel where id = any(v_teks)
+      union select id from public.rombel where id = any(v_teks)
       union select id_rombel from public.bl_mapel where id_mapel = any(v_teks)
       union select m.id_rombel from public.bl_materi x join public.bl_mapel m on m.id_mapel = x.id_mapel where x.id_materi = any(v_teks)
       union select rombel from public.enroll_mapel where id = any(v_teks)) z where coalesce(r, '') <> '';
     -- nama lama (salinan login) dan nama baru (tabel utama) sama-sama ditandai
     select coalesce(array_agg(distinct k), '{}') into v_nama from (
-      select kunci_nama k from public.wb where id = any(v_teks) or id_rombel = any(v_rombel)
+      select private.norm_nama(nama) k from public.wb where id = any(v_teks) or id_rombel = any(v_rombel)
       union select kunci_nama from public.m_wb where id = any(v_teks) or id_rombel = any(v_rombel)) z where coalesce(k, '') <> '';
     v_ada := coalesce(array_length(v_rombel, 1), 0) > 0 or coalesce(array_length(v_nama, 1), 0) > 0;
     if v_ada then

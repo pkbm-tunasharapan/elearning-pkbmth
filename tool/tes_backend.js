@@ -3744,6 +3744,7 @@ tes('v1.200.0: tulisan lewat jalur mana pun menandai semua salinan terkait sekal
     g.brsKotor_('ROM-A2', 'Ani  Budi'); d = flush();
     sama([d.p_siswa, d.p_sesi, d.p_jenis], [['ani budi'], [], ['stafBeranda']]);
     g.brsKotor_('ROM-A2', 'Ani Budi', true); g.brsKotor_('ROM-A2', 'Ani Budi'); sama(flush().p_sesi, ['ani budi'], 'PIN/profil');
+    g.in2KirimOp_([{ tabel: 'sis', id: 'rom-a2|ani budi', isi: { kontak: '0812' } }]); d = flush(); sama([d.p_sesi, d.p_semua, d.p_teks], [['ani budi'], false, []], 'akun siswa: hanya siswa itu');
     // nilai oleh staf
     g.in2KirimOp_([{ tabel: 'nil', id: 'N-1', isi: { wb: 'WB-1A' } }]); d = flush(false, 'waStafNilaiInput', ['tok', {}]);
     sama([nsb, d.p_jenis.includes('pencapaian')], [1, true]);

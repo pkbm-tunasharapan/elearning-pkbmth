@@ -49,6 +49,7 @@ function salUbah_(j, op) {
   if (!j || SAL_DIAM_) return;
   SAL_UBAH_[j] = true;
   if (op) { salTeks_(op.id, 0); salTeks_(op.isi, 0); }
+  if (j === 'sis' && op && String(op.id || '').indexOf('|') > 0) salSiswa_(normNama_(String(op.id).split('|').slice(1).join('|')), true);   // akun siswa: ID = rombel|nama
 }
 // Nilai yang diinput staf lewat Supabase (antrean nl_input): salinan nilainya langsung dihitung ulang di putaran yang sama.
 function salNilaiStaf_() { SAL_NILAI_ = true; SAL_SUDAH_.nsb = true; }
@@ -61,6 +62,7 @@ function salTeks_(x, dalam) {
   if (x === null || x === undefined || dalam > 4) return;
   if (typeof x === 'object') { Object.keys(x).slice(0, 400).forEach(function(k) { salTeks_(x[k], dalam + 1); }); return; }
   var s = String(x).trim();
+  if (/^\d{8}$/.test(s)) { SAL_TEKS_[s] = 1; return; }   // ID acak 8 digit yang kebetulan tanpa huruf
   if (s.length < 3 || s.length > 60 || !/^[\w.\-]+$/.test(s) || !/[A-Za-z]/.test(s) || !/[\d\-]/.test(s)) return;
   SAL_TEKS_[s] = 1;
 }
