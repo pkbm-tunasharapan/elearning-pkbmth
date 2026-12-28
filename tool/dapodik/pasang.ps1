@@ -1,7 +1,7 @@
 # Memasang alat Dapodik untuk pengguna Windows ini (tanpa hak administrator), supaya tombol "Tarik dari Dapodik" di web bisa membukanya.
 # - Menyalin tarik_dapodik.ps1 ke folder pengguna dan mendaftarkan tautan thecourse-dapodik: di HKCU.
 # - Isi tautan TIDAK diteruskan ke alat: situs mana pun yang memanggilnya hanya bisa memicu tarikan biasa, atau membuka
-#   pengiriman nilai yang baru disiapkan admin (tetap menunggu operator mengetik KIRIM).
+#   pengiriman nilai yang baru disiapkan admin (tetap menunggu operator menekan tombol Kirim).
 # Mencopot: Pasang-Alat-Dapodik.cmd -Copot (token dan kunci ikut dihapus).
 # Berkas ini sengaja ASCII saja: Windows PowerShell 5.1 salah membaca UTF-8 tanpa BOM.
 param(
@@ -34,8 +34,9 @@ try {
   New-Item -Path $buka -Force | Out-Null
   Set-Item -LiteralPath $kunci -Value 'URL:Tarik Dapodik TH.E-Course'
   New-ItemProperty -LiteralPath $kunci -Name 'URL Protocol' -Value '' -Force | Out-Null
-  # sengaja tanpa %1
-  Set-Item -LiteralPath $buka -Value ('"{0}" -NoProfile -ExecutionPolicy Bypass -File "{1}" -DariWeb' -f $ps, $alat)
+  # sengaja tanpa %1. Lewat conhost karena Windows Terminal (bawaan Windows 11) mengabaikan -WindowStyle Hidden.
+  $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  Set-Item -LiteralPath $buka -Value ('"{0}" "{1}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{2}" -DariWeb -Jendela' -f $conhost, $ps, $alat)
   Write-Host 'Alat Dapodik terpasang. Tombol "Tarik dari Dapodik" di web sudah bisa dipakai di komputer ini.'
 } catch {
   Write-Host ('GAGAL memasang: ' + $_.Exception.Message)

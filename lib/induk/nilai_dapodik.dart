@@ -22,7 +22,7 @@ String ringkasNilaiDapodik(Map<String, dynamic> h) {
   return 'Nilai dikirim $waktu: ${isi.isEmpty ? 'tidak ada yang ditulis' : isi.join(', ')}${pesan.isEmpty ? '' : '. $pesan'}';
 }
 
-/// v1.196.0: menyiapkan nilai akhir satu rombel lalu membuka alat di komputer Dapodik, yang menulisnya setelah operator mengetik KIRIM.
+/// v1.196.0: menyiapkan nilai akhir satu rombel lalu membuka alat di komputer Dapodik, yang menulisnya setelah operator menekan tombol Kirim.
 class KirimNilaiDapodik extends StatefulWidget {
   const KirimNilaiDapodik({super.key, required this.rombel});
 
@@ -138,11 +138,11 @@ class _KirimNilaiDapodikState extends State<KirimNilaiDapodik> {
       else if (_menunggu) ...[
         const LinearProgressIndicator(),
         const SizedBox(height: 6),
-        const Text('Lanjutkan di jendela alat Dapodik: baca ringkasannya, lalu ketik KIRIM. Dapodik baru ditulis setelah itu.'),
+        const Text('Lanjutkan di jendela alat Dapodik: baca ringkasannya, lalu tekan Kirim. Dapodik baru ditulis setelah itu.'),
       ] else if (_takKunjung)
         Text('Hasil belum diterima. Bila jendela alat tidak terbuka, unduh dan pasang ulang alatnya, lalu siapkan nilai lagi.', style: TextStyle(color: cs.error))
       else
-        const Text('Berikutnya, alat Dapodik menampilkan nilai yang baru dan yang akan diganti. Dapodik belum ditulis sebelum Anda mengetik KIRIM di jendela itu. '
+        const Text('Berikutnya, alat Dapodik menampilkan nilai yang baru dan yang akan diganti. Dapodik belum ditulis sebelum Anda menekan Kirim di jendela itu. '
             'Nilai yang disiapkan berlaku 30 menit.'),
     ];
   }
