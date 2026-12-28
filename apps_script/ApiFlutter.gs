@@ -5181,7 +5181,10 @@ function indSegarkan_(tab) {
   var out = { siswa: 0 };
   try { CacheService.getScriptCache().removeAll(['abs_kelas3_*', 'abs_kelas2_*', 'abs_kelas_*']); } catch (e) {}
   // v1.78.0: Enroll Mapel / Rombel berubah -> e-learning langsung mengikuti
-  if (tab === 'ENROLL MAPEL' || tab === 'ROMBEL') { try { ditSelaraskan_(); } catch (e2) {} }
+  if (tab === 'ENROLL MAPEL' || tab === 'ROMBEL') {
+    try { ditSelaraskan_(); } catch (e2) {}
+    try { nsbTandai_(); } catch (e4) {}   // v1.199.0: salinan nilai (leger, Kesiapan Semester) dihitung ulang di pemicu berikutnya
+  }
   // v1.92.5: warga belajar baru / dibetulkan (nama, tanggal lahir, rombel) langsung masuk tab Siswa e-learning,
   // jadi bisa login tanpa menunggu Sinkron Data Induk. Baris yang sudah ada tidak diubah.
   if (tab === 'WARGA BELAJAR' && !IND_TUNDA_SISWA_) {

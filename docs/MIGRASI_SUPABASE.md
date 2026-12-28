@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.199.0 — Kesiapan Semester langsung mengikuti Enroll Mapel
+
+SQL `30_kesiapan_realtime.sql`; SQL dan aplikasi boleh diterapkan dalam urutan apa pun.
+
+- Gejala: mapel yang baru dinonaktifkan masih tampil di Kesiapan Semester, karena layar itu membaca salinan nilai (dihitung tiap ±25 menit) dan `bl_mapel` (sinkron belajar, tiap 10 menit bila ada tanda kotor).
+- `nl_staf_semester` melewati rekap yang mapelnya sudah nonaktif di `enroll_mapel`. `ditSelaraskan_` mengirim status mapel e-learning lewat `bl_mapel_status`.
+- Menyimpan Enroll Mapel atau Rombel menandai salinan nilai basi. Mapel yang baru diaktifkan muncul setelah dihitung ulang (pemicu 10 menit); selama itu layar menulis "perubahan terakhir sedang dihitung" dan Tutup Semester terkunci.
+
 ## v1.198.2 — Alat Dapodik tanpa jendela hitam
 
 Alat `tool/dapodik` perlu diunduh dan dipasang ulang sekali; tautan di Windows ikut berubah.

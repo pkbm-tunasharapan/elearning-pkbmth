@@ -104,11 +104,20 @@ function ditSelaraskan_() {
   if (hasil.rombel || hasil.aktif || hasil.nonaktif || hasil.baru) {
     try { if (typeof perfHapusCache_ === 'function') perfHapusCache_(); } catch (e1) {}
     try { CacheService.getScriptCache().removeAll(['abs_kelas3_*']); } catch (e2) {}
+    ditKirimStatus_(r.mapel);
     try { catat_('Sistem', '', 'Data Induk', 'Selaraskan e-learning dari Data Induk',
       hasil.rombel + ' rombel, ' + hasil.aktif + ' mapel diaktifkan, ' + hasil.nonaktif + ' dinonaktifkan, ' + hasil.baru + ' mapel baru' +
       (hasil.tanpaRombel ? ', ' + hasil.tanpaRombel + ' kelas tanpa rombel e-learning' : ''), 'OK'); } catch (e3) {}
   }
   return hasil;
+}
+
+// v1.199.0: status mapel langsung diperbarui di Supabase (daftar mapel, Kesiapan Semester). Bila gagal, atau untuk mapel yang
+// baru dibuat, tanda kotor membuat sinkron belajar berikutnya menyalinnya.
+function ditKirimStatus_(mapel) {
+  try { bljKotor_(); } catch (e) {}
+  if (!mapel.length) return;
+  try { bljRpc_('bl_mapel_status', { p_mapel: mapel.map(function(x) { return { id: x.idMapel, aktif: x.status === 'Aktif' }; }) }); } catch (e2) {}
 }
 
 // Pengajuan mapel tutor yang disetujui -> Tutor Online "semua unit" di tab Pengampu (bila kelas itu belum punya tutor

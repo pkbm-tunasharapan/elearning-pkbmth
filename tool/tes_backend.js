@@ -3710,6 +3710,25 @@ tes('data induk: warga belajar disimpan -> langsung masuk tab Siswa (login); sim
   } finally { Object.assign(g, asli); }
 });
 
+tes('v1.199.0: Enroll Mapel berubah -> status mapel & salinan nilai langsung diperbarui', () => {
+  const asli = { ditSelaraskan_: g.ditSelaraskan_, nsbTandai_: g.nsbTandai_, bljRpc_: g.bljRpc_, bljKotor_: g.bljKotor_ };
+  let tanda = 0, kotor = 0; const rpc = [];
+  try {
+    g.nsbTandai_ = () => { tanda++; };
+    g.ditSelaraskan_ = () => { throw new Error('gagal'); };
+    g.indSegarkan_('ENROLL MAPEL'); g.indSegarkan_('ROMBEL'); g.indSegarkan_('TUTOR');
+    sama(tanda, 2, 'ditandai walau penyelarasan gagal; tabel lain tidak');
+    g.bljKotor_ = () => { kotor++; };
+    g.bljRpc_ = (f, d) => { rpc.push([f, d]); return { kode: 200, data: 1 }; };
+    g.ditKirimStatus_([{ idMapel: 'MP-BING-A2', status: 'Nonaktif' }, { idMapel: 'MP-MTK-A2', status: 'Aktif' }]);
+    sama(rpc, [['bl_mapel_status', { p_mapel: [{ id: 'MP-BING-A2', aktif: false }, { id: 'MP-MTK-A2', aktif: true }] }]]);
+    g.ditKirimStatus_([]);
+    sama([rpc.length, kotor], [1, 2], 'hanya mapel baru: cukup sinkron belajar');
+    g.bljRpc_ = () => { throw new Error('putus'); };
+    g.ditKirimStatus_([{ idMapel: 'X', status: 'Aktif' }]);
+  } finally { Object.assign(g, asli); }
+});
+
 tes('v1.123.0: pendaftaran mandiri siswa baru menunggu persetujuan; login hanya pemberitahuan', () => {
   const asli = { pdmBaca_: g.pdmBaca_, waLoginAsli_: g.waLoginAsli_, catat_: g.catat_, idsSaranLogin_: g.idsSaranLogin_, cariSiswa_: g.cariSiswa_, eutPemilik_: g.eutPemilik_,
     pdmAjukan_: g.pdmAjukan_, getSheet: g.getSheet, buatKodeAkses_: g.buatKodeAkses_ };

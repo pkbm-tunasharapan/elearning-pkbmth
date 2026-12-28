@@ -6375,6 +6375,26 @@ end $_$;
 
 
 --
+-- Name: bl_mapel_status(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.bl_mapel_status(p_rahasia text, p_mapel jsonb) returns integer
+  language plpgsql security definer set search_path to ''
+as $$
+declare n integer;
+begin
+  if not private.rahasia_sah(p_rahasia) then raise exception 'tidak diizinkan' using errcode = '42501'; end if;
+  update public.bl_mapel m set aktif = (e ->> 'aktif')::boolean
+    from jsonb_array_elements(coalesce(p_mapel, '[]')) e
+   where m.id_mapel = e ->> 'id' and m.aktif is distinct from (e ->> 'aktif')::boolean;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.bl_mapel_status(text, jsonb) from public;
+grant execute on function public.bl_mapel_status(text, jsonb) to anon, authenticated;
+
+
+--
 -- Name: nl_kotor(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6569,7 +6589,11 @@ begin
   with w as (
     select t.isi -> 'kelas' kelas, x, x ->> 'nama' nama
       from public.nl_tampil t cross join lateral jsonb_array_elements(t.isi -> 'wb') x
-     where t.kunci ~ '^rekap:[^:]+$'),
+     where t.kunci ~ '^rekap:[^:]+$'
+       -- v1.199.0: mapel yang baru dinonaktifkan di Enroll Mapel langsung hilang, tanpa menunggu salinan nilai dihitung ulang
+       and (not exists (select 1 from public.enroll_mapel e where e.rombel = t.isi -> 'kelas' ->> 'idRombel' and e.mapel = t.isi -> 'kelas' ->> 'kodeMapel')
+            or exists (select 1 from public.enroll_mapel e where e.rombel = t.isi -> 'kelas' ->> 'idRombel' and e.mapel = t.isi -> 'kelas' ->> 'kodeMapel'
+                          and e.aktif and e.status = 'Disetujui'))),
   h as (
     select kelas, count(*) siswa,
            coalesce(jsonb_agg(nama order by nama) filter (where (bobot ->> 'uts')::numeric > 0 and x -> 'uts' ->> 'nilai' is null and not coalesce((x ->> 'akhirManual')::boolean, false)), '[]') uts,
