@@ -284,7 +284,7 @@ class _MapelDapodikScreenState extends State<MapelDapodikScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(d['adaSiswa'] == true
-                ? 'Kiriman terakhir belum memuat mapel. Alat di komputer Dapodik perlu diperbarui: tekan Unduh alat, ekstrak ZIP-nya, klik dua kali Pasang-Alat-Dapodik.cmd, lalu tarik lagi.'
+                ? 'Kiriman terakhir belum memuat mapel. Alat di komputer Dapodik perlu diperbarui: tekan Unduh alat, ekstrak ZIP-nya, klik dua kali Pasang-Alat-Dapodik.wsf, lalu tarik lagi.'
                 : 'Belum ada data. Tarik dari Dapodik di komputer sekolah.'),
           ),
         if (d?['ada'] == true) ...[

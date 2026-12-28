@@ -197,7 +197,7 @@ class _KartuKirimanDapodikState extends State<KartuKirimanDapodik> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Kiriman belum diterima. Bila jendela alat menampilkan GAGAL, ikuti pesannya. Bila tidak ada jendela yang terbuka, alat belum terpasang di komputer ini: '
-                'tekan Unduh alat, ekstrak ZIP-nya di komputer Dapodik, lalu klik dua kali Pasang-Alat-Dapodik.cmd (cukup sekali).',
+                'tekan Unduh alat, ekstrak ZIP-nya di komputer Dapodik, lalu klik dua kali Pasang-Alat-Dapodik.wsf (cukup sekali).',
                 style: TextStyle(color: cs.error, fontSize: 12.5),
               ),
             ),

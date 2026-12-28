@@ -849,6 +849,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.198.2 — Alat Dapodik tanpa jendela hitam
+
+Alat `tool/dapodik` perlu diunduh dan dipasang ulang sekali; tautan di Windows ikut berubah.
+
+- Tombol web, `Pasang-Alat-Dapodik.wsf`, dan `Tarik-Dapodik.wsf` menjalankan PowerShell lewat `conhost.exe --headless`, jadi yang tampil hanya dialog alat. Berkas `.cmd` diganti `.wsf` karena `.cmd` selalu membuka jendela Terminal sesaat.
+- Pemasang mengabarkan hasilnya di dialog dan tidak lagi menarik data; token dan kunci diminta hanya bila belum ada.
+
 ## v1.198.1 — "Tidak dikirim ke Dapodik" per rombel
 
 - Pilihan ini sekarang hanya berlaku untuk rombel yang dibuka (`DAPODIK_PASANGAN`: `"#<id rombel>|BING": "-"`, fungsi `waAdminDapodikMapelLewati`). Contoh: Bahasa Inggris belum ada di A2, tetapi sudah ada di A4 sampai A6.

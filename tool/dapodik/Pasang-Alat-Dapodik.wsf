@@ -1,0 +1,18 @@
+<job>
+<!-- Memasang alat Dapodik. Berkas .wsf tidak membuka jendela hitam, dan "conhost headless" menjalankan PowerShell tanpa jendela. -->
+<script language="JScript">
+var sh = WScript.CreateObject('WScript.Shell'), fso = WScript.CreateObject('Scripting.FileSystemObject');
+var ps = fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), 'pasang.ps1');
+if (!fso.FileExists(ps)) {
+  sh.Popup('Ekstrak dulu semua isi ZIP ke satu folder, lalu jalankan lagi dari folder itu.', 0, 'TH.E-Course - Dapodik', 4144);
+  WScript.Quit(1);
+}
+var sys = sh.ExpandEnvironmentStrings('%SystemRoot%') + '\\System32\\';
+var p = '"' + sys + 'conhost.exe" --headless "' + sys + 'WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "' + ps + '" -Jendela';
+for (var i = 0; i < WScript.Arguments.length; i++) {
+  var a = WScript.Arguments(i);
+  p += ' ' + (/\s/.test(a) ? '"' + a + '"' : a);
+}
+sh.Run(p, 1, false);
+</script>
+</job>
