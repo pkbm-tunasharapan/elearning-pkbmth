@@ -6867,10 +6867,10 @@ tes('kirim nilai Dapodik: paket hanya berisi nilai final yang cocok, sekali ambi
     pd = [{ nama: 'ANI', nisn: '91', tgl: '2010-01-01', rombel: 'C11' }, { nama: 'BUDI', nisn: '92', rombel: 'C 11' }, { nama: 'CICI', nisn: '93', rombel: 'C10' }, { nama: 'DODI', nisn: '94', rombel: 'C11' }];
     ganti({
       catat_: (...a) => { jejak += JSON.stringify(a); }, wajibAdmin_: (t) => { if (t !== 'ADM') throw new Error('Fitur ini khusus admin.'); return { id: 'U1', nama: 'Admin Uji', peran: 'Admin' }; },
-      absKelas_: () => kelas, nilKelasRapor_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: kini }), nilKtx_: () => ({}), dpmKiriman_: () => ({ pd, mp }),
+      absKelas_: () => kelas, nilKelasRapor_: () => kelas, nilPeriode_: () => ({ tahun: '2026/2027', semester: kini, smt: kini === 'Genap' ? 2 : 1, dari: '2026-07-01', sampai: '2026-12-31' }), nilKtx_: (per) => ({ per }), dpmKiriman_: () => ({ pd, mp }),
       dpkDataSim_: () => ({ sim: [sis(1, 'Ani', 'RC11', 'Aktif'), sis(2, 'Budi', 'RC11', 'Aktif'), sis(3, 'Cici', 'RC11', 'Aktif'), sis(4, 'Dodi', 'RC11', 'Keluar'), sis(5, 'Eka', 'RC10', 'Aktif')], rombelSim: { RC11: 'C11' } }),
       waStafLeger: () => ({ aturan: { kkm: 70 }, wb: [{ idWb: 'W1', nilai: { MTK: 0, EKO: 80, SEJ: 70 } }, { idWb: 'W2', nilai: { MTK: 90, EKO: null } }, { idWb: 'W3', nilai: { MTK: 75, EKO: 75 } }] }),
-      nilRekapKelas_: (k, kl) => (kl.kodeMapel === 'EKO' ? [{ idWb: 'W1', akhir: 80, lengkap: false }] : [{ idWb: 'W1', akhir: 0, lengkap: true }, { idWb: 'W2', akhir: 90, lengkap: true }]),
+      nilRekapKelas_: (k, kl) => (kl.kodeMapel === 'EKO' ? [{ idWb: 'W1', akhir: 80, lengkap: false }] : [{ idWb: 'W1', akhir: 0, lengkap: true }, { idWb: 'W2', akhir: 90, lengkap: !!(k.per.smt && k.per.dari && k.per.sampai) }]),   // W2: UAS hanya online, terbaca bila periodenya utuh
     });
     gagal(() => g.waAdminDapodikNilaiSiapkan('SISWA', 'RC11', ['MTK']), /khusus admin/);
     gagal(() => g.waAdminDapodikNilaiBaca('SISWA'), /khusus admin/);

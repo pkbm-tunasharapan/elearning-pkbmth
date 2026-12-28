@@ -849,6 +849,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.197.1 — Nilai ujian online ikut terkirim ke Dapodik
+
+- Siswa yang UTS/UAS-nya hanya dari ujian online dianggap "masih sementara" sehingga nilainya tidak ikut disiapkan. Penyebabnya periode dari Dapodik hanya berisi tahun dan semester; sekarang dipakai periode utuh dari `nilPeriode_`.
+- Percobaan pertama di Dapodik asli (C11 Bahasa Indonesia, 28 Des 2026): 10 nilai tersimpan, Pengetahuan = Keterampilan, sama dengan leger. Dua siswa tertinggal karena galat di atas; kirim ulang mapel itu, nilai yang sudah sama tidak ditulis lagi.
+- `tarik_dapodik.ps1 -Cek` menampilkan isi nilai per mata evaluasi (jumlah saja, tanpa nama siswa). Alat tidak wajib dipasang ulang.
+
 ## v1.197.0 — Mapel setara untuk Dapodik
 
 - Mapel yang hanya ada di Dapodik (misalnya Keterampilan Komputer Aplikasi) bisa mengambil nilai mapel TH.E-Course yang setara (Informatika), walau mapel itu sudah punya pasangan sendiri.

@@ -16,7 +16,7 @@ function dpnSimpanAtur_(a) { PropertiesService.getScriptProperties().setProperty
 function dpnSementara_(idRombel, per, kode) {
   var kini = nilPeriode_(), out = {};
   if (per.tahun !== kini.tahun || per.semester !== kini.semester) return out;
-  var k = nilKtx_(per);
+  var k = nilKtx_(kini);   // v1.197.1: periode utuh (smt, dari, sampai); tanpa itu nilai ujian online tidak terbaca
   nilKelasRapor_(idRombel).forEach(function(kl) {
     if (!kode[kl.kodeMapel]) return;
     nilRekapKelas_(k, kl).forEach(function(x) { if (x.akhir !== null && !x.lengkap) out[x.idWb + '|' + kl.kodeMapel] = true; });

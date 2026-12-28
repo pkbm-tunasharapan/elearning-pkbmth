@@ -462,6 +462,26 @@ function Show-CekNilai([string]$Token) {
       }
     }
   }
+  # tiap mata evaluasi: anggota rombel, nilai terisi, dan apakah Pengetahuan = Keterampilan
+  $anggota = @{}; $mapel = @{}
+  foreach ($r in $rb) {
+    $i = Get-Nilai $r @('rombongan_belajar_id'); $anggota[$i] = @{}
+    if ($r.PSObject.Properties['anggota_rombel']) { foreach ($x in @($r.anggota_rombel)) { if ($x) { $anggota[$i][(Get-Nilai $x @('anggota_rombel_id'))] = $true } } }
+    if ($r.PSObject.Properties['pembelajaran']) { foreach ($x in @($r.pembelajaran)) { if ($x) { $mapel[(Get-Nilai $x @('pembelajaran_id'))] = @($nama[$i], (Get-Nilai $x @('mata_pelajaran_id_str', 'nama_mata_pelajaran'))) } } }
+  }
+  Write-Host 'Isi nilai per mata evaluasi:'
+  foreach ($x in ($m | Sort-Object { $nama[(Get-Nilai $_ @('rombongan_belajar_id'))] }, { Get-Angka $_ 'no_urut' })) {
+    $i = Get-Nilai $x @('rombongan_belajar_id'); $mapel.Remove((Get-Nilai $x @('pembelajaran_id')))
+    try {
+      $n = @(Get-DataDapodik $Token 'getNilai' 'nilai' ($q + '&table=rapor&id_evaluasi=' + (Get-Nilai $x @('id_evaluasi'))) $true | ForEach-Object { $_ })
+      $angka = @($n | ForEach-Object { Get-Angka $_ 'nilai_kognitif_angka' } | Where-Object { $null -ne $_ } | Sort-Object)
+      Write-Host ('  {0} | {1} | KKM {2}/{3} | anggota {4} | nilai {5} | P=K {6} | bukan anggota {7} | ganda {8} | rentang {9}' -f $nama[$i], (Get-Nilai $x @('nm_mata_evaluasi')), (Get-Angka $x 'kkm_kognitif'), (Get-Angka $x 'kkm_psikomotorik'), $anggota[$i].Count, $n.Count,
+        @($n | Where-Object { $v = Get-Angka $_ 'nilai_kognitif_angka'; $null -ne $v -and $v -eq (Get-Angka $_ 'nilai_psim_angka') }).Count, @($n | Where-Object { -not $anggota[$i].ContainsKey((Get-Nilai $_ @('anggota_rombel_id'))) }).Count,
+        ($n.Count - @($n | ForEach-Object { Get-Nilai $_ @('anggota_rombel_id') } | Sort-Object -Unique).Count), $(if ($angka.Count) { '{0}-{1}' -f $angka[0], $angka[-1] } else { '-' }))
+    } catch { Write-Host ('  {0} | {1} | {2}' -f $nama[$i], (Get-Nilai $x @('nm_mata_evaluasi')), $_.Exception.Message) }
+  }
+  Write-Host 'Mapel yang belum punya mata evaluasi:'
+  foreach ($x in ($mapel.Values | Group-Object { $_[0] } | Sort-Object Name)) { Write-Host ('  {0}: {1}' -f $x.Name, (@($x.Group | ForEach-Object { $_[1] }) -join '; ')) }
   $p = & $coba 'getPengguna' $q
   Write-Host ('  peran: ' + (@($p | ForEach-Object { Get-Nilai $_ @('peran_id_str') } | Group-Object | ForEach-Object { '{0} x{1}' -f $_.Name, $_.Count }) -join '; '))
 }
