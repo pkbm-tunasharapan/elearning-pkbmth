@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.198.0 — Alat Dapodik tampil sebagai jendela
+
+Alat `tool/dapodik` perlu diunduh dan dipasang ulang sekali; tautan di Windows ikut berubah.
+
+- Tombol web membuka jendela Windows (WPF, `-Jendela`), bukan layar PowerShell: tabel per mapel, tombol Kirim/Batal, kemajuan, dan hasil. Token dan kunci pertama kali juga diminta di jendela itu.
+- Aturan menulis tidak berubah: Dapodik baru ditulis setelah tombol Kirim ditekan. Tombol bawaan adalah Batal, dan jendela tidak bisa ditutup di tengah pengiriman.
+- `Tarik-Dapodik.cmd` dan `-Otomatis` tetap memakai teks.
+
 ## v1.197.1 — Semua nilai akhir ikut terkirim ke Dapodik
 
 - Nilai yang masih sementara (komponen belum lengkap) sekarang ikut dikirim, keputusan 28 Des 2026. Jumlahnya ditampilkan sebelum pengiriman. Bila nilainya berubah nanti, kirim ulang mapel itu untuk menggantinya.

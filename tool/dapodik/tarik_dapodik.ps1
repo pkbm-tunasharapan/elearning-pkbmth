@@ -2,7 +2,7 @@
 # Hasil: dikirim ke TH.E-Course (bila kunci pengiriman sudah diisi), atau berkas .xlsx berformat "Daftar Peserta Didik"
 # untuk menu Impor Dapodik / Laporan Data Induk vs Dapodik.
 # - Tarikan biasa hanya memanggil GET getPesertaDidik dan getRombonganBelajar. Tidak menyentuh database Dapodik.
-# - Menulis ke Dapodik hanya bila admin sudah menyiapkan nilai di web DAN operator mengetik KIRIM di jendela ini (Invoke-KirimNilai).
+# - Menulis ke Dapodik hanya bila admin sudah menyiapkan nilai di web DAN operator menekan tombol Kirim (atau mengetik KIRIM) di alat ini (Invoke-KirimNilai).
 # - Data hanya dikirim ke server TH.E-Course lewat HTTPS. Server menyimpannya; Data Induk baru berubah setelah admin menekan Terapkan.
 # - Alamat Dapodik dibatasi ke komputer ini (localhost), pengalihan alamat dan proxy dimatikan, supaya token tidak terkirim ke tempat lain.
 # - Token dan kunci pengiriman disimpan terenkripsi (DPAPI): hanya bisa dibuka oleh pengguna Windows yang sama di komputer yang sama.
@@ -19,6 +19,7 @@ param(
   [switch]$DariWeb,    # dibuka tombol "Tarik dari Dapodik" di web (pasang.ps1)
   [switch]$Nilai,      # hanya mengirim nilai yang sudah disiapkan di web
   [switch]$Cek,        # hanya membaca: memeriksa layanan nilai Dapodik, tanpa nama siswa
+  [switch]$Jendela,    # tampil sebagai jendela Windows, bukan teks (dipakai tombol web)
   [switch]$TanpaBuka
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,154 @@ Set-StrictMode -Version 2
 function Stop-Pesan([string]$Pesan) { throw (New-Object System.InvalidOperationException $Pesan) }
 
 $RAHASIA = Join-Path $HOME '.thecourse-dapodik'
+
+# ---------- jendela (-Jendela) ----------
+# Jendela WPF berjalan di utasnya sendiri; bagian utama hanya menaruh isi di $script:JD dan menunggu jawaban, jadi tidak macet saat membaca Dapodik.
+# Menulis ke Dapodik tetap butuh satu klik tombol Kirim. Tombol bawaan (Enter/Esc) dan tanda silang = batal.
+$script:JD = $null; $script:CATATAN = @()
+$UTAS_JENDELA = {
+  param($D)
+  try {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+    $w = [Windows.Markup.XamlReader]::Parse(@'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="TH.E-Course - Dapodik" Width="600" SizeToContent="Height" MaxHeight="720" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+  Background="#F7F6FB" FontFamily="Segoe UI" FontSize="14" Foreground="#23212B" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="MinWidth" Value="110"/><Setter Property="Height" Value="38"/><Setter Property="Margin" Value="10,0,0,0"/><Setter Property="Padding" Value="18,0"/>
+      <Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="#4B3FA8"/><Setter Property="BorderBrush" Value="#C9C4E4"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.88"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#23212B"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#5B45C9" Padding="24,18">
+      <StackPanel><TextBlock x:Name="Judul" Foreground="White" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Sub" Foreground="#E3DEFA" Margin="0,3,0,0" TextWrapping="Wrap"/></StackPanel>
+    </Border>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="24,0,24,20" x:Name="Tombol">
+      <Button x:Name="Tidak"/><Button x:Name="Ya" Background="#5B45C9" BorderBrush="#5B45C9" Foreground="White"/>
+    </StackPanel>
+    <StackPanel Margin="24,18,24,18">
+      <TextBlock x:Name="Teks" TextWrapping="Wrap" FontSize="15" LineHeight="22"/>
+      <ProgressBar x:Name="Maju" Height="6" Margin="0,14,0,4" Foreground="#5B45C9" Background="#E3DEFA" BorderThickness="0"/>
+      <PasswordBox x:Name="Rahasia" Height="36" Margin="0,12,0,0" Padding="8,0" VerticalContentAlignment="Center"/>
+      <Border x:Name="Kartu" Background="White" BorderBrush="#E4E1F0" BorderThickness="1" CornerRadius="10" Margin="0,14,0,0" Padding="14,8">
+        <ScrollViewer MaxHeight="290" VerticalScrollBarVisibility="Auto"><Grid x:Name="Tabel"/></ScrollViewer></Border>
+      <Border x:Name="KotakAwas" Background="#FFF3DC" CornerRadius="8" Margin="0,12,0,0" Padding="12,9"><TextBlock x:Name="Awas" Foreground="#7A4B00" TextWrapping="Wrap"/></Border>
+      <ScrollViewer x:Name="KotakCatatan" MaxHeight="110" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="Catatan" Foreground="#5E5A6E" FontSize="12.5" TextWrapping="Wrap"/></ScrollViewer>
+    </StackPanel>
+  </DockPanel>
+</Window>
+'@)
+    $u = @{}; foreach ($n in 'Judul', 'Sub', 'Teks', 'Maju', 'Rahasia', 'Kartu', 'Tabel', 'KotakAwas', 'Awas', 'KotakCatatan', 'Catatan', 'Tombol', 'Ya', 'Tidak') { $u[$n] = $w.FindName($n) }
+    $kuas = { param($h) (New-Object Windows.Media.BrushConverter).ConvertFromString($h) }
+    # ikon kecil di bilah tugas, menggantikan ikon PowerShell
+    $dv = New-Object Windows.Media.DrawingVisual; $dc = $dv.RenderOpen()
+    $dc.DrawRoundedRectangle((& $kuas '#5B45C9'), $null, (New-Object Windows.Rect 0, 0, 32, 32), 7, 7)
+    $dc.DrawGeometry($null, (New-Object Windows.Media.Pen ([Windows.Media.Brushes]::White), 3.5), [Windows.Media.Geometry]::Parse('M8,17 L14,23 L24,10')); $dc.Close()
+    $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap 32, 32, 96, 96, ([Windows.Media.PixelFormats]::Pbgra32); $bmp.Render($dv); $w.Icon = $bmp
+
+    $tampil = { param($o, $v) $o.Visibility = $(if ($v) { 'Visible' } else { 'Collapsed' }) }
+    $isi = {
+      $u.Judul.Text = $D.judul; $u.Sub.Text = $D.sub; & $tampil $u.Sub $D.sub
+      $u.Teks.Text = $D.teks; $u.Teks.Foreground = & $kuas $(switch ($D.nada) { 'baik' { '#1E7B34' } 'buruk' { '#B3261E' } default { '#23212B' } })
+      $u.Teks.FontWeight = $(if ($D.nada) { 'SemiBold' } else { 'Normal' })
+      & $tampil $u.Maju ($D.mode -eq 'kerja'); $u.Maju.IsIndeterminate = $D.persen -lt 0; if ($D.persen -ge 0) { $u.Maju.Value = $D.persen }
+      & $tampil $u.Rahasia ($D.mode -eq 'rahasia')
+      & $tampil $u.KotakAwas $D.awas; $u.Awas.Text = $D.awas
+      & $tampil $u.KotakCatatan $D.catatan; $u.Catatan.Text = $D.catatan
+      & $tampil $u.Tombol ($D.mode -ne 'kerja'); & $tampil $u.Ya $D.ya; $u.Ya.Content = $D.ya; $u.Tidak.Content = $D.tidak
+      & $tampil $u.Kartu @($D.tabel).Count
+      $u.Tabel.Children.Clear(); $u.Tabel.RowDefinitions.Clear(); $u.Tabel.ColumnDefinitions.Clear()
+      $r = 0
+      foreach ($b in @($D.tabel)) {
+        $u.Tabel.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition))
+        for ($c = 0; $c -lt $b.Count; $c++) {
+          if ($r -eq 0) { $k = New-Object Windows.Controls.ColumnDefinition; $k.Width = $(if ($c) { New-Object Windows.GridLength 68 } else { New-Object Windows.GridLength 1, 'Star' }); $u.Tabel.ColumnDefinitions.Add($k) }
+          $t = New-Object Windows.Controls.TextBlock; $t.Text = [string]$b[$c]; $t.Margin = '0,5,0,5'; $t.TextWrapping = 'Wrap'
+          if ($c) { $t.TextAlignment = 'Right' }
+          if ($r -eq 0) { $t.FontSize = 12; $t.Foreground = & $kuas '#6F6A82' }
+          elseif ($c -and $t.Text -eq '0') { $t.Foreground = & $kuas '#B9B5C9' }
+          elseif ($c) { $t.FontWeight = 'SemiBold'; if ($b[0] -and $D.tabel[0][$c] -eq 'Gagal') { $t.Foreground = & $kuas '#B3261E' } }
+          [Windows.Controls.Grid]::SetRow($t, $r); [Windows.Controls.Grid]::SetColumn($t, $c); [void]$u.Tabel.Children.Add($t)
+        }
+        $r++
+      }
+      if ($D.mode -eq 'rahasia') { $u.Rahasia.Clear(); [void]$u.Rahasia.Focus() } elseif ($D.mode -ne 'kerja') { [void]$u.Tidak.Focus() }
+      $u.Ya.IsDefault = $D.mode -eq 'rahasia'; $u.Tidak.IsCancel = $true
+    }
+    $jawab = {
+      param($j)
+      if ($D.mode -eq 'kerja') { return }
+      if ($j -eq 'ya' -and $D.mode -eq 'rahasia') { if (-not $u.Rahasia.SecurePassword.Length) { return }; $D.isian = $u.Rahasia.SecurePassword.Copy(); $u.Rahasia.Clear() }
+      $selesai = $D.mode -eq 'selesai'; $D.mode = 'kerja'
+      if ($selesai) { $D.tutup = $true; $D.jawab = $j; $w.Close(); return }
+      $D.teks = 'Memproses...'; $D.tabel = @(); $D.awas = ''; $D.catatan = ''; & $isi
+      $D.jawab = $j
+    }
+    # isi bertambah -> jendela tetap utuh di atas bilah tugas
+    $layar = [Windows.SystemParameters]::WorkArea; $w.MaxHeight = [Math]::Min(720, $layar.Height)
+    $w.Add_SizeChanged({ if ($w.Top + $w.ActualHeight -gt $layar.Bottom) { $w.Top = [Math]::Max($layar.Top, $layar.Bottom - $w.ActualHeight) } })
+    $u.Ya.Add_Click({ & $jawab 'ya' }); $u.Tidak.Add_Click({ & $jawab 'tidak' })
+    # selama bekerja jendela tidak bisa ditutup, supaya pengiriman tidak terputus di tengah
+    $w.Add_Closing({ param($s, $e) if (-not $D.tutup) { if ($D.mode -eq 'kerja') { $e.Cancel = $true } else { $D.tutup = $true; $D.jawab = 'tidak' } } })
+    $lihat = @{ v = -1 }
+    $jam = New-Object Windows.Threading.DispatcherTimer; $jam.Interval = [TimeSpan]::FromMilliseconds(80)
+    $jam.Add_Tick({
+      try {
+        if ($D.tutup) { $jam.Stop(); $w.Close(); return }
+        if ($D.batas -and (Get-Date) -gt $D.batas) { & $jawab 'tidak'; return }
+        if ($lihat.v -ne $D.versi) {
+          $lihat.v = $D.versi; $m = $D.mode; & $isi
+          if ($m -ne 'kerja' -and $m -ne $lihat.m) { $w.Topmost = $true; [void]$w.Activate(); $w.Topmost = $false }
+          $lihat.m = $m
+        }
+      } catch { $D.galat = $_.Exception.Message; $D.tutup = $true; $D.jawab = 'tidak' }
+    })
+    $w.Add_ContentRendered({ $D.siap = $true; $w.Topmost = $true; [void]$w.Activate(); $w.Topmost = $false })
+    & $isi; $jam.Start()
+    [void]$w.ShowDialog()
+  } catch { $D.galat = $_.Exception.Message } finally { $D.tutup = $true; if (-not $D.jawab) { $D.jawab = 'tidak' } }
+}
+function Open-Jendela {
+  $script:JD = [hashtable]::Synchronized(@{ versi = 0; mode = 'kerja'; judul = 'Alat Dapodik'; sub = ''; teks = 'Menyiapkan...'; nada = ''; tabel = @(); awas = ''; catatan = ''; ya = ''; tidak = 'Tutup'
+      persen = -1; batas = $null; jawab = $null; isian = $null; siap = $false; tutup = $false; galat = '' })
+  $rs = [RunspaceFactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'; $rs.Open()
+  $p = [PowerShell]::Create(); $p.Runspace = $rs; [void]$p.AddScript($UTAS_JENDELA.ToString()).AddArgument($script:JD); [void]$p.BeginInvoke()
+  $habis = (Get-Date).AddSeconds(30)
+  while (-not $script:JD.siap -and -not $script:JD.tutup -and (Get-Date) -lt $habis) { Start-Sleep -Milliseconds 50 }
+  if (-not $script:JD.siap) { $g = $script:JD.galat; $script:JD = $null; Stop-Pesan ('Jendela alat tidak bisa dibuka. ' + $g) }
+}
+# Tanpa -Jendela tidak berbuat apa-apa. Isian yang tidak disebut kembali ke bawaan, kecuali judul dan sub.
+function Set-Jendela([hashtable]$Isi) {
+  $d = $script:JD; if (-not $d) { return }
+  $b = @{ mode = 'kerja'; teks = ''; nada = ''; tabel = @(); awas = ''; catatan = ''; ya = ''; tidak = 'Tutup'; persen = -1; batas = $null; jawab = $null; isian = $null }
+  foreach ($k in $Isi.Keys) { $b[$k] = $Isi[$k] }
+  foreach ($k in $b.Keys) { if ($k -ne 'mode') { $d[$k] = $b[$k] } }
+  $d.mode = $b.mode; $d.versi++
+}
+function Wait-Jendela { while ($null -eq $script:JD.jawab -and -not $script:JD.tutup) { Start-Sleep -Milliseconds 80 }; return [string]$script:JD.jawab }
+function Read-Rahasia([string]$Penjelasan, [string]$Minta, [string]$Tidak) {
+  if (-not $script:JD) { Write-Host $Penjelasan; return (Read-Host $Minta -AsSecureString) }
+  Set-Jendela @{ mode = 'rahasia'; teks = $Penjelasan; ya = 'Simpan'; tidak = $Tidak }
+  if ((Wait-Jendela) -eq 'ya') { $a = $script:JD.isian; $script:JD.isian = $null; Set-Jendela @{ teks = 'Menyiapkan...' }; return $a }
+  return (New-Object System.Security.SecureString)
+}
+function Write-Catatan([string]$Teks) { Write-Host $Teks; $script:CATATAN += $Teks.Trim() }
+function Get-TabelNilai($Rencana) {
+  $gagal = @($Rencana | Where-Object { $_.gagal }).Count
+  $t = @(, (@('Mapel', 'Baru', 'Diganti', 'Sama', 'Dilewati') + $(if ($gagal) { 'Gagal' } else { @() })))
+  foreach ($x in $Rencana) { $t += , (@($x.nama, $x.baru, $x.ubah, $x.sama, $x.lewat) + $(if ($gagal) { $x.gagal } else { @() })) }
+  return , $t
+}
+function Get-NamaSemester([string]$S) { return $(if ($S[4] -eq '1') { 'Ganjil' } else { 'Genap' }) + ' ' + $S.Substring(0, 4) + '/' + ([int]$S.Substring(0, 4) + 1) }
 
 function Get-TeksRahasia($Aman) { return (New-Object System.Net.NetworkCredential('', $Aman)).Password }
 function Get-Tersimpan([string]$Nama, [string]$Ganti) {
@@ -44,8 +193,7 @@ function Get-TokenDapodik {
   if ($env:DAPODIK_TOKEN) { return $env:DAPODIK_TOKEN }
   if (-not $GantiToken) { $t = Get-Tersimpan 'token.txt' '-GantiToken'; if ($t) { return $t } }
   if ($Otomatis) { Stop-Pesan 'Token Dapodik belum diisi. Jalankan Tarik-Dapodik.cmd sekali secara manual.' }
-  Write-Host 'Token dibuat di aplikasi Dapodik, menu Pengaturan > Web Service.'
-  $aman = Read-Host 'Tempel token Web Service Dapodik (tidak ditampilkan)' -AsSecureString
+  $aman = Read-Rahasia 'Tempel token Web Service Dapodik. Token dibuat di aplikasi Dapodik, menu Pengaturan > Web Service.' 'Token (tidak ditampilkan)' 'Batal'
   if ($aman.Length -eq 0) { Stop-Pesan 'Token kosong.' }
   Save-Rahasia 'token.txt' $aman
   return Get-TeksRahasia $aman
@@ -62,8 +210,7 @@ function Get-KunciKirim {
     return $k
   }
   if ($Otomatis) { Stop-Pesan 'Kunci pengiriman belum diisi. Jalankan Tarik-Dapodik.cmd sekali secara manual.' }
-  Write-Host 'Kunci pengiriman dibuat admin di TH.E-Course, menu Impor Dapodik.'
-  $aman = Read-Host 'Tempel kunci pengiriman (tidak ditampilkan), atau Enter untuk membuat Excel saja' -AsSecureString
+  $aman = Read-Rahasia 'Tempel kunci pengiriman. Kunci dibuat admin di TH.E-Course, menu Impor Dapodik.' 'Kunci (tidak ditampilkan), atau Enter untuk membuat Excel saja' 'Buat Excel saja'
   if ($aman.Length -eq 0) { return '' }
   $k = (Get-TeksRahasia $aman).Trim()
   if ($k -cnotmatch $pola) { Stop-Pesan 'Itu bukan kunci pengiriman TH.E-Course (harus diawali dpk1_).' }
@@ -229,7 +376,7 @@ $KOLOM = @(
 
 # ---------- kirim nilai (paket disiapkan admin di web, server: DapodikNilai.gs) ----------
 # Satu-satunya bagian yang MENULIS ke Dapodik, lewat Web Service resmi: postMatevRapor (mata evaluasi, bila belum ada) dan postNilai.
-# Tidak ada yang ditulis sebelum operator mengetik KIRIM. Setelah menulis, nilai dibaca ulang; hanya yang terbukti tersimpan dihitung berhasil.
+# Tidak ada yang ditulis sebelum operator menekan Kirim (atau mengetik KIRIM). Setelah menulis, nilai dibaca ulang; hanya yang terbukti tersimpan dihitung berhasil.
 function Get-Angka($Baris, [string]$Nama) {
   $s = Get-Nilai $Baris @($Nama); $n = [decimal]0
   if ($s -and [decimal]::TryParse($s.Replace(',', '.'), [System.Globalization.NumberStyles]::Number, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$n)) { return $n }
@@ -297,6 +444,8 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
     Write-Host ('KIRIM NILAI {0} ke Dapodik, semester {1}. Disiapkan oleh {2}.' -f (Get-Nilai $Paket @('rombel')), $smt, (Get-Nilai $Paket @('oleh')))
     Write-Host 'Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan.'
     Write-Host 'Membaca Dapodik...'
+    if ($script:JD) { $script:JD.judul = 'Kirim nilai ' + (Get-Nilai $Paket @('rombel')) + ' ke Dapodik'; $script:JD.sub = 'Semester ' + (Get-NamaSemester $smt) + ', disiapkan oleh ' + (Get-Nilai $Paket @('oleh')) }
+    Set-Jendela @{ teks = 'Membaca Dapodik dan membandingkan nilainya...' }
     $rombel = @{}
     foreach ($r in (Get-DataDapodik $Token 'getRombonganBelajar' 'rombel')) { if ((Get-Nilai $r @('semester_id')) -eq $smt) { $rombel[(Get-Nilai $r @('rombongan_belajar_id'))] = $r } }
     $perNisn = @{}; $perNama = @{}
@@ -331,7 +480,7 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
       if (-not $pb) { $x.sebab = 'mapel ini sudah berubah di Dapodik, tarik lagi datanya' }
       elseif (-not $anggota.Count) { $x.sebab = 'anggota rombel tidak terbaca' }
       elseif ($milik.Count -gt 1) { $x.sebab = 'ada lebih dari satu mata evaluasi untuk mapel ini di Dapodik' }
-      if ($x.sebab) { $x.lewat = $adaNilai.Count; Write-Host ('  {0}: DILEWATI, {1}' -f $x.nama, $x.sebab); continue }
+      if ($x.sebab) { $x.lewat = $adaNilai.Count; Write-Catatan ('  {0}: DILEWATI, {1}' -f $x.nama, $x.sebab); continue }
       $lama = @{}
       if ($milik.Count) { $x.evaluasi = Get-Nilai $milik[0] @('id_evaluasi'); $lama = Get-NilaiDapodik $Token $smt $x.evaluasi }
       else {
@@ -361,7 +510,7 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
       }
       $jumlah.baru += $x.baru; $jumlah.ubah += $x.ubah
       Write-Host ('  {0}: {1} baru, {2} diganti, {3} sudah sama, {4} dilewati{5}' -f $x.nama, $x.baru, $x.ubah, $x.sama, $x.lewat, $(if ($x.buat -and $x.tulis.Count) { ' (mata evaluasi dibuat)' } else { '' }))
-      if ($tanpa.Count) { Write-Host ('    Dilewati (tidak ada di rombel ini di Dapodik, kecuali disebut lain): ' + ($tanpa -join ', ')) }
+      if ($tanpa.Count) { Write-Host ('    Dilewati (tidak ada di rombel ini di Dapodik, kecuali disebut lain): ' + ($tanpa -join ', ')); $script:CATATAN += ('{0}: dilewati karena tidak ada di rombel ini di Dapodik, kecuali disebut lain: {1}' -f $x.nama, ($tanpa -join ', ')) }
     }
     Write-Host ''
 
@@ -369,15 +518,20 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
     if ($total) {
       $pengubah = Get-Pengubah $Token $smt $matev.Values
       if ($jumlah.ubah) { Write-Host ('PERHATIAN: {0} nilai yang sudah ada di Dapodik akan DIGANTI.' -f $jumlah.ubah) }
-      $jawab = Read-Host ('Ketik KIRIM untuk menulis {0} nilai ke Dapodik, atau Enter untuk membatalkan' -f $total)
-      if ("$jawab".Trim() -cne 'KIRIM') {
+      if ($script:JD) {
+        Set-Jendela @{ mode = 'tanya'; teks = ('{0} nilai siap ditulis ke Dapodik. Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan.' -f $total); tabel = (Get-TabelNilai $rencana); catatan = ($script:CATATAN -join "`n")
+          awas = $(if ($jumlah.ubah) { '{0} nilai yang sudah ada di Dapodik akan diganti.' -f $jumlah.ubah } else { '' }); ya = ('Kirim {0} nilai' -f $total); tidak = 'Batal' }
+        $setuju = (Wait-Jendela) -ceq 'ya'
+      } else { $setuju = "$(Read-Host ('Ketik KIRIM untuk menulis {0} nilai ke Dapodik, atau Enter untuk membatalkan' -f $total))".Trim() -ceq 'KIRIM' }
+      if (-not $setuju) {
         $lapor.batal = $true; & $kirimLapor
         Write-Host 'DIBATALKAN. Tidak ada yang diubah di Dapodik.'
+        Set-Jendela @{ mode = 'selesai'; teks = 'Dibatalkan. Tidak ada yang diubah di Dapodik.'; batas = (Get-Date).AddSeconds(5) }
         return $true
       }
     } else { Write-Host 'Tidak ada nilai baru untuk ditulis.' }
 
-    $henti = ''
+    $henti = ''; $sudah = 0
     foreach ($x in $rencana) {
       if (-not $x.tulis.Count) { continue }
       $rencanaBaru = $x.baru; $rencanaUbah = $x.ubah; $x.baru = 0; $x.ubah = 0
@@ -394,6 +548,7 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
       if (-not $galat) {
         $beruntun = 0
         foreach ($t in $x.tulis) {
+          Set-Jendela @{ teks = ('Mengirim {0}...' -f $x.nama); persen = [int](100 * $sudah / $total) }; $sudah++
           $b = [ordered]@{ nilai_id = $t.id; id_evaluasi = $x.evaluasi; anggota_rombel_id = $t.anggota; nilai_kognitif_angka = $t.v; nilai_psim_angka = $t.v; a_beku = 0; rapor_ke = $t.ke }
           foreach ($k in $jejak.Keys) { if ($k -ne 'create_date' -or -not $t.lama) { $b[$k] = $jejak[$k] } }
           $g = Send-KeDapodik $Token 'postNilai?table=rapor&' $smt $b
@@ -418,11 +573,14 @@ function Invoke-KirimNilai([string]$Token, [string]$Kunci, $Paket) {
     }
     if ($henti) { $lapor.pesan = $henti }
     $lapor.mapel = @($rencana | ForEach-Object { [ordered]@{ kode = $_.kode; baru = $_.baru; ubah = $_.ubah; sama = $_.sama; gagal = $_.gagal; lewat = $_.lewat } })
-    try { & $kirimLapor } catch { Write-Host ('Perhatian: hasil tidak terkirim ke TH.E-Course. ' + $_.Exception.Message) }
+    try { & $kirimLapor } catch { Write-Catatan ('Perhatian: hasil tidak terkirim ke TH.E-Course. ' + $_.Exception.Message) }
     $h = @{ baru = 0; ubah = 0; sama = 0; gagal = 0; lewat = 0 }
     foreach ($x in $rencana) { foreach ($k in @($h.Keys)) { $h[$k] += $x[$k] } }
     Write-Host ''
     Write-Host ('Ringkasan: {0} baru, {1} diganti, {2} sudah sama, {3} dilewati, {4} gagal.' -f $h.baru, $h.ubah, $h.sama, $h.lewat, $h.gagal)
+    $akhir = if ($henti) { 'Pengiriman berhenti. ' + $henti + '. Aman diulang: nilai yang sudah tersimpan tidak dobel.' } elseif (-not $total) { 'Tidak ada nilai baru untuk ditulis. Dapodik sudah sesuai.' }
+      else { '{0} nilai tersimpan dan sudah dibaca ulang dari Dapodik. Periksa di menu Nilai, lalu lakukan Sinkronisasi seperti biasa.' -f ($h.baru + $h.ubah) }
+    Set-Jendela @{ mode = 'selesai'; nada = $(if ($henti) { 'buruk' } else { 'baik' }); teks = $akhir; tabel = (Get-TabelNilai $rencana); catatan = ($script:CATATAN -join "`n") }
     if ($henti) { Write-Host 'Pengiriman dihentikan di mapel yang gagal. Aman diulang: nilai yang sudah tersimpan tidak dobel.'; return $false }
     Write-Host 'NILAI SELESAI. Periksa di Dapodik menu Nilai, lalu lakukan Sinkronisasi seperti biasa.'
     return $true
@@ -526,6 +684,7 @@ function Save-Xlsx([string]$Berkas, $Tabel) {
 
 # Tombol web: jendela menutup sendiri bila berhasil, dan menunggu dibaca bila gagal
 function Wait-Baca([bool]$Berhasil) {
+  if ($script:JD) { [void](Wait-Jendela); return }
   if (-not $DariWeb) { return }
   if ($Berhasil) { Start-Sleep -Seconds 4 } else { [void](Read-Host 'Tekan Enter untuk menutup') }
 }
@@ -534,9 +693,15 @@ $satu = $null
 try {
   if ($DariWeb) {
     $baru = $false
-    $satu = New-Object System.Threading.Mutex($true, 'Local\TheCourseDapodik', [ref]$baru)
-    if (-not $baru) { Write-Host 'Tarikan lain masih berjalan.'; Start-Sleep -Seconds 2; exit 1 }
+    # server tiruan (tes) memakai penjaga sendiri, supaya tidak terkunci oleh alat asli yang sedang terbuka
+    $satu = New-Object System.Threading.Mutex($true, ('Local\TheCourseDapodik' + $(if (([Uri]$Server).IsLoopback) { ([Uri]$Server).Port })), [ref]$baru)
+    if (-not $baru) {
+      Write-Host 'Tarikan lain masih berjalan.'
+      if ($Jendela) { [void](New-Object -ComObject WScript.Shell).Popup('Jendela alat Dapodik masih terbuka. Selesaikan atau tutup dulu jendela itu.', 8, 'TH.E-Course - Dapodik', 48) } else { Start-Sleep -Seconds 2 }
+      exit 1
+    }
   }
+  if ($Jendela -and -not $Otomatis -and -not $Cek) { Open-Jendela }
   $token = Get-TokenDapodik
   if ($Cek) { Show-CekNilai $token; exit 0 }
   $kunci = Get-KunciKirim
@@ -547,17 +712,20 @@ try {
     if ($paket -and (Get-Nilai $paket @('ada')) -eq 'True') {
       $beres = Invoke-KirimNilai $token $kunci $paket
       $token = $null; $kunci = $null
-      if ($DariWeb) { [void](Read-Host 'Tekan Enter untuk menutup') }
+      if ($script:JD) { [void](Wait-Jendela) } elseif ($DariWeb) { [void](Read-Host 'Tekan Enter untuk menutup') }
       if ($beres) { exit 0 } else { exit 1 }
     }
   }
   if ($Nilai) { Stop-Pesan 'Belum ada nilai yang disiapkan. Di web TH.E-Course buka Mapel vs Dapodik, pilih rombel, lalu tekan Kirim nilai.' }
   Write-Host 'Mengambil data peserta didik dari Dapodik...'
+  if ($script:JD) { $script:JD.judul = 'Tarik data dari Dapodik'; $script:JD.sub = 'Dapodik hanya dibaca, tidak diubah' }
+  Set-Jendela @{ teks = 'Mengambil data peserta didik...' }
   $baris = Get-DataDapodik $token
   # mapel hanya untuk pengiriman langsung; bila gagal, data siswa tetap dikirim
   $mapel = $null; $galatMapel = ''
   if ($kunci) {
     Write-Host 'Mengambil mapel per rombel dari Dapodik...'
+    Set-Jendela @{ teks = 'Mengambil mapel per rombel...' }
     try { $mapel = Get-MapelDapodik $token } catch { $galatMapel = $_.Exception.Message }
   }
   $token = $null
@@ -601,6 +769,7 @@ try {
   $berkas = $null; $galatKirim = ''; $kirim = [bool]$kunci
   if ($kunci) {
     Write-Host 'Mengirim ke TH.E-Course...'
+    Set-Jendela @{ teks = 'Mengirim ke TH.E-Course...' }
     $sementara = Join-Path ([System.IO.Path]::GetTempPath()) ('dapodik-' + [Guid]::NewGuid().ToString('N') + '.xlsx')
     try { Save-Xlsx $sementara $tabel; Send-KeCourse $kunci $sementara $jumlah $(if ($mapel) { $mapel.b64 } else { '' }) }
     catch { $galatKirim = $_.Exception.Message }
@@ -617,14 +786,14 @@ try {
   Write-Host ''
   Write-Host ('Ditarik dari Dapodik: {0} peserta didik, {1} rombel.' -f $jumlah, $perRombel.Count)
   foreach ($x in ($perRombel.Keys | Sort-Object)) { Write-Host ('  {0}: {1}' -f $x, $perRombel[$x]) }
-  foreach ($x in $kosong.Keys) { if ($kosong[$x]) { Write-Host ('Perhatian: {0} peserta didik tanpa {1}.' -f $kosong[$x], $x) } }
+  foreach ($x in $kosong.Keys) { if ($kosong[$x]) { Write-Catatan ('Perhatian: {0} peserta didik tanpa {1}.' -f $kosong[$x], $x) } }
   $dobel = @($nisn.Keys | Where-Object { $nisn[$_] -gt 1 }).Count
-  if ($dobel) { Write-Host ('Perhatian: {0} NISN dipakai lebih dari satu peserta didik.' -f $dobel) }
-  if ($ganda) { Write-Host ('Perhatian: {0} baris berulang untuk peserta didik yang sama dilewati (rombel pertama yang dipakai).' -f $ganda) }
-  if ($tanpaNama) { Write-Host ('Perhatian: {0} baris tanpa nama dilewati.' -f $tanpaNama) }
+  if ($dobel) { Write-Catatan ('Perhatian: {0} NISN dipakai lebih dari satu peserta didik.' -f $dobel) }
+  if ($ganda) { Write-Catatan ('Perhatian: {0} baris berulang untuk peserta didik yang sama dilewati (rombel pertama yang dipakai).' -f $ganda) }
+  if ($tanpaNama) { Write-Catatan ('Perhatian: {0} baris tanpa nama dilewati.' -f $tanpaNama) }
   if ($tanpa.Count) { Write-Host ('Tidak disediakan Web Service, jadi tidak disertakan: ' + ($tanpa -join ', ') + '.') }
   if ($mapel) { Write-Host ('Mapel di Dapodik: {0} mapel di {1} rombel.' -f $mapel.mapel, $mapel.rombel) }
-  if ($galatMapel) { Write-Host ('Perhatian: daftar mapel tidak ikut terkirim. ' + $galatMapel) }
+  if ($galatMapel) { Write-Catatan ('Perhatian: daftar mapel tidak ikut terkirim. ' + $galatMapel) }
   if ($berkas) {
     Write-Host ('Berkas: ' + $berkas)
     Write-Host 'Berkas ini berisi NIK dan data pribadi. Hapus setelah selesai dipakai.'
@@ -639,11 +808,15 @@ try {
     Write-Host 'TERKIRIM ke TH.E-Course. Data Induk belum berubah: buka menu Laporan atau Impor Dapodik untuk memeriksa dan menerapkan.'
     Write-Log ('Terkirim: {0} peserta didik.' -f $jumlah)
   }
+  Set-Jendela @{ mode = 'selesai'; nada = 'baik'; catatan = ($script:CATATAN -join "`n"); batas = $(if ($berkas -or $script:CATATAN.Count) { $null } else { (Get-Date).AddSeconds(6) })
+    teks = $(if ($berkas) { 'Berkas Excel dibuat: ' + $berkas + '. Isinya NIK dan data pribadi, hapus setelah dipakai.' } else { '{0} peserta didik dari {1} rombel terkirim. Data Induk belum berubah sampai Anda menekan Terapkan di web.' -f $jumlah, $perRombel.Count }) }
   Wait-Baca (-not $berkas)
   exit 0
 } catch {
   Write-Host ('GAGAL: ' + $_.Exception.Message)
   Write-Log ('GAGAL: ' + $_.Exception.Message)
+  if ($Jendela -and -not $script:JD) { [void](New-Object -ComObject WScript.Shell).Popup($_.Exception.Message, 0, 'TH.E-Course - Dapodik', 48) }
+  Set-Jendela @{ mode = 'selesai'; nada = 'buruk'; teks = 'Gagal. ' + $_.Exception.Message; catatan = ($script:CATATAN -join "`n") }
   Wait-Baca $false
   exit 1
 }

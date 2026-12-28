@@ -25,13 +25,14 @@ Pilihan lain: `-Cek` (memeriksa layanan nilai, hanya membaca), `-GantiToken`, `-
 3. Setelah itu tekan **Tarik dari Dapodik** di web dan izinkan browser membuka alatnya. Pratinjau terbuka sendiri setelah kiriman diterima.
 
 Pemasang mendaftarkan tautan `thecourse-dapodik:` di HKCU. Isi tautan tidak diteruskan ke alat, jadi situs lain paling jauh hanya memicu
-tarikan biasa atau membuka pengiriman nilai yang baru disiapkan admin (tetap menunggu ketikan `KIRIM`). Setelah alat diperbarui, unduh dan pasang lagi. Mencopot beserta token dan kuncinya: `Pasang-Alat-Dapodik.cmd -Copot`.
+tarikan biasa atau membuka pengiriman nilai yang baru disiapkan admin (tetap menunggu tombol **Kirim** ditekan). Setelah alat diperbarui, unduh dan pasang lagi. Mencopot beserta token dan kuncinya: `Pasang-Alat-Dapodik.cmd -Copot`.
 
 ## Kirim nilai
 
 1. Di web (Admin, komputer Dapodik), buka **Mapel vs Dapodik**, buka satu rombel, lalu tekan **Kirim nilai**. Pilih mapelnya dan tekan **Siapkan**.
 2. Tekan **Buka alat Dapodik** (atau jalankan `Tarik-Dapodik.cmd -Nilai`). Alat membaca Dapodik dan menampilkan jumlah nilai yang baru, diganti, sama, dan dilewati.
-3. Ketik `KIRIM` untuk menulis. Jawaban lain membatalkan tanpa mengubah apa pun.
+3. Tekan **Kirim** untuk menulis. **Batal**, Enter, Esc, atau tanda silang membatalkan tanpa mengubah apa pun.
+   Lewat `Tarik-Dapodik.cmd` tampilannya teks: ketik `KIRIM`. Tambahkan `-Jendela` untuk memakai jendela.
 
 Nilai akhir diisikan sama ke Pengetahuan dan Keterampilan. Mata evaluasi dibuat bila belum ada. Setelah ditulis, tiap mapel dibaca ulang;
 bila ada yang tidak tersimpan, mapel berikutnya tidak dikirim. Buat cadangan (backup) Dapodik sebelum pengiriman pertama.
@@ -55,4 +56,4 @@ Jalankan sekali secara manual dulu supaya token dan kunci tersimpan, lalu buat t
   isi lama (`bioSimpanDariDapodik_`); hanya nilai yang terisi yang menimpa.
 
 Sudah dicoba dengan Dapodik 2027 asli (23 Desember 2026): RT, RW, dusun, kelurahan, kecamatan, dan kode pos tidak disediakan.
-Tes: `node tool/dapodik/tes_tarik.js`.
+Tes: `node tool/dapodik/tes_tarik.js` (bagian `jendela` membuka jendela sungguhan dan menekan tombolnya lewat `tes_jendela.ps1`).

@@ -1,7 +1,7 @@
 // ============================================================================
 // KIRIM NILAI KE DAPODIK (v1.196.0): nilai akhir rapor -> Pengetahuan dan Keterampilan (diisi SAMA) di Dapodik komputer sekolah.
 // - Server tidak bisa menjangkau Dapodik (localhost). Admin menyiapkan paket satu rombel di sini; alat tool/dapodik mengambilnya sekali
-//   dengan kunci perangkat, menampilkan ringkasan, dan baru menulis ke Web Service Dapodik setelah operator mengetik KIRIM.
+//   dengan kunci perangkat, menampilkan ringkasan, dan baru menulis ke Web Service Dapodik setelah operator menekan Kirim.
 // - Kunci perangkat hanya bisa mengambil paket yang baru disiapkan admin (30 menit, sekali ambil), bukan nilai lain.
 // - v1.197.1: nilai yang masih sementara (komponen belum lengkap) IKUT dikirim; jumlahnya hanya diberitahukan. Nilai di TH.E-Course tidak diubah.
 // ============================================================================

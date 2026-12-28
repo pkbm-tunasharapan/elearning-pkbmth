@@ -1,5 +1,5 @@
 // Tes ujung ke ujung tarik_dapodik.ps1 (Windows): server Dapodik tiruan -> .xlsx -> pembaca impor asli (apps_script/Dapodik.gs).
-//   node tool/dapodik/tes_tarik.js [powershell|pwsh]   (tanpa pilihan: keduanya)
+//   node tool/dapodik/tes_tarik.js [powershell|pwsh] [tarik|nilai|jendela]   (tanpa pilihan: semuanya; bagian boleh dijalankan bersamaan)
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), http = require('http'), zlib = require('zlib');
 const { spawn, spawnSync } = require('child_process');
@@ -90,18 +90,24 @@ const courseNilai = (st, paket) => { let isi; return (q, r, b) => {
 
 const json = (rows, hasil) => (q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ results: hasil === undefined ? rows.length : hasil, rows })); };
 
-function jalan(exe, folder, alamat, kirim, masuk) {
+function jalan(exe, folder, alamat, kirim, masuk, klik, env) {
   return new Promise((ok, tolak) => {
     const c = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tarik_dapodik.ps1'), '-Alamat', alamat || 'http://localhost:' + srv.address().port, '-Folder', folder, '-TanpaBuka'].concat(kirim || ['-Excel']),
-      { env: Object.assign({}, process.env, { DAPODIK_TOKEN: TOKEN, DAPODIK_KUNCI_KIRIM: KUNCI, TEMP: sementara, TMP: sementara }) });
+      { env: Object.assign({}, process.env, { DAPODIK_TOKEN: TOKEN, DAPODIK_KUNCI_KIRIM: KUNCI, TEMP: sementara, TMP: sementara }, env) });
     let t = ''; c.stdout.on('data', (d) => { t += d; }); c.stderr.on('data', (d) => { t += d; });
     if (masuk !== undefined) c.stdin.end(masuk);
-    c.on('error', tolak); c.on('close', (kode) => ok({ kode, t, berkas: fs.existsSync(folder) ? fs.readdirSync(folder) : [] }));
+    let ui = '', uiSelesai = Promise.resolve();   // klik: langkah di jendela alat (tes_jendela.ps1)
+    if (klik) uiSelesai = new Promise((beres) => {
+      const u = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tes_jendela.ps1'), '-Proses', c.pid, '-Langkah', klik].concat(process.env.FOTO ? ['-Foto', path.join(process.env.FOTO, exe + '-' + (++foto))] : []));
+      u.stdout.on('data', (d) => { ui += d; }); u.stderr.on('data', (d) => { ui += d; }); u.on('close', (k) => { if (k) c.kill(); beres(); });
+    });
+    c.on('error', tolak); c.on('close', async (kode) => { await uiSelesai; ok({ kode, t, ui, berkas: fs.existsSync(folder) ? fs.readdirSync(folder) : [] }); });
   });
 }
-let gagal = 0, sementara = os.tmpdir();
+let gagal = 0, foto = 0, sementara = os.tmpdir();
 const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '  ok    ' : '  GAGAL ') + nama + (benar ? '' : ' -> ' + JSON.stringify(info))); };
 
+const bagian = process.argv[3], ikut = (b) => !bagian || bagian === b;
 (async () => {
   await new Promise((ok) => srv.listen(0, 'localhost', ok));
   const dasar = fs.mkdtempSync(path.join(os.tmpdir(), 'dapodik-'));
@@ -112,7 +118,9 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       const rows = Array.from({ length: 1500 }, (_, i) => siswa(i + 1));
       rows[0].nama = 'Nur\u2019aini <A> & "B" \u00e9'; rows[1].nisn = null; rows[2].nama_rombel = null; rows.push(siswa(1, { nama_rombel: 'B 8' }));
       minta = []; jawab = json(rows); jawabMapel = json(ROMBEL); terima = [];
-      let h;
+      let h, k, u;
+      const tujuan = ['-Server', 'http://localhost:' + srv.address().port + '/exec'];
+      if (ikut('tarik')) {
       try { h = await jalan(exe, folder()); } catch (e) { console.log('  lewat ' + exe + ' tidak terpasang'); continue; }
       cek(exe + ': selesai, satu berkas', h.kode === 0 && h.berkas.length === 1, h);
       if (h.kode) continue;
@@ -129,7 +137,6 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': ringkasan memberi peringatan', /1 peserta didik tanpa NISN/.test(h.t) && /1 peserta didik tanpa Rombel/.test(h.t) && /1 baris berulang/.test(h.t), h.t.slice(-900));
 
       // pengiriman langsung
-      const tujuan = ['-Server', 'http://localhost:' + srv.address().port + '/exec'];
       minta = []; terima = []; balas = course({ ok: true, data: { jumlah: 1500, waktu: '2026-12-24 08:00:00' } });
       h = await jalan(exe, folder(), null, tujuan);
       const kirim = JSON.parse((terima[0] || [, , '{}'])[2]);
@@ -164,6 +171,9 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         cek(exe + ': server ' + luar + ' ditolak', h.kode === 1 && /Alamat server/.test(h.t), h);
       }
 
+      }
+      jawab = json(rows.slice(0, 30)); jawabMapel = json(ROMBEL);
+      if (ikut('nilai')) {
       // tombol web: pemasang mendaftarkan tautan tanpa meneruskan isinya, dan bisa dicopot
       const reg = 'HKCU:\\Software\\TheCourseUji-' + process.pid + '-' + exe, rumah = path.join(dasar, 'pasang ' + exe);
       const ps = (...a) => { const x = spawnSync(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...a], { encoding: 'utf8' }); return { kode: x.status, t: (x.stdout || '') + (x.stderr || '') }; };
@@ -172,7 +182,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         const p1 = pasang(), p2 = pasang();
         const isiReg = ps('-Command', `$k = Get-Item -LiteralPath '${reg}\\thecourse-dapodik'; $k.GetValue(''); $k.GetValueNames() -contains 'URL Protocol'; (Get-Item -LiteralPath '${reg}\\thecourse-dapodik\\shell\\open\\command').GetValue('')`).t.trim().split(/\r?\n/);
         cek(exe + ': alat terpasang (boleh diulang)', p1.kode === 0 && p2.kode === 0 && fs.existsSync(path.join(rumah, 'tarik_dapodik.ps1')) && /^URL:/.test(isiReg[0]) && isiReg[1] === 'True', [p1, p2, isiReg]);
-        cek(exe + ': perintah tautan tetap, isi tautan tidak diteruskan', isiReg[2].endsWith('-File "' + path.join(rumah, 'tarik_dapodik.ps1') + '" -DariWeb') && !isiReg[2].includes('%'), isiReg[2]);
+        cek(exe + ': perintah tautan tetap, isi tautan tidak diteruskan', isiReg[2].endsWith('-File "' + path.join(rumah, 'tarik_dapodik.ps1') + '" -DariWeb -Jendela') && /conhost\.exe" ".*powershell\.exe" .*-WindowStyle Hidden/.test(isiReg[2]) && !isiReg[2].includes('%'), isiReg[2]);
         fs.writeFileSync(path.join(rumah, 'token.txt'), 'x'); fs.writeFileSync(path.join(rumah, 'milik-lain.txt'), 'x');
         const c = pasang('-Copot');
         cek(exe + ': pencopotan membuang alat dan token saja', c.kode === 0 && JSON.stringify(fs.readdirSync(rumah)) === '["milik-lain.txt"]' && /False/.test(ps('-Command', `Test-Path -LiteralPath '${reg}\\thecourse-dapodik'`).t), c);
@@ -182,14 +192,17 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       cek(exe + ': dari web dibuka dua kali bersamaan -> hanya satu yang mengirim', dua.filter((x) => x.kode === 0 && /TERKIRIM/.test(x.t)).length === 1 && dua.filter((x) => x.kode === 1 && /Tarikan lain/.test(x.t)).length === 1 &&
         terima.filter((x) => /waDapodikKirim"/.test(x[2])).length === 1, dua);
 
+      }
       // ---------- kirim nilai ----------
-      const nilaiJalan = async (o, masuk, pilihan, paket) => {
+      const nilaiJalan = async (o, masuk, pilihan, paket, klik) => {
         const st = dapodikTiruan(o); dpk = st.fungsi; minta = []; terima = []; balas = courseNilai(st, paket === undefined ? PAKET : paket);
-        try { st.h = await jalan(exe, folder(), null, tujuan.concat(pilihan || '-Nilai'), masuk); } finally { dpk = null; }
+        try { st.h = await jalan(exe, folder(), null, tujuan.concat(pilihan || '-Nilai'), masuk, klik); } finally { dpk = null; }
         st.jml = (x) => { const m = ((st.lapor || [])[2] || {}).mapel || []; return m.map((k) => [k.kode, k.baru, k.ubah, k.sama, k.gagal, k.lewat].join(' ')).join('|'); };
         return st;
       };
-      let k = await nilaiJalan({}, 'KIRIM\n');
+      k = await nilaiJalan({}, 'KIRIM\n');
+      const isiAwal = () => ({ matev: JSON.parse(JSON.stringify(k.matev)), nilai: JSON.parse(JSON.stringify(k.nilai)) });
+      if (ikut('nilai')) {
       cek(exe + ': nilai terkirim, laporan benar', k.h.kode === 0 && /NILAI SELESAI/.test(k.h.t) && k.jml() === 'MTK 3 0 0 0 1|BIND 2 0 0 0 0|EKO 1 0 0 0 1' && k.lapor[1] === PAKET.id && k.lapor[2].batal === false, [k.h, k.lapor]);
       cek(exe + ': Pengetahuan = Keterampilan, nilai 0 ikut, kosong tidak', JSON.stringify(k.nilai.map((n) => [n.anggota_rombel_id, Number(n.nilai_kognitif_angka), n.nilai_psim_angka])) ===
         JSON.stringify([['ag-1', 80, 80], ['ag-2', 75, 75], ['ag-3', 88, 88], ['ag-1', 0, 0], ['ag-3', 90, 90], ['ae-1', 91, 91]]), k.nilai);
@@ -197,8 +210,7 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
         JSON.stringify([['Matematika (Umum)', 'rb-11', 'pb-mtk', 1, 70, 70, 'op-1'], ['Bahasa Indonesia', 'rb-11', 'pb-bin', 2, 70, 70, 'op-1'], ['Ekonomi', 'rb-eko', 'pb-eko', 1, 70, 70, 'op-1']]), k.matev);
       cek(exe + ': rapor_ke dan a_beku sama dengan isian aplikasi Dapodik', k.nilai.every((n) => n.rapor_ke === 0 && n.a_beku === 0), k.nilai);
       cek(exe + ': rahasia tidak tercetak, laporan tanpa nama siswa', !k.h.t.includes(TOKEN) && !k.h.t.includes(KUNCI) && !k.h.t.includes('RAHASIA') && !JSON.stringify(terima).includes(TOKEN) && !JSON.stringify(k.lapor).includes('Siswa'), k.h.t);
-      const isiAwal = () => ({ matev: JSON.parse(JSON.stringify(k.matev)), nilai: JSON.parse(JSON.stringify(k.nilai)) });
-      let u = await nilaiJalan(isiAwal(), '');
+      u = await nilaiJalan(isiAwal(), '');
       cek(exe + ': diulang -> sudah sama, tidak menulis apa pun', u.h.kode === 0 && !u.post.length && u.jml() === 'MTK 0 0 3 0 1|BIND 0 0 2 0 0|EKO 0 0 1 0 1', [u.h, u.lapor]);
       const beda = isiAwal(); beda.nilai[0].nilai_psim_angka = 10; beda.nilai[1].nilai_kognitif_angka = '20'; beda.nilai[1].a_beku = 1; beda.matev[1].a_dari_template = 0;
       u = await nilaiJalan(beda, 'KIRIM\n');
@@ -225,12 +237,37 @@ const cek = (nama, benar, info) => { if (!benar) gagal++; console.log((benar ? '
       const paketGeser = JSON.parse(JSON.stringify(PAKET)); paketGeser.mapel[1].pembelajaranId = 'pb-hilang';
       u = await nilaiJalan(ganda, '', '-Nilai', paketGeser);
       cek(exe + ': mata evaluasi ganda dan mapel yang berubah dilewati', u.h.kode === 0 && !u.post.length && u.jml() === 'MTK 0 0 0 0 4|BIND 0 0 0 0 2|EKO 0 0 1 0 1' && /lebih dari satu mata evaluasi/.test(u.h.t) && /sudah berubah/.test(u.h.t), [u.h, u.lapor]);
-      // tes powershell & pwsh yang berjalan bersamaan memakai penjaga jendela ganda yang sama: tunggu giliran
-      for (let i = 0; i < 8; i++) { u = await nilaiJalan({}, 'KIRIM\n\n', '-DariWeb'); if (!/Tarikan lain/.test(u.h.t)) break; }
+      u = await nilaiJalan({}, 'KIRIM\n\n', '-DariWeb');
       cek(exe + ': tombol web mendahulukan nilai yang disiapkan', u.h.kode === 0 && /NILAI SELESAI/.test(u.h.t) && !terima.some((x) => /waDapodikKirim"/.test(x[2])), u.h);
       u = await nilaiJalan({}, '', '-Nilai', null);
       cek(exe + ': -Nilai tanpa paket -> berhenti', u.h.kode === 1 && /Belum ada nilai yang disiapkan/.test(u.h.t) && !minta.length, u.h);
+      }
+      // ---------- jendela ----------
+      if (ikut('jendela')) {
+      const diJendela = (o, klik, paket) => nilaiJalan(o, '', ['-Nilai', '-Jendela'], paket, klik);
+      u = await diJendela({}, 'Ya,Tidak');
+      cek(exe + ': jendela -> tombol Kirim menulis, hasil tampil', u.h.kode === 0 && u.jml() === 'MTK 3 0 0 0 1|BIND 2 0 0 0 0|EKO 1 0 0 0 1' && /Kirim nilai C11 ke Dapodik \| Semester Ganjil 2026\/2027/.test(u.h.ui) && /Kirim 6 nilai/.test(u.h.ui) && /\[2\].*6 nilai tersimpan/.test(u.h.ui) && /Siswa 4/.test(u.h.ui), [u.h, u.lapor]);
+      const ubah = isiAwal(); ubah.nilai[0].nilai_psim_angka = 10;
+      for (const [nama, klik] of [['Batal', 'Tidak,Tidak'], ['tanda silang', 'Silang']]) {
+        u = await diJendela(JSON.parse(JSON.stringify(ubah)), klik);
+        cek(exe + ': jendela -> ' + nama + ' tidak menulis apa pun', u.h.kode === 0 && !u.post.length && u.lapor[2].batal === true && /1 nilai yang sudah ada di Dapodik akan diganti/.test(u.h.ui), [u.h, u.post, u.lapor]);
+      }
+      u = await diJendela({ tolak: (fn, d) => d.anggota_rombel_id === 'ag-2' }, 'Ya,Tidak');
+      cek(exe + ': jendela -> kegagalan tampil', u.h.kode === 1 && /\[2\].*Pengiriman berhenti\. Matematika.*Gagal/.test(u.h.ui), [u.h, u.lapor]);
+      terima = []; balas = course({ ok: false, error: 'Kunci pengiriman Dapodik tidak berlaku.' });
+      h = await jalan(exe, folder(), null, tujuan.concat('-Jendela'), '', 'Tidak');
+      cek(exe + ': jendela -> tarikan gagal tampil', h.kode === 1 && /Gagal\. .*tidak berlaku/.test(h.ui), h);
+      // pertama kali: token dan kunci diminta di jendela, tersimpan terenkripsi; tarikan bersih menutup sendiri
+      const rumahJ = path.join(dasar, 'rumah ' + exe); fs.mkdirSync(rumahJ);
+      terima = []; jawab = json([siswa(1)]); jawabMapel = json(ROMBEL); balas = course({ ok: true, data: { jumlah: 1 } });
+      h = await jalan(exe, folder(), null, tujuan.concat('-Jendela'), '', 'Isi:' + TOKEN + ',Isi:' + KUNCI,
+        { DAPODIK_TOKEN: '', DAPODIK_KUNCI_KIRIM: '', PSModuleAnalysisCachePath: path.join(rumahJ, 'modul'), USERPROFILE: rumahJ, HOMEDRIVE: rumahJ.slice(0, 2), HOMEPATH: rumahJ.slice(2) });
+      const simpan = ['token.txt', 'kunci-kirim.txt'].map((n) => { try { return fs.readFileSync(path.join(rumahJ, '.thecourse-dapodik', n), 'utf8'); } catch (e) { return ''; } });
+      cek(exe + ': jendela -> token & kunci diminta, terenkripsi, lalu terkirim dan menutup sendiri', h.kode === 0 && /TERKIRIM/.test(h.t) && /\[1\].*Tempel token.*\[2\].*Tempel kunci/s.test(h.ui) && simpan.every((x) => x.length > 50 && !x.includes(TOKEN) && !x.includes(KUNCI)) &&
+        !(h.t + h.ui).includes(TOKEN) && !(h.t + h.ui).includes(KUNCI), [h, simpan.map((x) => x.length)]);
+      }
 
+      if (!ikut('tarik')) continue;
       const tanpaNik = siswa(1); delete tanpaNik.nik;
       const tolak = [['akses ditolak', (q, r) => r.end('Access denied - You are not authorized'), /menolak akses/], ['data tidak lengkap', json([siswa(1)], 5), /tidak lengkap/],
         ['nol siswa', json([]), /0 peserta didik/], ['isian wajib hilang', json([tanpaNik]), /isian wajib "NIK"/], ['bukan data', (q, r) => r.end('<html>'), /bukan data/],
