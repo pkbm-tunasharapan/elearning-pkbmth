@@ -50,6 +50,9 @@ class Sesi extends ChangeNotifier {
   bool get bolehSusunMateri => isAdmin || peran == 'Kepala Sekolah' || peran == 'Koordinator Kurikulum';
   bool get kontenHanyaLihat => !bolehSusunMateri;
 
+  /// v1.200.1: media ajar (mindmap, infografis, poster, LKPD) juga dibuat tutor pengampu mapel yang sedang dibuka.
+  bool get bolehMediaAjar => bolehSusunMateri || (isTutor && !lihatMapelIni);
+
   /// v1.73.0: tugas tambahan Tutor (mis. Koordinator Unit) -> bisa beralih ke mode Tutor.
   bool get tambahanTutor => profil['tambahanTutor'] == true;
   bool get modeTutor => profil['modeTutor'] == true;

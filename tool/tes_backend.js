@@ -3721,10 +3721,20 @@ tes('v1.200.1: tutor ditolak menyusun materi walau nama fungsi kosong (halaman s
       aiLindungi_: (t, f) => f(), kurJagaUjian_: () => {}, ujtTatapMuka_: () => false, maBaca_: () => ({ baris: [{ id: 'X', idMapel: 'M1' }] }) });
     const susun = { waStafMateriSimpan: [{}], waStafMateriHapus: ['I'], waStafMateriStatus: [['I'], 'Aktif'], waStafMateriHapusMassal: [{}], waStafSoalSimpan: ['U', {}], waStafSoalHapus: ['U', 'S'], waStafKurikulumPeta: [[], {}],
       waStafKurikulumBacaan: ['r', 1, ''], waStafKurikulumSoal: [1], waStafKurikulumUbah: [1, 1, {}], waStafKurikulumHapus: [], waStafKurikulumTerbit: [[]], waStafKurikulumRakitUjian: [{}], waStafKurikulumPromptManual: [{}],
-      waStafKurikulumImporManual: [[], {}], waStafMediaAjarBuat: ['I', 'lks'], waStafMediaAjarUnggah: ['I', 'lks', ''], waStafAiProses: ['f', {}], waStafUjianSimpan: [{}] };
+      waStafKurikulumImporManual: [[], {}], waStafAiProses: ['f', {}], waStafUjianSimpan: [{}] };
     for (const fn of ['', 'x']) for (const f of Object.keys(susun)) { g.API_FN_SAAT_INI_ = fn && f; if (!TOLAK.test(pesan(() => g[f]('tok', 'M1', ...susun[f])))) throw new Error(f + ' tidak menolak tutor (' + (fn || 'kosong') + ')'); }
     g.API_FN_SAAT_INI_ = '';
-    ['waStafMediaAjarTerbit', 'waStafMediaAjarHapus'].forEach(f => sama(TOLAK.test(pesan(() => g[f]('tok', 'X', true))), true, f));
+    // media ajar & Sesi Interaktif: tutor pengampu boleh lewat aplikasi maupun halaman lama; bukan pengampu ditolak
+    for (const f of Object.keys(g.PGO_KARYA_)) {
+      if (typeof g[f] !== 'function') throw new Error(f + ' tidak ada');
+      g.API_FN_SAAT_INI_ = f; sama(g.pgoCekTutorOnline_(p), '', f);
+      if (f !== 'waStafMediaAjarDaftar') sama([g.maWajibPembuat_('tok', 'M1').p.id, g.siWajibPenyusun_('tok', 'M1').p.id], ['P1', 'P1'], f);
+    }
+    sama(g.waStafMediaAjarDaftar('tok', 'M1').bolehBuat, true);
+    sama(g.maCari_('tok', 'X').r.p.id, 'P1');
+    g.ndAdalahPengampu_ = () => false;
+    sama([/tutor pengampu/.test(pesan(() => g.maCari_('tok', 'X'))), /tutor pengampu/.test(pesan(() => g.siWajibPenyusun_('tok', 'M1'))), g.waStafMediaAjarDaftar('tok', 'M1').bolehBuat], [true, true, false]);
+    g.ndAdalahPengampu_ = () => true; g.API_FN_SAAT_INI_ = '';
     sama(g.wajibMapel_('tok', 'M1').m.idMapel, 'M1', 'melihat tetap boleh');
     // penyusun tidak terpengaruh
     ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum'].forEach(r => { p = { id: 'P2', peran: r }; g.API_FN_SAAT_INI_ = 'waStafMateriSimpan'; sama(pesan(() => g.waStafMateriSimpan('tok', 'M1', {})), 'Judul wajib diisi.', r); });
@@ -3741,14 +3751,13 @@ tes('v1.200.1: setiap fungsi berbasis mapel dikenali sebagai baca, nilai, atau s
   fs.readdirSync(dir).filter(f => f.endsWith('.gs')).forEach(f => {
     for (const m of fs.readFileSync(require('path').join(dir, f), 'utf8').replace(/\r\n/g, '\n').matchAll(/^function (\w+)\([^)]*\)\s*\{(?:(.*)\}\s*(?:\/\/.*)?$|([\s\S]*?)^\})/gm)) F[m[1]] = m[2] || m[3] || '';
   });
-  // draf Sesi Interaktif: boleh untuk tutor pengampu (siWajibPenyusun_) dan tidak menyimpan apa pun
-  // fungsi yang memang bukan penyusunan: chat kelas, melihat daftar media ajar, usulan perubahan jadwal ujian
-  const lain = ['waStafRuangPoll', 'waStafRuangKirim', 'waStafMediaAjarDaftar', 'waStafUjianPerubahanAjukan', 'waStafSesiPromptBuat', 'waStafSesiTempelProses', 'waStafSesiDrafAi'];
+  // fungsi yang memang bukan penyusunan: chat kelas, usulan perubahan jadwal ujian
+  const lain = ['waStafRuangPoll', 'waStafRuangKirim', 'waStafUjianPerubahanAjukan'];
   const pakai = (n, cari, lihat) => {
     if (!F[n] || lihat[n]) return false; lihat[n] = 1;
     return [...F[n].matchAll(/\b(\w+_)\(/g)].some(m => m[1] === cari || (/token/.test(F[n]) && m[1] !== 'wajibSusun_' && pakai(m[1], cari, lihat)));
   };
-  const lolos = Object.keys(F).filter(n => /^waStaf/.test(n) && pakai(n, 'wajibMapel_', {}) && !g.PIMPINAN_BACA_[n] && !g.PGO_NILAI_[n] && lain.indexOf(n) < 0);
+  const lolos = Object.keys(F).filter(n => /^waStaf/.test(n) && pakai(n, 'wajibMapel_', {}) && !g.PIMPINAN_BACA_[n] && !g.PGO_NILAI_[n] && !g.PGO_KARYA_[n] && lain.indexOf(n) < 0);
   sama(lolos, [], 'pakai wajibSusun_ untuk penyusun, atau daftarkan sebagai baca/nilai');
 });
 

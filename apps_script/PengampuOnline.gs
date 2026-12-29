@@ -320,6 +320,11 @@ function pgoPenyusun_(p) { return !!p && (p.peran === 'Admin' || p.peran === 'Ke
 var PGO_NILAI_ = { waStafDiskusiJawaban: true, waStafDiskusiNilaiAi: true, waStafDiskusiSimpanNilai: true, waStafBukaKunci: true,
   waStafKodeAksesDaftar: true, waStafKodeAksesGenerate: true, waStafBukaSesi: true, waStafBukaSesiCabut: true, waStafBukaSesiDaftar: true,
   waStafDiskusiTemplatUnduh: true, waStafDiskusiTemplatPratinjau: true, waStafDiskusiTemplatTerapkan: true };   // v1.200.1: templat nilai diskusi = penilaian
+// v1.200.1: karya pendamping materi (mindmap, infografis, poster, LKPD, draf Sesi Interaktif) boleh dibuat tutor pengampu. Hak per mapel diperiksa
+// maWajibPembuat_ / siWajibPenyusun_; isi materi, soal, dan kurikulum tetap hanya untuk penyusun (wajibSusun_).
+var PGO_KARYA_ = { waStafMediaAjarDaftar: true, waStafMediaAjarPrompt: true, waStafMediaAjarBuat: true, waStafMediaAjarMassal: true, waStafMediaAjarUnggah: true,
+  waStafMediaAjarPdf: true, waStafMediaAjarTerbit: true, waStafMediaAjarTerbitSemua: true, waStafMediaAjarHapus: true,
+  waStafSesiPromptBuat: true, waStafSesiTempelProses: true, waStafSesiDrafAi: true };
 var PGO_TOLAK_SUSUN_ = 'Materi, tugas, dan soal disusun oleh Admin, Kepala Sekolah, atau Koordinator Kurikulum. Tutor menilai siswa di unit penugasannya.';
 
 // ID mapel e-learning yang dijadwalkan tatap muka untuk tutor ini tetapi ia bukan Tutor Online-nya.
@@ -353,7 +358,7 @@ function pgoBolehLihat_(p, idMapel) {
 function pgoCekTutorOnline_(p) {
   if (!p || pgoPenyusun_(p) || p.peran !== 'Tutor') return '';
   var fn = String(API_FN_SAAT_INI_ || '');
-  if (!fn || pgoFnBaca_() || PGO_NILAI_[fn]) return '';
+  if (!fn || pgoFnBaca_() || PGO_NILAI_[fn] || PGO_KARYA_[fn]) return '';
   return PGO_TOLAK_SUSUN_;
 }
 

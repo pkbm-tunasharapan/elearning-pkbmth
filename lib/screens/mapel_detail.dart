@@ -133,9 +133,9 @@ class _MapelDetailScreenState extends State<MapelDetailScreen> {
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'buku', child: ListTile(leading: Icon(Icons.auto_stories_rounded), title: Text('Buku sumber'))),
                 const PopupMenuItem(value: 'kalender', child: ListTile(leading: Icon(Icons.calendar_month_rounded), title: Text('Kalender akademik'))),
-                if (!Sesi.instance.kontenHanyaLihat)
+                if (Sesi.instance.bolehMediaAjar)
                   const PopupMenuItem(value: 'media', child: ListTile(leading: Icon(Icons.edit_note_rounded), title: Text('LKPD untuk semua materi'))),
-                if (!Sesi.instance.kontenHanyaLihat)
+                if (Sesi.instance.bolehMediaAjar)
                   const PopupMenuItem(value: 'terbitMedia', child: ListTile(leading: Icon(Icons.publish_rounded), title: Text('Terbitkan semua media ajar'))),
               ],
             ),
