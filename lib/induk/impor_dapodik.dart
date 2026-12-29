@@ -199,7 +199,7 @@ class _ImporDapodikScreenState extends State<ImporDapodikScreen> {
         leading: const Icon(Icons.task_alt_rounded),
         title: const Text('Impor selesai', style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text('${angka(h['ditambah'])} ditambahkan · ${angka(h['diperbarui'])} diperbarui · ${angka(h['dinonaktifkan'])} dinonaktifkan · '
-            '${angka(h['rombelDibuat'])} rombel baru · ${angka(h['elearning'])} siswa e-learning disesuaikan · ${angka(h['biodata'])} biodata'),
+            '${angka(h['rombelDibuat'])} rombel baru · ${angka(h['elearning'])} siswa e-learning disesuaikan · ${angka(h['nilai'])} nilai ikut pindah rombel · ${angka(h['biodata'])} biodata'),
       ),
     );
   }

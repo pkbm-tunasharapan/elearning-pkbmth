@@ -313,7 +313,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
   if (!simpan || simpan.oleh !== p.id) throw new Error('Pratinjau sudah kedaluwarsa (lebih dari 1 jam). Unggah ulang file Dapodik.');
   var kunci = LockService.getScriptLock();
   kunci.waitLock(30000);
-  var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, riwayat: 0, biodata: 0 };
+  var hasil = { rombelDibuat: 0, ditambah: 0, diperbarui: 0, dinonaktifkan: 0, elearning: 0, riwayat: 0, biodata: 0, nilai: 0 }, pindahRb = [];
   try { in2KunciMulai_();
     wbuTunda_(); wbuOleh_(p.nama);   // Tahap 2: perubahan Data Induk dikirim ke Supabase sekaligus
     var d = dpkDataSim_();
@@ -351,7 +351,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
     if (opsi.perbarui === true) {
       h.berubah.forEach(function(b) {
         b.ubah.forEach(function(u) {
-          if (u.kolom === 'ROMBEL') { if (b.idRombel) tulis(b.baris, 'ROMBEL', b.idRombel); }
+          if (u.kolom === 'ROMBEL') { if (b.idRombel) { tulis(b.baris, 'ROMBEL', b.idRombel); pindahRb.push(b.id); } }
           else tulis(b.baris, u.kolom, u.baru);
         });
         hasil.diperbarui++;
@@ -405,6 +405,7 @@ function waAdminDapodikTerapkan(token, idPratinjau, opsi) {
     wbuBatal_();
     kunci.releaseLock();
   } }
+  hasil.nilai = nilIkutRombel_(pindahRb, p.nama);   // v1.200.2: nilai semester berjalan ikut ke rombel baru
   // siswa/rombel baru langsung tersalin ke Supabase (sesudah kunci dilepas; galat tidak menggagalkan impor)
   if (hasil.ditambah || hasil.diperbarui || hasil.dinonaktifkan || hasil.rombelDibuat) {
     var sb = typeof iksIndukSegera_ === 'function' ? iksIndukSegera_() : null;

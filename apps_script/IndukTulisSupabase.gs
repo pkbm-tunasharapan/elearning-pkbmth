@@ -9,7 +9,7 @@
 // =====================================================================
 
 function itsTulisStaf_(d) {
-  return { id: String(d.idStaf || '-'), nama: String(d.oleh || 'Staf'), peran: String(d.peran || 'Admin') };
+  return { id: String(d.idStaf || '-'), nama: String(d.oleh || 'Staf'), peran: String(d.peran || 'Admin'), antrean: true };
 }
 
 // Sesudah antrean diterapkan: salinan tampilan dihitung ulang pada pemicu berikutnya (tanpa menandai basi,

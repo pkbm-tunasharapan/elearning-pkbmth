@@ -849,6 +849,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.200.2 — Nilai ikut saat rombel siswa dibetulkan
+
+- Tanpa SQL. Nilai tersimpan per rombel, jadi siswa yang dibetulkan dari A4 ke A5 dulu tidak punya nilai di leger A5 dan tidak ikut Kirim nilai ke Dapodik.
+- Impor Dapodik dan Data Induk (satuan, massal, antrean Supabase) kini memindahkan nilai semester berjalan ke rombel baru (`NilaiPindahRombel.gs`).
+- Hanya sepaket, hanya mapel yang ada di rombel baru, dan nilai yang sudah ada di sana tidak ditimpa. Kenaikan kelas tidak ikut: lebih dari 5 siswa
+  sekaligus, atau Juni ke atas pada semester Genap.
+
 ## v1.200.1 — Tutor: semua templat nilai terbuka, penyusunan materi tertutup di semua jalur
 
 - **Templat nilai.** Tutor pengampu dapat mengunduh dan mengunggah semua templat nilai: diskusi (per mapel, per siswa, per rombel) dan ujian

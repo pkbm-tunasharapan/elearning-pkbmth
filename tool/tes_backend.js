@@ -7442,6 +7442,50 @@ tes('v1.195.1 bljRpcBaca_: HTTP 5xx diulang sekali, jawaban lain tidak; hanya di
     sama([...new Set([...src.matchAll(/bljRpcBaca_\('(\w+)'/g)].map((m) => m[1]))].sort(), ['induk2_semua', 'nl_diskusi']);
   } finally { g.bljRpc_ = asli; Utilities.sleep = tidur; }
 });
+tes('v1.200.2 nilIkutRombel_: nilai semester berjalan ikut ke rombel baru, tanpa menimpa dan tanpa menyentuh kenaikan kelas', () => {
+  const H = g.NIL.HDR_NILAI, i = (k) => H.indexOf(k), log = [], basi = [];
+  let v, hari = '2026-12-29', smt = 'Ganjil', gagalTulis = false, urut = [];
+  const n = (id, rb, mp, jn, wb, th, sm) => { const r = H.map(() => ''); Object.assign(r, { [i('ID NILAI')]: id, [i('ROMBEL')]: rb, [i('MAPEL')]: mp, [i('JENIS ASESMEN')]: jn, [i('WARGA BELAJAR')]: wb, [i('NILAI')]: '80', [i('TUTOR')]: 'T4', [i('TAHUN PELAJARAN')]: th || '2026/2027', [i('SEMESTER')]: sm || smt }); return r; };
+  const tab = (hdr, isi) => { const h = {}; hdr.forEach((k, x) => { h[k] = x; }); return { v: [hdr].concat(isi), h, sh: 'NILAI' }; };
+  const isi = () => { v = [n('1', 'A4', 'MTK', 'UTS', 'W1'), n('2', 'A4', 'MTK', 'UAS', 'W1'), n('3', 'A4', 'SBD', 'UTS', 'W1'), n('4', 'A5', 'MTK', 'UAS', 'W1'),
+    n('5', 'A4', 'MTK', 'UTS', 'W1', '2025/2026'), n('6', 'A5', 'MTK', 'UTS', 'W2'), n('7', 'A4', 'MTK', 'UTS', 'W3')]; log.length = 0; basi.length = 0; };
+  const rb = () => v.map((r) => r[i('ROMBEL')] + r[i('TUTOR')]).join(' ');
+  const awal = 'A4T4 A4T4 A4T4 A5T4 A4T4 A5T4 A4T4';
+  gantiG({ absSim_: () => ({ tahun: '2026/2027', semester: smt }), absHariIni_: () => hari, absLupakan_: () => {}, catat_: (a, b, c, d, e) => { log.push(e); }, nilVersiGanti_: () => { log.push('versi'); },
+    naBasiRombel_: (x) => { basi.push(x); }, pmlCatatGalat_: (a, b, m) => { log.push('galat ' + m); }, in2KunciMulai_: () => { urut.push('mulai'); }, in2KunciGagal_: () => { urut.push('gagal'); }, in2KunciSelesai_: () => { urut.push('selesai'); },
+    absKelas_: () => [{ idRombel: 'A5', kodeMapel: 'MTK', idTutor: 'T5' }, { idRombel: 'C11', kodeMapel: 'MTK', idTutor: 'T9' }, { idRombel: 'A4', kodeMapel: 'MTK', idTutor: 'T4' }],
+    absBaca_: (x) => (x === 'NILAI' ? tab(H, v) : x === 'ROMBEL' ? tab(['ID ROMBEL', 'NAMA ROMBEL', 'PROGRAM'], [['A4', 'A4', 'PKT-A'], ['A5', 'A5', 'PKT-A'], ['C11', 'C11', 'PKT-C']])
+      : tab(['ID WB', 'NAMA WB', 'ROMBEL'], [['W1', 'Ani', 'A5'], ['W2', 'Budi', 'C11'], ['W3', 'Cici', 'A4']])),
+    tulisSelSekaligus_: (sh, ed) => { if (gagalTulis) throw new Error('putus'); ed.forEach((e) => { v[e.r - 2][e.c - 1] = e.v; }); } }, () => {
+    isi();
+    // UTS MTK pindah; UAS sudah ada di A5, SBD tidak ada di A5, tahun lalu, beda paket, dan siswa lain tetap
+    sama([g.nilIkutRombel_(['W1', 'W1', 'W2', 'W3'], 'Admin'), rb()], [1, 'A5T5 A4T4 A4T4 A5T4 A4T4 A5T4 A4T4']);
+    sama([log, basi.sort()], [['Ani: A4 ke A5, 1 nilai Ganjil 2026/2027', 'versi'], ['A4', 'A5']]);
+    log.length = 0;
+    sama([g.nilIkutRombel_(['W1'], 'Admin'), log], [0, []], 'diulang: tidak ada yang berubah');
+    isi(); sama([g.nilIkutRombel_(['W1', 'a', 'b', 'c', 'd', 'e'], 'Admin'), g.nilIkutRombel_([], 'Admin'), rb()], [0, 0, awal], 'pindah massal dilewati');
+    smt = 'Genap'; hari = '2027-06-10'; isi(); sama([g.nilIkutRombel_(['W1'], 'Admin'), rb()], [0, awal], 'masa kenaikan kelas');
+    hari = '2027-03-10'; sama(g.nilIkutRombel_(['W1'], 'Admin'), 1, 'Genap sebelum Juni');
+    smt = 'Ganjil'; hari = '2026-12-29'; isi(); gagalTulis = true; urut = [];
+    sama([g.nilIkutRombel_(['W1'], 'Admin'), log, urut], [0, ['galat putus'], ['mulai', 'gagal', 'selesai']], 'galat dicatat, tidak dilempar');
+  });
+});
+tes('v1.200.2 rombel berubah di Data Induk memanggil nilIkutRombel_ (satuan, antrean Supabase, massal)', () => {
+  const kena = [], baris = [['WB1', 'Ani', 'A4'], ['WB2', 'Budi', 'A5']], hdr = ['ID WB', 'NAMA WB', 'ROMBEL'], h = { 'ID WB': 0, 'NAMA WB': 1, ROMBEL: 2 };
+  gantiG({ nilIkutRombel_: (ids) => { if (ids.length) kena.push(ids.join()); return 0; }, wbuOleh_: () => {}, in2Oleh_: () => {}, indPastikanKolom_: () => {}, catat_: () => {}, indSegarkan_: () => ({}), eutPastikan_: () => {}, absLupakan_: () => {},
+    indWajib_: () => ({ nama: 'Admin', peran: 'Admin' }), indRef_: () => ({ rombel: [{ id: 'A4' }, { id: 'A5' }] }),
+    absBaca_: () => ({ v: [hdr].concat(baris.map((r) => r.slice())), h, sh: { getRange: () => ({ setValues() {} }) } }) }, () => {
+    const s = (p, d) => g.indSimpanInti_(Object.assign({ nama: 'Admin', peran: 'Admin' }, p), 'wb', d);
+    s({}, { _id: 'WB1', ROMBEL: 'A5' }); s({}, { _id: 'WB2', ROMBEL: 'A5' }); s({}, { _id: 'WB1', 'NAMA WB': 'Ani B' });
+    sama(kena, ['WB1'], 'hanya bila rombel berubah');
+    s(g.itsTulisStaf_({ oleh: 'Admin' }), { _id: 'WB2', ROMBEL: 'A5' });
+    sama(kena, ['WB1', 'WB2'], 'antrean selalu diperiksa');
+    g.waStafIndukSimpanBanyak('T', 'wb', [{ _id: 'WB1', ROMBEL: 'A5' }, { _id: 'WB2', ROMBEL: 'A4' }]);
+    sama([kena[2], kena.length, g.NPR_TUNDA_], ['WB1,WB2', 3, []], 'massal: sekali di akhir');
+  });
+  const src = fs.readFileSync(path.join(dir, 'Dapodik.gs'), 'utf8');
+  sama([/pindahRb\.push\(b\.id\)/.test(src), src.indexOf('nilIkutRombel_(pindahRb') > src.indexOf('kunci.releaseLock();', src.indexOf('function waAdminDapodikTerapkan'))], [true, true], 'Impor Dapodik: sesudah kunci dilepas');
+});
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

@@ -5104,7 +5104,7 @@ function indSimpanInti_(p, k, d) {
   lock.waitLock(20000);
   try {
     try { indPastikanKolom_(s); } catch (eK) {}
-    var t = absBaca_(s.tab, s.hdr), hdr = t.v[0].map(function(x) { return String(x).trim(); }), ref = null, baru = !d._id;
+    var pindahRb = '', t = absBaca_(s.tab, s.hdr), hdr = t.v[0].map(function(x) { return String(x).trim(); }), ref = null, baru = !d._id;
     var isi = {};
     hdr.forEach(function(h) {
       if (!h || !(h in d) || (s.ro || []).indexOf(h) >= 0) return;
@@ -5159,13 +5159,18 @@ function indSimpanInti_(p, k, d) {
     (s.wajib || []).forEach(function(h) { if (h in isi && !String(isi[h]).trim()) throw new Error('Isi ' + ((s.label2 || {})[h] || h) + '.'); });
     if (k === 'wb' || k === 'tutor') eutPastikan_(isi['EMAIL'], absNilai_(t, t.v[i2], 'EMAIL'), { jenis: k === 'wb' ? 'siswa' : 'staf',
       nama: [absNilai_(t, t.v[i2], s.label), isi[s.label]], tgl: [absNilai_(t, t.v[i2], 'TANGGAL LAHIR'), isi['TANGGAL LAHIR']] }, true);   // v1.193.0
+    // v1.200.2: rombel berubah -> nilainya ikut. Dari antrean Supabase baris lama bisa sudah berisi rombel baru, jadi selalu diperiksa.
+    if (k === 'wb' && isi['ROMBEL'] && (p.antrean || isi['ROMBEL'] !== sTeks_(absNilai_(t, t.v[i2], 'ROMBEL')).trim())) pindahRb = String(d._id);
     var row = t.v[i2].slice();
     Object.keys(isi).forEach(function(h) { var c = absCol_(t, h); if (c >= 0) row[c] = isi[h]; });
     t.sh.getRange(i2 + 1, 1, 1, row.length).setValues([row]);
     catat_(p.peran, '-', p.nama, 'Ubah data induk', s.judul + ' ' + d._id, 'OK');
     var segar2 = indSegarkan_(s.tab);
     return { sukses: true, id: String(d._id), siswaElearning: segar2.siswa || 0 };
-  } finally { lock.releaseLock(); }
+  } finally {
+    lock.releaseLock();
+    if (pindahRb) { if (IND_TUNDA_SISWA_) NPR_TUNDA_.push(pindahRb); else nilIkutRombel_([pindahRb], p.nama); }
+  }
 }
 function waStafIndukNonaktif(token, k, id) { return indNonaktifInti_(indWajib_(token, true), k, id); }
 function indNonaktifInti_(p, k, id) {

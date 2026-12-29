@@ -15,6 +15,7 @@ function ikmDaftar_(daftar) {
 function waStafIndukSimpanBanyak(token, tabel, daftar) {
   ikmDaftar_(daftar);
   var ok = 0, gagal = [], siswa = 0;
+  NPR_TUNDA_ = [];
   IND_TUNDA_SISWA_ = true;   // v1.92.5: salin ke tab Siswa sekali saja di akhir
   try {
     daftar.forEach(function(d) {
@@ -23,6 +24,7 @@ function waStafIndukSimpanBanyak(token, tabel, daftar) {
     });
   } finally { IND_TUNDA_SISWA_ = false; }
   if (ok) siswa = indSegarkan_(indSkema_(tabel).tab).siswa || 0;
+  nprSelesaiMassal_('Data Induk');   // v1.200.2
   try { absLupakan_(); } catch (e2) {}
   return { ok: ok, gagal: gagal, siswaElearning: siswa };
 }
