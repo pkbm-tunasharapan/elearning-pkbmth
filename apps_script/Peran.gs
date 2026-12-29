@@ -250,6 +250,13 @@ function wajibMapel_(token, idMapel) {
   }
   return { p: p, m: m };
 }
+// v1.200.1: dipakai setiap fungsi yang MENYUSUN materi, soal, kurikulum, media ajar, atau jadwal ujian. Tidak bergantung pada nama fungsi
+// (API_FN_SAAT_INI_), karena halaman web staf lama memanggil lewat google.script.run tanpa nama itu sehingga pgoCekTutorOnline_ terlewati.
+function wajibSusun_(token, idMapel) {
+  var r = wajibMapel_(token, idMapel);
+  if (r.p.peran === 'Tutor') throw new Error(PGO_TOLAK_SUSUN_);
+  return r;
+}
 
 // ---------- login / profil ----------
 function waUrlStaf() {

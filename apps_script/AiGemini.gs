@@ -368,7 +368,7 @@ function waStafAiMulaiUnggah(token, idMapel, namaFile, ukuran, mime) {
 }
 
 function aiMulaiUnggahInti_(token, idMapel, namaFile, ukuran, mime) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   aiWajibSiap_();
   ukuran = Number(ukuran) || 0;
   if (String(mime) !== 'application/pdf') throw new Error('Berkas harus berformat PDF.');
@@ -618,7 +618,7 @@ function waStafAiProses(token, idMapel, fileRef, opsi) {
 }
 
 function aiProsesInti_(token, idMapel, fileRef, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   aiWajibSiap_();
   opsi = opsi || {};
   var konteks = String(opsi.konteks || '');

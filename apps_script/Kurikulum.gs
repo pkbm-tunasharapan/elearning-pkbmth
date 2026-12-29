@@ -519,7 +519,7 @@ function waStafKurikulumPeta(token, idMapel, refs, opsi) {
 }
 
 function kurPetaInti_(token, idMapel, refs, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   aiWajibSiap_();
   opsi = opsi || {};
   refs = refs || {};
@@ -602,7 +602,7 @@ function kurJalurCocok_(x, jalur) {
 }
 
 function kurBacaanInti_(token, idMapel, ref, maks, jalur) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   aiWajibSiap_();
   var bukuList = kurDaftarRefBuku_(ref);
   var semua = kurBaca_(idMapel);
@@ -698,7 +698,7 @@ function kurSoalAlasanTolak_(daftar) {
 }
 
 function kurSoalInti_(token, idMapel, maks) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   aiWajibSiap_();
   var semua = kurBaca_(idMapel);
   var butuhSemua = kurButuhSoal_(semua);
@@ -763,7 +763,7 @@ function kurSoalInti_(token, idMapel, maks) {
 
 // ---------- ubah satu sesi (tutor) ----------
 function waStafKurikulumUbah(token, idMapel, smt, minggu, d) {
-  var ctx = wajibMapel_(token, idMapel);
+  var ctx = wajibSusun_(token, idMapel);
   if (typeof kurJagaUjian_ === 'function') kurJagaUjian_(idMapel);   // v1.83.3: bank terkunci saat ujian berlangsung
   d = d || {};
   smt = parseInt(smt, 10); minggu = parseInt(minggu, 10);
@@ -795,7 +795,7 @@ function waStafKurikulumUbah(token, idMapel, smt, minggu, d) {
 }
 
 function waStafKurikulumHapus(token, idMapel) {
-  var ctx = wajibMapel_(token, idMapel);
+  var ctx = wajibSusun_(token, idMapel);
   if (typeof kurJagaUjian_ === 'function') kurJagaUjian_(idMapel);   // v1.83.3: bank terkunci saat ujian berlangsung
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
@@ -822,7 +822,7 @@ function kurKontenMateri_(x) {
 
 // daftar: 'semua' atau [{ smt, minggu }]
 function waStafKurikulumTerbit(token, idMapel, daftar) {
-  var ctx = wajibMapel_(token, idMapel);
+  var ctx = wajibSusun_(token, idMapel);
   var cfg = taBaca_();
   var nomor = kurDaftarNomorMateri_(cfg);
   var kunci = kmKunciUnik_();
@@ -950,7 +950,7 @@ function kurBenih_(teks) {
 
 // opsi: { smt: 1|2, jenis: 'UTS'|'UAS', mudah, sedang, sulit, seluruh: bool (khusus UAS), durasi }
 function waStafKurikulumRakitUjian(token, idMapel, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   opsi = opsi || {};
   var cfg = taBaca_();
   var smt = parseInt(opsi.smt, 10);
@@ -1019,7 +1019,7 @@ function waStafKurikulumRakitUjian(token, idMapel, opsi) {
 // Tidak ada pemanggilan Gemini di sini, jadi tidak butuh kunci API dan tidak memakai kuota.
 // ============================================================
 function waStafKurikulumPromptManual(token, idMapel, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   opsi = opsi || {};
   var cfg = taBaca_();
   var jumlah = kurDaftarNomorMateri_(cfg).length;
@@ -1365,7 +1365,7 @@ function kurRingkasImpor_(a, disimpan) {
 
 // simpan=false: hanya memeriksa dan memberi ringkasan. simpan=true: menulis ke sheet Kurikulum.
 function waStafKurikulumImporManual(token, idMapel, daftarTeks, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   opsi = opsi || {};
   if (!opsi.simpan) return kurRingkasImpor_(kurAnalisisImpor_(idMapel, daftarTeks, opsi), false);
   if (typeof kurJagaUjian_ === 'function') kurJagaUjian_(idMapel);   // v1.83.3: bank terkunci saat ujian berlangsung

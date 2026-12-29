@@ -224,7 +224,7 @@ function ujBuatItemUjian_(idMapel, judul, konten, sesiNama, durasi) {
 function waStafUjianSimpan(token, idMapel, d) {
   var pTm = stafDariToken_(token);
   if (pTm.peran === 'Tutor' && typeof ujtTatapMuka_ === 'function' && ujtTatapMuka_(idMapel)) throw new Error('Jadwal ujian kelas tatap muka ditetapkan terpusat oleh Admin/Kepala Sekolah. Semua ujian dijadwalkan lewat menu Masa Ujian Serentak.');
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   d = d || {};
   var cfg = taBaca_(), now = Date.now();
   var smt = parseInt(d.smt, 10), jenis = String(d.jenis || '').toUpperCase();
@@ -1377,6 +1377,8 @@ function rppAkses_(token, idMapel, perluUbah) {
     if (!boleh) throw new Error('Anda tidak mengampu mapel ini.');
   }
   var ubah = !pimpinan;
+  // v1.200.1: tingkat izin RPP dari Peran & Izin juga berlaku di halaman web staf lama (izPeriksa_ dilewati di sana)
+  if (ubah && p.peran === 'Tutor' && izNilai_(izPetaPengguna_(p).rpp) < izNilai_('ubah')) ubah = false;
   if (perluUbah && !ubah) throw new Error('Peran Anda hanya dapat melihat RPP, tidak dapat mengubahnya.');
   return { p: p, m: m, ubah: ubah };
 }

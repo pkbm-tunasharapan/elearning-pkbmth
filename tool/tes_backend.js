@@ -3710,6 +3710,69 @@ tes('data induk: warga belajar disimpan -> langsung masuk tab Siswa (login); sim
   } finally { Object.assign(g, asli); }
 });
 
+tes('v1.200.1: tutor ditolak menyusun materi walau nama fungsi kosong (halaman staf lama)', () => {
+  const nama = ['stafDariToken_', 'mapelAktifSemua_', 'bacaEnrollment_', 'ndAdalahPengampu_', 'aiLindungi_', 'kurJagaUjian_', 'ujtTatapMuka_', 'maBaca_', 'izPetaPengguna_', 'API_FN_SAAT_INI_'], asli = {};
+  nama.forEach(n => { asli[n] = g[n]; });
+  let p = { id: 'P1', nama: 'T', peran: 'Tutor' };
+  const pesan = f => { try { f(); return 'jalan'; } catch (e) { return String(e.message); } };
+  const TOLAK = /disusun oleh Admin/;
+  try {
+    Object.assign(g, { stafDariToken_: () => p, mapelAktifSemua_: () => [{ idMapel: 'M1', idRombel: 'R1' }], bacaEnrollment_: () => [{ idPengguna: 'P1', idMapel: 'M1' }], ndAdalahPengampu_: () => true,
+      aiLindungi_: (t, f) => f(), kurJagaUjian_: () => {}, ujtTatapMuka_: () => false, maBaca_: () => ({ baris: [{ id: 'X', idMapel: 'M1' }] }) });
+    const susun = { waStafMateriSimpan: [{}], waStafMateriHapus: ['I'], waStafMateriStatus: [['I'], 'Aktif'], waStafMateriHapusMassal: [{}], waStafSoalSimpan: ['U', {}], waStafSoalHapus: ['U', 'S'], waStafKurikulumPeta: [[], {}],
+      waStafKurikulumBacaan: ['r', 1, ''], waStafKurikulumSoal: [1], waStafKurikulumUbah: [1, 1, {}], waStafKurikulumHapus: [], waStafKurikulumTerbit: [[]], waStafKurikulumRakitUjian: [{}], waStafKurikulumPromptManual: [{}],
+      waStafKurikulumImporManual: [[], {}], waStafMediaAjarBuat: ['I', 'lks'], waStafMediaAjarUnggah: ['I', 'lks', ''], waStafAiProses: ['f', {}], waStafUjianSimpan: [{}] };
+    for (const fn of ['', 'x']) for (const f of Object.keys(susun)) { g.API_FN_SAAT_INI_ = fn && f; if (!TOLAK.test(pesan(() => g[f]('tok', 'M1', ...susun[f])))) throw new Error(f + ' tidak menolak tutor (' + (fn || 'kosong') + ')'); }
+    g.API_FN_SAAT_INI_ = '';
+    ['waStafMediaAjarTerbit', 'waStafMediaAjarHapus'].forEach(f => sama(TOLAK.test(pesan(() => g[f]('tok', 'X', true))), true, f));
+    sama(g.wajibMapel_('tok', 'M1').m.idMapel, 'M1', 'melihat tetap boleh');
+    // penyusun tidak terpengaruh
+    ['Admin', 'Kepala Sekolah', 'Koordinator Kurikulum'].forEach(r => { p = { id: 'P2', peran: r }; g.API_FN_SAAT_INI_ = 'waStafMateriSimpan'; sama(pesan(() => g.waStafMateriSimpan('tok', 'M1', {})), 'Judul wajib diisi.', r); });
+    // RPP mengikuti tingkat izin
+    p = { id: 'P1', peran: 'Tutor' }; g.API_FN_SAAT_INI_ = '';
+    g.izPetaPengguna_ = () => ({ rpp: 'lihat' });
+    sama([g.rppAkses_('tok', 'M1').ubah, /hanya dapat melihat RPP/.test(pesan(() => g.rppAkses_('tok', 'M1', true)))], [false, true]);
+    g.izPetaPengguna_ = () => ({ rpp: 'ubah' }); sama(g.rppAkses_('tok', 'M1', true).ubah, true);
+  } finally { Object.assign(g, asli); }
+});
+
+tes('v1.200.1: setiap fungsi berbasis mapel dikenali sebagai baca, nilai, atau susun', () => {
+  const fs = require('fs'), dir = require('path').join(__dirname, '..', 'apps_script'), F = {};
+  fs.readdirSync(dir).filter(f => f.endsWith('.gs')).forEach(f => {
+    for (const m of fs.readFileSync(require('path').join(dir, f), 'utf8').replace(/\r\n/g, '\n').matchAll(/^function (\w+)\([^)]*\)\s*\{(?:(.*)\}\s*(?:\/\/.*)?$|([\s\S]*?)^\})/gm)) F[m[1]] = m[2] || m[3] || '';
+  });
+  // draf Sesi Interaktif: boleh untuk tutor pengampu (siWajibPenyusun_) dan tidak menyimpan apa pun
+  // fungsi yang memang bukan penyusunan: chat kelas, melihat daftar media ajar, usulan perubahan jadwal ujian
+  const lain = ['waStafRuangPoll', 'waStafRuangKirim', 'waStafMediaAjarDaftar', 'waStafUjianPerubahanAjukan', 'waStafSesiPromptBuat', 'waStafSesiTempelProses', 'waStafSesiDrafAi'];
+  const pakai = (n, cari, lihat) => {
+    if (!F[n] || lihat[n]) return false; lihat[n] = 1;
+    return [...F[n].matchAll(/\b(\w+_)\(/g)].some(m => m[1] === cari || (/token/.test(F[n]) && m[1] !== 'wajibSusun_' && pakai(m[1], cari, lihat)));
+  };
+  const lolos = Object.keys(F).filter(n => /^waStaf/.test(n) && pakai(n, 'wajibMapel_', {}) && !g.PIMPINAN_BACA_[n] && !g.PGO_NILAI_[n] && lain.indexOf(n) < 0);
+  sama(lolos, [], 'pakai wajibSusun_ untuk penyusun, atau daftarkan sebagai baca/nilai');
+});
+
+tes('v1.200.1: tutor lolos di semua templat nilai diskusi dan ujian', () => {
+  const nama = ['izData_', 'mapelAktifSemua_', 'bacaEnrollment_', 'stafDariToken_', 'ndBolehNilai_', 'API_FN_SAAT_INI_', '__API_FN', '__IZN_OK', '__IZN_PROKSI'], asli = {};
+  nama.forEach(n => { asli[n] = g[n]; });
+  const p = { id: 'P1', nama: 'T', peran: 'Tutor' };
+  try {
+    Object.assign(g, { izData_: () => ({ peran: {}, izin: {} }), mapelAktifSemua_: () => [{ idMapel: 'M1' }], bacaEnrollment_: () => [{ idPengguna: 'P1', idMapel: 'M1' }], stafDariToken_: () => p, ndBolehNilai_: () => true });
+    const fn = ['DiskusiTemplatKelas', 'DiskusiTemplatUnduh', 'DiskusiTemplatUnduhRombel', 'DiskusiTemplatPratinjau', 'DiskusiTemplatTerapkan', 'DiskusiSiswaDaftar', 'DiskusiSiswaUnduh', 'DiskusiSiswaPratinjau', 'DiskusiSiswaTerapkan',
+      'DiskusiRombelUnduh', 'DiskusiRombelPratinjau', 'DiskusiRombelTerapkan', 'NilaiFormat', 'NilaiFormatRombel', 'NilaiUnggahPratinjau', 'NilaiUnggahTerapkan', 'NilaiSiswaDaftar', 'NilaiSiswaFormat', 'NilaiSiswaPratinjau',
+      'NilaiSiswaTerapkan', 'NilaiLegerFormat', 'NilaiLegerPratinjau', 'NilaiLegerTerapkan'].map(x => 'waStaf' + x);
+    fn.forEach(f => {
+      if (typeof g[f] !== 'function') throw new Error(f + ' tidak ada');
+      g.API_FN_SAAT_INI_ = f; g.__API_FN = f; g.__IZN_OK = '';
+      g.izPeriksa_(p);   // melempar bila izin fitur menolak
+    });
+    ['waStafDiskusiTemplatUnduh', 'waStafDiskusiTemplatPratinjau', 'waStafDiskusiTemplatTerapkan'].forEach(f => { g.API_FN_SAAT_INI_ = f; sama(g.wajibPengampu_('tok', 'M1').p.id, 'P1', f); });
+    sama(g.nilPeran_(p).input, true, 'templat nilai ujian');
+    g.ndBolehNilai_ = () => false;   // bukan pengampunya -> tetap ditolak
+    let e = ''; try { g.wajibPengampu_('tok', 'M1'); } catch (x) { e = x.message; } sama(/tutor pengampu/.test(e), true);
+  } finally { Object.assign(g, asli); }
+});
+
 tes('v1.200.0: tulisan lewat jalur mana pun menandai semua salinan terkait sekali per permintaan', () => {
   const nama = ['itsTandai_', 'nsbTandai_', 'bljRpc_', 'pmlCatatGalat_', 'bljKunci_', 'bljKotor_', 'perfGantiVersi_', 'CacheService'], asli = {};
   nama.forEach(n => { asli[n] = g[n]; });

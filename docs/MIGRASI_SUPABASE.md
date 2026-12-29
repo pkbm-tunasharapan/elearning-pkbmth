@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.200.1 — Tutor: semua templat nilai terbuka, penyusunan materi tertutup di semua jalur
+
+- **Templat nilai.** Tutor pengampu dapat mengunduh dan mengunggah semua templat nilai: diskusi (per mapel, per siswa, per rombel) dan ujian
+  (per mapel, per siswa, leger). Sebelumnya unduh, pratinjau, dan terapkan templat diskusi PER MAPEL ditolak karena tidak tercantum di `PGO_NILAI_`.
+- **Penyusunan.** `wajibSusun_` menolak peran Tutor di setiap fungsi yang menyusun materi, soal, kurikulum, media ajar, dan
+  jadwal ujian. Dulu penolakan hanya mengandalkan nama fungsi dari `doPost`, sehingga terlewati di halaman web staf lama (`?halaman=staf`).
+  Izin RPP (`rppAkses_`) juga memakai tingkat dari Peran & Izin. Fungsi penyusun baru wajib memakai `wajibSusun_` (dijaga uji backend).
+
 ## v1.200.0 — Semua salinan mengikuti perubahan seketika
 
 SQL `31_salinan_realtime.sql` (diterapkan lebih dulu). Aturan umum sekarang: **penanda basi dipasang dari tempat menulis**, bukan dari daftar nama fungsi.

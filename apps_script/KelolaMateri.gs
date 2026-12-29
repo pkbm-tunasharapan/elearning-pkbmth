@@ -193,7 +193,7 @@ function kmAlasanBelumSiap_(item, soalPeta) {
 
 // ---------- simpan (tambah / ubah) ----------
 function waStafMateriSimpan(token, idMapel, d) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   d = d || {};
   if (d.id && typeof ujJagaItem_ === 'function') ujJagaItem_(r.p, [d.id], false);
   var judul = kmBersih_(d.judul, KM.MAKS_JUDUL).trim();
@@ -260,7 +260,7 @@ function waStafMateriSimpan(token, idMapel, d) {
 
 // ---------- hapus ----------
 function waStafMateriHapus(token, idMapel, idMateri) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   if (typeof ujJagaItem_ === 'function') ujJagaItem_(r.p, [idMateri], true);
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
@@ -290,7 +290,7 @@ function waStafMateriHapus(token, idMapel, idMateri) {
 // aplikasi (galat E102). Sekarang: tiap sheet dibaca sekali, semua sel status ditulis dalam satu panggilan,
 // log dicatat sekali. Hasil (berhasil/gagal per item) dan aturannya tetap sama.
 function waStafMateriStatus(token, idMapel, daftarId, status) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   if (KM.STATUS_BOLEH.indexOf(status) < 0) throw new Error('Status tidak dikenal.');
   if (!daftarId || !daftarId.length) throw new Error('Tidak ada item yang dipilih.');
   // ujian yang dikelola Jadwal Ujian hanya boleh diubah admin (aturan ujJagaItem_, dibaca sekali)
@@ -389,7 +389,7 @@ function kmRapikanSoal_(s) {
 }
 
 function waStafSoalSimpan(token, idMapel, idUjian, s) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   var rapi = kmRapikanSoal_(s);
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
@@ -430,7 +430,7 @@ function waStafSoalSimpan(token, idMapel, idUjian, s) {
 }
 
 function waStafSoalHapus(token, idMapel, idUjian, idSoal) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
   try {
@@ -483,7 +483,7 @@ function kmCalonHapusMassal_(idMapel, jenisPilih, termasukPost) {
 }
 
 function waStafMateriHapusMassal(token, idMapel, opsi) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   opsi = opsi || {};
   var jenisPilih = (opsi.jenis === 'Materi' || opsi.jenis === 'Diskusi') ? opsi.jenis : 'semua';
   var post = !!opsi.termasukPost;

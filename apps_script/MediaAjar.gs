@@ -66,7 +66,7 @@ function maFolder_(rombel, mapel, sesi, judul) {
 
 // Hak membuat/mengelola: tutor pengampu mapel itu, atau Admin/Superadmin.
 function maWajibPembuat_(token, idMapel) {
-  var r = wajibMapel_(token, idMapel);
+  var r = wajibSusun_(token, idMapel);
   if (r.p.peran === 'Admin' || r.p.peran === 'Superadmin' || ndAdalahPengampu_(r.p, idMapel)) return r;
   throw new Error('Media ajar hanya dapat dibuat oleh tutor pengampu mapel ini atau Admin.');
 }

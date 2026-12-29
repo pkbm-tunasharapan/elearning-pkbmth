@@ -318,7 +318,9 @@ function pgoLupakan_() {
 function pgoPenyusun_(p) { return !!p && (p.peran === 'Admin' || p.peran === 'Kepala Sekolah' || p.peran === 'Koordinator Kurikulum'); }
 // Fungsi penilaian yang boleh dijalankan Tutor Online (selain fungsi baca).
 var PGO_NILAI_ = { waStafDiskusiJawaban: true, waStafDiskusiNilaiAi: true, waStafDiskusiSimpanNilai: true, waStafBukaKunci: true,
-  waStafKodeAksesDaftar: true, waStafKodeAksesGenerate: true, waStafBukaSesi: true, waStafBukaSesiCabut: true, waStafBukaSesiDaftar: true };
+  waStafKodeAksesDaftar: true, waStafKodeAksesGenerate: true, waStafBukaSesi: true, waStafBukaSesiCabut: true, waStafBukaSesiDaftar: true,
+  waStafDiskusiTemplatUnduh: true, waStafDiskusiTemplatPratinjau: true, waStafDiskusiTemplatTerapkan: true };   // v1.200.1: templat nilai diskusi = penilaian
+var PGO_TOLAK_SUSUN_ = 'Materi, tugas, dan soal disusun oleh Admin, Kepala Sekolah, atau Koordinator Kurikulum. Tutor menilai siswa di unit penugasannya.';
 
 // ID mapel e-learning yang dijadwalkan tatap muka untuk tutor ini tetapi ia bukan Tutor Online-nya.
 var PGO_TM_MEMO_ = {};
@@ -352,7 +354,7 @@ function pgoCekTutorOnline_(p) {
   if (!p || pgoPenyusun_(p) || p.peran !== 'Tutor') return '';
   var fn = String(API_FN_SAAT_INI_ || '');
   if (!fn || pgoFnBaca_() || PGO_NILAI_[fn]) return '';
-  return 'Materi, tugas, dan soal disusun oleh Admin, Kepala Sekolah, atau Koordinator Kurikulum. Tutor menilai siswa di unit penugasannya.';
+  return PGO_TOLAK_SUSUN_;
 }
 
 // Saringan siswa untuk Tutor Online di sebuah mapel e-learning: fungsi(namaSiswa) -> boolean. null = tanpa saringan.
