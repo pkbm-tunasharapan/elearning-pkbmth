@@ -3731,6 +3731,8 @@ tes('v1.200.1: tutor ditolak menyusun materi walau nama fungsi kosong (halaman s
       if (f !== 'waStafMediaAjarDaftar') sama([g.maWajibPembuat_('tok', 'M1').p.id, g.siWajibPenyusun_('tok', 'M1').p.id], ['P1', 'P1'], f);
     }
     sama(g.waStafMediaAjarDaftar('tok', 'M1').bolehBuat, true);
+    g.API_FN_SAAT_INI_ = 'waStafRuangKirim'; sama(g.ruangStaf_('tok', 'MAPEL:M1').kunci, 'MAPEL:M1', 'chat kelas mapel sendiri');
+    sama(/tidak/.test(pesan(() => g.ruangStaf_('tok', 'MAPEL:M9'))), true, 'chat mapel lain ditolak');
     sama(g.maCari_('tok', 'X').r.p.id, 'P1');
     g.ndAdalahPengampu_ = () => false;
     sama([/tutor pengampu/.test(pesan(() => g.maCari_('tok', 'X'))), /tutor pengampu/.test(pesan(() => g.siWajibPenyusun_('tok', 'M1'))), g.waStafMediaAjarDaftar('tok', 'M1').bolehBuat], [true, true, false]);
@@ -3751,13 +3753,11 @@ tes('v1.200.1: setiap fungsi berbasis mapel dikenali sebagai baca, nilai, atau s
   fs.readdirSync(dir).filter(f => f.endsWith('.gs')).forEach(f => {
     for (const m of fs.readFileSync(require('path').join(dir, f), 'utf8').replace(/\r\n/g, '\n').matchAll(/^function (\w+)\([^)]*\)\s*\{(?:(.*)\}\s*(?:\/\/.*)?$|([\s\S]*?)^\})/gm)) F[m[1]] = m[2] || m[3] || '';
   });
-  // fungsi yang memang bukan penyusunan: chat kelas, usulan perubahan jadwal ujian
-  const lain = ['waStafRuangPoll', 'waStafRuangKirim', 'waStafUjianPerubahanAjukan'];
   const pakai = (n, cari, lihat) => {
     if (!F[n] || lihat[n]) return false; lihat[n] = 1;
     return [...F[n].matchAll(/\b(\w+_)\(/g)].some(m => m[1] === cari || (/token/.test(F[n]) && m[1] !== 'wajibSusun_' && pakai(m[1], cari, lihat)));
   };
-  const lolos = Object.keys(F).filter(n => /^waStaf/.test(n) && pakai(n, 'wajibMapel_', {}) && !g.PIMPINAN_BACA_[n] && !g.PGO_NILAI_[n] && !g.PGO_KARYA_[n] && lain.indexOf(n) < 0);
+  const lolos = Object.keys(F).filter(n => /^waStaf/.test(n) && pakai(n, 'wajibMapel_', {}) && !g.PIMPINAN_BACA_[n] && !g.PGO_NILAI_[n] && !g.PGO_KARYA_[n]);
   sama(lolos, [], 'pakai wajibSusun_ untuk penyusun, atau daftarkan sebagai baca/nilai');
 });
 

@@ -854,7 +854,7 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - **Templat nilai.** Tutor pengampu dapat mengunduh dan mengunggah semua templat nilai: diskusi (per mapel, per siswa, per rombel) dan ujian
   (per mapel, per siswa, leger). Sebelumnya unduh, pratinjau, dan terapkan templat diskusi PER MAPEL ditolak karena tidak tercantum di `PGO_NILAI_`.
 - **Media ajar & Sesi Interaktif.** Tutor pengampu dapat membuat, mengunggah, dan menerbitkan mindmap, infografis, poster, LKPD, serta draf Sesi
-  Interaktif dengan AI (`PGO_KARYA_`). Sejak v1.73.0 semuanya ikut tertolak tanpa sengaja.
+  Interaktif dengan AI (`PGO_KARYA_`), juga chat kelas dan usulan perubahan jadwal ujian. Sejak v1.73.0 semuanya ikut tertolak tanpa sengaja.
 - **Penyusunan.** `wajibSusun_` menolak peran Tutor di setiap fungsi yang menyusun materi, soal, kurikulum, dan
   jadwal ujian. Dulu penolakan hanya mengandalkan nama fungsi dari `doPost`, sehingga terlewati di halaman web staf lama (`?halaman=staf`).
   Izin RPP (`rppAkses_`) juga memakai tingkat dari Peran & Izin. Fungsi penyusun baru wajib memakai `wajibSusun_` (dijaga uji backend).
