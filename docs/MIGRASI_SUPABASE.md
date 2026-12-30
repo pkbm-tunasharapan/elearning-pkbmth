@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.203.0 — Kontrak kerja tutor per semester
+
+Tanpa SQL. Server `KontrakTutor.gs` (alur), `KontrakNaskah.gs` (naskah kontrak, SK, surat tugas), tab KONTRAK TUTOR; layar `lib/pengguna/kontrak_tutor.dart`.
+
+- Alur: pengampu ditetapkan, Kepala Sekolah menandatangani sekaligus, Admin mengirim per tutor atau semua, tutor membaca lalu menyetujui (NIK, alamat, tanda tangan, paraf). SK Pengangkatan dan Surat Tugas terbit saat itu.
+- Nomor dari Agenda Surat (`ref` = `ktr|`, `ktrsk|`, `ktrst|` + ID kontrak), jadi pengulangan tidak menghabiskan nomor. Isi kontrak dibekukan di kolom ISI, termasuk nama Kepala Sekolah.
+- Selama menunggu persetujuan, tutor hanya dilayani `KTR.BOLEH` (`ktrJaga_` di `stafDariToken_`) dan aplikasinya hanya membuka layar kontrak. Keberatan membuka kunci sampai dijawab. Pembacaan langsung ke Supabase tidak ikut dikunci di server.
+- Pengingat harian lewat `pemicuNotifHarian`, berhenti setelah semester berakhir.
+- Kontrak pengganti hanya perlu bila honor, mapel, rombel, unit, nama, atau masa kerja berubah, atau TTM bertambah (`ktrBeda_`). Libur baru tidak mengubah kontrak.
+- TTM dihitung pada tanggal di dalam minggu sesi, selain minggu UAS. Perhitungan honor yang sebenarnya masih memakai cara lama sampai tahap honor selesai.
+- Mengubah kata-kata naskah: naikkan `KTR.VERSI` dan pertahankan naskah versi lama untuk kontrak yang sudah disetujui.
+
 ## v1.202.0 — Pengampu semester berikutnya & pengunduran diri tutor
 
 SQL `33_tanda_staf_nonaktif.sql` (tanpa mengubah data; boleh diterapkan sebelum atau sesudah aplikasi).

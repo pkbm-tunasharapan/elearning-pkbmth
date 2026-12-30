@@ -483,8 +483,9 @@ class _FormPendaftaranRefState extends State<FormPendaftaranRef> {
 // ───────────────────────── tanda tangan ─────────────────────────
 
 class PadTandaTangan extends StatefulWidget {
-  const PadTandaTangan({super.key, this.judul = 'Tanda tangan calon peserta'});
-  final String judul;
+  const PadTandaTangan({super.key, this.judul = 'Tanda tangan calon peserta', this.lebarMaks = double.infinity, this.tombol = 'Gunakan tanda tangan ini'});
+  final String judul, tombol;
+  final double lebarMaks;
 
   @override
   State<PadTandaTangan> createState() => PadTandaTanganState();
@@ -518,7 +519,7 @@ class PadTandaTanganState extends State<PadTandaTangan> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: LayoutBuilder(builder: (c, k) {
-              _ukuran = Size(k.maxWidth, k.maxHeight.clamp(120, 320).toDouble());
+              _ukuran = Size(k.maxWidth < widget.lebarMaks ? k.maxWidth : widget.lebarMaks, k.maxHeight.clamp(120, 320).toDouble());
               return Align(
                 alignment: Alignment.topCenter,
                 child: Container(
@@ -537,7 +538,7 @@ class PadTandaTanganState extends State<PadTandaTangan> {
         ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _selesai, child: const Text('Gunakan tanda tangan ini')),
+          child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _selesai, child: Text(widget.tombol)),
         ),
       ]),
     );

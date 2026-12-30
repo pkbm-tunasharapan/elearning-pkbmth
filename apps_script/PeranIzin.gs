@@ -118,6 +118,7 @@ var IZN = {
     ['promosi', 'Popup Promosi', 'Pengguna & Komunikasi', ['Admin'], /^wa(AdminPromosiSimpan|StafPromosiAtur)$/],
     ['ruangStaf', 'Ruang Staf & chat kelas', 'Pengguna & Komunikasi', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'], /^waStafRuang(Daftar|Kirim)$/],
     ['pengajuanTutor', 'Pengajuan Tutor', 'Pengguna & Komunikasi', ['Admin'], /^waAdminTutor\w*$/],
+    ['kontrakTutor', 'Kontrak Kerja Tutor', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafKontrak\w*$/],   // v1.203.0
     // v1.202.0: diajukan tutor, diputuskan Kepala Sekolah
     ['pengunduran', 'Pengunduran Diri Tutor', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafPengunduran(Status|Ajukan|Batal|Daftar|Putus|Surat)$/],
     ['arsip', 'Arsip Data & data offline', 'Sistem', ['Admin', 'Kepala Sekolah'], /^wa(Staf(Arsip|Semester)\w*|Admin(Arsip|Offline|Semester)\w*)$/],

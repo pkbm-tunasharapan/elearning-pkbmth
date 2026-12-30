@@ -79,6 +79,8 @@ var NP = {
       wajib: ['Admin', 'Kepala Sekolah'], batas: ['Admin', 'Kepala Sekolah', 'Bendahara'] },
     { kode: 'kl_putus', nama: 'Keputusan / perubahan kelayakan ujian', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
     { kode: 'kl_panggil', nama: 'Panggilan dari bagian kurikulum / keuangan', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
+    { kode: 'kontrak_tutor', nama: 'Kontrak kerja menunggu persetujuan (diingatkan tiap hari)', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
+    { kode: 'kontrak_admin', nama: 'Kontrak tutor disetujui / keberatan', grup: 'Pengguna', sasaran: 'peran', peran: ['Kepala Sekolah', 'Admin'], fitur: 'kontrakTutor' },
     { kode: 'pengunduran_diajukan', nama: 'Tutor mengajukan pengunduran diri', grup: 'Pengguna', sasaran: 'peran', peran: ['Kepala Sekolah', 'Admin'], fitur: 'pengunduran' },
     { kode: 'pengunduran_diputus', nama: 'Pengunduran diri disetujui / ditolak', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
     { kode: 'tutor_mapel_baru', nama: 'Tutor baru mengajukan mapel', grup: 'Pengguna', sasaran: 'peran', peran: ['Admin'], fitur: 'pengajuanTutor' }
@@ -250,6 +252,7 @@ function npPastikanPemicu_(paksa) {
   pr.setProperty('np_pemicu', '1');
 }
 function pemicuNotifHarian() {
+  try { ktrIngat_(); } catch (eK) { try { pmlCatatGalat_('pemicu', 'ktrIngat_', String(eK && eK.message || eK), eK && eK.stack, '', ''); } catch (eK1) {} }   // v1.203.0
   try { sbPengingatRemedial_(); } catch (eR) {}   // v1.57.0
   try { if (typeof bsHarian_ === 'function') bsHarian_(); } catch (eB) { try { pmlCatatGalat_('pemicu', 'bsHarian_', String(eB && eB.message || eB), eB && eB.stack, '', ''); } catch (eB1) {} }   // v1.102.0: biaya standar
   try { if (typeof agPengingatLibur_ === 'function') agPengingatLibur_(); } catch (eL) { try { pmlCatatGalat_('pemicu', 'agPengingatLibur_', String(eL && eL.message || eL), eL && eL.stack, '', ''); } catch (eL1) {} }   // v1.95.0: pengingat H-1 libur

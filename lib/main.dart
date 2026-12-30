@@ -11,6 +11,7 @@ import 'config.dart';
 import 'lokasi/izin_lokasi.dart';
 import 'notif.dart';
 import 'pengguna/lihat_sebagai.dart';
+import 'pengguna/kontrak_tutor.dart';
 import 'pengguna/pengunduran.dart';
 import 'pemberitahuan.dart';
 import 'pemeliharaan/sistem.dart';
@@ -100,9 +101,15 @@ class _AplikasiStafState extends State<AplikasiStaf> {
   }
 
   bool? _notifJalan;
+  bool _kontrakWajib = false;
 
   void _aturNotif() {
     ProfilAkun.instance.pastikan();
+    // v1.203.0: layar yang masih terbuka ditutup supaya layar kontrak terlihat
+    if (_kontrakWajib != Sesi.instance.kontrakWajib) {
+      _kontrakWajib = Sesi.instance.kontrakWajib;
+      if (_kontrakWajib) WidgetsBinding.instance.addPostFrameCallback((_) => Notif.instance.kunciNavigator.currentState?.popUntil((r) => r.isFirst));
+    }
     final masuk = (Sesi.instance.masuk && !Sesi.instance.mantan) || SesiSiswa.instance.masuk;
     if (masuk == _notifJalan) return;
     final sebelumnya = _notifJalan;
@@ -178,6 +185,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
           }
           if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}')); // v1.104.0
           if (s.masuk && s.mantan) return MantanTutorScreen(key: ValueKey('mt${s.token}')); // v1.202.0
+          if (s.masuk && s.kontrakWajib && !ModeLihat.instance.aktif) return KontrakSayaScreen(key: ValueKey('kt${s.token}'), wajib: true); // v1.203.0
           return s.masuk ? GerbangLokasi(key: ValueKey('gh${s.token}'), child: HomeScreen(key: ValueKey('h${s.token}'))) : const LoginScreen(); // v1.83.1: ganti akun (mode lihat) -> beranda baru
         },
       ),

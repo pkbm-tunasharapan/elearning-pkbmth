@@ -48,6 +48,15 @@ class Sesi extends ChangeNotifier {
   /// v1.202.0: tutor yang pengunduran dirinya disetujui; server hanya melayani biodatanya.
   bool get mantan => profil['mantan'] == true;
 
+  /// v1.203.0: kontrak kerja menunggu persetujuan; server hanya melayani kontrak dan profil.
+  bool get kontrakWajib => profil['kontrakWajib'] == true;
+  void aturKontrakWajib(bool v) {
+    if (v == kontrakWajib || ModeLihat.instance.aktif) return;
+    profil = {...profil, 'kontrakWajib': v};
+    unawaited(_simpanProfil());
+    notifyListeners();
+  }
+
   /// v1.73.0: materi, tugas, soal, kurikulum, dan jadwal ujian disusun Admin, Kepala Sekolah, Koordinator Kurikulum.
   /// Tutor (online & tatap muka) hanya melihat; Tutor Online menilai siswa unit penugasannya.
   bool get bolehSusunMateri => isAdmin || peran == 'Kepala Sekolah' || peran == 'Koordinator Kurikulum';
@@ -70,6 +79,7 @@ class Sesi extends ChangeNotifier {
   bool get masuk => token != null && profil.isNotEmpty;
 
   Future<void> muat() async {
+    Api.instance.onKontrakBelum = () => aturKontrakWajib(true);
     Api.instance.onSesiHabis = () {
       // v1.81.0: sesi mode lihat habis -> kembali ke akun Admin (bukan keluar)
       if (ModeLihat.instance.aktif) {

@@ -69,6 +69,7 @@ import 'buku_sumber.dart';
 import 'siswa/aktivasi_qr.dart';
 import 'siswa/kartu_qr_massal.dart';
 import 'siswa/surat_diterima.dart';
+import 'pengguna/kontrak_tutor.dart';
 import 'pengguna/pengunduran.dart';
 
 /// Satu menu aplikasi. Bila [native] null, menu dibuka lewat versi web staf
@@ -264,6 +265,7 @@ final List<MenuApp> semuaMenu = [
       native: () => const KinerjaTutorScreen()),
   MenuApp(id: 'aturNilai', judul: 'Aturan Nilai', ikon: Icons.rule_rounded, peran: {'Admin'}, native: () => const AturNilaiScreen()),
   MenuApp(id: 'honorSaya', judul: 'Saldo Honor', ikon: Icons.account_balance_wallet_outlined, peran: {'Tutor'}, native: () => const HonorSayaScreen(), utama: true),
+  MenuApp(id: 'kontrakTutor', judul: 'Kontrak Tutor', ikon: Icons.handshake_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const KontrakTutorScreen()), // v1.203.0; tutor lewat Profil
   MenuApp(id: 'pengunduran', judul: 'Pengunduran Diri Tutor', ikon: Icons.assignment_return_outlined, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const PengunduranScreen()), // v1.202.0; tutor lewat Profil
   MenuApp(id: 'dataInduk', judul: 'Data Induk', ikon: Icons.storage_rounded, peran: {'Admin', 'Superadmin', 'Kepala Sekolah'}, native: () => const DataIndukScreen()),
   MenuApp(id: 'keuangan', judul: 'Keuangan', ikon: Icons.account_balance_outlined, peran: {'Admin', 'Bendahara', 'Superadmin', 'Kepala Sekolah'}, native: () => const KeuanganScreen(), utama: true),
@@ -468,6 +470,7 @@ const _grupMenu = <String, String>{
   'peranIzin': 'Pengguna',
   'lihatSebagai': 'Pengguna',
   'pengajuanTutor': 'Pengguna',
+  'kontrakTutor': 'Pengguna',
   'pengunduran': 'Pengguna',
   'kinerja': 'Pengguna',
   'broadcast': 'Komunikasi',
@@ -503,6 +506,7 @@ const _kataKunci = <String, String>{
   'laporanDapodik': 'dapodik selisih beda cocok perbaiki laporan data induk belum terdaftar',
   'suratDiterima': 'surat keterangan diterima suket pendaftaran siswa baru cetak nomor',
   'suratAktif': 'surat keterangan sekolah aktif siswa suket rombel kelas cetak nomor kop ttd kepala',
+  'kontrakTutor': 'kontrak kerja sk pengangkatan surat tugas honor semester tanda tangan',
   'pengunduran': 'resign mundur berhenti keluar tutor nonaktif surat',
   'agendaSurat': 'agenda penomoran nomor surat keluar yayasan lembaga sk undangan surat tugas edaran permohonan',
   'aturSurat': 'cap stempel tanda tangan ttd surat pengaturan transparan',

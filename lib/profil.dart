@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'api.dart';
 import 'config.dart';
 import 'penanda.dart';
+import 'pengguna/kontrak_tutor.dart';
 import 'pengguna/pengunduran.dart';
 import 'session.dart';
 import 'siswa/kartu_siswa.dart';
@@ -413,6 +414,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 onPressed: () => gantiModeTutor(context),
                 icon: const Icon(Icons.swap_horiz_rounded),
                 label: Text(Sesi.instance.modeTutor ? 'Kembali ke ${Sesi.instance.peranUtama}' : 'Beralih ke mode Tutor'),
+              ),
+            ),
+          // v1.203.0
+          if (!siswa && Sesi.instance.isTutor && !Sesi.instance.mantan)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const KontrakSayaScreen())),
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Kontrak kerja saya'),
               ),
             ),
           // v1.202.0: hanya akun yang peran utamanya Tutor

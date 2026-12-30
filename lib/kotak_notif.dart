@@ -23,6 +23,7 @@ import 'nilai/nilai_unit.dart';
 import 'siswa/sesi_siswa.dart';
 import 'siswa/tagihan_siswa.dart';
 import 'widgets.dart';
+import 'pengguna/kontrak_tutor.dart';
 import 'pengguna/pengunduran.dart';
 
 /// v1.50.0: lonceng notifikasi dengan angka belum dibaca. Ketuk -> kotak masuk.
@@ -87,6 +88,14 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
       if (siswa) nav.popUntil((r) => r.isFirst);
     case 'pengunduran':   // v1.202.0
       if (!siswa) layar = const PengunduranScreen();
+    case 'kontrak_saya':   // v1.203.0
+      if (!siswa && Sesi.instance.kontrakWajib) {
+        nav.popUntil((r) => r.isFirst);
+      } else if (!siswa) {
+        layar = const KontrakSayaScreen();
+      }
+    case 'kontrak_tutor':
+      if (!siswa) layar = const KontrakTutorScreen();
     case 'nilai_unit':   // v1.140.0
       if (!siswa) layar = const NilaiUnitScreen();
     case 'kotak_ujian':

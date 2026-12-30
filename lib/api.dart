@@ -124,6 +124,9 @@ class Api {
   /// Dipanggil setiap kali backend menyatakan sesi habis.
   void Function()? onSesiHabis;
 
+  /// v1.203.0: server menolak karena kontrak kerja tutor belum disetujui.
+  void Function()? onKontrakBelum;
+
   /// v1.179.0: sesi siswa yang token Apps Script-nya sudah / hampir pasti habis. [siapkanArgs] menunggu token baru sebelum
   /// permintaan dikirim; [pulihkanArgs] dipanggil sesudah server menjawab sesi habis (null = tidak bisa dipulihkan).
   /// Dipasang SesiSiswa. Server memeriksa sesi sebelum menulis apa pun, jadi mengulang sekali aman.
@@ -378,6 +381,8 @@ class Api {
       onModeLihatHabis!();
     } else if (err.sesiHabis && onSesiHabis != null) {
       onSesiHabis!();
+    } else if (asli.contains('KONTRAK_BELUM')) {
+      onKontrakBelum?.call();
     }
     throw err;
   }

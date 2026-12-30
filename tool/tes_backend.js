@@ -7654,5 +7654,89 @@ tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, 
   sama([g.rpgTutorPer_('R1|MTK', 'SMP', ganjil), g.rpgTutorPer_('R1|MTK', 'SMP', d.kini)], ['T1', null], 'leger semester lama tetap memakai tutor lama');
 }));
 
+// v1.203.0: kontrak kerja tutor per semester
+const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
+  '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00+07:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00+07:00') }));
+const KTR_G = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const ktrDunia = (f) => {
+  const d = { tab: lembarSel([g.KTR.HDR.slice()]), honor: 250000, kepala: 'Kepala Satu, M.Pd', kabar: [], agenda: {}, per: { tahun: '2026/2027', semester: 'Genap' }, siap: true };
+  const user = { P1: { id: 'P1', nama: 'Bu Tutor', peran: 'Tutor' }, P2: { id: 'P2', nama: 'Pak Dua', peran: 'Tutor' }, KS: { id: 'KS', nama: 'Kepala Satu, M.Pd', peran: 'Kepala Sekolah' }, AD: { id: 'AD', nama: 'Admin', peran: 'Admin' }, KU: { id: 'KU', nama: 'Koor', peran: 'Koordinator Unit' } };
+  const unit = [{ id: 'SMP', nama: 'Sampiran', aktif: true, utama: true }, { id: 'LSR', nama: 'Losari', aktif: true }];
+  d.peta = { 'R1|MTK': { SMP: 'T1', LSR: 'T1' }, 'R2|MTK': { SMP: 'T1', LSR: 'T1' }, 'R1|IPA': { SMP: 'T1', LSR: 'T2' } };
+  const pm = (id, m, h) => ({ aktif: true, idTutor: id, idRombel: 'R1', kodeMapel: m, hari: h, mulai: m === 'MTK' ? '13:00' : '14:30', selesai: m === 'MTK' ? '14:30' : '16:00', unit: '', minggu: '', dari: '', sampai: '' });
+  g.KTR_KUNCI_MEMO_ = null; props.deleteProperty('KTR_KUNCI');
+  return gantiG({
+    stafDariToken_: (t) => { const u = Object.assign({}, user[t]); g.ktrJaga_(u); return u; }, absTutorSaya_: (p) => ({ P1: { id: 'T1' }, P2: { id: 'T2' } }[p.id] || null), honPetaPengguna_: () => ({ T1: [user.P1], T2: [user.P2] }),
+    absPetaTutor_: () => ({ T1: { nama: 'Bu <Tutor>', aktif: true }, T2: { nama: 'Pak Dua', aktif: true }, T3: { nama: 'Kosong', aktif: true }, T4: { nama: 'Lama', aktif: false } }),
+    absBaca_: (n) => { const s = n === 'TUTOR' ? lembarSel([['ID TUTOR', 'NIK'], ['T1', "3209000000000001"], ['T2', '']]) : d.tab, v = s.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: s, v, h }; }, absLupakan_: () => {},
+    nilPeriode_: () => d.per, tsBaca_: () => ({ [g.arsKunciPer_(d.per)]: { berlaku: true } }), tsTutup_: () => false, pgoPeta_: () => Object.keys(d.peta).reduce((o, k) => Object.assign(o, { [k]: { semua: '', unit: d.peta[k] } }), {}),
+    pgoPasangan_: () => [['R1', 'MTK', 'C10', 'Matematika'], ['R2', 'MTK', 'C11', 'Matematika'], ['R1', 'IPA', 'C10', 'IPA']].map((r) => ({ idRombel: r[0], kodeMapel: r[1], namaRombel: r[2], namaMapel: r[3] })), utuJumlah_: () => ({}), ubUnit_: () => unit, ubUtama_: () => 'SMP',
+    honAturan_: () => ({ mode: 'bulanan', honorBulanan: d.honor, honorTutor: {}, tanggalBayar: 5 }), taBaca_: () => ({ label: '2026/2027', uts: 9, uas: 18, upk: 17, kaldik: { s2: { libur: [{ dari: '2027-02-08', sampai: '2027-02-14', nama: 'Awal Ramadan' }, { dari: '2027-03-08', sampai: '2027-03-21', nama: 'Idul Fitri' }] } } }),
+    taJadwal_: () => ({ 2: KTR_SESI }), jadBacaPm_: () => ({ data: [pm('T1', 'MTK', 'Sabtu'), pm('T1', 'IPA', 'Sabtu')].concat(d.pm || []) }), jadBerlakuDasar_: (x, t) => x.hari === g.jadHariDari_(t), agLiburPm_: (x, t) => (t === '2027-05-01' ? { nama: 'Hari Buruh' } : t === (d.libur || '') ? { nama: 'Libur' } : null),
+    kwKop_: () => ({ nama: 'PKBM Tunas Harapan', yayasan: 'Yayasan', kepala: d.kepala, kota: 'Cirebon', alamat: 'Jl. Contoh 1', logo: 'AAAA', baris: ['Izin Operasional 400.3/123/Disdik • NPSN 1'] }), kluDok_: (c, h) => '<html><head><style></style></head><body>' + h.map((x) => (typeof x === 'string' ? x : x.html)).join('<hr>') + '</body></html>',
+    kluPdf_: (h, nama) => { d.html = h; return { nama, b64: 'x' }; }, catat_: () => {}, npKirim_: (k, o) => { d.kabar.push([k, o.ref, (o.tutor || []).join()]); }, SpreadsheetApp: { flush() {} },
+    srtTambah_: (o) => { d.agenda[o.ref] = d.agenda[o.ref] || (Object.keys(d.agenda).length + 1) + '/' + g.SRT.JENIS.find((j) => j[0] === o.jenis)[1]; return { nomor: d.agenda[o.ref] }; },
+  }, () => { const fn0 = g.API_FN_SAAT_INI_; try { return f(d); } finally { g.API_FN_SAAT_INI_ = fn0; g.KTR_KUNCI_MEMO_ = null; props.deleteProperty('KTR_KUNCI'); } });
+};
+const ktrTtd = () => g.waStafKontrakTtdSimpan('KS', { sidik: g.waStafKontrakData('KS').sidik, paraf: KTR_G });
+const ktrDi = (fn, ...a) => { g.API_FN_SAAT_INI_ = fn; g.KTR_KUNCI_MEMO_ = null; return g[fn](...a); };
+tes('v1.203.0 kontrak: kewajiban per bulan dari kalender & jadwal (sesi + TTM, minggu UAS 3 tugas, tanpa TTM di jeda, libur, dan UAS)', () => ktrDunia(() => {
+  const o = g.ktrBahan_(g.ktrPeriode_()), a = o.T1.d;
+  sama([a.kelas, a.mapel.map((m) => [m.mapel, m.rombel.join(), m.unit])], [3, [['IPA', 'C10', 'Sampiran'], ['Matematika', 'C10,C11', 'Losari, Sampiran']]]);
+  sama([a.ttm.length, a.libur, a.jadwal, a.tempat], [16, { 13: 'Hari Buruh' }, ['Sabtu 13.00–16.00'], ['Sampiran']], 'dua kelas pada tanggal sama = satu TTM');
+  sama(a.bulan.map((b) => [b.b.slice(5), b.sesi.length, b.ttm.length, b.q, b.per]), [['01', 3, 3, 6, 42000], ['02', 3, 3, 6, 42000], ['03', 3, 2, 5, 50000], ['04', 4, 4, 8, 31000], ['05', 4, 4, 8, 31000], ['06', 1, 0, 3, 83000]]);
+  sama(a.jeda.map((j) => [j.a, j.b, j.ket]), [['2027-02-08', '2027-02-14', 'Awal Ramadan'], ['2027-03-08', '2027-03-21', 'Idul Fitri'], ['2027-05-31', '2027-06-06', '']]);
+  sama([o.T2.kurang, o.T3.kurang, 'T4' in o], [[], ['belum punya mapel semester ini', 'belum punya akun aplikasi'], false]);
+}));
+tes('v1.203.0 kontrak: hanya KS menandatangani; terkirim hanya ke tutor yang siap; aplikasi tutor terkunci sampai disetujui, SK & ST terbit sekali', () => ktrDunia((d) => {
+  sama(g.waStafKontrakData('AD').tutor.map((t) => t.siap), [false, false, false], 'belum ditandatangani KS');
+  sama([/Kepala Sekolah/.test(galatDari(() => g.waStafKontrakTtdSimpan('AD', {}))), /Muat ulang/.test(galatDari(() => g.waStafKontrakTtdSimpan('KS', { sidik: 'x', paraf: KTR_G }))), /diatur/.test(galatDari(() => g.waStafKontrakData('KU')))], [true, true, true]);
+  ktrTtd();
+  const r = g.waStafKontrakKirim('AD', { tutor: ['T1', 'T3'] });
+  sama([r.hasil.baru, r.hasil.lewat, d.kabar.length], [1, ['Kosong'], 1]);
+  const id = r.tutor.find((t) => t.id === 'T1').idKontrak, kunci = (t) => /KONTRAK_BELUM/.test(galatDari(() => ktrDi('waStafKontrakSaya', t) && ((g.API_FN_SAAT_INI_ = 'waStafBeranda'), g.stafDariToken_(t))));
+  sama([kunci('P1'), kunci('P2')], [true, false]);
+  const isi = { id, setuju: true, nik: '3209000000000001', alamat: 'Desa Sampiran RT 1 RW 2', ttd: KTR_G, paraf: KTR_G }, setuju = (x) => ktrDi('waStafKontrakSetujui', 'P1', Object.assign({}, isi, x));
+  sama(/baca dulu/.test(galatDari(() => setuju({}))), true);
+  sama(/tidak ditemukan/.test(galatDari(() => ktrDi('waStafKontrakPdf', 'P2', { id }))), true, 'milik tutor lain');
+  sama([ktrDi('waStafKontrakPdf', 'P1', { id }).kaki.paraf1 === KTR_G, g.waStafKontrakData('AD').tutor[0].status], [true, 'Dibaca']);
+  sama([/&lt;Tutor&gt;/.test(d.html), /<Tutor>/.test(d.html), /\{\{|undefined|NaN/.test(d.html), /data-wm/.test(d.html), /data-ttdks/.test(d.html)], [true, false, false, true, true]);
+  sama([/Centang/.test(galatDari(() => setuju({ setuju: false }))), /16 angka/.test(galatDari(() => setuju({ nik: '12' }))), /alamat/.test(galatDari(() => setuju({ alamat: 'x' }))), /Tanda tangan/.test(galatDari(() => setuju({ ttd: '' }))), /Paraf/.test(galatDari(() => setuju({ paraf: 'x' }))),
+    /terbit setelah/.test(galatDari(() => ktrDi('waStafKontrakPdf', 'P1', { id, jenis: 'sk' })))], [true, true, true, true, true, true]);
+  const s = setuju({}).data[0];
+  sama([s.status, s.nomorSk, s.nomorSt, kunci('P1')], ['Disetujui', '2/SK', '3/ST', false]);
+  setuju({ alamat: 'Alamat lain yang tidak boleh masuk' });
+  sama([Object.keys(d.agenda).length, ktrDi('waStafKontrakSaya', 'P1').alamat], [3, isi.alamat], 'menyetujui dua kali tidak mengubah apa pun');
+  d.kepala = 'Kepala Dua, S.Pd';
+  ['sk', 'st', 'kontrak'].forEach((j) => { ktrDi('waStafKontrakPdf', 'P1', { id, jenis: j }); sama([/Kepala Satu/.test(d.html), /Kepala Dua/.test(d.html), /\{\{|undefined|NaN/.test(d.html)], [true, false, false], j + ': kepala saat kontrak dibuat'); });
+  sama(g.waStafKontrakData('AD').tutor.map((t) => t.siap), [false, false, false], 'kepala baru harus menandatangani lagi');
+}));
+tes('v1.203.0 kontrak: keberatan membuka kunci sampai dijawab; ditarik; isi berubah atau TTM bertambah -> kontrak pengganti, libur baru tidak', () => ktrDunia((d) => {
+  ktrTtd(); g.waStafKontrakKirim('AD', { tutor: ['T1'] });
+  const baris = () => g.waStafKontrakData('AD').tutor.find((t) => t.id === 'T1'), id = baris().idKontrak, terkunci = () => { g.KTR_KUNCI_MEMO_ = null; return g.ktrTerkunci_({ id: 'P1', peran: 'Tutor' }); };
+  ktrDi('waStafKontrakKeberatanAjukan', 'P1', { id, alasan: 'Unit Losari terlalu jauh dari rumah saya.' });
+  sama([terkunci(), /belum dijawab/.test(galatDari(() => ktrDi('waStafKontrakSetujui', 'P1', { id, setuju: true, nik: '3209000000000001', alamat: 'Desa Sampiran RT 1', ttd: KTR_G, paraf: KTR_G })))], [false, true]);
+  ktrDi('waStafKontrakJawabSimpan', 'AD', { id, jawaban: 'Losari hanya daring, tidak perlu datang.' });
+  sama([terkunci(), baris().status, baris().jawaban.length > 5], [true, 'Terkirim', true]);
+  d.libur = '2027-01-16';
+  sama([baris().beda, baris().ttm], [false, 15], 'TTM berkurang karena libur: tanpa adendum');
+  d.libur = ''; d.honor = 300000;
+  sama([baris().beda, baris().siap], [true, false], 'honor berubah: KS menandatangani lagi');
+  ktrTtd(); g.waStafKontrakKirim('AD', { tutor: ['T1'] });
+  const b2 = baris();
+  sama([b2.beda, b2.idKontrak === id, ktrDi('waStafKontrakSaya', 'P1').data.length], [false, false, 1], 'hanya kontrak pengganti yang berlaku');
+  sama(/diganti/.test(galatDari(() => ktrDi('waStafKontrakSetujui', 'P1', { id, setuju: true, nik: '3209000000000001', alamat: 'Desa Sampiran RT 1', ttd: KTR_G, paraf: KTR_G }))), true);
+  d.pm = [{ aktif: true, idTutor: 'T1', idRombel: 'R1', kodeMapel: 'MTK', hari: 'Minggu', mulai: '09:00', selesai: '10:00', unit: 'LSR' }];
+  sama([baris().beda, baris().siap], [true, true]);
+  g.waStafKontrakBatal('AD', b2.idKontrak);
+  sama([baris().status, terkunci()], ['', false]);
+}));
+tes('v1.203.0 kontrak: pengingat harian sekali sehari, berhenti sesudah semester berakhir', () => ktrDunia((d) => {
+  ktrTtd(); g.waStafKontrakKirim('AD', { tutor: ['T1', 'T2'] }); d.kabar.length = 0;
+  sama(g.ktrIngat_(), 0, 'hari pengiriman tidak diingatkan lagi');
+  gantiG({ absHariIni_: () => '2027-01-05' }, () => { sama([g.ktrIngat_(), d.kabar.map((k) => /2027-01-05$/.test(k[1]) && k[2])], [2, ['T1', 'T2']]); });
+  gantiG({ absHariIni_: () => '2027-07-01' }, () => { sama([g.ktrIngat_(), g.ktrTerkunci_({ id: 'P1', peran: 'Tutor' })], [0, false]); });
+}));
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
