@@ -500,7 +500,7 @@ function taSiswaMapel_(ctx) {
     if (n) out.push(n);
   }
   out.sort();
-  return out;
+  return utuPilih_(ctx.p, ctx.m, out);   // v1.201.0: siswa unit tutor
 }
 
 function taTugasPerSesi_(idMapel) {
@@ -518,7 +518,7 @@ function taTugasPerSesi_(idMapel) {
   return peta;
 }
 
-function taRingkasBuka_(idMapel, nowMs) {
+function taRingkasBuka_(idMapel, nowMs, ctx) {
   var out = [];
   taBacaBuka_().forEach(function(b) {
     if (b.idMapel !== String(idMapel)) return;
@@ -526,7 +526,7 @@ function taRingkasBuka_(idMapel, nowMs) {
       berlaku: taWaktuTeks_(b.berlakuMs), status: b.dicabut ? 'Dicabut' : (b.berlakuMs > nowMs ? 'Aktif' : 'Kedaluwarsa') });
   });
   out.reverse();
-  return out.slice(0, 60);
+  return (ctx ? utuPilih_(ctx.p, ctx.m, out, function(x) { return x.nama; }) : out).slice(0, 60);
 }
 
 function waStafBukaSesiDaftar(token, idMapel) {
@@ -536,7 +536,7 @@ function waStafBukaSesiDaftar(token, idMapel) {
   var lewat = taDaftar_(cfg, now).filter(function(s) { return s.status === 'lewat' && tugas[s.nama]; }).reverse();
   return {
     mapel: ctx.m.namaMapel, rombel: ctx.m.namaRombel, masaBukaHari: cfg.masaBukaHari, minAlasan: TA.MIN_ALASAN,
-    siswa: taSiswaMapel_(ctx), sesi: lewat, riwayat: taRingkasBuka_(idMapel, now)
+    siswa: taSiswaMapel_(ctx), sesi: lewat, riwayat: taRingkasBuka_(idMapel, now, ctx)
   };
 }
 
@@ -566,7 +566,7 @@ function waStafBukaSesi(token, idMapel, nama, namaSesi, alasan) {
     ]);
     if (typeof bljKotor_ === 'function') bljKotor_();   // v1.92.0
     kmCatat_(ctx.p, idMapel, 'Buka sesi siswa', siswa + ' · ' + info.nama + ' · ' + alasanBersih, 'OK');
-    return { riwayat: taRingkasBuka_(idMapel, now), berlaku: taWaktuTeks_(berlaku) };
+    return { riwayat: taRingkasBuka_(idMapel, now, ctx), berlaku: taWaktuTeks_(berlaku) };
   } finally {
     kunci.releaseLock();
   }
@@ -582,10 +582,11 @@ function waStafBukaSesiCabut(token, idMapel, idBuka) {
       var b = daftar[i];
       if (b.id !== String(idBuka)) continue;
       if (b.idMapel !== String(idMapel)) throw new Error('Catatan ini bukan milik mapel yang dipilih.');
+      utuWajibSiswa_(ctx.p, ctx.m, b.nama);
       taSheetBuka_().getRange(b.baris, TA.HEADERS_BUKA.length).setValue('Dicabut ' + taWaktuTeks_(new Date().getTime()) + ' oleh ' + ctx.p.nama);
       if (typeof bljKotor_ === 'function') bljKotor_();   // v1.92.0
       kmCatat_(ctx.p, idMapel, 'Cabut buka sesi', b.nama + ' · ' + b.sesi, 'OK');
-      return { riwayat: taRingkasBuka_(idMapel, new Date().getTime()) };
+      return { riwayat: taRingkasBuka_(idMapel, new Date().getTime(), ctx) };
     }
     throw new Error('Catatan tidak ditemukan.');
   } finally {

@@ -286,7 +286,7 @@ function waStafRuangCek(token, sejakMs, sejakJawabanMs) {
     // notifikasi jawaban diskusi baru hanya untuk tutor pengampu mapel itu (penilaian = tanggung jawab pengampu)
     var milik = ndMilikMap_(p), petaNilai = {};
     Object.keys(peta).forEach(function(k) { if (k.indexOf(RUANG.AWALAN_MAPEL) === 0 && milik[k.slice(RUANG.AWALAN_MAPEL.length)] === true) petaNilai[k] = peta[k]; });
-    h.jawaban = nvBaruStaf_(petaNilai, sejakJawabanMs, h.sekarangMs);
+    h.jawaban = nvBaruStaf_(petaNilai, sejakJawabanMs, h.sekarangMs, p);
   } catch (e) { h.jawaban = []; }
   return h;
 }

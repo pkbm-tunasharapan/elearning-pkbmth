@@ -752,12 +752,12 @@ function abDaftarSiswa_(idRombel) {
 }
 
 // Hadir dan persen dihitung dari sesi yang SUDAH BERAKHIR; sesi yang sedang berjalan ditampilkan terpisah dan belum menurunkan persen.
-function abRekapMapel_(idMapel, idRombel, cfg, now) {
+function abRekapMapel_(idMapel, idRombel, cfg, now, boleh) {
   var sesi = abSesiBerjalan_(cfg, now);
   var baris = abBaca_(idMapel), peta = {};
   baris.forEach(function(r) { (peta[r.kunciNama] = peta[r.kunciNama] || {})[r.smt + '|' + r.n] = r; });
   var berakhir = sesi.filter(function(s) { return s.status === 'lewat'; });
-  var siswa = abDaftarSiswa_(idRombel).map(function(nama) {
+  var siswa = abDaftarSiswa_(idRombel).filter(function(n) { return !boleh || boleh(n); }).map(function(nama) {
     var h = peta[normNama_(nama)] || {}, hadir = {}, jml = 0;
     sesi.forEach(function(s) { if (h[s.key]) hadir[s.key] = h[s.key].waktu; });
     berakhir.forEach(function(s) { if (h[s.key]) jml++; });
@@ -770,7 +770,7 @@ function abRekapMapel_(idMapel, idRombel, cfg, now) {
 function waStafAbsensi(token, idMapel) {
   var r = wajibMapel_(token, idMapel);
   var cfg = taBaca_(), now = new Date().getTime();
-  var rek = abRekapMapel_(idMapel, r.m.idRombel, cfg, now);
+  var rek = abRekapMapel_(idMapel, r.m.idRombel, cfg, now, utuSaring_(r.p, r.m));
   var kini = rek.sesi.filter(function(s) { return s.status === 'berjalan'; })[0] || null;
   return {
     namaMapel: r.m.namaMapel, namaRombel: r.m.namaRombel, sekarangMs: now,

@@ -9,6 +9,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'unit_tutor.dart';
 
 String? get _t => Sesi.instance.token;
 
@@ -186,6 +187,15 @@ class _PengampuOnlineTabState extends State<PengampuOnlineTab> {
                   const SizedBox(height: 8),
                   Text('${semua.length} kelas · ${angka(kurang['online'])} unit belum punya Tutor Online · ${angka(kurang['tatapMuka'])} unit belum berjadwal tatap muka',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () async {
+                      final ganti = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => UnitTutorScreen(data: d)));
+                      if (ganti == true && mounted) setState(() => _v++);
+                    },
+                    icon: const Icon(Icons.groups_rounded, size: 18),
+                    label: const Text('Unit per tutor'),
+                  ),
                   if (ubah) ...[
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 6, children: [

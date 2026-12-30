@@ -222,7 +222,7 @@ function bljAcuan_(now) {
   return { materi: materi, mapel: mapel, sesi: sesi, tutup: tutup, siswa: siswa };
 }
 
-// Izin staf per mapel untuk Supabase: lihat (wajibMapel_), nilai (ndBolehNilai_), saring siswa unit (pgoSaringSiswaBm_).
+// Izin staf per mapel untuk Supabase: lihat (wajibMapel_), nilai (ndBolehNilai_), saring siswa unit (utuSaring_).
 // Hanya baris yang PASTI diizinkan; selebihnya aplikasi memakai jalur Apps Script (pemeriksaan lengkap).
 // v1.113.1: memo baca sheet selama perhitungan (hanya membaca; staf x mapel memanggil pemeriksa yang membaca tab
 // yang sama ribuan kali; di pemicu memo tidak aktif sehingga tiap panggilan membaca ulang sheet: 115-200 dtk).
@@ -246,12 +246,10 @@ function bljIzinHitung_() {
         var lihat = semua || enr[u.id + '|' + m.idMapel] || (typeof pgoBolehLihat_ === 'function' && pgoBolehLihat_(u, m.idMapel));
         if (!lihat) return;
         var nilai = ndBolehNilai_(u, m.idMapel, peta), saring = null;
-        if (nilai && typeof pgoSaringSiswaBm_ === 'function') {
-          var sr = pgoSaringSiswaBm_(u, m);
-          if (sr) {
-            if (!roster[m.idRombel]) roster[m.idRombel] = bacaRoster_(m.idRombel);
-            saring = roster[m.idRombel].filter(function(s) { return sr(s.nama); }).map(function(s) { return s.k; });
-          }
+        var sr = utuSaring_(u, m);   // v1.201.0: juga mapel yang hanya dilihat (tatap muka)
+        if (sr) {
+          if (!roster[m.idRombel]) roster[m.idRombel] = bacaRoster_(m.idRombel);
+          saring = roster[m.idRombel].filter(function(s) { return sr(s.nama); }).map(function(s) { return s.k; });
         }
         izin.push({ p: u.id, m: m.idMapel, n: !!nilai, s: saring });
       } catch (e) {}
@@ -269,7 +267,9 @@ function bljIzinSidik_() {
   var enr = bacaEnrollment_().map(function(e) { return e.idPengguna + '|' + e.idMapel; });
   var pengguna = bacaPengguna_().map(function(u) { return u.id + '|' + u.peran + '|' + u.status + '|' + (u.peranKustom || ''); });
   var mapel = mapelAktifSemua_().map(function(m) { return m.idMapel + '|' + m.idRombel; });
-  return bljSidik_({ d: [siswa, unit, wb, enr, pengguna, mapel, pgoPeta_(), ubUtama_()] });
+  var hari = absHariIni_(), jad = jadBacaPm_().data.filter(function(x) { return x.aktif && !(x.sampai && x.sampai < hari); })
+    .map(function(x) { return x.idTutor + '|' + x.idRombel + '|' + x.kodeMapel + '|' + x.unit; }).sort();   // v1.201.0: saringan tutor tatap muka
+  return bljSidik_({ v: 2, d: [siswa, unit, wb, enr, pengguna, mapel, pgoPeta_(), ubUtama_(), jad] });
 }
 // Kirim izin staf saja ke Supabase sekarang (tanpa jawaban/acuan). Dipakai bila perlu segera (mis. siswa baru).
 function bljIzinSegarkan_() {

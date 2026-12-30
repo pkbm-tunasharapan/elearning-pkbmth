@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.201.0 — Tutor menangani siswa menurut label unit
+
+SQL `32_tutor_per_unit.sql` (tanpa mengubah data; boleh diterapkan sebelum atau sesudah aplikasi).
+
+- Dasarnya tetap PENUGASAN ONLINE (rombel × mapel × unit). Layar baru **Jadwal > Pengampu > Unit per tutor** mengatur satu atau beberapa unit per tutor sekaligus
+  untuk semua kelasnya (`UnitTutor.gs`, `utuRencana_`): pratinjau dulu, unit milik tutor lain dibiarkan kecuali "Ambil alih", unit yang dilepas dapat diberi tutor pengganti.
+- Siswa Reguler dan Flexi berlabel unit itu sama-sama ikut; siswa tanpa label = unit utama.
+- Semua layar tutor yang memuat siswa kini disaring (`utuSaring_`, `utuLintas_`, `utuRombel_`; di Supabase `private.staf_lihat_siswa` dari `bl_izin.saring`): daftar siswa,
+  Siswa per Rombel, nilai, tanggapan & belum dinilai, notifikasi, kode akses, ujian terkunci, buka sesi, sudah/belum membaca, absensi sesi, laporan kehadiran. Admin & pimpinan tidak disaring.
+- Tutor yang hanya tatap muka disaring menurut unit di jadwalnya.
+- Tunggakan honor hanya menghitung diskusi siswa unit tutor itu; sebelumnya diskusi unit lain ikut menahan honor.
+
 ## v1.200.2 — Nilai ikut saat rombel siswa dibetulkan
 
 - Tanpa SQL. Nilai tersimpan per rombel, jadi siswa yang dibetulkan dari A4 ke A5 dulu tidak punya nilai di leger A5 dan tidak ikut Kirim nilai ke Dapodik.

@@ -369,19 +369,26 @@ function pgoSaringSiswaBm_(p, m) {
   try {
     var t = absTutorSaya_(p);
     if (!t || !t.id) return null;
-    var peta = nilPetaBm_(), key = '';
-    Object.keys(peta.kelas).some(function(k) { if (peta.kelas[k].some(function(b) { return b.idMapel === m.idMapel; })) { key = k; return true; } return false; });
-    if (!key) return null;
-    var kunci = pgoKunciTutor_(key, t.id);
-    if (kunci === '' || kunci === null) return null;
-    var lab = ubPetaSiswa_(), utama = ubUtama_();
-    return function(nama) {
-      var w = sbWbSiswa_(m.idRombel, nama);
-      if (!w) return false;
-      var l = lab[w.id], u = l && l.unit ? l.unit : utama;
-      return ubDalam_(kunci, u);
-    };
+    var key = pgoKelasBm_(m.idMapel);
+    return key ? pgoFnUnit_(pgoKunciTutor_(key, t.id), m.idRombel) : null;
   } catch (e) { return null; }
+}
+// Kelas Data Induk ('rombel|mapel') dari mapel e-learning; '' bila tidak terhubung.
+function pgoKelasBm_(idMapel) {
+  var peta = nilPetaBm_(), key = '';
+  Object.keys(peta.kelas).some(function(k) { if (peta.kelas[k].some(function(b) { return b.idMapel === idMapel; })) { key = k; return true; } return false; });
+  return key;
+}
+// Kunci unit -> fungsi(nama) untuk siswa sebuah rombel e-learning. null = tanpa saringan.
+function pgoFnUnit_(kunci, idRombel) {
+  if (kunci === '' || kunci === null) return null;
+  var lab = ubPetaSiswa_(), utama = ubUtama_();
+  return function(nama) {
+    var w = sbWbSiswa_(idRombel, nama);
+    if (!w) return false;
+    var l = lab[w.id], u = l && l.unit ? l.unit : utama;
+    return ubDalam_(kunci, u);
+  };
 }
 
 // ---------- templat & impor Excel ----------

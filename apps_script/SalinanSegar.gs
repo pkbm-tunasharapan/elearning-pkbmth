@@ -20,7 +20,7 @@ var SAL = {
   STAF: ['materi', 'wb', 'rombel', 'mapel', 'enroll', 'tutor', 'pengguna', 'peran', 'izin', 'tugas', 'unit', 'ruang', 'pengaturan', 'pdm', 'nil', 'nu', 'ndis', 'rr', 'pwb', 'sbl', 'pks',
     'tag', 'ker', 'trx', 'dis', 'bs', 'hon', 'hbyr', 'slip', 'ujj', 'uja', 'muj', 'slu', 'jun'],
   DASBOR: ['wb', 'bio', 'rombel', 'pengaturan', 'ahr'],
-  BDN: ['rombel', 'mapel', 'enroll', 'tutor', 'pengguna', 'peran', 'izin', 'tugas'],
+  BDN: ['rombel', 'mapel', 'enroll', 'tutor', 'pengguna', 'peran', 'izin', 'tugas', 'unit'],
   INDUK: ['materi', 'wb', 'bio', 'rombel', 'mapel', 'enroll', 'tutor', 'unit', 'pengaturan', 'pengguna', 'peran', 'izin', 'tugas', 'sis', 'snon'],
   // simpanan menu siswa & layar staf (br_menu, staf_simpan, staf_profil), pelengkap BM_KOTOR yang berdasarkan nama fungsi
   MENU: {

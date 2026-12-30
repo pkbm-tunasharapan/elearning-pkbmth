@@ -388,16 +388,16 @@ function nvBelumDinilai_() {
   return peta;
 }
 
-function nvBaruStaf_(peta, sejakMs, sekarangMs) {
+function nvBaruStaf_(peta, sejakMs, sekarangMs, p) {
   var kandidat = nvBaca_('JAWABAN', sejakMs, sekarangMs, function(r) {
     return !!peta[RUANG.AWALAN_MAPEL + sTeks_(r[4]).trim()];
   }, function(o, r) { o.siswa = sTeks_(r[8]); }, NV.PINDAI);
   if (!kandidat.length) return [];
-  var belum = nvBelumDinilai_();
+  var belum = nvBelumDinilai_(), boleh = utuLintas_(p);   // v1.201.0: hanya siswa unit tutor
   var lihat = {}, hasil = [];
   for (var i = kandidat.length - 1; i >= 0; i--) {   // dari yang terbaru; satu kabar per siswa + diskusi
     var kunci = kandidat[i].idMateri + '|' + normNama_(kandidat[i].siswa);
-    if (belum[kunci] !== true || lihat[kunci]) continue;
+    if (belum[kunci] !== true || lihat[kunci] || !boleh(kandidat[i].idMapel, kandidat[i].siswa)) continue;
     lihat[kunci] = true;
     hasil.push(kandidat[i]);
     if (hasil.length >= NV.MAKS_PER_CEK) break;
@@ -443,13 +443,14 @@ function waStafBelumDinilaiInti_(token) {   // dibungkus cache di Kecepatan.gs (
   var k = { mapel: hd.indexOf('ID Mapel'), materi: hd.indexOf('ID Materi'), judul: hd.indexOf('Judul Materi'), jenis: hd.indexOf('Jenis'),
     siswa: hd.indexOf('Nama Siswa'), jawaban: hd.indexOf('Jawaban'), nilai: hd.indexOf('Nilai'), waktu: hd.indexOf('Waktu Kirim') };
   if (k.mapel < 0 || k.materi < 0 || k.jenis < 0 || k.siswa < 0 || k.jawaban < 0 || k.nilai < 0) throw new Error('Susunan kolom sheet Jawaban tidak dikenali.');
-  var grup = {}, urut = [];
+  var grup = {}, urut = [], bolehS = utuLintas_(p);   // v1.201.0: hanya siswa unit tutor
   for (var i = 1; i < v.length; i++) {
     var idM = sTeks_(v[i][k.mapel]).trim();
     if (!peta[idM]) continue;
     if (sTeks_(v[i][k.jenis]).trim() !== 'Diskusi') continue;
     if (!sTeks_(v[i][k.jawaban]).trim()) continue;
     if (paTanda_(v[i][k.jawaban])) continue;   // v1.98.0: diselesaikan Admin
+    if (!bolehS(idM, sTeks_(v[i][k.siswa]).trim())) continue;
     var idT = sTeks_(v[i][k.materi]).trim(), kunci = idM + '|' + idT;
     var g = grup[kunci];
     if (!g) {
@@ -599,7 +600,7 @@ function waTandaiBaca(idRombel, idMapel, nama, idMateri) {
 // Staf: siapa sudah / belum membuka sebuah materi.
 function waStafSesiBaca(token, idMapel, idMateri) {
   var r = wajibMapel_(token, idMapel);
-  var roster = bacaRoster_(r.m.idRombel), baca = {};
+  var roster = utuPilih_(r.p, r.m, bacaRoster_(r.m.idRombel), function(s) { return s.nama; }), baca = {};
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BACA.SHEET);
   if (sh && sh.getLastRow() >= 2) {
     sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues().forEach(function(x) {
@@ -616,14 +617,14 @@ function waStafSesiDiskusi(token, idMapel, idMateri) {
   var d = ndPastikanDiskusi_(idMapel, idMateri);
   var data = ndDaftarJawaban_(idMapel, idMateri);
   var roster = bacaRoster_(r.m.idRombel), sudahSet = {};
-  // v1.75.0: Tutor Online hanya menilai siswa unit penugasannya; siswa unit lain ditandai (tetap terlihat, tanpa kolom nilai)
-  var sr = null;
-  try { if (typeof pgoSaringSiswaBm_ === 'function' && ndBolehNilai_(r.p, idMapel)) sr = pgoSaringSiswaBm_(r.p, r.m); } catch (e) {}
-  var jawaban = data.baris.map(function(b) {
+  // v1.201.0: tutor hanya melihat siswa unit yang dipegangnya (sebelumnya siswa unit lain tampil tanpa kolom nilai)
+  var sr = utuSaring_(r.p, r.m);
+  if (sr) roster = roster.filter(function(s) { return sr(s.nama); });
+  var jawaban = data.baris.filter(function(b) { return !sr || sr(b.siswa); }).map(function(b) {
     sudahSet[normNama_(b.siswa)] = 1;
     var p = ndPeriksa_(b.jawaban);
     return { siswa: String(b.siswa), jawaban: String(b.jawaban || ''), nilai: riwayatPrim_(b.nilai), waktu: riwayatPrim_(b.waktu), kata: p.kata, tautan: p.tautan.length, komentar: riwayatPrim_(b.komentar),
-      bolehNilai: !sr || sr(b.siswa) };
+      bolehNilai: true };
   });
   var belum = roster.filter(function(s) { return !sudahSet[s.k]; }).map(function(s) { return s.nama; });
   return { judul: String(d.judul || ''), pertanyaan: String(d.pertanyaan || ''), total: roster.length, jawaban: jawaban, belum: belum };

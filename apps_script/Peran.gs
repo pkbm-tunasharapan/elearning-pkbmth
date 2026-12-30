@@ -373,11 +373,11 @@ function waStafSiswa(token, idMapel) {
     out.push(sTeks_(v[i][1]).trim());
   }
   out.sort();
-  return out;
+  return utuPilih_(ctx.p, ctx.m, out);
 }
 
 function waStafNilai(token, idMapel) {
-  wajibMapel_(token, idMapel);
+  var ctx = wajibMapel_(token, idMapel);
   var v = getSheetData(CONFIG.SHEETS.JAWABAN);
   if (v.length < 2) return [];
   var hd = v[0].map(function(x) { return String(x).trim(); });
@@ -396,7 +396,7 @@ function waStafNilai(token, idMapel) {
     });
   }
   out.reverse();
-  return out.slice(0, 500);
+  return utuPilih_(ctx.p, ctx.m, out, function(x) { return x.siswa; }).slice(0, 500);
 }
 
 function idUjianUntukMapel_(idMapel) {
@@ -431,13 +431,14 @@ function waStafUjianTerkunci(token, idMapel) {
       percobaan: sTeks_(r[cols.percobaan - 1])
     });
   }
-  return out;
+  return utuPilih_(ctx.p, ctx.m, out, function(x) { return x.nama; });
 }
 
 function waStafBukaKunci(token, idMapel, idUjian, nama) {
   var ctx = wajibMapel_(token, idMapel);
   var peta = idUjianUntukMapel_(idMapel);
   if (!peta.hasOwnProperty(String(idUjian))) throw new Error('Ujian ini bukan milik mapel yang Anda ampu.');
+  utuWajibSiswa_(ctx.p, ctx.m, nama);
   var kunci = LockService.getScriptLock();
   kunci.waitLock(15000);
   try {
@@ -902,9 +903,11 @@ function kaDaftar_(idRombel) {
   return out;
 }
 
+function kaMilik_(ctx) { return utuPilih_(ctx.p, ctx.m, kaDaftar_(ctx.m.idRombel), function(x) { return x.nama; }); }   // v1.201.0: siswa unit tutor
+
 function waStafKodeAksesDaftar(token, idMapel) {
   var ctx = wajibMapel_(token, idMapel);
-  return { siswa: kaDaftar_(ctx.m.idRombel), panjang: CONFIG.PANJANG_KODE_AKSES };
+  return { siswa: kaMilik_(ctx), panjang: CONFIG.PANJANG_KODE_AKSES };
 }
 
 // opsi: { nama: 'satu siswa' } atau { semua: true } atau { hanyaKosong: true }
@@ -912,7 +915,7 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
   var ctx = wajibMapel_(token, idMapel);
   opsi = opsi || {};
   var mode = opsi.semua ? 'semua' : (opsi.hanyaKosong ? 'kosong' : 'satu');
-  var target = String(opsi.nama || '').trim().toLowerCase();
+  var target = String(opsi.nama || '').trim().toLowerCase(), boleh = utuSaring_(ctx.p, ctx.m);
   if (mode === 'satu' && !target) throw new Error('Pilih satu siswa, atau buat kode untuk seluruh kelas.');
   var kunci = kmKunciUnik_();
   kunci.waitLock(20000);
@@ -925,7 +928,7 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
     for (var i = 1; i < v.length; i++) {
       if (sTeks_(v[i][0]).trim() !== String(ctx.m.idRombel)) continue;
       var nama = sTeks_(v[i][1]).trim();
-      if (!nama) continue;
+      if (!nama || (boleh && !boleh(nama))) continue;
       var lama = String(v[i][3] || '').trim();
       if (mode === 'satu' && nama.toLowerCase() !== target) continue;
       if (mode === 'kosong' && lama) continue;
@@ -939,7 +942,7 @@ function waStafKodeAksesGenerate(token, idMapel, opsi) {
     if (!diubah) throw new Error(mode === 'satu' ? 'Siswa itu tidak ditemukan di kelas ini.' : (mode === 'kosong' ? 'Semua siswa sudah punya kode akses.' : 'Belum ada siswa di kelas ini.'));
     kmCatat_(ctx.p, idMapel, 'Generate kode akses', (mode === 'satu' ? 'satu siswa' : (mode === 'kosong' ? 'siswa tanpa kode' : 'seluruh kelas')) + ' · ' + diubah + ' kode baru', 'OK');
     try { if (typeof ulKodeKirim_ === 'function') ulKodeKirim_(); } catch (eU) {}   // UL8
-    return { diubah: diubah, siswa: kaDaftar_(ctx.m.idRombel) };
+    return { diubah: diubah, siswa: kaMilik_(ctx) };
   } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally {
     kunci.releaseLock();
   } }
@@ -1529,9 +1532,10 @@ function waStafRombelSiswa(token) {
     boleh = {};
     bacaEnrollment_().forEach(function(e) { if (e.idPengguna === p.id) boleh[e.idMapel] = true; });
   }
-  var rom = {}, urut = [];
+  var rom = {}, urut = [], saring = {};   // v1.201.0: tutor hanya melihat siswa unitnya (cukup di salah satu mapelnya)
   mapelAktifSemua_().forEach(function(m) {
     if (boleh && !boleh[m.idMapel]) return;
+    (saring[m.idRombel] = saring[m.idRombel] || []).push(utuSaring_(p, m));
     if (!rom[m.idRombel]) { rom[m.idRombel] = { idRombel: m.idRombel, namaRombel: m.namaRombel, mapel: [], siswa: [] }; urut.push(rom[m.idRombel]); }
     rom[m.idRombel].mapel.push(m.namaMapel);
   });
@@ -1545,6 +1549,7 @@ function waStafRombelSiswa(token) {
   for (var i = 1; i < v.length; i++) {
     var r = v[i], id = String(r[0] === null || r[0] === undefined ? '' : r[0]).trim();
     if (!rom[id] || !String(r[1]).trim()) continue;
+    if (!saring[id].some(function(f) { return !f || f(String(r[1]).trim()); })) continue;
     rom[id].siswa.push({ nama: String(r[1]).trim(), lahir: tgl(r[2], 'dd-MM-yyyy'), kontak: String(r[4] === null || r[4] === undefined ? '' : r[4]).trim(), daftar: tgl(r[5], 'dd-MM-yyyy'),
       pin: stPin[pinKunci_(r[1], formatTanggalUntukBanding_(r[2]))] || 'Belum' });
   }

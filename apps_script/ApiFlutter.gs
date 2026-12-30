@@ -1366,9 +1366,10 @@ function waStafLaporanHadir(token, q) {
     var y = perWb[idW] || (perWb[idW] = { Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0 });
     y[st] = (y[st] || 0) + 1;
   }
+  var bolehWb = utuRombel_(p, kelas);   // v1.201.0: tutor hanya melihat siswa unitnya
   var rombelOut = Object.keys(bolehRombel).map(function(idR) {
     var total = sesiRombel[idR] || 0;
-    var anggota = (typeof ubSaringWb_ === 'function' ? ubSaringWb_(absWbRombel_(idR), '', null) : absWbRombel_(idR)).map(function(wb) {
+    var anggota = (typeof ubSaringWb_ === 'function' ? ubSaringWb_(absWbRombel_(idR), '', null) : absWbRombel_(idR)).filter(function(wb) { return bolehWb(idR, wb.id); }).map(function(wb) {
       var y = perWb[wb.id] || { Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0 };
       // v1.63.0: total per siswa = sesi yang berlaku untuk unit/layanannya
       var tW = typeof ubTmWb_ === 'function' ? ubTmWb_({ k: sesiUnitR[idR] || [] }, recWb, 'k', wb.id, y.Hadir, total).t : total;
@@ -1666,7 +1667,8 @@ function honTunggakan_(users, aturan, cache) {
   if (aturan.cekDiskusi) {
     if (!cache.jaw) cache.jaw = getSheet(CONFIG.SHEETS.JAWABAN).getDataRange().getValues();
     var v = cache.jaw, hd = (v[0] || []).map(function(x) { return String(x).trim(); });
-    var k = { mapel: hd.indexOf('ID Mapel'), jenis: hd.indexOf('Jenis'), jawaban: hd.indexOf('Jawaban'), nilai: hd.indexOf('Nilai'), waktu: hd.indexOf('Waktu Kirim') };
+    var k = { mapel: hd.indexOf('ID Mapel'), jenis: hd.indexOf('Jenis'), jawaban: hd.indexOf('Jawaban'), nilai: hd.indexOf('Nilai'), waktu: hd.indexOf('Waktu Kirim'), siswa: hd.indexOf('Nama Siswa') };
+    var lintas = users.map(utuLintas_);   // v1.201.0: siswa unit yang tidak dipegang tutor ini tidak menahan honornya
     var batas = Date.now() - (Number(aturan.batasDiskusiHari) || 0) * 86400000, per = {};
     for (var i = 1; i < v.length; i++) {
       var idM = sTeks_(v[i][k.mapel]).trim();
@@ -1675,6 +1677,8 @@ function honTunggakan_(users, aturan, cache) {
       if (paTanda_(v[i][k.jawaban])) continue;   // v1.104.6: diselesaikan Admin, tidak menahan honor
       var ms = k.waktu >= 0 ? rbMs_(v[i][k.waktu]) : 0;
       if (ms && ms > batas) continue;
+      var nmS = sTeks_(v[i][k.siswa]).trim();
+      if (!lintas.some(function(f) { return f(idM, nmS); })) continue;
       hasil.diskusi++;
       per[idM] = (per[idM] || 0) + 1;
     }
@@ -4547,25 +4551,25 @@ function brdKartuAgenda_(bolehBm, bolehSim) {
   return { judul: 'Agenda ujian 3 minggu ke depan', ikon: 'agenda', menu: 'kalender', item: brdAgenda_(bolehBm, bolehSim, 21), kosong: 'Belum ada UTS/UAS, susulan, atau remedial dalam 3 minggu ke depan.' };
 }
 // Jawaban diskusi/tugas yang belum dinilai, per mapel.
-function brdBelumDinilai_(mapelBoleh) {
+function brdBelumDinilai_(mapelBoleh, p) {
   var v = getSheetData(CONFIG.SHEETS.JAWABAN), mp = brdMapelBm_(), per = {};
   if (!v.length) return [];
   var hd = v[0].map(function(x) { return String(x).trim(); });
-  var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Jawaban');
+  var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Jawaban'), iS = hd.indexOf('Nama Siswa'), boleh = utuLintas_(p);
   for (var i = 1; i < v.length; i++) {
     var jn = sTeks_(v[i][iJ]).trim();
     if (jn !== 'Diskusi' && jn !== 'Tugas') continue;
     if (sTeks_(v[i][iN]).trim() !== '' || !sTeks_(v[i][iW]).trim()) continue;
     if (paTanda_(v[i][iW])) continue;   // v1.104.6: diselesaikan Admin (tanpa nilai), bukan jawaban untuk dinilai
     var id = sTeks_(v[i][iM]).trim();
-    if (!mp[id] || (mapelBoleh && !mapelBoleh[id])) continue;
+    if (!mp[id] || (mapelBoleh && !mapelBoleh[id]) || !boleh(id, sTeks_(v[i][iS]).trim())) continue;
     per[id] = (per[id] || 0) + 1;
   }
   return Object.keys(per).map(function(id) { return { id: id, nama: mp[id].nama, rombel: mp[id].rombel, tutor: mp[id].tutor, jumlah: per[id] }; })
     .sort(function(a, b) { return b.jumlah - a.jumlah; });
 }
-function brdKartuBelumDinilai_(mapelBoleh, perTutor) {
-  var d = brdBelumDinilai_(mapelBoleh), total = d.reduce(function(s, x) { return s + x.jumlah; }, 0);
+function brdKartuBelumDinilai_(mapelBoleh, perTutor, p) {
+  var d = brdBelumDinilai_(mapelBoleh, p), total = d.reduce(function(s, x) { return s + x.jumlah; }, 0);
   var item;
   if (perTutor) {
     var t = {};
@@ -4578,12 +4582,13 @@ function brdKartuBelumDinilai_(mapelBoleh, perTutor) {
 }
 // WB dengan kehadiran di bawah syarat pada kelas-kelas tertentu (semester berjalan).
 // v1.38.4: memakai kehadiran gabungan (TH.E-Course + tatap muka), sama dengan syarat ujian.
-function brdHadirRendah_(kelas) {
-  var per = nilPeriode_(), at = nilAturan_(), byR = {}, out = [];
+function brdHadirRendah_(kelas, p) {
+  var per = nilPeriode_(), at = nilAturan_(), byR = {}, out = [], boleh = utuRombel_(p, kelas);
   keuWbSemua_().forEach(function(x) { if (x.aktif) (byR[x.idRombel] = byR[x.idRombel] || []).push(x); });
   kelas.forEach(function(k) {
     var hk = nilHadirKelas_(per, k.idRombel + '|' + k.kodeMapel);
     (byR[k.idRombel] || []).forEach(function(x) {
+      if (!boleh(k.idRombel, x.id, k.kodeMapel)) return;
       var g = hk.gabung(x.id);
       if (g.total && g.persen < at.syaratHadir) out.push({ ps: g.persen, t: x.nama, s: k.namaMapel + ' · ' + k.namaRombel, n: g.persen + '%', w: 'merah' });
     });
@@ -4591,8 +4596,8 @@ function brdHadirRendah_(kelas) {
   out.sort(function(a, b) { return a.ps - b.ps; });
   return { jumlah: out.length, syarat: at.syaratHadir, item: out.slice(0, 8).map(function(x) { return { t: x.t, s: x.s, n: x.n, w: x.w }; }) };
 }
-function brdKartuHadirRendah_(kelas, judul) {
-  var h = brdHadirRendah_(kelas);
+function brdKartuHadirRendah_(kelas, judul, p) {
+  var h = brdHadirRendah_(kelas, p);
   return { judul: judul || 'Kehadiran di bawah ' + h.syarat + '%', ikon: 'peringatan', menu: 'laporanHadir', ringkas: String(h.jumlah), item: h.item,
     kosong: 'Semua warga belajar memenuhi syarat kehadiran ' + h.syarat + '%.' };
 }
@@ -4704,7 +4709,7 @@ function brdStaf_(p, token, paksa) {
     var kunci = {};
     kelasSaya.forEach(function(x) { kunci[x.idRombel + '|' + x.kodeMapel] = true; });
     brdKartu_(k, function() { return brdKartuJadwalTutor_(token, saya); });
-    brdKartu_(k, function() { return brdKartuBelumDinilai_(mapelSaya, false); });
+    brdKartu_(k, function() { return brdKartuBelumDinilai_(mapelSaya, false, p); });
     brdKartu_(k, function() { return brdKartuAgenda_(function(id) { return !!mapelSaya[id]; }, function(r, m) { return !!kunci[r + '|' + m]; }); });
     brdKartu_(k, function() {
       if (!saya) return { judul: 'Honor', ikon: 'honor', menu: 'honorSaya', item: [], kosong: 'Akun Anda belum terhubung ke data tutor. Hubungi admin.' };
@@ -4714,7 +4719,7 @@ function brdStaf_(p, token, paksa) {
       if (h.saldo.ditahan > 0) item.push({ t: 'Ditahan', s: 'selesaikan penilaian agar honor cair', n: brdRp_(h.saldo.ditahan), w: 'merah' });
       return { judul: 'Saldo honor', ikon: 'honor', menu: 'honorSaya', ringkas: brdRp_(h.saldo.belumDibayar), item: item, kosong: '' };
     });
-    if (kelasSaya.length) brdKartu_(k, function() { return brdKartuHadirRendah_(kelasSaya, 'Warga belajar kurang hadir di kelas Anda'); });
+    if (kelasSaya.length) brdKartu_(k, function() { return brdKartuHadirRendah_(kelasSaya, 'Warga belajar kurang hadir di kelas Anda', p); });
   } else if (q.ks) {
     brdKartu_(k, function() {
       var s = waStafKsAbsenStatus(token), h = s.hariIni;

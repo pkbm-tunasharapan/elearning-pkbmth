@@ -2342,8 +2342,8 @@ tes('izin: Tutor dengan Mata Pelajaran "tidak" tetap bisa menilai diskusi; izin 
 });
 
 // 48. saran AI diskusi: siswa unit lain ditandai, AI hanya untuk tanggapan terpilih (v1.75.0)
-tes('diskusi: siswa unit lain ditandai tidak dinilai, saran AI mengikuti pilihan tutor', () => {
-  const sv = ['wajibMapel_', 'wajibPengampu_', 'ndPastikanDiskusi_', 'ndDaftarJawaban_', 'bacaRoster_', 'ndBolehNilai_', 'pgoSaringSiswaBm_',
+tes('diskusi: siswa unit lain tidak tampil, saran AI mengikuti pilihan tutor', () => {
+  const sv = ['wajibMapel_', 'wajibPengampu_', 'ndPastikanDiskusi_', 'ndDaftarJawaban_', 'bacaRoster_', 'ndBolehNilai_', 'pgoSaringSiswaBm_', 'utuSaring_',
     'aiWajibSiap_', 'hitung_', 'aiPanggil_', 'aiParseJson_', 'aiTeksDariRespons_', 'ndBangunPrompt_', 'kmCatat_', 'aiRingkasPakai_'];
   const simpan = {};
   sv.forEach((k) => { simpan[k] = g[k]; });
@@ -2353,9 +2353,10 @@ tes('diskusi: siswa unit lain ditandai tidak dinilai, saran AI mengikuti pilihan
     g.ndPastikanDiskusi_ = () => ({ judul: 'Diskusi', pertanyaan: 'Apa itu ilmu kalam?' });
     g.ndDaftarJawaban_ = () => ({ baris: [{ siswa: 'DIAN', jawaban: 'a' }, { siswa: 'Ismawati', jawaban: 'b' }, { siswa: 'Patna', jawaban: 'c' }, { siswa: 'Tono', jawaban: 'd' }] });
     g.bacaRoster_ = () => [{ nama: 'DIAN', k: 'dian' }, { nama: 'Ismawati', k: 'ismawati' }, { nama: 'Patna', k: 'patna' }, { nama: 'Tono', k: 'tono' }];
-    g.pgoSaringSiswaBm_ = () => (n) => n !== 'Ismawati' && n !== 'Patna';   // Ismawati & Patna: unit lain
+    g.utuSaring_ = g.pgoSaringSiswaBm_ = () => (n) => n !== 'Ismawati' && n !== 'Patna';   // Ismawati & Patna: unit lain
     const s = g.waStafSesiDiskusi('T', 'M1', 'X1');
-    sama(s.jawaban.map((j) => [j.siswa, j.bolehNilai]), [['DIAN', true], ['Ismawati', false], ['Patna', false], ['Tono', true]]);
+    sama(s.jawaban.map((j) => [j.siswa, j.bolehNilai]), [['DIAN', true], ['Tono', true]]);
+    sama([s.total, s.belum], [2, []]);
     let dikirim = 0;
     g.aiWajibSiap_ = () => {}; g.hitung_ = () => 1; g.ndBangunPrompt_ = (m, q, butir) => { dikirim = butir.length; return ''; };
     g.aiPanggil_ = () => ({ json: {} }); g.aiTeksDariRespons_ = () => ''; g.kmCatat_ = () => {}; g.aiRingkasPakai_ = () => '';
@@ -2364,8 +2365,8 @@ tes('diskusi: siswa unit lain ditandai tidak dinilai, saran AI mengikuti pilihan
     sama([semua.hasil.map((h) => h.siswa), semua.total, dikirim], [['DIAN', 'Tono'], 2, 2], 'tanpa pilihan: semua siswa unitnya');
     const pilih = g.ndNilaiAiInti_('T', 'M1', 'X1', 0, ['tono ', 'Patna']);
     sama([pilih.hasil.map((h) => [h.siswa, h.skor]), pilih.total], [[['Tono', 88]], 1], 'pilihan dibatasi unit; unit lain tetap tidak dinilai');
-    g.pgoSaringSiswaBm_ = () => null;
-    sama(g.waStafSesiDiskusi('T', 'M1', 'X1').jawaban.every((j) => j.bolehNilai), true, 'tanpa batas unit: semua boleh');
+    g.utuSaring_ = g.pgoSaringSiswaBm_ = () => null;
+    sama(g.waStafSesiDiskusi('T', 'M1', 'X1').jawaban.length, 4, 'tanpa batas unit: semua boleh');
   } finally { sv.forEach((k) => { g[k] = simpan[k]; }); }
 });
 
@@ -7485,6 +7486,63 @@ tes('v1.200.2 rombel berubah di Data Induk memanggil nilIkutRombel_ (satuan, ant
   });
   const src = fs.readFileSync(path.join(dir, 'Dapodik.gs'), 'utf8');
   sama([/pindahRb\.push\(b\.id\)/.test(src), src.indexOf('nilIkutRombel_(pindahRb') > src.indexOf('kunci.releaseLock();', src.indexOf('function waAdminDapodikTerapkan'))], [true, true], 'Impor Dapodik: sesudah kunci dilepas');
+});
+
+// v1.201.0: tutor menangani siswa menurut label unit
+const UTU_UNIT = [{ id: 'SMP', nama: 'Sampiran', aktif: true, utama: true }, { id: 'ONL', nama: 'Online', aktif: true }, { id: 'KJL', nama: 'Karangjalak', aktif: true }, { id: 'LSR', nama: 'Losari', aktif: true }];
+const utuDunia = (f) => gantiG({
+  absTutorSaya_: () => ({ id: 'T1' }), ubUnit_: () => UTU_UNIT, ubUtama_: () => 'SMP',
+  ubPetaSiswa_: () => ({ W1: { unit: 'SMP', layanan: 'Reguler' }, W2: { unit: 'SMP', layanan: 'Flexi' }, W3: { unit: 'LSR', layanan: 'Reguler' }, W4: { unit: 'KJL', layanan: 'Flexi' } }),
+  nilPetaBm_: () => ({ rombel: {}, kelas: { 'R1|MTK': [{ idMapel: 'M1' }], 'R1|IPA': [{ idMapel: 'M2' }], 'R1|PKN': [{ idMapel: 'M3' }] } }),
+  pgoPeta_: () => ({ 'R1|MTK': { semua: '', unit: { SMP: 'T1', KJL: 'T1', LSR: 'T2' }, ada: true }, 'R1|IPA': { semua: 'T2', unit: {}, ada: true }, 'R1|PKN': { semua: 'T1', unit: {}, ada: true } }),
+  jadBacaPm_: () => ({ data: [{ aktif: true, idTutor: 'T1', idRombel: 'R1', kodeMapel: 'IPA', unit: 'LSR', sampai: '' }] }), absHariIni_: () => '2026-12-30',
+  sbWbSiswa_: (r, n) => ({ Ani: { id: 'W1' }, Budi: { id: 'W2' }, Cici: { id: 'W3' }, Dodi: { id: 'W4' }, Eka: { id: 'W5' } })[n] || null,
+  mapelAktifSemua_: () => ['M1', 'M2', 'M3'].map((m) => ({ idMapel: m, idRombel: 'BR', namaMapel: m })) }, f);
+tes('v1.201.0 saringan unit: multi unit, Reguler & Flexi ikut, tanpa label = unit utama, tatap muka menurut jadwal, pimpinan tidak disaring', () => utuDunia(() => {
+  const semua = ['Ani', 'Budi', 'Cici', 'Dodi', 'Eka', 'TakDikenal'], tutor = { id: 'P1', peran: 'Tutor' };
+  const lihat = (p, m) => g.utuPilih_(p, { idMapel: m, idRombel: 'BR' }, semua);
+  sama(lihat(tutor, 'M1'), ['Ani', 'Budi', 'Dodi', 'Eka'], 'Sampiran + Karangjalak');
+  sama(lihat(tutor, 'M2'), ['Cici'], 'hanya tatap muka di Losari');
+  sama([lihat(tutor, 'M3').length, lihat({ id: 'A', peran: 'Admin' }, 'M1').length], [6, 6], 'semua unit / admin');
+  const l = g.utuLintas_(tutor);
+  sama([l('M1', 'Cici'), l('M1', 'Budi'), l('M2', 'Cici'), l('LAIN', 'Cici'), g.utuLintas_()('M1', 'Cici')], [false, true, true, true, true]);
+  gantiG({ absPeran_: (p) => ({ tutor: p.peran === 'Tutor' }) }, () => {
+    const r = g.utuRombel_(tutor, [{ idRombel: 'R1', kodeMapel: 'MTK' }]), a = g.utuRombel_({ peran: 'Admin' }, []);
+    sama([r('R1', 'W2'), r('R1', 'W3'), r('R1', 'W5', 'MTK'), r('R1', 'W1', 'IPA'), a('R1', 'W3')], [true, false, true, false, true]);
+  });
+  let pesan = '';
+  try { g.utuWajibSiswa_(tutor, { idMapel: 'M1', idRombel: 'BR' }, 'Cici'); } catch (e) { pesan = e.message; }
+  sama(/bukan di unit yang Anda pegang/.test(pesan), true);
+}));
+tes('v1.201.0 daftar siswa, kode akses, buka sesi, dan tunggakan honor mengikuti unit tutor', () => utuDunia(() => {
+  const ctx = { p: { id: 'P1', nama: 'Tutor', peran: 'Tutor' }, m: { idMapel: 'M1', idRombel: 'BR' } };
+  const sis = [['r'], ['BR', 'Ani', '', 'AAA'], ['BR', 'Cici', '', 'CCC'], ['BR', 'Dodi', '', '']], diset = [];
+  const jw = [['ID Mapel', 'Jenis', 'Jawaban', 'Nilai', 'Waktu Kirim', 'Nama Siswa'], ['M1', 'Diskusi', 'x', '', '', 'Ani'], ['M1', 'Diskusi', 'x', '', '', 'Cici'], ['M1', 'Diskusi', 'x', '', '', 'Budi']];
+  gantiG({ wajibMapel_: () => ctx, getSheetData: () => sis, kmKunciUnik_: () => ({ waitLock() {}, releaseLock() {} }), in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, kmCatat_: () => {}, ulKodeKirim_: () => {},
+    bacaEnrollment_: () => [{ idPengguna: 'P1', idMapel: 'M1' }],
+    getSheet: (n) => (n === g.CONFIG.SHEETS.JAWABAN ? { getDataRange: () => ({ getValues: () => jw }) } : { getDataRange: () => ({ getValues: () => sis }), getRange: (r) => ({ setValue: () => diset.push(sis[r - 1][1]) }) }) }, () => {
+    sama([g.waStafSiswa('T', 'M1'), g.waStafKodeAksesDaftar('T', 'M1').siswa.map((x) => x.nama), g.taSiswaMapel_(ctx)], [['Ani', 'Dodi'], ['Ani', 'Dodi'], ['Ani', 'Dodi']]);
+    sama([g.waStafKodeAksesGenerate('T', 'M1', { semua: true }).diubah, diset], [2, ['Ani', 'Dodi']], 'kode siswa unit lain tidak berubah');
+    let galat = '';
+    try { g.waStafKodeAksesGenerate('T', 'M1', { nama: 'Cici' }); } catch (e) { galat = e.message; }
+    sama(/tidak ditemukan/.test(galat), true);
+    sama(g.honTunggakan_([ctx.p], { cekDiskusi: true, batasDiskusiHari: 0 }).diskusi, 2, 'diskusi siswa Losari tidak menahan honor');
+  });
+}));
+tes('v1.201.0 unit per tutor: bawaan dipecah, tutor lain dibiarkan/diambil alih, pengganti, dan kelas tanpa tutor dilaporkan', () => {
+  const U = ['SMP', 'ONL', 'KJL', 'LSR'], kelas = ['MTK', 'IPA', 'PKN'].map((m) => ({ idRombel: 'R1', kodeMapel: m, namaRombel: 'C10', namaMapel: m })), jml = { R1: { SMP: 5, ONL: 7, LSR: 5 } };
+  const peta = { 'R1|MTK': { semua: 'T1', unit: { LSR: 'T2' } }, 'R1|IPA': { semua: 'T3', unit: { SMP: 'T1', ONL: 'T1' } }, 'R1|PKN': { semua: 'T3', unit: {} } };
+  const hitung = (unit, lain) => g.utuRencana_(Object.assign({ idTutor: 'T1', unit, ambilAlih: false, pengganti: '' }, lain), JSON.parse(JSON.stringify(peta)), U, kelas, jml);
+  const akhir = (r) => { const p = JSON.parse(JSON.stringify(peta)); r.baris.forEach((b) => { const o = p[b.idRombel + '|' + b.kodeMapel]; if (!b.unit) o.semua = b.idTutor; else if (b.idTutor) o.unit[b.unit] = b.idTutor; else delete o.unit[b.unit]; });
+    return Object.keys(p).map((k) => U.map((u) => p[k].unit[u] || p[k].semua || '-').join(' ')); };
+  const a = hitung(['SMP']);
+  sama([a.kelas, akhir(a), a.kosong.map((x) => x.kodeMapel + x.unit), a.tetapLain], [2, ['T1 - - T2', 'T1 T3 T3 T3', 'T3 T3 T3 T3'], ['MTKONL'], []], 'hanya Sampiran');
+  sama(akhir(hitung(['SMP'], { pengganti: 'T4' })), ['T1 T4 T4 T2', 'T1 T4 T3 T3', 'T3 T3 T3 T3'], 'pengganti hanya untuk unit yang dilepas');
+  const b = hitung(['SMP', 'KJL', 'LSR']);
+  sama([akhir(b), b.tetapLain.map((x) => x.kodeMapel + x.unit + x.lama)], [['T1 - T1 T2', 'T1 T3 T3 T3', 'T3 T3 T3 T3'], ['MTKLSRT2', 'IPALSRT3']], 'milik tutor lain dibiarkan');
+  sama(akhir(hitung(['SMP', 'KJL', 'LSR'], { ambilAlih: true })), ['T1 - T1 T1', 'T1 T3 T1 T1', 'T3 T3 T3 T3'], 'ambil alih; kelas yang bukan miliknya tidak tersentuh');
+  const c = g.utuRencana_({ idTutor: 'T1', unit: ['SMP', 'ONL', 'KJL'], ambilAlih: false, pengganti: '' }, { 'R1|MTK': peta['R1|MTK'] }, U, kelas, jml);
+  sama([c.baris, c.ubah], [[], []], 'sudah sesuai: tidak ada yang ditulis');
 });
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');

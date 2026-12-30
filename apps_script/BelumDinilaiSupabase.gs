@@ -24,7 +24,9 @@ function bdnLingkup_() {
       var t = admin ? (tutorMapel[m.idMapel] || []) : [];
       if (admin && !t.length && m.tutorTeks) t = [m.tutorTeks];
       var tanpa = pimpinan && !(petaPg[m.idMapel] || []).length;
-      daftar.push({ m: m.idMapel, nm: m.namaMapel, rb: m.idRombel, nrb: m.namaRombel, t: t, milik: milik[m.idMapel] === true || tanpa, tp: tanpa });
+      var b = { m: m.idMapel, nm: m.namaMapel, rb: m.idRombel, nrb: m.namaRombel, t: t, milik: milik[m.idMapel] === true || tanpa, tp: tanpa }, sr = utuSaring_(p, m);
+      if (sr) b.s = bacaRoster_(m.idRombel).filter(function(s) { return sr(s.nama); }).map(function(s) { return s.k; });   // v1.201.0: kunci nama siswa unit tutor
+      daftar.push(b);
     });
     out.push({ id: String(p.id), nama: p.nama, peran: p.peran, mapel: daftar });
   });
