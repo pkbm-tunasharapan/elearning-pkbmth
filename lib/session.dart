@@ -45,6 +45,9 @@ class Sesi extends ChangeNotifier {
   bool get isPimpinan => peran == 'Kepala Sekolah' || peran == 'Koordinator Kurikulum';
   bool get isTutor => peran == 'Tutor';
 
+  /// v1.202.0: tutor yang pengunduran dirinya disetujui; server hanya melayani biodatanya.
+  bool get mantan => profil['mantan'] == true;
+
   /// v1.73.0: materi, tugas, soal, kurikulum, dan jadwal ujian disusun Admin, Kepala Sekolah, Koordinator Kurikulum.
   /// Tutor (online & tatap muka) hanya melihat; Tutor Online menilai siswa unit penugasannya.
   bool get bolehSusunMateri => isAdmin || peran == 'Kepala Sekolah' || peran == 'Koordinator Kurikulum';

@@ -23,6 +23,7 @@ import 'nilai/nilai_unit.dart';
 import 'siswa/sesi_siswa.dart';
 import 'siswa/tagihan_siswa.dart';
 import 'widgets.dart';
+import 'pengguna/pengunduran.dart';
 
 /// v1.50.0: lonceng notifikasi dengan angka belum dibaca. Ketuk -> kotak masuk.
 class LoncengNotif extends StatelessWidget {
@@ -84,6 +85,8 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
       if (!siswa) layar = _bungkus('Data Induk', const DataIndukScreen());
     case 'beranda':   // v1.141.0: rencana remedial -> beranda siswa
       if (siswa) nav.popUntil((r) => r.isFirst);
+    case 'pengunduran':   // v1.202.0
+      if (!siswa) layar = const PengunduranScreen();
     case 'nilai_unit':   // v1.140.0
       if (!siswa) layar = const NilaiUnitScreen();
     case 'kotak_ujian':

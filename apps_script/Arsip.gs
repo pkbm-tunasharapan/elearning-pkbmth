@@ -148,6 +148,8 @@ function pemicuArsipLanjut() {
 function pemicuArsipHarian() {
   try { bhBersihkan_(); } catch (eB) {}   // v1.97.0: bukti absensi & pakta > 1 tahun ajaran dihapus
   try { taSelaraskanSemester_(); } catch (eS) { pmlCatatGalat_('pemicu', 'taSelaraskanSemester_', String(eS && eS.message || eS), eS && eS.stack, '', ''); }   // v1.95.0
+  // v1.202.0: pengampu semester baru berlaku sesudah salinan data semester lama berjalan
+  try { if (rpgJatuhTempo_()) rpgJadwal_(6); } catch (eP) { pmlCatatGalat_('pemicu', 'rpgJadwal_', String(eP && eP.message || eP), eP && eP.stack, '', ''); }
   try {
     var kini = nilPeriode_(), tutup = tsBaca_(TS.PROP);
     Object.keys(tutup).forEach(function(kp) {

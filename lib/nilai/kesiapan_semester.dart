@@ -6,6 +6,7 @@ import '../absensi/umum.dart' show mintaTeks;
 import '../api.dart';
 import '../penanda.dart' show keuBaca, muatBelumDinilai;
 import '../induk/induk.dart' show DataIndukScreen;
+import '../jadwal/rencana_pengampu.dart';
 import '../screens/belum_dinilai.dart';
 import '../screens/ganda.dart' show GandaScreen;
 import '../screens/mapel_detail.dart';
@@ -323,7 +324,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
             ], const Duration(minutes: 4)),
         teksProses: 'Memeriksa ulang lalu menutup $nama. Bisa memakan waktu beberapa menit...');
     if (r.ok && mounted) {
-      kabar(context, '$nama sudah ditutup.');
+      kabar(context, '$nama sudah ditutup. Pengampu semester berikutnya sekarang bisa dipetakan ulang.');
       await _periksa();
     }
   }
@@ -350,6 +351,8 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
         _buka(const WaliKelasScreen(), 'Wali Kelas');
       case 'ta':
         _buka(const TahunAjaranScreen(), 'Tahun Ajaran');
+      case 'pengampu':
+        _buka(const RencanaPengampuScreen());
       case 'rapor':
         _buka(const NilaiRaporScreen(), 'Nilai & Rapor');
     }
@@ -437,6 +440,17 @@ class DaftarHalSemester extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
       if (lalu.isNotEmpty) _kartuTutup(context, lalu),
+      // v1.202.0: semester sudah ditutup -> pengampu semester berikutnya bisa dipetakan ulang
+      if (lalu.isNotEmpty || tutup.isNotEmpty)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.event_repeat_rounded, color: Gaya.ungu),
+            title: const Text('Pengampu semester berikutnya', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Petakan ulang tutor per kelas, dengan ampuan semester sebelumnya sebagai acuan'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => onTujuan('pengampu'),
+          ),
+        ),
       Card(
         color: tutup.isEmpty && belum1 > 0 ? cs.errorContainer : cs.primaryContainer,
         child: Padding(

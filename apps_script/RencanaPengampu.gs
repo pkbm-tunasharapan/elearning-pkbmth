@@ -1,0 +1,208 @@
+// ============================================================================
+// v1.202.0: RENCANA PENGAMPU SEMESTER BERIKUTNYA
+// - Terbuka setelah Admin menutup semester (TutupSemester.gs). Rencana dimulai kosong: Admin/Kepala Sekolah memetakan ulang
+//   tutor per rombel x mapel x unit sambil melihat pengampu semester sebelumnya.
+// - Penugasan yang sedang berlaku TIDAK berubah sampai semesternya berganti. Rencana yang sudah ditetapkan diterapkan oleh
+//   pemicu (malam pergantian semester, atau +-1 menit setelah ditetapkan bila semesternya sudah berjalan).
+// - Yang diterapkan: tab PENUGASAN ONLINE, tutor di ENROLL MAPEL, akses e-learning. Jadwal tatap muka (Pemetaan) tidak disentuh.
+// - Pengampu semester lama disimpan sebagai baris JENIS "Riwayat": dipakai leger semester lama dan kolom "semester lalu".
+//   Properti RPG_META: {'2026/2027|Genap': {tetap: {oleh, pada, kosong}, berlaku: {pada, jumlah, tanpaAkun}, galat}}
+// ============================================================================
+var RPG = { TAB: 'RENCANA PENGAMPU', HDR: ['PERIODE', 'JENIS', 'ROMBEL', 'MAPEL', 'UNIT', 'TUTOR', 'DIUBAH OLEH', 'DIUBAH PADA'],
+  PROP: 'RPG_META', PEMICU: 'pemicuRencanaPengampu', MAKS: 3000 };
+
+function rpgSesudah_(per) {
+  var y = nilAwalTahun_(per.tahun);
+  return nilPeriode_(per.semester === 'Genap' ? { tahun: (y + 1) + '/' + (y + 2), semester: 'Ganjil' } : { tahun: y + '/' + (y + 1), semester: 'Genap' });
+}
+// Semester yang disiapkan: semester berjalan bila semester lalu baru ditutup dan rencananya belum berlaku; selain itu semester berikutnya.
+function rpgTujuan_() {
+  var kini = nilPeriode_(), lalu = nilPeriode_(arsSebelum_(kini)), m = tsBaca_(RPG.PROP), mk = m[arsKunciPer_(kini)] || {};
+  var langsung = !tsTutup_(kini) && nilUrutPer_(lalu) >= tsUrutMulai_() && !mk.berlaku;
+  var per = langsung ? kini : rpgSesudah_(kini), asal = langsung ? lalu : kini;
+  return { periode: per, asal: asal, langsung: langsung, terbuka: !!tsTutup_(asal), meta: m[arsKunciPer_(per)] || {} };
+}
+function rpgMetaUbah_(per, fn) {
+  var o = tsBaca_(RPG.PROP), k = arsKunciPer_(per), x = o[k] || (o[k] = {});
+  fn(x);
+  tsTulis_(RPG.PROP, o);
+}
+function rpgBaca_() {
+  var t = absBaca_(RPG.TAB, RPG.HDR), out = [];
+  for (var i = 1; i < t.v.length; i++) {
+    var r = RPG.HDR.map(function(h) { return sTeks_(absNilai_(t, t.v[i], h)).trim(); });
+    if (r[0] && r[5]) out.push(r);
+  }
+  return { sh: t.sh, data: out, baris: t.v.length - 1 };
+}
+// Tulis ulang seluruh isi tab sekaligus; sisa baris lama dikosongkan.
+function rpgTulis_(t, data) {
+  var n = Math.max(data.length, t.baris), isi = [];
+  for (var i = 0; i < n; i++) isi.push(data[i] || RPG.HDR.map(function() { return ''; }));
+  if (n) t.sh.getRange(2, 1, n, RPG.HDR.length).setNumberFormat('@').setValues(isi);
+  absLupakan_(RPG.TAB);
+}
+// 'rombel|mapel' -> {idUnit: idTutor}
+function rpgPeta_(data, per, jenis) {
+  var out = {}, kp = arsKunciPer_(per);
+  data.forEach(function(r) { if (r[0] === kp && r[1] === jenis) (out[r[2] + '|' + r[3]] = out[r[2] + '|' + r[3]] || {})[r[4]] = r[5]; });
+  return out;
+}
+// Tutor Online kelas key untuk unit u pada semester per: semester lama dari riwayat bila ada, selain itu penugasan sekarang.
+function rpgTutorPer_(key, u, per) {
+  try {
+    if (per && nilUrutPer_(per) < nilUrutPer_(nilPeriode_()) && (tsBaca_(RPG.PROP)[arsKunciPer_(rpgSesudah_(per))] || {}).berlaku) {
+      var h = rpgPeta_(rpgBaca_().data, per, 'Riwayat')[key] || {};
+      return h[u] || (u ? '' : h[ubUtama_()] || h[Object.keys(h)[0]]) || '';
+    }
+  } catch (e) {}
+  return null;
+}
+
+function rpgData_(p) {
+  var t = rpgTujuan_(), pt = absPetaTutor_(), jumlah = utuJumlah_(), sekarang = pgoPeta_(), jad = pgoJadwal_(absHariIni_()), d = rpgBaca_().data;
+  var unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; });
+  var baru = rpgPeta_(d, t.periode, 'Rencana'), riwayat = rpgPeta_(d, t.asal, 'Riwayat'), adaRiwayat = Object.keys(riwayat).length > 0, nama = {}, kosong = 0, total = 0;
+  var pakai = function(id) { if (id) nama[id] = pt[id] ? pt[id].nama : id; return id || ''; };
+  var item = pgoPasangan_().map(function(k) {
+    var key = k.idRombel + '|' + k.kodeMapel, o = sekarang[key] || { semua: '', unit: {} }, j = jad[key] || { semua: [], unit: {} }, b = baru[key] || {}, r = riwayat[key] || {}, js = jumlah[k.idRombel] || {};
+    return { idRombel: k.idRombel, namaRombel: k.namaRombel, kodeMapel: k.kodeMapel, namaMapel: k.namaMapel,
+      unit: unit.filter(function(u) { return js[u.id] || b[u.id] || (adaRiwayat ? r[u.id] : o.unit[u.id]); }).map(function(u) {
+        var tb = b[u.id] && pt[b[u.id]] && pt[b[u.id]].aktif ? b[u.id] : '';   // tutor yang sudah nonaktif = belum ada
+        if (js[u.id]) { total++; if (!tb) kosong++; }
+        return { unit: u.id, namaUnit: u.nama, siswa: js[u.id] || 0, lama: pakai(adaRiwayat ? r[u.id] : (o.unit[u.id] || o.semua)), baru: pakai(tb),
+          tatapMuka: j.semua.concat(j.unit[u.id] || []).filter(function(x, i, a) { return a.indexOf(x) === i; }).map(pakai) };
+      }) };
+  });
+  var m = t.meta, kelola = jadPeran_(p).kelola;
+  return { periode: t.periode, asal: t.asal, terbuka: t.terbuka, langsung: t.langsung, kelola: kelola, ubah: kelola && t.terbuka && !m.tetap,
+    tetap: m.tetap || null, galat: m.galat || '', kosong: kosong, total: total, item: item, unit: unit, nama: nama,
+    tutor: Object.keys(pt).map(function(k) { return pt[k]; }).filter(function(x) { return x.aktif; })
+      .map(function(x) { return { id: x.id, nama: x.nama }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); }) };
+}
+function waStafRencanaPengampu(token) {
+  var p = stafDariToken_(token);
+  if (!jadPeran_(p).lihatSemua) throw new Error('Peran Anda tidak dapat melihat penugasan tutor.');
+  return rpgData_(p);
+}
+function rpgCek_(periode) {
+  var t = rpgTujuan_();
+  if (String(periode || '') !== arsKunciPer_(t.periode)) throw new Error('Semester yang disiapkan sudah berubah. Muat ulang halaman ini.');
+  if (!t.terbuka) throw new Error(arsNamaPer_(t.asal) + ' belum ditutup. Tutup dulu di Kesiapan Semester.');
+  return t;
+}
+// d: {periode: 'tahun|semester', baris: [{idRombel, kodeMapel, unit, idTutor ('' = kosongkan)}]}
+function waStafRencanaPengampuSimpan(token, d) {
+  var p = pgoWajib_(token), pt = absPetaTutor_(), sah = {}, unitSah = {}, n = 0;
+  var baris = (d && Array.isArray(d.baris) ? d.baris : []).slice(0, RPG.MAKS);
+  if (!baris.length) throw new Error('Belum ada perubahan.');
+  pgoPasangan_().forEach(function(k) { sah[k.idRombel + '|' + k.kodeMapel] = true; });
+  ubUnit_().forEach(function(u) { if (u.aktif) unitSah[u.id] = true; });
+  baris.forEach(function(x) {
+    if (!sah[x.idRombel + '|' + x.kodeMapel]) throw new Error('Mapel ' + x.kodeMapel + ' tidak ada di rombel itu.');
+    if (!unitSah[x.unit]) throw new Error('Unit tidak dikenal atau nonaktif.');
+    if (x.idTutor && (!pt[x.idTutor] || !pt[x.idTutor].aktif)) throw new Error('Tutor tidak ditemukan atau nonaktif.');
+  });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var t = rpgCek_(d.periode), kp = arsKunciPer_(t.periode), b = rpgBaca_(), idx = {}, kini = absWaktu_();
+    if (t.meta.tetap) throw new Error('Pengampu sudah ditetapkan. Ketuk Ubah lagi untuk mengubahnya.');
+    b.data.forEach(function(r, i) { if (r[0] === kp && r[1] === 'Rencana') idx[r[2] + '|' + r[3] + '|' + r[4]] = i; });
+    baris.forEach(function(x) {
+      var k = x.idRombel + '|' + x.kodeMapel + '|' + x.unit, i = idx[k], lama = i === undefined ? '' : b.data[i][5], isi = String(x.idTutor || '');
+      if (lama === isi) return;
+      n++;
+      var r = [kp, 'Rencana', x.idRombel, x.kodeMapel, x.unit, isi, p.nama, kini];
+      if (i === undefined) { idx[k] = b.data.length; b.data.push(r); } else b.data[i] = r;
+    });
+    if (n) rpgTulis_(b, b.data.filter(function(r) { return r[5]; }));
+  } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
+  if (n) catat_(p.peran, '-', p.nama, 'Rencana pengampu', arsNamaPer_(t.periode) + ': ' + n + ' berubah', 'OK');
+  var out = rpgData_(p);
+  out.diubah = n;
+  return out;
+}
+// Tetapkan rencana. d: {periode, kosong}: kosong = jumlah kelas tanpa tutor yang dilihat dan disetujui pengguna.
+function waStafRencanaPengampuTetapkan(token, d) {
+  var p = pgoWajib_(token), t = rpgCek_(d && d.periode), s = rpgData_(p);
+  if (s.total - s.kosong < 1) throw new Error('Belum ada pengampu yang dipetakan.');
+  if (s.kosong !== Number(d.kosong)) throw new Error('Pemetaan sudah berubah. Muat ulang lalu periksa lagi.');
+  if (!t.meta.tetap || t.meta.galat) {
+    rpgMetaUbah_(t.periode, function(m) { m.tetap = { oleh: p.nama, pada: absWaktu_(), kosong: s.kosong }; delete m.galat; });
+    catat_(p.peran, '-', p.nama, 'Tetapkan pengampu', arsNamaPer_(t.periode) + ': ' + (s.total - s.kosong) + ' dari ' + s.total + ' terisi', 'OK');
+  }
+  if (t.langsung) rpgJadwal_(1);
+  return rpgData_(p);
+}
+function waStafRencanaPengampuBukaLagi(token, d) {
+  var p = pgoWajib_(token), t = rpgCek_(d && d.periode);
+  rpgMetaUbah_(t.periode, function(m) {
+    if (m.berlaku) throw new Error('Pengampu sudah berlaku. Ubah lewat tab Pengampu.');
+    delete m.tetap; delete m.galat;
+  });
+  catat_(p.peran, '-', p.nama, 'Buka lagi rencana pengampu', arsNamaPer_(t.periode), 'OK');
+  return rpgData_(p);
+}
+
+// ---------- penerapan ----------
+function rpgHapusPemicu_() { ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === RPG.PEMICU) ScriptApp.deleteTrigger(t); }); }
+function rpgJadwal_(menit) {
+  rpgHapusPemicu_();
+  ScriptApp.newTrigger(RPG.PEMICU).timeBased().after(menit * 60 * 1000).create();
+}
+function rpgJatuhTempo_() {
+  var t = rpgTujuan_();
+  return t.langsung && t.terbuka && t.meta.tetap ? t : null;
+}
+function pemicuRencanaPengampu() {
+  try { rpgHapusPemicu_(); } catch (e0) {}
+  var t = null;
+  try { t = rpgJatuhTempo_(); if (t) rpgTerapkan_(t); } catch (e) {
+    var ps = String(e && e.message || e);
+    try { if (t) rpgMetaUbah_(t.periode, function(m) { m.galat = ps.slice(0, 200); }); } catch (e1) {}
+    pmlCatatGalat_('pemicu', RPG.PEMICU, ps, e && e.stack, '', '');
+  }
+}
+// Aman diulang bila terputus: riwayat hanya ditulis sekali, baris yang sudah benar dilewati.
+function rpgTerapkan_(t) {
+  var lock = LockService.getScriptLock(), hasil, jumlah = 0;
+  lock.waitLock(30000);
+  try { in2KunciMulai_();
+    pgoLupakan_();
+    var pt = absPetaTutor_(), pasang = pgoPasangan_(), unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return u.id; });
+    var b = rpgBaca_(), kini = absWaktu_(), kl = arsKunciPer_(t.asal), keys = pasang.map(function(k) { return k.idRombel + '|' + k.kodeMapel; }), target = {}, isi = {};
+    var rencana = rpgPeta_(b.data, t.periode, 'Rencana');
+    keys.forEach(function(k) { unit.forEach(function(u) { var id = (rencana[k] || {})[u]; if (id && pt[id] && pt[id].aktif) { target[k + '|' + u] = id; isi[k] = true; jumlah++; } }); });
+    if (!jumlah) throw new Error('Rencana pengampu kosong; penugasan lama dibiarkan.');
+    if (!b.data.some(function(r) { return r[0] === kl && r[1] === 'Riwayat'; })) {
+      keys.forEach(function(k) { unit.forEach(function(u) { var id = pgoTutorUnit_(k, u), q = k.split('|'); if (id) b.data.push([kl, 'Riwayat', q[0], q[1], u, id, 'Sistem', kini]); }); });
+      rpgTulis_(b, b.data);
+    }
+    // penugasan lama kelas aktif dilepas, yang sama dibiarkan, yang baru ditambah
+    var o = absBaca_(PGO.TAB, PGO.HDR), kelas = {}, ada = {}, ubah = [], baru = [];
+    keys.forEach(function(k) { kelas[k] = true; });
+    for (var i = 1; i < o.v.length; i++) {
+      var n = function(h) { return sTeks_(absNilai_(o, o.v[i], h)).trim(); }, key = n('ROMBEL') + '|' + n('MAPEL'), ku = key + '|' + n('UNIT');
+      if (!absBenar_(absNilai_(o, o.v[i], 'AKTIF')) || !kelas[key]) continue;
+      if (target[ku] && target[ku] === n('TUTOR') && !ada[ku]) { ada[ku] = true; continue; }
+      [['AKTIF', false], ['DIUBAH OLEH', t.meta.tetap.oleh], ['DIUBAH PADA', kini]].forEach(function(x) { ubah.push({ r: i + 1, c: absCol_(o, x[0]) + 1, v: x[1] }); });
+    }
+    Object.keys(target).forEach(function(ku) {
+      if (ada[ku]) return;
+      var q = ku.split('|');
+      baru.push(absBaris_(o, { 'ID': absId_(), 'ROMBEL': q[0], 'MAPEL': q[1], 'UNIT': q[2], 'TUTOR': target[ku], 'AKTIF': true, 'DIUBAH OLEH': t.meta.tetap.oleh, 'DIUBAH PADA': kini }));
+    });
+    if (baru.length) pgoTulisTeks_(o.sh, baru);   // yang baru ditulis dulu: terputus di tengah tidak menyisakan kelas tanpa tutor
+    tulisSelSekaligus_(o.sh, ubah);
+    absLupakan_(PGO.TAB); PGO_MEMO_ = {};
+    pgoTulisInduk_(keys, function(k) { return !isi[k]; });
+    PGO_MEMO_ = {};
+    hasil = pgoSelaraskanEnroll_(keys);
+    SpreadsheetApp.flush();
+  } catch (e) { in2KunciGagal_(); throw e; } finally { try { in2KunciSelesai_(); } finally { lock.releaseLock(); } }
+  rpgMetaUbah_(t.periode, function(m) { m.berlaku = { pada: absWaktu_(), jumlah: jumlah, tanpaAkun: hasil.tanpaAkun }; delete m.galat; });
+  pgoLupakan_();
+  try { nilVersiGanti_(); } catch (e2) {}
+  catat_('Sistem', '-', t.meta.tetap.oleh, 'Pengampu semester berlaku', arsNamaPer_(t.periode) + ': ' + jumlah + ' penugasan' + (hasil.tanpaAkun.length ? '; tanpa akun: ' + hasil.tanpaAkun.join(', ') : ''), 'OK');
+}

@@ -79,6 +79,8 @@ var NP = {
       wajib: ['Admin', 'Kepala Sekolah'], batas: ['Admin', 'Kepala Sekolah', 'Bendahara'] },
     { kode: 'kl_putus', nama: 'Keputusan / perubahan kelayakan ujian', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
     { kode: 'kl_panggil', nama: 'Panggilan dari bagian kurikulum / keuangan', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
+    { kode: 'pengunduran_diajukan', nama: 'Tutor mengajukan pengunduran diri', grup: 'Pengguna', sasaran: 'peran', peran: ['Kepala Sekolah', 'Admin'], fitur: 'pengunduran' },
+    { kode: 'pengunduran_diputus', nama: 'Pengunduran diri disetujui / ditolak', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
     { kode: 'tutor_mapel_baru', nama: 'Tutor baru mengajukan mapel', grup: 'Pengguna', sasaran: 'peran', peran: ['Admin'], fitur: 'pengajuanTutor' }
   ]
 };

@@ -1959,6 +1959,8 @@ function waAdminTutorKeputusan(token, daftar, catatan) {
 // Tutor yang masuk melihat status pengajuannya sendiri (layar "belum ada mapel").
 // Pembungkus berbasis nama: fungsi asli di Peran.gs dinamai ulang menjadi waStafProfilAsliDt_ (urutan berkas tidak berpengaruh).
 function waStafProfil(token) {
+  var mt = stafDariToken_(token);
+  if (mt.mantan) return { nama: mt.nama, peran: 'Tutor', mantan: true, mapel: [], izin: {}, pengajuan: [] };   // v1.202.0
   var r = waStafProfilAsliDt_(token);
   // v1.41.0: izin per fitur untuk menu aplikasi + nama peran kustom
   try { var pz = stafDariToken_(token); if (r && typeof r === 'object') { r.izin = izPetaPengguna_(pz); r.peranKustom = pz.peranKustom || ''; } } catch (eZ) {}

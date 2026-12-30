@@ -1480,6 +1480,7 @@ var SP_FN = { waStafProfil: 'utama', waStafProfilAkun: 'akun', waStafProfilAkunS
 function spSimpan_(fn, hasil) {
   var p = globalThis.__STAF_P, jenis = SP_FN[fn];
   if (!p || !p.id || !jenis || !hasil || typeof hasil !== 'object' || Array.isArray(hasil)) return;
+  if (p.mantan) return;   // v1.202.0: jangan tersimpan sebagai profil bila akunnya diaktifkan lagi
   if (jenis === 'utama' && (hasil.modeTutor || !hasil.nama || !hasil.peran)) return;   // mode Tutor tetap lewat Apps Script
   var data = hasil;
   if (fn === 'waStafProfilAkunSimpan') { if (hasil.sukses !== true) return; data = spAkun_(p); }

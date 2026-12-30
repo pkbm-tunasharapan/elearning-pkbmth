@@ -7545,5 +7545,114 @@ tes('v1.201.0 unit per tutor: bawaan dipecah, tutor lain dibiarkan/diambil alih,
   sama([c.baris, c.ubah], [[], []], 'sudah sesuai: tidak ada yang ditulis');
 });
 
+// v1.202.0: pengunduran diri tutor & rencana pengampu
+function lembarSel(isi) {   // seperti lembarKerja, tetapi bisa menulis sebagian kolom
+  const v = isi.map((r) => r.slice());
+  return { getLastRow: () => v.length, getLastColumn: () => v[0].length, getDataRange: () => ({ getValues: () => v.map((r) => r.slice()) }),
+    getRange: (r, c, nr, nc) => ({ setNumberFormat() { return this; }, setValue(x) { v[r - 1][c - 1] = x; return this; },
+      getValues: () => v.slice(r - 1, r - 1 + nr).map((b) => b.slice(c - 1, c - 1 + nc)),
+      setValues(x) { x.forEach((b, i) => { const y = v[r - 1 + i] || (v[r - 1 + i] = v[0].map(() => '')); b.forEach((s, j) => { y[c - 1 + j] = s; }); }); return this; } }) };
+}
+const pdrDunia = (f) => {
+  const catatan = [], tab = lembarSel([g.PDR.HDR.slice()]), user = [
+    { id: 'P1', nama: 'Bu Tutor', peran: 'Tutor', status: 'Aktif', baris: 2, hp: 'tutor@x.id' }, { id: 'KS', nama: 'Kepala', peran: 'Kepala Sekolah', status: 'Aktif', baris: 3 },
+    { id: 'AD', nama: 'Admin', peran: 'Admin', status: 'Aktif', baris: 4 }, { id: 'KU', nama: 'Koor', peran: 'Koordinator Unit', status: 'Aktif', baris: 5 }];
+  const peran = { KU: 'Tutor' }, dunia = { user, tab, catatan, tunggakan: { diskusi: 0, ujian: 0, diskusiMapel: [], ujianMapel: [] }, unit: [] };
+  g.PDR_MEMO_ = {};
+  return gantiG({
+    stafDariToken_: (t) => { const u = user.find((x) => x.id === t); return Object.assign({}, u, { peran: peran[t] || u.peran }); }, bacaPengguna_: () => user, absTutorSaya_: (p) => (p.id === 'P1' ? { id: 'T1' } : null),
+    absBaca_: (n) => { const isi = n === g.PDR.TAB ? tab : dunia[n]; const v = isi.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: isi, v, h }; }, absLupakan_: () => {},
+    honTunggakan_: (u, o) => { sama(o.batasDiskusiHari, 0, 'semua jawaban, bukan hanya yang lewat batas honor'); return dunia.tunggakan; }, ujBaca_: () => [], nilPeriode_: () => ({}), nuSemua_: () => ({ data: dunia.unit }), nuHak_: () => ({ putus: true }),
+    pgoPasangan_: () => [{ idRombel: 'R1', kodeMapel: 'MTK', namaMapel: 'MTK', namaRombel: 'C10' }], pgoSemuaTutor_: () => ['T1'], pgoPeta_: () => ({ 'R1|MTK': { semua: '', unit: { SMP: 'T1', LSR: 'T2' } } }),
+    jadBacaPm_: () => ({ data: [{ aktif: true, idTutor: 'T1', sampai: '' }, { aktif: true, idTutor: 'T1', sampai: '2020-01-01' }] }), catat_: (...a) => catatan.push(a[3]), npKirim_: (k) => catatan.push(k),
+    pgoTulis_: (b) => { dunia.lepas = b; }, pgoTulisInduk_: (k, fn) => { dunia.induk = k.filter(fn); }, pgoSelaraskanEnroll_: () => {}, pgoLupakan_: () => {}, perfHapusCache_: () => {}, hapusEnrollmentPengguna_: () => { dunia.enroll = true; },
+    getSheet: () => ({ getRange: (r, c) => ({ setValue: (x) => { sama(c, 6); user.find((u) => u.baris === r).status = x; } }) }), in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, bljKunci_: () => '',
+    SpreadsheetApp: { flush() {} }, ROMBEL_: 0,
+  }, () => { dunia.TUTOR = lembarSel([['ID TUTOR', 'NAMA TUTOR', 'AKTIF'], ['T1', 'Bu Tutor', true], ['T2', 'Lain', true]]); dunia.ROMBEL = lembarSel([['NAMA ROMBEL', 'TUTOR', 'AKTIF'], ['B7', 'T1', true]]); return f(dunia); });
+};
+const PDR_OK = { alasan: 'Saya pindah domisili ke luar kota mengikuti keluarga.', ttd: 'data:image/png;base64,AAAA' };
+tes('v1.202.0 pengunduran diri: tertahan selama ada tugas online, alasan & tanda tangan wajib, hanya akun tutor', () => pdrDunia((d) => {
+  d.tunggakan = { diskusi: 3, ujian: 0, diskusiMapel: [], ujianMapel: [] };
+  sama(/dinilai: 3/.test(galatDari(() => g.waStafPengunduranAjukan('P1', PDR_OK))), true);
+  d.tunggakan = { diskusi: 0, ujian: 0 }; d.unit = [{ STATUS: 'Menunggu', 'NAMA MAPEL': 'MTK', 'NAMA ROMBEL': 'C10' }];
+  sama(/dikonfirmasi: 1/.test(galatDari(() => g.waStafPengunduranAjukan('P1', PDR_OK))), true, 'nilai unit ikut menahan');
+  d.unit = [];
+  sama([/alasan/.test(galatDari(() => g.waStafPengunduranAjukan('P1', { alasan: 'capek', ttd: PDR_OK.ttd }))), /Tanda tangan/.test(galatDari(() => g.waStafPengunduranAjukan('P1', { alasan: PDR_OK.alasan }))),
+    /hubungi admin/.test(galatDari(() => g.waStafPengunduranStatus('KU'))), /hanya untuk tutor/.test(galatDari(() => g.waStafPengunduranStatus('AD')))], [true, true, true, true]);
+  sama(g.waStafPengunduranAjukan('P1', PDR_OK).pengajuan.status, 'Menunggu');
+  sama(/sudah diajukan/.test(galatDari(() => g.waStafPengunduranAjukan('P1', PDR_OK))), true);
+  sama([g.waStafPengunduranBatal('P1').pengajuan.status, g.waStafPengunduranAjukan('P1', PDR_OK).pengajuan.status], ['Dibatalkan', 'Menunggu'], 'boleh diajukan lagi');
+}));
+tes('v1.202.0 pengunduran diri: hanya Kepala Sekolah memutuskan; disetujui -> akun nonaktif, kelas online dilepas, tutor lain tetap', () => pdrDunia((d) => {
+  g.waStafPengunduranAjukan('P1', PDR_OK);
+  const l = g.waStafPengunduranDaftar('AD'), id = l.data[0].id;
+  sama([l.putus, l.data[0].tanggungan.online, l.data[0].tanggungan.jadwal, l.data[0].tanggungan.wali, 'ttd' in l.data[0]], [false, 1, 1, ['B7'], false]);
+  sama([/Kepala Sekolah/.test(galatDari(() => g.waStafPengunduranPutus('AD', { id, setuju: true }))), /penolakan/.test(galatDari(() => g.waStafPengunduranPutus('KS', { id, setuju: false }))),
+    /Kepala Sekolah dan Admin/.test(galatDari(() => g.waStafPengunduranDaftar('P1')))], [true, true, true]);
+  sama(g.pdrMantan_('P1'), false);
+  g.PDR_MEMO_ = {};
+  g.waStafPengunduranPutus('KS', { id, setuju: true });
+  sama([d.user[0].status, d.TUTOR.getDataRange().getValues().map((r) => r[2]), d.lepas, d.induk, d.enroll, g.pdrMantan_('P1')],
+    ['Nonaktif', ['AKTIF', false, true], [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: '' }], [], true, true]);
+  sama(/sudah diputuskan/.test(galatDari(() => g.waStafPengunduranPutus('KS', { id, setuju: true }))), true);
+}));
+tes('v1.202.0 pengunduran diri: surat memuat alasan yang di-escape; orang lain tidak bisa membukanya', () => pdrDunia(() => gantiG({ kwKop_: () => ({ nama: 'PKBM X', kepala: 'Kepala', kota: 'Cirebon', baris: [], logo: 'A' }) }, () => {
+  const id = g.waStafPengunduranAjukan('P1', Object.assign({}, PDR_OK, { alasan: '<script>x</script> ' + PDR_OK.alasan })).pengajuan.id, h = g.waStafPengunduranSurat('P1', id).html;
+  sama([h.includes('<script>x'), h.includes('&lt;script&gt;x'), h.includes('Menunggu keputusan'), h.includes('data-ttdks'), /<div class="hal"/.test(h), h.includes('<body>')], [false, true, true, false, true, true]);
+  sama(/tidak ditemukan/.test(galatDari(() => g.waStafPengunduranSurat('KU', id))), true);
+  g.waStafPengunduranPutus('KS', { id, setuju: true });
+  const j = g.waStafPengunduranSurat('KS', id).html;
+  sama([j.includes('data-ttdks="1"'), /tks-(cap|ttdw)/.test(j), j.includes('@@KS')], [true, false, false], 'cap ditempel saat cetak, bukan di HTML');
+})));
+tes('v1.202.0 mantan tutor: tokennya hanya diterima fungsi biodata; nonaktif biasa tetap ditolak', () => {
+  const user = [{ id: 'P1', nama: 'A', peran: 'Tutor', status: 'Nonaktif' }, { id: 'P2', nama: 'B', peran: 'Tutor', status: 'Nonaktif' }], fn0 = g.API_FN_SAAT_INI_;
+  const src = fs.readFileSync(path.join(dir, 'Peran.gs'), 'utf8').replace(/\r\n/g, '\n');
+  const blok = /  \/\/ v1\.202\.0: tutor yang[\s\S]*?\n  }\n  throw new Error\('SESI_HABIS'\);/.exec(src)[0];
+  const coba = vm.runInContext('(function(id, daftar) {\n' + blok + '\n})', konteks);
+  gantiG({ pdrMantan_: (id) => id === 'P1', mtAktif_: () => false }, () => {
+    try {
+      const hasil = (fn, id) => { g.API_FN_SAAT_INI_ = fn; try { return coba(id, user).mantan; } catch (e) { return e.message; } };
+      sama(['waStafProfil', 'waStafProfilAkun', 'waStafProfilAkunSimpan', 'waStafBeranda', 'waStafPengunduranStatus', 'waStafHtmlPdf', ''].map((f) => hasil(f, 'P1')), [true, true, true, 'SESI_HABIS', 'SESI_HABIS', 'SESI_HABIS', 'SESI_HABIS']);
+      sama(hasil('waStafProfil', 'P2'), 'SESI_HABIS');
+    } finally { g.API_FN_SAAT_INI_ = fn0; }
+  });
+  sama(user[0].mantan, undefined, 'daftar pengguna di cache tidak ikut berubah');
+});
+const rpgDunia = (f) => {
+  const d = { tutup: false, prop: {}, tab: lembarSel([g.RPG.HDR.slice()]), peta: { 'R1|MTK': { semua: 'T1', unit: {} }, 'R1|IPA': { semua: 'T2', unit: {} } }, kini: { tahun: '2026/2027', semester: 'Ganjil' } };
+  const T = { T1: { id: 'T1', nama: 'Satu', aktif: true }, T2: { id: 'T2', nama: 'Dua', aktif: true }, T3: { id: 'T3', nama: 'Tiga', aktif: false } };
+  const lama = (m, u, t) => g.PGO.HDR.map((h) => ({ ID: m + u + t, ROMBEL: 'R1', MAPEL: m, UNIT: u, TUTOR: t, AKTIF: true })[h] || '');
+  d.online = lembarSel([g.PGO.HDR.slice(), lama('MTK', '', 'T1'), lama('IPA', '', 'T2')]);
+  return gantiG({
+    nilPeriode_: (x) => x || d.kini, tsTutup_: (per) => d.tutup && per.semester === 'Ganjil', tsBaca_: () => JSON.parse(JSON.stringify(d.prop)), tsTulis_: (k, o) => { d.prop = o; }, absPetaTutor_: () => T,
+    utuJumlah_: () => ({ R1: { SMP: 5 } }), pgoPeta_: () => d.peta, pgoJadwal_: () => ({}), ubUnit_: () => [{ id: 'SMP', nama: 'Sampiran', aktif: true }], ubUtama_: () => 'SMP',
+    pgoPasangan_: () => ['MTK', 'IPA'].map((m) => ({ idRombel: 'R1', kodeMapel: m, namaRombel: 'C10', namaMapel: m })), jadPeran_: () => ({ kelola: true, lihatSemua: true }), stafDariToken_: () => ({ nama: 'Admin', peran: 'Admin' }),
+    pgoWajib_: () => ({ nama: 'Admin', peran: 'Admin' }), absBaca_: (n) => { const s = n === g.RPG.TAB ? d.tab : d.online, v = s.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: s, v, h }; }, absLupakan_: () => {},
+    catat_: () => {}, pgoTutorUnit_: (k) => d.peta[k].semua, pgoTulisInduk_: (k, fn) => { d.kosong = k.filter(fn); }, pgoSelaraskanEnroll_: () => ({ tanpaAkun: [] }), pgoLupakan_: () => {}, nilVersiGanti_: () => {},
+    in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, SpreadsheetApp: { flush() {} }, rpgJadwal_: (m) => { d.jadwal = m; },
+  }, () => f(d));
+};
+tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, semester lalu tampil, berlaku saat semester berganti', () => rpgDunia((d) => {
+  const P = '2026/2027|Genap', simpan = (m, t) => g.waStafRencanaPengampuSimpan('T', { periode: P, baris: [{ idRombel: 'R1', kodeMapel: m, unit: 'SMP', idTutor: t }] });
+  sama([g.waStafRencanaPengampu('T').terbuka, /belum ditutup/.test(galatDari(() => simpan('MTK', 'T2')))], [false, true]);
+  d.tutup = true;
+  const a = g.waStafRencanaPengampu('T');
+  sama([a.ubah, a.total, a.kosong, a.item.map((x) => [x.unit[0].lama, x.unit[0].baru])], [true, 2, 2, [['T1', ''], ['T2', '']]], 'reset, ampuan lama jadi acuan');
+  sama(/nonaktif/.test(galatDari(() => simpan('MTK', 'T3'))), true);
+  sama(simpan('MTK', 'T2').kosong, 1);
+  sama(/berubah/.test(galatDari(() => g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 0 }))), true, 'jumlah kosong harus yang dilihat pengguna');
+  sama([g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 1 }).ubah, d.jadwal, g.rpgJatuhTempo_()], [false, undefined, null], 'belum berlaku sebelum semester berganti');
+  sama(/sudah ditetapkan/.test(galatDari(() => simpan('IPA', 'T1'))), true);
+  d.kini = { tahun: '2026/2027', semester: 'Genap' };
+  const t = g.rpgJatuhTempo_();
+  g.rpgTerapkan_(t);
+  const aktif = () => d.online.getDataRange().getValues().slice(1).map((r) => g.PGO.HDR.reduce((o, h, i) => Object.assign(o, { [h]: r[i] }), {})).filter((r) => r.AKTIF === true).map((r) => r.MAPEL + r.UNIT + r.TUTOR);
+  sama([aktif(), d.kosong, g.rpgJatuhTempo_()], [['MTKSMPT2'], ['R1|IPA'], null], 'kelas yang tidak dipetakan kehilangan tutor');
+  g.rpgTerapkan_(t);
+  sama([aktif(), d.tab.getDataRange().getValues().filter((r) => r[1] === 'Riwayat').length], [['MTKSMPT2'], 2], 'diulang: tidak ganda');
+  const ganjil = { tahun: '2026/2027', semester: 'Ganjil' };
+  sama([g.rpgTutorPer_('R1|MTK', 'SMP', ganjil), g.rpgTutorPer_('R1|MTK', 'SMP', d.kini)], ['T1', null], 'leger semester lama tetap memakai tutor lama');
+}));
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

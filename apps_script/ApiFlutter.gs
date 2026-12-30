@@ -359,6 +359,8 @@ function waStafMasukGoogle(idToken) {
   var cache = CacheService.getScriptCache();
   // Token Google boleh dipakai ulang selama masih berlaku (HP bisa memberi token yang sama
   // setelah keluar-masuk). Keamanan: tanda tangan Google, audiens, penerbit, dan masa berlaku.
+  var mantan = pdrMasukEmail_(email);   // v1.202.0
+  if (mantan) return mantan;
   var sim = ssoCariDiSim_(email);
   if (!sim) {
     catat_('Staf', '', email, 'Masuk', 'Google (aplikasi): email belum terdaftar di Data Induk', 'GAGAL');
@@ -3182,13 +3184,13 @@ function nilRekapData_(p, q) {
         absWbRombel_(kelas.idRombel).forEach(function(w) { var l = lab[w.id]; if (((l && l.unit) || utama) === q.unit) dlm[w.id] = true; });
         wbRekap = wbRekap.filter(function(w) { return dlm[w.idWb]; });
         namaUnit = pu[q.unit].nama;
-        var tu = typeof pgoTutorUnit_ === 'function' ? pgoTutorUnit_(key, q.unit) : '';
+        var tuL = rpgTutorPer_(key, q.unit, per), tu = tuL === null ? pgoTutorUnit_(key, q.unit) : tuL;   // v1.202.0: semester lama = pengampu saat itu
         var ptU = absPetaTutor_();
         if (tu) kelas.namaTutor = ptU[tu] ? ptU[tu].nama : tu;
       }
     }
   } catch (eU) {}
-  var ttd = nilNamaTtd_(kelas.idRombel + '|' + kelas.kodeMapel, q.unit ? [String(q.unit)] : String(kunciU || '').split(',').filter(String));   // v1.92.0
+  var ttd = nilNamaTtd_(kelas.idRombel + '|' + kelas.kodeMapel, q.unit ? [String(q.unit)] : String(kunciU || '').split(',').filter(String), per);   // v1.92.0
   var hasilR = {
     kelas: kelas, periode: per, aturan: k.at, wb: wbRekap, dispensasi: dis, unitPilihan: unitPil, namaUnit: namaUnit,
     pengampuUtama: ttd.pengampuUtama, koordinatorUnit: ttd.koordinatorUnit,
@@ -3200,12 +3202,13 @@ function nilRekapData_(p, q) {
 }
 // v1.92.0: nama penanda tangan leger. Pengampu utama = tutor bawaan kelas (semua unit; bila tidak ada, unit utama / pertama).
 // Koordinator unit = koordinator efektif unit yang dicetak (unit utama tanpa koordinator -> Kepala Sekolah aktif).
-function nilNamaTtd_(key, unitIds) {
+function nilNamaTtd_(key, unitIds, per) {
   var out = { pengampuUtama: '', koordinatorUnit: '' };
   try {
     var o = pgoPeta_()[key], utama = '';
     try { utama = ubUtama_(); } catch (e0) {}
-    var id = o ? (o.semua || (utama && o.unit[utama]) || pgoSemuaTutor_(key)[0] || '') : '';
+    var id = o ? (o.semua || (utama && o.unit[utama]) || pgoSemuaTutor_(key)[0] || '') : '', lama = rpgTutorPer_(key, '', per);
+    if (lama !== null) id = lama;
     var pt = absPetaTutor_();
     out.pengampuUtama = id ? (pt[id] ? pt[id].nama : id) : '';
   } catch (e1) {}

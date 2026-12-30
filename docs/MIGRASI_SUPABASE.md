@@ -849,6 +849,17 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.202.0 — Pengampu semester berikutnya & pengunduran diri tutor
+
+SQL `33_tanda_staf_nonaktif.sql` (tanpa mengubah data; boleh diterapkan sebelum atau sesudah aplikasi).
+
+- **Rencana pengampu** (`RencanaPengampu.gs`, tab RENCANA PENGAMPU): terbuka setelah Admin menutup semester, mulai kosong, ampuan semester sebelumnya jadi acuan.
+  Setelah ditetapkan, pengampu lama tetap bertugas sampai semester berganti, lalu diterapkan pemicu `pemicuRencanaPengampu`. Kelas yang tidak dipetakan kehilangan Tutor Online-nya.
+  Jadwal tatap muka tidak disentuh. Pengampu lama tersimpan sebagai "Riwayat" untuk leger semester lama.
+- **Pengunduran diri** (`Pengunduran.gs`, tab PENGUNDURAN DIRI): tutor mengajukan dari Profil dengan alasan dan tanda tangan, hanya bila diskusi, pengajuan ujian, dan nilai unit
+  sudah tuntas. Kepala Sekolah memutuskan. Disetujui: akun dan TUTOR nonaktif, kelas online dilepas; jadwal tatap muka dan wali kelas dilaporkan untuk diganti.
+- Mantan tutor masih bisa masuk tetapi hanya dilayani `PDR.BOLEH` (biodata). Sinkron Data Induk tidak mengaktifkannya lagi; untuk membatalkan, aktifkan di Kelola Pengguna dan Data Induk.
+
 ## v1.201.0 — Tutor menangani siswa menurut label unit
 
 SQL `32_tutor_per_unit.sql` (tanpa mengubah data; boleh diterapkan sebelum atau sesudah aplikasi).

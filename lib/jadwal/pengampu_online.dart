@@ -9,6 +9,7 @@ import '../api.dart';
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
+import 'rencana_pengampu.dart';
 import 'unit_tutor.dart';
 
 String? get _t => Sesi.instance.token;
@@ -196,6 +197,14 @@ class _PengampuOnlineTabState extends State<PengampuOnlineTab> {
                     icon: const Icon(Icons.groups_rounded, size: 18),
                     label: const Text('Unit per tutor'),
                   ),
+                  if (ubah) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RencanaPengampuScreen())),
+                      icon: const Icon(Icons.event_repeat_rounded, size: 18),
+                      label: const Text('Siapkan semester berikutnya'),
+                    ),
+                  ],
                   if (ubah) ...[
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 6, children: [

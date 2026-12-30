@@ -11,6 +11,7 @@ import 'config.dart';
 import 'lokasi/izin_lokasi.dart';
 import 'notif.dart';
 import 'pengguna/lihat_sebagai.dart';
+import 'pengguna/pengunduran.dart';
 import 'pemberitahuan.dart';
 import 'pemeliharaan/sistem.dart';
 import 'profil.dart';
@@ -102,7 +103,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
 
   void _aturNotif() {
     ProfilAkun.instance.pastikan();
-    final masuk = Sesi.instance.masuk || SesiSiswa.instance.masuk;
+    final masuk = (Sesi.instance.masuk && !Sesi.instance.mantan) || SesiSiswa.instance.masuk;
     if (masuk == _notifJalan) return;
     final sebelumnya = _notifJalan;
     _notifJalan = masuk;
@@ -176,6 +177,7 @@ class _AplikasiStafState extends State<AplikasiStaf> {
             return GerbangLokasi(key: ValueKey('gs${ss.akun}'), siswa: true, child: BerandaSiswa(key: ValueKey('s${ss.akun}')));
           }
           if (!s.masuk && sm.masuk) return BerandaMitra(key: ValueKey('m${sm.token}')); // v1.104.0
+          if (s.masuk && s.mantan) return MantanTutorScreen(key: ValueKey('mt${s.token}')); // v1.202.0
           return s.masuk ? GerbangLokasi(key: ValueKey('gh${s.token}'), child: HomeScreen(key: ValueKey('h${s.token}'))) : const LoginScreen(); // v1.83.1: ganti akun (mode lihat) -> beranda baru
         },
       ),

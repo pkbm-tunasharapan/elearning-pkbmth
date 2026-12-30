@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'api.dart';
 import 'config.dart';
 import 'penanda.dart';
+import 'pengguna/pengunduran.dart';
 import 'session.dart';
 import 'siswa/kartu_siswa.dart';
 import 'siswa/sesi_siswa.dart';
@@ -316,7 +317,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         if (teks(d['terdaftar']).isNotEmpty) (Icons.event_available_rounded, 'Terdaftar', teks(d['terdaftar'])),
       ] else ...[
         (Icons.verified_user_rounded, 'Peran', teks(d['peran'], Sesi.instance.peran)),
-        (Icons.menu_book_rounded, 'Mata pelajaran', '${Sesi.instance.jumlahMapel} mapel · ${Sesi.instance.jumlahRombel} rombel'),
+        if (!Sesi.instance.mantan) (Icons.menu_book_rounded, 'Mata pelajaran', '${Sesi.instance.jumlahMapel} mapel · ${Sesi.instance.jumlahRombel} rombel'),
       ],
     ];
     return ListView(padding: EdgeInsets.zero, children: [
@@ -388,7 +389,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               for (final x in info) ListTile(leading: Icon(x.$1, color: cs.primary), title: Text(x.$3), subtitle: Text(x.$2)),
             ]),
           ),
-          Padding(
+          if (siswa || !Sesi.instance.mantan) Padding(
             padding: const EdgeInsets.only(top: 10),
             child: FilledButton.tonalIcon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -412,6 +413,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 onPressed: () => gantiModeTutor(context),
                 icon: const Icon(Icons.swap_horiz_rounded),
                 label: Text(Sesi.instance.modeTutor ? 'Kembali ke ${Sesi.instance.peranUtama}' : 'Beralih ke mode Tutor'),
+              ),
+            ),
+          // v1.202.0: hanya akun yang peran utamanya Tutor
+          if (!siswa && Sesi.instance.isTutor && !Sesi.instance.tambahanTutor && !Sesi.instance.mantan)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PengunduranScreen())),
+                icon: const Icon(Icons.assignment_return_outlined),
+                label: const Text('Ajukan pengunduran diri'),
               ),
             ),
           if (widget.onKeluar != null) ...[

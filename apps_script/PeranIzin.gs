@@ -46,7 +46,7 @@ var IZN = {
     ['laporanHadir', 'Laporan Kehadiran', 'Absensi', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'], /^waStafLaporanHadir$/],
     ['kodeDarurat', 'Kode Darurat FO', 'Absensi', ['Kepala Sekolah'], /^waStafKodeDarurat(Buat|Daftar)$/],
     ['aturAbsensi', 'Pengaturan Absensi', 'Absensi', ['Admin'], /^waAdminAbsen\w*$/],
-    ['jadwal', 'Jadwal', 'Jadwal', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'], /^waStaf(JadwalHari|JadwalCetak|Pemetaan(Daftar|Simpan|SimpanBanyak|Hapus|Batal|Templat|ImporPratinjau|ImporTerapkan)|Pengampu(Daftar|Simpan|Templat|ImporPratinjau|ImporTerapkan|UnitPratinjau|UnitTerapkan))$/],
+    ['jadwal', 'Jadwal', 'Jadwal', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'], /^waStaf(JadwalHari|JadwalCetak|Pemetaan(Daftar|Simpan|SimpanBanyak|Hapus|Batal|Templat|ImporPratinjau|ImporTerapkan)|Pengampu(Daftar|Simpan|Templat|ImporPratinjau|ImporTerapkan|UnitPratinjau|UnitTerapkan)|RencanaPengampu(Simpan|Tetapkan|BukaLagi)?)$/],
     ['usulanJadwal', 'Usulan Jadwal', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Tutor'], /^waStafUsulan(Ajukan|Daftar|Putus)$/],
     ['aturJadwal', 'Pengaturan Jadwal', 'Jadwal', ['Admin'], /^wa(StafJadwalAturan|AdminJadwalAturanSimpan)$/],
     ['agendaLembaga', 'Agenda Lembaga (di luar kalender akademik)', 'Jadwal', ['Admin', 'Kepala Sekolah', 'Superadmin', 'Koordinator Kurikulum'], /^waStafAgenda\w*$/],
@@ -118,6 +118,8 @@ var IZN = {
     ['promosi', 'Popup Promosi', 'Pengguna & Komunikasi', ['Admin'], /^wa(AdminPromosiSimpan|StafPromosiAtur)$/],
     ['ruangStaf', 'Ruang Staf & chat kelas', 'Pengguna & Komunikasi', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'], /^waStafRuang(Daftar|Kirim)$/],
     ['pengajuanTutor', 'Pengajuan Tutor', 'Pengguna & Komunikasi', ['Admin'], /^waAdminTutor\w*$/],
+    // v1.202.0: diajukan tutor, diputuskan Kepala Sekolah
+    ['pengunduran', 'Pengunduran Diri Tutor', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafPengunduran(Status|Ajukan|Batal|Daftar|Putus|Surat)$/],
     ['arsip', 'Arsip Data & data offline', 'Sistem', ['Admin', 'Kepala Sekolah'], /^wa(Staf(Arsip|Semester)\w*|Admin(Arsip|Offline|Semester)\w*)$/],
     ['log', 'Log Aktivitas & performa', 'Sistem', ['Admin'], /^waAdmin(Log|Performa)$/],
     ['pemeliharaan', 'Pemeliharaan Sistem (versi, cek data, galat, cadangan)', 'Sistem', ['Admin'], /^waAdmin(Rilis\w*|CekData\w*|LogGalat\w*|Drive\w*|CadanganSekarang)$/],

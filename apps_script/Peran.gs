@@ -219,6 +219,15 @@ function stafDariToken_(token) {
       return hasilU;
     }
   }
+  // v1.202.0: tutor yang pengunduran dirinya disetujui hanya dilayani untuk biodatanya
+  if (PDR.BOLEH[API_FN_SAAT_INI_] === true && !globalThis.__INTIP) {
+    var mt = daftar.filter(function(u) { return u.id === id && u.status !== 'Aktif'; })[0];
+    if (mt && pdrMantan_(id)) {
+      if (mtAktif_()) throw new Error('MAINTENANCE');
+      mt = JSON.parse(JSON.stringify(mt)); mt.peran = 'Tutor'; mt.mantan = true;
+      return mt;
+    }
+  }
   throw new Error('SESI_HABIS');
 }
 
@@ -276,7 +285,7 @@ function waStafLogin(nama, kode) {
   var cocok = null;
   var kodeInput = String(kode || '').trim().toUpperCase();
   bacaPengguna_().forEach(function(p) {
-    if (normNama_(p.nama) !== normNama_(nama) || !p.kode || !kodeInput || !p.peran || p.status !== 'Aktif') return;
+    if (normNama_(p.nama) !== normNama_(nama) || !p.kode || !kodeInput || !p.peran || (p.status !== 'Aktif' && (cocok || !pdrMantan_(p.id)))) return;   // v1.202.0: mantan tutor boleh masuk (biodata saja)
     // Rancangan 02c: kode tersimpan sebagai hash (in2KodeHash_); teks biasa lama tetap diterima sampai dibersihkan
     if (in2HashKah_(p.kode) ? in2KodeHash_(p.id, kodeInput) === p.kode : p.kode.toUpperCase() === kodeInput) cocok = p;
   });
@@ -1038,7 +1047,7 @@ function ssoSelaraskan_(email, sim) {
     if (!peranAda) sheet.getRange(baris, 3).setValue(sim.peran);
     if (String(r[4]).trim().toLowerCase() !== email) sheet.getRange(baris, 5).setValue(email);
     var dasar = (typeof izPeranKustom_ === 'function' && izPeranKustom_(peran)) ? izPeranKustom_(peran).dasar : normPeran_(peran);
-    if (statusAda !== 'Aktif' && dasar === 'Tutor' && sim.peran === 'Tutor') { sheet.getRange(baris, 6).setValue('Aktif'); status = 'Aktif'; }
+    if (statusAda !== 'Aktif' && dasar === 'Tutor' && sim.peran === 'Tutor' && !pdrMantan_(id)) { sheet.getRange(baris, 6).setValue('Aktif'); status = 'Aktif'; }
     else if (!sTeks_(r[5]).trim()) sheet.getRange(baris, 6).setValue('Aktif');
     return { id: id, nama: String(r[1]).trim() || sim.nama, peran: peran, status: status };
   } finally {
@@ -1063,6 +1072,8 @@ function waStafMasukSso(tiket) {
   var cache = CacheService.getScriptCache();
   if (cache.get('sso_' + p[2])) return ssoGagal_('Tiket masuk sudah dipakai. Ulangi dengan tombol Masuk dengan Google.');
   cache.put('sso_' + p[2], '1', 600);
+  var mantan = pdrMasukEmail_(email);   // v1.202.0
+  if (mantan) return mantan;
   var sim = ssoCariDiSim_(email);
   if (!sim) {
     catat_('Staf', '', email, 'Masuk', 'Google: email belum terdaftar di Data Induk', 'GAGAL');
@@ -1307,7 +1318,7 @@ function sinkronTutorSemua_() {
     var sahP = sahEmail || !!sahLain;
     if (sahEmail || !sahLain) kelolaId[idP] = true;
     var stP = String(vp[j][5]).trim() || 'Aktif';
-    if (sahP && stP !== 'Aktif') { shP.getRange(j + 1, 6).setValue('Aktif'); out.aktif++; }
+    if (sahP && stP !== 'Aktif' && !pdrMantan_(idP)) { shP.getRange(j + 1, 6).setValue('Aktif'); out.aktif++; }
     if (!sahP && stP === 'Aktif') { shP.getRange(j + 1, 6).setValue('Nonaktif'); out.nonaktif++; }
   }
   Object.keys(emailU).forEach(function(em) { if (emailAktif[em]) kelolaId[emailU[em].id] = true; });

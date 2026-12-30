@@ -190,7 +190,8 @@ function pgoTulis_(d, p) {
 }
 
 // Kolom TUTOR di ENROLL MAPEL = tutor bawaan (semua unit); bila tidak ada, tutor unit utama / pertama. Baris ganda dinonaktifkan.
-function pgoTulisInduk_(keys) {
+// kosongkan(key) -> true: tutornya memang dilepas (bukan jatuh ke bawaan ENROLL MAPEL). Sel TUTOR ditulis sekaligus.
+function pgoTulisInduk_(keys, kosongkan) {
   absLupakan_('ENROLL MAPEL');
   var t = absBaca_('ENROLL MAPEL'), kT = absCol_(t, 'TUTOR'), kA = absCol_(t, 'AKTIF'), kS = absCol_(t, 'STATUS');
   if (kT < 0) return { ubah: 0, baru: 0 };
@@ -198,9 +199,9 @@ function pgoTulisInduk_(keys) {
   try { utama = ubUtama_(); } catch (e) {}
   keys.forEach(function(key) {
     var o = pgoPeta_()[key];
-    ingin[key] = o ? (o.semua || (utama && o.unit[utama]) || pgoSemuaTutor_(key)[0] || '') : '';
+    ingin[key] = o && !(kosongkan && kosongkan(key)) ? (o.semua || (utama && o.unit[utama]) || pgoSemuaTutor_(key)[0] || '') : '';
   });
-  var selesai = {}, out = { ubah: 0, baru: 0 };
+  var selesai = {}, out = { ubah: 0, baru: 0 }, sel = [];
   for (var i = 1; i < t.v.length; i++) {
     var r = t.v[i], key = sTeks_(absNilai_(t, r, 'ROMBEL')).trim() + '|' + sTeks_(absNilai_(t, r, 'MAPEL')).trim();
     if (!(key in ingin)) continue;
@@ -208,8 +209,9 @@ function pgoTulisInduk_(keys) {
     if (!aktif || (st && st !== 'Disetujui')) continue;
     if (selesai[key]) { if (kA >= 0) t.sh.getRange(i + 1, kA + 1).setValue(false); continue; }
     selesai[key] = true;
-    if (sTeks_(r[kT]).trim() !== ingin[key]) { t.sh.getRange(i + 1, kT + 1).setValue(ingin[key]); out.ubah++; }
+    if (sTeks_(r[kT]).trim() !== ingin[key]) { sel.push({ r: i + 1, c: kT + 1, v: ingin[key] }); out.ubah++; }
   }
+  tulisSelSekaligus_(t.sh, sel);
   var baru = [], kini = absWaktu_();
   Object.keys(ingin).forEach(function(key) {
     if (selesai[key] || !ingin[key]) return;

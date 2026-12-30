@@ -97,8 +97,18 @@ function utuRencana_(d, peta, unitAktif, kelas, jumlah) {
   });
   return out;
 }
+// Jumlah siswa aktif: idRombel -> {idUnit: jumlah}. Siswa tanpa label = unit utama.
+function utuJumlah_() {
+  var lab = ubPetaSiswa_(), out = {};
+  keuWbSemua_().forEach(function(w) {
+    if (!w.aktif || !w.idRombel) return;
+    var u = ubUnitEf_(w.id, lab), o = out[w.idRombel] = out[w.idRombel] || {};
+    o[u] = (o[u] || 0) + 1;
+  });
+  return out;
+}
 function utuSiapkan_(token, d) {
-  var p = pgoWajib_(token), pt = absPetaTutor_(), unit = ubUnit_().filter(function(u) { return u.aktif; }), nmU = {}, jumlah = {};
+  var p = pgoWajib_(token), pt = absPetaTutor_(), unit = ubUnit_().filter(function(u) { return u.aktif; }), nmU = {}, jumlah = utuJumlah_();
   unit.forEach(function(u) { nmU[u.id] = u.nama; });
   d = { idTutor: String(d && d.idTutor || '').trim(), pengganti: String(d && d.pengganti || '').trim(), ambilAlih: !!(d && d.ambilAlih === true),
     unit: (d && Array.isArray(d.unit) ? d.unit : []).map(function(u) { return String(u).trim(); }).filter(function(u, i, a) { return u && a.indexOf(u) === i; }) };
@@ -107,12 +117,6 @@ function utuSiapkan_(token, d) {
   if (d.pengganti === d.idTutor) throw new Error('Tutor pengganti harus tutor lain.');
   if (!d.unit.length) throw new Error('Pilih minimal satu unit. Untuk melepas semua kelas tutor ini, ganti tutornya di daftar kelas.');
   d.unit.forEach(function(u) { if (!nmU[u]) throw new Error('Unit tidak dikenal atau nonaktif.'); });
-  var lab = ubPetaSiswa_();
-  keuWbSemua_().forEach(function(w) {
-    if (!w.aktif || !w.idRombel) return;
-    var u = ubUnitEf_(w.id, lab), o = jumlah[w.idRombel] = jumlah[w.idRombel] || {};
-    o[u] = (o[u] || 0) + 1;
-  });
   var r = utuRencana_(d, pgoPeta_(), unit.map(function(u) { return u.id; }), pgoPasangan_(), jumlah);
   var nm = function(id) { return id ? (pt[id] ? pt[id].nama : id) : ''; };
   var tampil = function(x) { return { kelas: x.namaMapel + ' · ' + x.namaRombel, unit: nmU[x.unit], lama: nm(x.lama), baru: nm(x.baru), siswa: x.siswa }; };
