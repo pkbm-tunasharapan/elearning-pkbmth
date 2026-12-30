@@ -7939,7 +7939,10 @@ tes('v1.205.0 honor: tugas UAS diperiksa KS per kelas dan menahan persetujuan sa
   const peta = d.peta; d.peta = { 'R1|IPA': { LSR: 'T2' } }; g.HOK_MEMO_ = null;
   const k = g.hokHitung_(b, g.honAturan_()).T1;
   sama([k.berhenti, k.sesi[0].status, k.potongan], [true, 'Tidak terlaksana', 111000], 'berhenti di minggu UAS: hanya yang dikerjakan');
-  d.peta = peta; d.per = { tahun: '2027/2028', semester: 'Ganjil' };
+  d.peta = peta; g.HOK_MEMO_ = null;
+  sama(gantiG({ taBaca_: () => ({ label: '2027/2028' }) }, () => g.hokHitung_(b, g.honAturan_()).T1.arsip), true, 'kalender tahun ajaran berikutnya sudah dipasang');
+  sama(/gangguan/.test(galatDari(() => gantiG({ kwjStatus_: () => { throw new Error('gangguan'); } }, () => g.hokHitung_(b, g.honAturan_())))), true, 'gangguan baca tidak diam-diam memakai rincian lama');
+  d.per = { tahun: '2027/2028', semester: 'Ganjil' };
   sama([g.hokHitung_(b, g.honAturan_()).T1.total, g.hokHitung_(b, g.honAturan_()).T1.arsip], [222000, true]);
 }));
 tes('v1.205.0 bayar: tunai wajib tanda tangan (rekening kosong), transfer wajib bukti; honor sebelum kontrak tetap seperti dulu', () => hokDunia((d) => {

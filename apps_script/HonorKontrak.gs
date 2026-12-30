@@ -127,7 +127,8 @@ function hokHitung_(bulan, aturan) {
   var simpan = hokBaca_().HONOR, milik = Object.keys(simpan).filter(function(k) { return k.slice(0, 8) === bulan + '|'; });
   var arsip = function() { milik.forEach(function(k) { out[k.slice(8)] = Object.assign({}, simpan[k].o, { arsip: true }); }); return out; }, st, sesi;
   if (beda < 0) return arsip();
-  try { sesi = ktrSesi_(kini); st = hokStatus_(); } catch (e) { if (!milik.length) throw e; return arsip(); }   // kalender sudah berganti tahun ajaran: pakai rincian tersimpan
+  if (String(taBaca_().label) !== String(kini.tahun) && milik.length) return arsip();   // kalender sudah berganti tahun ajaran: pakai rincian tersimpan
+  sesi = ktrSesi_(kini); st = hokStatus_();
   var kunci = hokKunci_(), sepakat = hokHonorKontrak_(kini);
   st.tutor.forEach(function(t) { if (t.kelas) out[t.id] = hokRinci_(t, bulan, sesi, sepakat[t.id] || honHonorTutor_(aturan, t.id), aturan, simpan, kunci); });
   milik.forEach(function(k) { if (!out[k.slice(8)]) out[k.slice(8)] = hokBerhenti_(simpan[k].o); });
