@@ -7686,7 +7686,7 @@ tes('v1.203.0 kontrak: kewajiban per bulan dari kalender & jadwal (sesi + TTM, m
   sama([a.ttm.length, a.libur, a.jadwal, a.tempat], [16, { 13: 'Hari Buruh' }, ['Sabtu 13.00–16.00'], ['Sampiran']], 'dua kelas pada tanggal sama = satu TTM');
   sama(a.bulan.map((b) => [b.b.slice(5), b.sesi.length, b.ttm.length, b.q, b.per]), [['01', 3, 3, 6, 42000], ['02', 3, 3, 6, 42000], ['03', 3, 2, 5, 50000], ['04', 4, 4, 8, 31000], ['05', 4, 4, 8, 31000], ['06', 1, 0, 3, 83000]]);
   sama(a.jeda.map((j) => [j.a, j.b, j.ket]), [['2027-02-08', '2027-02-14', 'Awal Ramadan'], ['2027-03-08', '2027-03-21', 'Idul Fitri'], ['2027-05-31', '2027-06-06', '']]);
-  sama([o.T2.kurang, o.T3.kurang, 'T4' in o], [[], ['belum punya mapel semester ini', 'belum punya akun aplikasi'], false]);
+  sama([o.T2.kurang, o.T3.kurang, 'T4' in o], [[], ['belum punya mapel semester ini', 'belum punya akun Tutor yang aktif'], false]);
 }));
 tes('v1.203.0 kontrak: hanya KS menandatangani; terkirim hanya ke tutor yang siap; aplikasi tutor terkunci sampai disetujui, SK & ST terbit sekali', () => ktrDunia((d) => {
   sama(g.waStafKontrakData('AD').tutor.map((t) => t.siap), [false, false, false], 'belum ditandatangani KS');

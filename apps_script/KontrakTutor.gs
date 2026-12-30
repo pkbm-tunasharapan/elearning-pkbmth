@@ -148,7 +148,7 @@ function ktrBahan_(pr) {
     if (!pt[id].aktif) return;
     var mp = ktrMapel_(pengampu[id] || []), honor = honHonorTutor_(at, id), kurang = [], u = akun[id] || [];
     if (!mp.kelas) kurang.push('belum punya mapel semester ini');
-    if (!u.length) kurang.push('belum punya akun aplikasi');
+    if (!u.length) kurang.push('belum punya akun Tutor yang aktif');
     if (at.mode !== 'bulanan') kurang.push('aturan honor belum memakai honor bulanan');
     else if (!honor) kurang.push('honor bulanan belum diatur');
     var d = { versi: KTR.VERSI, kepala: kepala, per: pr.per, idTutor: id, nama: pt[id].nama, mulai: mulai, akhir: akhir, honor: honor, tanggalBayar: Number(at.tanggalBayar) || 5, mapel: mp.mapel, kelas: mp.kelas };
