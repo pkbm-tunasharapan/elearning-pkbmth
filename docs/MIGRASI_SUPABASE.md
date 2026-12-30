@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.204.0: absensi TTM tutor, Mulai sesi, dan status kewajiban (kontrak tutor tahap 3)
+
+Server `apps_script/KewajibanTutor.gs`, tab `KEWAJIBAN TUTOR` (JENIS SESI / TTM / KOREKSI). Tanpa perubahan SQL. Aturannya mengikuti Lampiran 2 bagian D kontrak kerja.
+
+- **TTM**: Kepala Sekolah memindai QR tutor sekali (`waStafAbsenTutorTtmCatat`), berlaku untuk semua kelasnya hari itu. Front Office tetap wajib kode darurat. Admin tidak memindai: absensi manual bertanda tangan (`waStafAbsenTutorManualSimpan`, sampai 7 hari ke belakang) berlaku setelah disetujui KS. Tidak terjadwal hari itu = pengganti TTM bulan yang sama. `SESI BELAJAR` tetap diisi per kelas, jadi laporan kehadiran dan honor cara lama tidak berubah.
+- **Hari mengawas ujian**: pindai ditolak seperti sebelumnya; absen pengawas dihitung sebagai TTM.
+- **Sesi**: `waStafKewajibanMulaiSimpan` sekali per tutor per sesi, hanya dalam minggu sesi; pesannya menjadi notifikasi `sesi_dibuka` untuk siswa di unitnya. Penilaian dihitung per kelas dari tab Jawaban, log Penilaian Diskusi (penilaian pertama tutor tetap diakui walau ditimpa akun lain), dan Pengajuan Ujian. Nilai dari akun Admin atau penilaian otomatis tidak dihitung.
+- **Kelas selesai** = semua jawaban dan pengajuannya diproses tutor tepat waktu; tanpa jawaban = sesinya dibuka.
+- **Koreksi** diajukan tutor, diputuskan KS, tertutup setelah rekap honor bulan itu Disetujui/Dibayar.
+- Berlaku mulai Genap 2026/2027 (`KWJ.MULAI`); Sesi 1 dan 2 ditandai percobaan. Pengingat harian `kwjIngat_`.
+- Belum: honor masih dihitung cara lama (tahap 4), dan dua tugas tambahan minggu UAS (koreksi, nilai rapor) belum punya bukti otomatis.
+
 ## v1.203.0 — Kontrak kerja tutor per semester
 
 Tanpa SQL. Server `KontrakTutor.gs` (alur), `KontrakNaskah.gs` (naskah kontrak, SK, surat tugas), tab KONTRAK TUTOR; layar `lib/pengguna/kontrak_tutor.dart`.

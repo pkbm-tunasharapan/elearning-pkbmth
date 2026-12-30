@@ -17,6 +17,7 @@ import '../cari_menu.dart';
 import '../dasbor.dart';
 import '../kotak_notif.dart';
 import '../nilai/kesiapan_semester.dart' show KartuKesiapanSemester;
+import '../pengguna/kewajiban_tutor.dart' show KartuMulaiSesi;
 import 'dokumen_rpp.dart';
 import '../siswa/kartu_siswa.dart';
 
@@ -307,6 +308,7 @@ class Beranda extends StatelessWidget {
       child: RefreshIndicator(
       onRefresh: () async {
         AgendaBeranda.segarkan();
+        KartuMulaiSesi.segar.value++;
         await s.segarkanProfil();
         await ProfilAkun.instance.pastikan(paksa: true);
       },
@@ -406,6 +408,7 @@ class Beranda extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (KartuKesiapanSemester.boleh(s.peran) && izinkanMenu(s, 'kesiapanSemester')) KartuKesiapanSemester(onBuka: () => onPilih('kesiapanSemester')),
+                if (s.peran == 'Tutor' && izinkanMenu(s, 'kewajiban')) const KartuMulaiSesi(),
                 if (DasborLembaga.boleh(s.peran)) DasborLembaga(onPilih: onPilih, lebar: lebar),
                 const KartuUlangTahun(padding: EdgeInsets.only(bottom: 14)),
                 if (cepat.isNotEmpty) ...[

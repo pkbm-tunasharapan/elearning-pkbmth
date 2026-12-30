@@ -23,6 +23,7 @@ import 'nilai/nilai_unit.dart';
 import 'siswa/sesi_siswa.dart';
 import 'siswa/tagihan_siswa.dart';
 import 'widgets.dart';
+import 'pengguna/kewajiban_tutor.dart';
 import 'pengguna/kontrak_tutor.dart';
 import 'pengguna/pengunduran.dart';
 
@@ -94,6 +95,9 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
       } else if (!siswa) {
         layar = const KontrakSayaScreen();
       }
+    case 'kewajiban_saya':   // v1.204.0
+    case 'kewajiban_tutor':
+      if (!siswa) layar = _bungkus('Kewajiban Tutor', const KewajibanScreen());
     case 'kontrak_tutor':
       if (!siswa) layar = const KontrakTutorScreen();
     case 'nilai_unit':   // v1.140.0

@@ -7738,5 +7738,136 @@ tes('v1.203.0 kontrak: pengingat harian sekali sehari, berhenti sesudah semester
   gantiG({ absHariIni_: () => '2027-07-01' }, () => { sama([g.ktrIngat_(), g.ktrTerkunci_({ id: 'P1', peran: 'Tutor' })], [0, false]); });
 }));
 
+// v1.204.0: kewajiban tutor (sesi + TTM)
+const kwjDunia = (f) => ktrDunia((d) => {
+  const H = { JWB: ['ID Rombel', 'ID Mapel', 'Nama Mapel', 'ID Materi', 'Judul Materi', 'Jenis', 'Nama Siswa', 'Jawaban', 'Nilai', 'Waktu Kirim', 'Komentar Tutor', 'Dinilai Oleh', 'Waktu Dinilai'], SB: ['ID SESI', 'TANGGAL', 'ROMBEL', 'MAPEL', 'TUTOR', 'KEGIATAN', 'STATUS', 'JAM HADIR', 'KETERANGAN', 'JADWAL', 'UNIT', 'DICATAT OLEH'] };
+  Object.assign(d, { hari: '2027-01-16', kwj: lembarSel([g.KWJ.HDR.slice()]), sb: lembarSel([H.SB.slice()]), rekap: lembarSel([['ID REKAP', 'BULAN', 'TUTOR', 'STATUS']]), aw: lembarSel([['ID PENGAWAS', 'TANGGAL', 'JAM ABSEN']]), jwb: [H.JWB.slice()], log: [['Waktu']], aju: [], tolak: '', no: 0 });
+  d.sb.appendRow = (r) => { d.sb.getRange(d.sb.getLastRow() + 1, 1, 1, r.length).setValues([r]); };
+  const tab = (n) => ({ [g.KWJ.TAB]: d.kwj, 'SESI BELAJAR': d.sb, [g.HON.TAB_REKAP]: d.rekap, [g.APW.TAB]: d.aw }[n] || lembarSel([['X']]));
+  const unitSiswa = { Ani: 'SMP', Budi: 'LSR' }, pm = g.jadBacaPm_().data;
+  // [idMapel, sesi, siswa, nilai, penilai, waktu dinilai, waktu kirim]
+  d.jawab = (m, n, siswa, nilai, oleh, dinilai, kirim) => d.jwb.push(['BR1', m, '', 'S' + n, '', 'Diskusi', siswa, 'jawaban', nilai === undefined ? '' : nilai, kirim || '2027-01-13 09:00:00', '', oleh || '', dinilai || '']);
+  return gantiG({
+    absBaca_: (n) => { const s = tab(n), v = s.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: s, v, h }; }, absId_: () => 'K' + (++d.no),
+    absPetaTutor_: () => ({ T1: { id: 'T1', nama: 'Bu Tutor', aktif: true }, T2: { id: 'T2', nama: 'Pak Dua', aktif: true }, T4: { id: 'T4', nama: 'Lama', aktif: false } }),
+    absHariIni_: () => d.hari, absWaktu_: () => d.hari + ' 13:05:00', absJamKini_: () => '13:05:00', kwjKini_: () => new Date(d.hari + 'T13:05:00').getTime(), absSim_: () => ({ aktif: true, jamBuka: '', jamTutup: '', kodeBuka: '', tahun: d.per.tahun, semester: d.per.semester }),
+    jadTutorHari_: (id, t) => pm.concat(d.pm || []).filter((x) => x.idTutor === id && x.hari === g.jadHariDari_(t) && t !== d.libur).map((x) => Object.assign({ id: 'J' + x.kodeMapel }, x)),
+    apwTolakTatapMuka_: () => d.tolak, honProgramRombel_: () => ({ R1: { nama: 'C10' } }), honNamaMapel_: () => ({ MTK: 'Matematika', IPA: 'IPA' }), absKodeCek_: (k) => { if (k !== 'OKE') throw new Error('Kode approval salah.'); return {}; }, absKodeTandai_: () => {},
+    nilPetaBm_: () => ({ kelas: { 'R1|MTK': [{ idMapel: 'M1', idRombel: 'BR1', aktif: true }], 'R2|MTK': [{ idMapel: 'M2', idRombel: 'BR2', aktif: true }], 'R1|IPA': [{ idMapel: 'M3', idRombel: 'BR1', aktif: true }] } }),
+    pgoFnUnit_: (kunci) => (nama) => String(kunci).split(',').indexOf(unitSiswa[nama]) >= 0, absWbRombel_: () => [{ id: 'W1' }, { id: 'W2' }], ubUnitEf_: (w) => (w === 'W1' ? 'SMP' : 'LSR'),
+    kwjMateriSesi_: () => ({ S1: 1, S2: 2, S3: 3 }), getSheetData: () => d.jwb, ndSheetLog_: () => ({ getDataRange: () => ({ getValues: () => d.log }) }), ujBaca_: () => d.aju,
+    npKirim_: (k, o) => { d.kabar.push([k, o.ref, (o.tutor || o.siswa || []).join(), o.isi]); },
+  }, () => f(d));
+});
+const kwjTtm = (id, t) => g.kwjStatus_([id]).tutor[0].ttm.find((x) => x.t === t), kwjSesi = (id, n) => g.kwjStatus_([id]).tutor[0].sesi.find((x) => x.n === n);
+tes('v1.204.0 TTM: satu pindaian KS untuk semua kelas hari itu; admin tidak bisa memindai; FO wajib kode; diulang tidak ganda', () => kwjDunia((d) => {
+  sama([/Absensi manual/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('AD', { idTutor: 'T1' }))), /tidak dikenali/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'X' }))), /Admin|Kepala|Front/.test(galatDari(() => g.waStafAbsenTutorHariData('P1')))], [true, true, true]);
+  sama([g.waStafKewajibanInfo('P1').ttm.hadir, kwjTtm('T1', '2027-01-16').status], [false, 'Hari ini']);
+  const r = g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1' });
+  sama([r.sukses, r.kelas.map((k) => k.mapel)], [true, ['Matematika', 'IPA']]);
+  sama(d.sb.getDataRange().getValues().slice(1).map((x) => [x[1], x[3], x[4], x[6], x[9]]), [['2027-01-16', 'MTK', 'T1', 'Hadir', 'PM:JMTK'], ['2027-01-16', 'IPA', 'T1', 'Hadir', 'PM:JIPA']], 'dua kelas ikut tercatat');
+  sama([g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1' }).sudah, d.kwj.getDataRange().getValues().length, d.sb.getDataRange().getValues().length], [true, 2, 3]);
+  sama([kwjTtm('T1', '2027-01-16').status, kwjTtm('T1', '2027-01-16').jam, g.waStafKewajibanInfo('P1').ttm.hadir], ['Hadir', '13:05', true]);
+  d.hari = '2027-01-23';
+  gantiG({ stafDariToken_: () => ({ id: 'FO', nama: 'Petugas', peran: 'Front Office' }) }, () => {
+    sama([/salah/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('FO', { idTutor: 'T1' }))), g.waStafAbsenTutorTtmCatat('FO', { idTutor: 'T1', kodeDarurat: 'OKE' }).sukses], [true, true]);
+  });
+  sama([kwjTtm('T1', '2027-01-23').cara, kwjTtm('T1', '2027-01-30').status], ['Kode darurat', 'Mendatang']);
+  d.libur = '2027-01-16';
+  const x = kwjTtm('T1', '2027-01-16');
+  sama([x.status, x.ditiadakan], ['Hadir', true], 'jadwal ditiadakan sesudah tutor hadir');
+}));
+tes('v1.204.0 TTM: pengganti hanya untuk TTM bulan yang sama yang belum dihadiri; hari mengawas ujian ditolak dan dihitung dari absen pengawas', () => kwjDunia((d) => {
+  d.hari = '2027-01-19';
+  sama(kwjTtm('T1', '2027-01-16').status, 'Tidak hadir');
+  const r = g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1' });
+  sama([r.perluGanti, r.pilihan, d.sb.getDataRange().getValues().length], [true, ['2027-01-16', '2027-01-23', '2027-01-30'], 1]);
+  sama(/tidak bisa digantikan/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1', ganti: '2027-02-06' }))), true);
+  g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1', ganti: '2027-01-16' });
+  const x = kwjTtm('T1', '2027-01-16');
+  sama([x.status, x.pengganti, d.sb.getDataRange().getValues()[1][1]], ['Hadir', '2027-01-19', '2027-01-19']);
+  sama(/tidak punya jadwal/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T2' }))), true);
+  d.hari = '2027-01-23'; d.tolak = 'Bertugas sebagai pengawas';
+  sama(/pengawas/.test(galatDari(() => g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1' }))), true);
+  d.aw = lembarSel([['ID PENGAWAS', 'TANGGAL', 'JAM ABSEN'], ['P1', '2027-01-23', '08:10']]);
+  sama([kwjTtm('T1', '2027-01-23').status, kwjTtm('T1', '2027-01-23').cara], ['Hadir', 'Pengawas ujian']);
+}));
+tes('v1.204.0 TTM: absensi manual admin menunggu KS, ditolak bisa diulang, KS langsung berlaku, tanda tangan & alasan wajib', () => kwjDunia((d) => {
+  const isi = (x) => Object.assign({ idTutor: 'T1', tanggal: '2027-01-16', alasan: 'Kamera HP Kepala Sekolah rusak.', ttd: KTR_G }, x);
+  d.hari = '2027-01-18';
+  sama([/Tanda tangan/.test(galatDari(() => g.waStafAbsenTutorManualSimpan('AD', isi({ ttd: '' })))), /minimal 10/.test(galatDari(() => g.waStafAbsenTutorManualSimpan('AD', isi({ alasan: 'rusak' })))), /hari ke belakang/.test(galatDari(() => g.waStafAbsenTutorManualSimpan('AD', isi({ tanggal: '2027-01-09' })))),
+    /hari ke belakang/.test(galatDari(() => g.waStafAbsenTutorManualSimpan('AD', isi({ tanggal: '2027-01-23' }))))], [true, true, true, true]);
+  sama(g.waStafAbsenTutorHariData('AD').tutor.find((t) => t.id === 'T1').manual, ['2027-01-16']);
+  sama([g.waStafAbsenTutorManualSimpan('AD', isi()).menunggu, d.kabar.map((k) => k[0]), kwjTtm('T1', '2027-01-16').status, d.sb.getDataRange().getValues().length], [true, ['kewajiban_admin'], 'Menunggu', 1], 'belum tercatat hadir');
+  sama(/menunggu persetujuan/.test(galatDari(() => g.waStafAbsenTutorManualSimpan('AD', isi()))), true);
+  const a = g.waStafKewajibanData('KS').menunggu[0];
+  sama([a.jenis, a.ttd === KTR_G, /Hanya Kepala/.test(galatDari(() => g.waStafKewajibanPutus('AD', { id: a.id, setuju: true }))), /penolakan/.test(galatDari(() => g.waStafKewajibanPutus('KS', { id: a.id })))], ['TTM', true, true, true]);
+  g.waStafKewajibanPutus('KS', { id: a.id, catatan: 'Tidak ada di lokasi.' });
+  sama([kwjTtm('T1', '2027-01-16').status, kwjTtm('T1', '2027-01-16').catatan, /sudah diputuskan/.test(galatDari(() => g.waStafKewajibanPutus('KS', { id: a.id, setuju: true })))], ['Tidak hadir', 'Tidak ada di lokasi.', true]);
+  g.waStafAbsenTutorManualSimpan('AD', isi());
+  sama([g.waStafKewajibanPutus('KS', { id: g.waStafKewajibanData('KS').menunggu[0].id, setuju: true }).menunggu, kwjTtm('T1', '2027-01-16').status, d.sb.getDataRange().getValues().length], [[], 'Hadir', 3]);
+  d.hari = '2027-01-23';
+  sama([g.waStafAbsenTutorManualSimpan('KS', isi({ tanggal: '' })).menunggu, kwjTtm('T1', '2027-01-23').status], [false, 'Hadir']);
+}));
+tes('v1.204.0 sesi: Mulai sesi sekali per minggu sesi untuk semua kelas; pesan hanya ke siswa unitnya; sebelum Genap 2026/2027 belum berlaku', () => kwjDunia((d) => {
+  const mulai = (n, pesan) => g.waStafKewajibanMulaiSimpan('P2', { n, pesan: pesan || 'Selamat belajar, baca materinya dulu ya.' });
+  sama([/minimal 20/.test(galatDari(() => mulai(1, 'Halo'))), /Sesi 1/.test(galatDari(() => mulai(2))), g.waStafKewajibanInfo('P2').sesi.dibuka], [true, true, '']);
+  sama([mulai(1).sesi.dibuka, d.kabar[0].slice(0, 1).concat(d.kabar[0][2])], ['2027-01-16 13:05', ['sesi_dibuka', 'W2']], 'T2 hanya memegang Losari');
+  mulai(1, 'Pesan kedua yang tidak boleh tersimpan.');
+  sama([d.kwj.getDataRange().getValues().length, d.kabar.length, kwjSesi('T2', 1).coba, kwjSesi('T2', 1).status], [2, 1, true, 'Berjalan']);
+  d.hari = '2027-02-10';
+  sama([/Tidak ada sesi/.test(galatDari(() => mulai(4))), g.waStafKewajibanInfo('P2').sesi, kwjSesi('T2', 1).status, kwjSesi('T2', 3).status, kwjSesi('T2', 3).coba], [true, null, 'Selesai', 'Tidak terlaksana', false], 'kelas tanpa jawaban selesai bila sesinya dibuka');
+  d.per = { tahun: '2026/2027', semester: 'Ganjil' };
+  sama([g.waStafKewajibanInfo('P1').berlaku, g.waStafKewajibanSaya('P1').saya, g.kwjIngat_(), /semester Genap/.test(galatDari(() => mulai(1)))], [false, null, 0, true]);
+}));
+tes('v1.204.0 sesi: dinilai tutor sendiri paling lambat 7 hari; akun lain & terlambat tidak dihitung; nilai yang ditimpa admin dibaca dari log', () => kwjDunia((d) => {
+  d.jawab('M1', 1, 'Ani', 80, 'Bu Tutor', '2027-01-24 20:00:00'); d.jawab('M1', 1, 'Budi', 80, 'Admin', '2027-01-25 08:00:00'); d.jawab('M2', 1, 'Ani', 80, 'Admin', '2027-01-18 08:00:00'); d.jawab('M3', 1, 'Budi');   // Budi (Losari) di IPA milik T2
+  d.log.push(['2027-01-20 10:00:00', 'M1', 'S1', 'Budi', '', 75, '', 'Bu Tutor'], ['2027-01-25 08:00:00', 'M1', 'S1', 'Budi', '', 80, '', 'Admin']);
+  d.hari = '2027-01-20';
+  sama([kwjSesi('T2', 1).status, kwjSesi('T2', 1).proses, kwjSesi('T2', 1).batas], ['Masa penilaian', 1, '2027-01-24']);
+  d.hari = '2027-01-25';
+  const s = kwjSesi('T1', 1);
+  sama(s.kelas.map((k) => [k.kelas, k.jawaban, k.lain, k.belum, k.selesai]), [['IPA C10', 0, 0, 0, false], ['Matematika C10', 2, 0, 0, true], ['Matematika C11', 1, 1, 0, false]]);
+  sama([s.status, s.beres, kwjSesi('T2', 1).status, kwjSesi('T2', 1).kelas[0].belum], ['Sebagian', 1, 'Tidak terlaksana', 1]);
+  // jawaban susulan: 7 hari sejak dikirim; dinilai terlambat tidak dihitung
+  d.jwb.length = 1; d.jawab('M3', 1, 'Budi', undefined, '', '', '2027-01-28 09:00:00');
+  d.hari = '2027-02-02';
+  sama([kwjSesi('T2', 1).status, kwjSesi('T2', 1).batas], ['Masa penilaian', '2027-02-04']);
+  Object.assign(d.jwb[1], { 8: 70, 11: 'Pak Dua', 12: '2027-02-04 08:00:00' }); d.hari = '2027-02-06';
+  sama(kwjSesi('T2', 1).status, 'Selesai');
+  d.jwb[1][12] = '2027-02-05 08:00:00';
+  sama([kwjSesi('T2', 1).status, kwjSesi('T2', 1).kelas[0].telat], ['Tidak terlaksana', 1]);
+  // pengajuan ujian masuk ke sesi saat diajukan
+  d.jwb.length = 1;
+  const aju = { 'ID Mapel': 'M3', Semester: '2', Waktu: '2027-01-19 08:00:00', 'Nama Siswa': 'Budi', Status: 'Menunggu Tutor', Tutor: '', 'Waktu Tutor': '' };
+  d.aju = [aju];
+  sama([kwjSesi('T2', 2).kelas[0].belum, kwjSesi('T1', 2).kelas[0].jawaban], [1, 0]);
+  Object.assign(aju, { Status: 'Selesai', Tutor: 'Pak Dua', 'Waktu Tutor': '2027-01-21 08:00:00' });
+  sama(kwjSesi('T2', 2).status, 'Selesai');
+  aju.Tutor = 'Admin';
+  sama(kwjSesi('T2', 2).kelas[0].lain, 1);
+}));
+tes('v1.204.0 koreksi: diajukan tutor, diputuskan KS, tidak bisa setelah honor bulan itu disetujui', () => kwjDunia((d) => {
+  const al = 'Saya hadir, HP Kepala Sekolah mati.';
+  d.hari = '2027-01-26';
+  sama([/minimal 15/.test(galatDari(() => g.waStafKewajibanKoreksiAjukan('P1', { n: 1, alasan: 'x' }))), /belum perlu/.test(galatDari(() => g.waStafKewajibanKoreksiAjukan('P1', { n: 3, alasan: al }))), /belum perlu/.test(galatDari(() => g.waStafKewajibanKoreksiAjukan('P1', { tanggal: '2027-01-30', alasan: al })))], [true, true, true]);
+  sama(g.waStafKewajibanKoreksiAjukan('P1', { tanggal: '2027-01-16', alasan: al }).saya.ttm[0].koreksi.status, 'Menunggu');
+  g.waStafKewajibanKoreksiAjukan('P1', { n: 1, alasan: al });
+  sama([/sudah diajukan/.test(galatDari(() => g.waStafKewajibanKoreksiAjukan('P1', { n: 1, alasan: al }))), d.kabar.length], [true, 2]);
+  const m = g.waStafKewajibanData('KS').menunggu;
+  m.forEach((x) => g.waStafKewajibanPutus('KS', { id: x.id, setuju: true }));
+  sama([m.length, kwjTtm('T1', '2027-01-16').status, kwjSesi('T1', 1).status, kwjSesi('T1', 1).beres], [2, 'Hadir', 'Selesai', 3]);
+  d.rekap = lembarSel([['ID REKAP', 'BULAN', 'TUTOR', 'STATUS'], ['H1', '2027-01', 'T1', 'Disetujui']]);
+  sama(/tidak bisa dikoreksi/.test(galatDari(() => g.waStafKewajibanKoreksiAjukan('P1', { tanggal: '2027-01-23', alasan: al }))), true);
+}));
+tes('v1.204.0 pengingat: hari pertama sesi, dua hari terakhir bila belum dibuka, dan menjelang batas penilaian', () => kwjDunia((d) => {
+  const ingat = (hari) => { d.hari = hari; d.kabar.length = 0; g.kwjIngat_(); return d.kabar.map((k) => k[1].split('|')[0] + k[2]).sort(); };
+  sama([ingat('2027-01-11'), ingat('2027-01-13'), ingat('2027-01-16')], [['kwjaT1', 'kwjaT2'], [], ['kwjbT1', 'kwjbT2']]);
+  g.waStafKewajibanMulaiSimpan('P1', { n: 1, pesan: 'Selamat belajar, baca materinya dulu ya.' });
+  sama(ingat('2027-01-17'), ['kwjbT2']);
+  d.jawab('M3', 1, 'Budi');
+  sama(ingat('2027-01-22'), ['kwjnT2']);
+}));
+
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

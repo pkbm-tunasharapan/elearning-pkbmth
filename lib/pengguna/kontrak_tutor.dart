@@ -80,7 +80,8 @@ Future<bool> bukaKontrak(BuildContext context, Map<String, dynamic> q) async {
   return true;
 }
 
-Future<String?> _gores(BuildContext context, String judul) =>
+/// Kotak tanda tangan layar penuh; hasilnya PNG kecil (data URI), null bila dibatalkan.
+Future<String?> goresTandaTangan(BuildContext context, String judul) =>
     Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => PadTandaTangan(judul: judul, lebarMaks: _lebarPad, tombol: 'Gunakan')));
 
 /// Kontrak kerja milik tutor. [wajib]: satu-satunya layar sampai kontraknya disetujui atau diajukan keberatan.
@@ -136,9 +137,9 @@ class _KontrakSayaScreenState extends State<KontrakSayaScreen> {
   }
 
   Future<void> _kirim(Map<String, dynamic> x) async {
-    final ttd = await _gores(context, 'Tanda tangan');
+    final ttd = await goresTandaTangan(context, 'Tanda tangan');
     if (ttd == null || !mounted) return;
-    final paraf = await _gores(context, 'Paraf untuk setiap halaman');
+    final paraf = await goresTandaTangan(context, 'Paraf untuk setiap halaman');
     if (paraf == null || !mounted) return;
     final isi = {'id': teks(x['id']), 'setuju': _setuju, 'nik': _nik.text.trim(), 'alamat': _alamat.text.trim(), 'ttd': ttd, 'paraf': paraf};
     final r = await jalankan(context, () async => peta(await Api.instance('waStafKontrakSetujui', [_t, isi], const Duration(minutes: 3))), teksProses: 'Menyimpan persetujuan...');
@@ -314,7 +315,7 @@ class _KontrakTutorScreenState extends State<KontrakTutorScreen> {
             'Tanda tangan dan cap Anda dipasang di kontrak, SK Pengangkatan, dan Surat Tugas $n tutor. Bila honor atau mapelnya berubah setelah ini, Anda diminta menandatangani lagi.',
             ya: 'Lanjut paraf') ||
         !mounted) return;
-    final paraf = await _gores(context, 'Paraf Kepala Sekolah');
+    final paraf = await goresTandaTangan(context, 'Paraf Kepala Sekolah');
     if (paraf == null || !mounted) return;
     if (await _jalan('waStafKontrakTtdSimpan', {'sidik': teks(_d!['sidik']), 'paraf': paraf}, 'Menandatangani...') != null && mounted) kabar(context, 'Kontrak siap dikirim ke tutor.');
   }

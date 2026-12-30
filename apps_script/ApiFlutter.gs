@@ -1028,7 +1028,8 @@ function waStafAbsenTutorCari(token, kode) {
 function waStafAbsenTutorCatat(token, d) {
   var p = stafDariToken_(token), q = absPeran_(p);
   d = d || {};
-  if (!(q.ks || q.admin || q.fo)) throw new Error('Absen tutor hanya dapat dilakukan Kepala Sekolah, Admin, atau Front Office (dengan kode darurat).');
+  if (q.admin) throw new Error('Mulai versi 1.204.0 admin mencatat tutor lewat Absensi manual (tanda tangan tutor + persetujuan Kepala Sekolah). Perbarui aplikasi Anda.');
+  if (!(q.ks || q.fo)) throw new Error('Absen tutor hanya dapat dilakukan Kepala Sekolah, atau Front Office dengan kode darurat.');
   var peta = absPetaTutor_();
   var t = peta[String(d.idTutor || '').trim()];
   if (!t) throw new Error('Tutor tidak ditemukan.');
@@ -1066,6 +1067,7 @@ function waStafAbsenTutorCatat(token, d) {
     if (!jad) ket += ' | LUAR JADWAL: ' + alasan.slice(0, 200);
     set('KETERANGAN', ket);
     if (kd) absKodeTandai_(kd, p.nama, ps.s.id);
+    if (jad) kwjDariLama_(t, hari, q.fo ? 'Kode darurat' : 'QR', p.nama);   // v1.204.0
     catat_(p.peran, kelas.idRombel, p.nama, q.fo ? 'Absen tutor DARURAT' : 'Absen tutor', t.nama + ' · ' + kelas.namaMapel + ' ' + kelas.namaRombel + (jad ? '' : ' (luar jadwal)'), 'OK');
     return { sukses: true, nama: t.nama, darurat: !!kd, luarJadwal: !jad };
   } finally { kunci.releaseLock(); }

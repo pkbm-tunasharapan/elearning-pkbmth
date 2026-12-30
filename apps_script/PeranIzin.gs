@@ -40,7 +40,7 @@ var IZN = {
     ['absensiFo', 'Absensi Warga Belajar (Front Office)', 'Absensi', ['Front Office'], null],
     // v1.97.0: bukti kehadiran (selfie, GPS, perangkat) & pakta integritas ujian
     ['buktiHadir', 'Bukti Kehadiran & Pakta Integritas', 'Absensi', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Koordinator Unit', 'Tutor'], /^waStaf(Bukti|Pakta)\w*$/],
-    ['absenTutor', 'Absen Tutor', 'Absensi', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAbsenTutor(Cari|Catat)$/],
+    ['absenTutor', 'Absen Tutor', 'Absensi', ['Admin', 'Kepala Sekolah', 'Front Office'], /^waStafAbsenTutor(Cari|Catat|TtmCatat|ManualSimpan|HariData)$/],
     ['absenSaya', 'Absen Saya (Kepala Sekolah)', 'Absensi', ['Kepala Sekolah'], /^waStafKs(AbsenMasuk|AbsenStatus|Foto|IzinAjukan)$/],
     ['persetujuanKs', 'Persetujuan Kehadiran KS', 'Absensi', ['Superadmin'], /^waStafKs(PresensiDaftar|PresensiDaftarInti|Putus)$/],
     ['laporanHadir', 'Laporan Kehadiran', 'Absensi', ['Admin', 'Superadmin', 'Kepala Sekolah', 'Koordinator Kurikulum', 'Tutor', 'Front Office', 'Dinas Pendidikan'], /^waStafLaporanHadir$/],
@@ -118,6 +118,7 @@ var IZN = {
     ['promosi', 'Popup Promosi', 'Pengguna & Komunikasi', ['Admin'], /^wa(AdminPromosiSimpan|StafPromosiAtur)$/],
     ['ruangStaf', 'Ruang Staf & chat kelas', 'Pengguna & Komunikasi', ['Admin', 'Tutor', 'Kepala Sekolah', 'Koordinator Kurikulum'], /^waStafRuang(Daftar|Kirim)$/],
     ['pengajuanTutor', 'Pengajuan Tutor', 'Pengguna & Komunikasi', ['Admin'], /^waAdminTutor\w*$/],
+    ['kewajiban', 'Kewajiban Tutor (sesi & tatap muka)', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafKewajiban\w*$/],   // v1.204.0
     ['kontrakTutor', 'Kontrak Kerja Tutor', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafKontrak\w*$/],   // v1.203.0
     // v1.202.0: diajukan tutor, diputuskan Kepala Sekolah
     ['pengunduran', 'Pengunduran Diri Tutor', 'Pengguna & Komunikasi', ['Tutor', 'Admin', 'Superadmin', 'Kepala Sekolah'], /^waStafPengunduran(Status|Ajukan|Batal|Daftar|Putus|Surat)$/],
