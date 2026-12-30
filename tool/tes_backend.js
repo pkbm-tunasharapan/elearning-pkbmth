@@ -7656,7 +7656,7 @@ tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, 
 
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
-  '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00+07:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00+07:00') }));
+  '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));
 const KTR_G = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const ktrDunia = (f) => {
   const d = { tab: lembarSel([g.KTR.HDR.slice()]), honor: 250000, kepala: 'Kepala Satu, M.Pd', kabar: [], agenda: {}, per: { tahun: '2026/2027', semester: 'Genap' }, siap: true };
