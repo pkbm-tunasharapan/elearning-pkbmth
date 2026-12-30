@@ -36,7 +36,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(layar(data));
     expect(find.text('Ajukan koreksi'), findsOneWidget);   // TTM 23 Jan
-    await t.tap(find.text('Sesi 2'));
+    await t.tap(find.text('Sesi 2').first);
     await t.pumpAndSettle();
     expect(find.text('Ajukan koreksi'), findsNWidgets(2));
     await t.tap(find.text('Ajukan koreksi').first);
