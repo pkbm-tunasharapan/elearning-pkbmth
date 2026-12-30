@@ -60,7 +60,12 @@ class _RencanaPengampuScreenState extends State<RencanaPengampuScreen> {
   Future<void> _muat() async {
     try {
       final r = peta(await Api.instance('waStafRencanaPengampu', [_t], const Duration(minutes: 2)));
-      if (mounted) setState(() => (_d, _galat) = (r, ''));
+      if (mounted) {
+        setState(() {
+          _d = r;
+          _galat = '';
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _galat = e.ramah);
     }

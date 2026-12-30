@@ -72,7 +72,12 @@ class _PengunduranTutorState extends State<_PengunduranTutor> {
     setState(() => _periksa = true);
     try {
       final r = peta(await Api.instance('waStafPengunduranStatus', [_t], const Duration(minutes: 2)));
-      if (mounted) setState(() => (_d, _galat) = (r, ''));
+      if (mounted) {
+        setState(() {
+          _d = r;
+          _galat = '';
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _galat = e.ramah);
     } finally {
