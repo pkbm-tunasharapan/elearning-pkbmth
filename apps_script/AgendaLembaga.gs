@@ -210,6 +210,7 @@ function waStafAgendaBatal(token, id, alasan) {
   sh.getRange(a.baris, AG.HDR.indexOf('STATUS') + 1).setValue('Draft');
   sh.getRange(a.baris, AG.HDR.indexOf('CATATAN') + 1).setValue(('Pengesahan dibatalkan ' + p.nama + ' ' + ujNow_() + ': ' + alasan).slice(0, 300));
   agLupakan_();
+  hokKabari_(a.nama + ' dibatalkan');
   var pn = agPenerima_(a);
   npKirim_('agenda_sasaran', { judul: 'Agenda dibatalkan: ' + a.nama, isi: a.nama + ' (' + agTglTeks_(a) + ') dibatalkan. ' + alasan, siswa: pn.sasaran.concat(a.statusLain !== 'Belajar biasa' ? pn.bukan : []), ref: 'agb|' + a.id + '|' + ujNow_() });
   npKirim_('agenda_staf', { judul: 'Agenda dibatalkan: ' + a.nama, isi: a.nama + ' (' + agTglTeks_(a) + ') dibatalkan oleh ' + p.nama + '. ' + alasan, aksi: 'agenda_lembaga', ref: 'agbs|' + a.id + '|' + ujNow_() });
@@ -313,9 +314,10 @@ function agKirimNotif_(a) {
       siswa: pn.bukan, ref: 'agl|' + a.id });
   }
   // tutor yang punya jadwal tatap muka pada tanggal agenda dan jadwalnya ditiadakan
-  var tutor = agTutorTerdampak_(a);
+  var tutor = agTutorTerdampak_(a), dikabari = hokKabari_(a.nama);   // v1.205.0: sejak kontrak, isinya rincian tanggal & kewajibannya
   out.tutor = tutor.length;
-  if (out.tutor) npKirim_('agenda_tutor', { judul: 'Jadwal tatap muka ditiadakan · ' + tgl, isi: 'Karena ' + a.nama + ' (' + tgl + '), sebagian jadwal tatap muka Anda pada tanggal itu ditiadakan dan tidak dihitung pertemuan wajib.' + ket,
+  tutor = tutor.filter(function(id) { return dikabari.indexOf(id) < 0; });
+  if (tutor.length) npKirim_('agenda_tutor', { judul: 'Jadwal tatap muka ditiadakan · ' + tgl, isi: 'Karena ' + a.nama + ' (' + tgl + '), sebagian jadwal tatap muka Anda pada tanggal itu ditiadakan dan tidak dihitung pertemuan wajib.' + ket,
     tutor: tutor, ref: 'agt|' + a.id });
   npKirim_('agenda_staf', { judul: 'Agenda disahkan: ' + a.nama, isi: a.nama + ' · ' + tgl + ' · sasaran: ' + agTeksSasaran_(a) + ' · bukan sasaran: ' + a.statusLain + '.', aksi: 'agenda_lembaga', ref: 'agst|' + a.id });
   return out;

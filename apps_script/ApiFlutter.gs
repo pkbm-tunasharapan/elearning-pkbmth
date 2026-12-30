@@ -1610,7 +1610,8 @@ function honKehadiran_(bulan, aturan) {
       if (!x.hari[tg]) { x.hari[tg] = true; x.jumlah++; x.total += tarif; }
     } else { x.jumlah++; x.total += tarif; }
   }
-  if (bulanan) honBulanan_(bulan, aturan, out);
+  if (bulanan && hokKontrak_(bulan, aturan)) hokGabung_(bulan, aturan, out);   // v1.205.0: sesi + TTM menurut kontrak
+  else if (bulanan) honBulanan_(bulan, aturan, out);
   Object.keys(out).forEach(function(k) { out[k].sesi.sort(function(a, b) { return a.tanggal.localeCompare(b.tanggal); }); delete out[k].hari; });
   // v1.73.0: tutor yang hanya bertugas tambahan (peran utama bukan Tutor, mis. Koordinator Unit) tidak mendapat honor tutor
   try {
@@ -1808,13 +1809,14 @@ function waStafHonorHitung(token, bulan) {
   var p = stafDariToken_(token);
   if (!honPeran_(p).kelola) throw new Error('Hanya Admin atau Ketua Yayasan yang dapat menghitung honor.');
   bulan = honBulanSah_(bulan || honBulanIni_());
-  var aturan = honAturan_();
+  var aturan = honAturan_(), kontrak = hokKontrak_(bulan, aturan);
+  if (kontrak && nilUrutPer_(hokPer_(bulan)) > nilUrutPer_(nilPeriode_())) throw new Error('Semester ' + hokPer_(bulan).semester + ' ' + hokPer_(bulan).tahun + ' belum dimulai, jadi honornya belum bisa dihitung.');
   var hadir = honKehadiran_(bulan, aturan);
   var pengguna = honPetaPengguna_();
   var cache = {};
   var kunci = LockService.getScriptLock();
   kunci.waitLock(25000);
-  var baru = 0, ubah = 0, tetap = 0;
+  var baru = 0, ubah = 0, tetap = 0, simpan = [];
   try {
     in2KunciMulai_();   // Rancangan 03b: baca segar; simpan sebelum kunci dilepas
     var t = absBaca_(HON.TAB_REKAP);
@@ -1824,10 +1826,10 @@ function waStafHonorHitung(token, bulan) {
     }
     Object.keys(hadir).forEach(function(tt) {
       var x = hadir[tt];
-      var tg = honTunggakan_(pengguna[tt], aturan, cache);
+      var tg = kontrak ? { ada: false } : honTunggakan_(pengguna[tt], aturan, cache);   // kontrak: yang tidak diproses sudah dipotong
       var status = tg.ada ? 'Ditahan' : 'Draft';
-      var tarifTeks = x.bulanan ? ('Bulanan ' + honRp_(x.bulanan.honor) + ', potong ' + honRp_(x.bulanan.potonganPer) + ' x ' + x.bulanan.tidakHadir.length) : (Object.keys(aturan.tarifProgram || {}).length ? 'per program' : String(aturan.tarifBerlaku));
-      var nilai = { 'BULAN': bulan, 'TUTOR': tt, 'JUMLAH HADIR': x.jumlah, 'HONOR PER HADIR': tarifTeks, 'TOTAL HONOR': x.total, 'STATUS': status, 'CATATAN': honTunggakanTeks_(tg) || (x.bulanan ? ('Wajib ' + x.bulanan.wajib + ' pertemuan, tidak hadir ' + x.bulanan.tidakHadir.length + (x.bulanan.tidakHadir.length ? ' (' + x.bulanan.tidakHadir.join(', ') + ')' : '') + '. Jadwal bayar ' + x.bulanan.tanggalBayar) : ('Satuan per ' + aturan.satuan)), 'DIBUAT OLEH': p.nama, 'DIBUAT PADA': absWaktu_() };
+      var tarifTeks = kontrak ? ('Kontrak ' + honRp_(x.bulanan.honor) + ', nilai per kewajiban ' + honRp_(x.bulanan.per)) : x.bulanan ? ('Bulanan ' + honRp_(x.bulanan.honor) + ', potong ' + honRp_(x.bulanan.potonganPer) + ' x ' + x.bulanan.tidakHadir.length) : (Object.keys(aturan.tarifProgram || {}).length ? 'per program' : String(aturan.tarifBerlaku));
+      var nilai = { 'BULAN': bulan, 'TUTOR': tt, 'JUMLAH HADIR': x.jumlah, 'HONOR PER HADIR': tarifTeks, 'TOTAL HONOR': x.total, 'STATUS': status, 'CATATAN': kontrak ? hokCatatan_(x.bulanan) : honTunggakanTeks_(tg) || (x.bulanan ? ('Wajib ' + x.bulanan.wajib + ' pertemuan, tidak hadir ' + x.bulanan.tidakHadir.length + (x.bulanan.tidakHadir.length ? ' (' + x.bulanan.tidakHadir.join(', ') + ')' : '') + '. Jadwal bayar ' + x.bulanan.tanggalBayar) : ('Satuan per ' + aturan.satuan)), 'DIBUAT OLEH': p.nama, 'DIBUAT PADA': absWaktu_() };
       var b = ada[tt];
       if (b) {
         var st = sTeks_(absNilai_(t, t.v[b - 1], 'STATUS')).trim();
@@ -1842,7 +1844,9 @@ function waStafHonorHitung(token, bulan) {
         t.sh.appendRow(absBaris_(t, nilai));
         baru++;
       }
+      if (kontrak) simpan.push({ jenis: 'HONOR', kunci: bulan, id: tt, nama: x.bulanan.nama, o: hokInti_(x.bulanan) });
     });
+    hokSimpan_(simpan);
   } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
   catat_(p.peran, '', p.nama, 'Hitung honor', bulan + ': ' + baru + ' baru, ' + ubah + ' diperbarui, ' + tetap + ' terkunci', 'OK');
   if (baru + ubah > 0) npKirim_('honor_perlu_setuju', { judul: 'Rekap honor ' + bulan + ' perlu disetujui', isi: (baru + ubah) + ' rekap honor tutor menunggu persetujuan Ketua Yayasan.', aksi: 'honor', ref: 'hon|' + bulan + '|' + absHariIni_() });   // v1.50.0: notifikasi
@@ -1867,7 +1871,7 @@ function honRekapInti_(bulan, saya, lengkap, x) {
   var hadir = x.hadir || honKehadiran_(bulan, aturan);
   var bayar = x.bayar || honPembayaran_(), batalBayar = x.batal || {};
   if (!x.batal) { try { batalBayar = honPembayaranBatal_(); } catch (eB) {} }
-  var t = x.tab || absBaca_(HON.TAB_REKAP), out = [], dicatat = {};
+  var t = x.tab || absBaca_(HON.TAB_REKAP), out = [], dicatat = {}, kontrak = hokKontrak_(bulan, aturan), beku = kontrak ? hokBaca_().HONOR : {};
   for (var i = 1; i < t.v.length; i++) {
     var o = honBarisRekap_(t, t.v[i]);
     if (o.bulan !== bulan) continue;
@@ -1880,6 +1884,11 @@ function honRekapInti_(bulan, saya, lengkap, x) {
     o.sisa = Math.max(0, o.total - o.dibayar);
     o.sesi = (hadir[o.tutor] || {}).sesi || [];
     o.bulanan = (hadir[o.tutor] || {}).bulanan || null;
+    if (kontrak) {   // v1.205.0: yang sudah disetujui tampil sesuai saat disetujui
+      var bk = beku[bulan + '|' + o.tutor];
+      if (HON.KUNCI.indexOf(o.status) >= 0) { if (bk) o.bulanan = hokTampil_(bk.o); }
+      else if (o.bulanan) o.halangan = hokHalangan_(bulan, o.bulanan);
+    }
     o.berubah = !!hadir[o.tutor] && HON.KUNCI.indexOf(o.status) < 0 && (hadir[o.tutor].total !== o.total);
     if (lengkap === 'dua') { o.rekening = honRekening_(o.tutor, true); o.rekeningSamar = honRekening_(o.tutor, false); }
     else o.rekening = honRekening_(o.tutor, lengkap);
@@ -1890,7 +1899,7 @@ function honRekapInti_(bulan, saya, lengkap, x) {
     return { tutor: tt, nama: tutor[tt] ? tutor[tt].nama : tt, jumlah: hadir[tt].jumlah, total: hadir[tt].total, sesi: hadir[tt].sesi, bulanan: hadir[tt].bulanan || null };
   });
   out.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
-  return { bulan: bulan, tanggalBayar: honTanggalBayar_(bulan, aturan), aturan: aturan, rekap: out, belumDihitung: belum };
+  return { bulan: bulan, kontrak: kontrak, belumMulai: kontrak && nilUrutPer_(hokPer_(bulan)) > nilUrutPer_(nilPeriode_()), tanggalBayar: honTanggalBayar_(bulan, aturan), aturan: aturan, rekap: out, belumDihitung: belum };
 }
 
 // Detail tunggakan saat ini (dipanggil saat melihat satu rekap / sebelum menyetujui).
@@ -1912,8 +1921,8 @@ function waStafHonorSetujui(token, id, catatan) {
   if (!b) throw new Error('Rekap tidak ditemukan.');
   var o = honBarisRekap_(t, t.v[b - 1]);
   if (HON.KUNCI.indexOf(o.status) >= 0) throw new Error('Rekap ini sudah ' + o.status + '.');
-  var aturan = honAturan_();
-  var tg = honTunggakan_(honPetaPengguna_()[o.tutor], aturan, {});
+  var aturan = honAturan_(), kontrak = hokKontrak_(o.bulan, aturan);
+  var tg = kontrak ? { ada: false } : honTunggakan_(honPetaPengguna_()[o.tutor], aturan, {});
   var set = function(n, v) { var c = absCol_(t, n); if (c >= 0) t.sh.getRange(b, c + 1).setValue(v); };
   if (tg.ada) {
     set('STATUS', 'Ditahan'); set('CATATAN', honTunggakanTeks_(tg));
@@ -1921,7 +1930,13 @@ function waStafHonorSetujui(token, id, catatan) {
   }
   // pastikan nilai rekap masih sama dengan kehadiran terbaru
   var h = honKehadiran_(o.bulan, aturan)[o.tutor];
+  if (kontrak) {
+    if (!h) throw new Error('Rincian honor tutor ini tidak ditemukan. Tekan "Hitung ulang" dulu.');
+    var hl = hokHalangan_(o.bulan, h.bulanan);
+    if (hl.length) throw new Error('Belum bisa disetujui: ' + hl.join('; ') + '.');
+  }
   if (h && h.total !== o.total) throw new Error('Kehadiran berubah sejak rekap dihitung. Tekan "Hitung ulang" dulu.');
+  if (kontrak) ktrKunciLock_(function() { hokSimpan_([{ jenis: 'HONOR', kunci: o.bulan, id: o.tutor, nama: h.bulanan.nama, o: hokInti_(h.bulanan) }]); });
   set('STATUS', 'Disetujui');
   set('CATATAN', 'Disetujui ' + p.nama + ' ' + absWaktu_() + (catatan ? ': ' + String(catatan).slice(0, 200) : ''));
   catat_(p.peran, '', p.nama, 'Setujui honor', o.tutor + ' ' + o.bulan + ' ' + honRp_(o.total), 'OK');
@@ -1970,8 +1985,12 @@ function waStafHonorBayar(token, id, d) {
     var tanggal = d.tanggal ? absTglSah_(d.tanggal) : absHariIni_();
     var tutor = absPetaTutor_()[o.tutor] || { nama: o.tutor };
     var rek = honRekening_(o.tutor, true) || {};
-    var bukti = '';
-    if (d.bukti) {
+    var bukti = '', tunai = /tunai/i.test(String(d.metode || '')), ttd = tunai && d.ttd ? ktrGambar_(d.ttd, 'Tanda tangan penerima') : '';
+    if (hokKontrak_(o.bulan, honAturan_())) {   // v1.205.0: Lampiran 2 bagian G
+      if (tunai && !ttd) throw new Error('Pembayaran tunai perlu tanda tangan tutor sebagai tanda terima. Perbarui aplikasi bila kotak tanda tangannya belum ada.');
+      if (!tunai && !d.bukti) throw new Error('Pembayaran transfer perlu bukti transfer.');
+    }
+    if (d.bukti && !ttd) {
       var m = /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+\/=]+)$/.exec(String(d.bukti));
       if (!m) throw new Error('Berkas bukti tidak dikenali.');
       var blob = Utilities.newBlob(Utilities.base64Decode(m[3]), m[1], 'HONOR_' + o.bulan + '_' + o.tutor + '_' + Utilities.formatDate(new Date(), absTz_(), 'yyyyMMdd_HHmmss') + (m[1] === 'application/pdf' ? '.pdf' : '.jpg'));
@@ -1980,6 +1999,7 @@ function waStafHonorBayar(token, id, d) {
     var aturan = honAturan_(), sim = absSim_();
     var sumber = String(d.sumberDana || aturan.sumberDana || '').slice(0, 40);
     kalCekSaldo_(sumber, jumlah, d.paksa === true, p, 'Honor ' + tutor.nama + ' ' + o.bulan);   // v1.44.0
+    if (ttd) bukti = honFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(ttd.split(',')[1]), 'image/png', 'TTD_' + o.bulan + '_' + o.tutor + '_' + Utilities.formatDate(new Date(), absTz_(), 'yyyyMMdd_HHmmss') + '.png')).getId();
     var idTrx = absId_();
     var tx = keuTrxTab_();
     var pphH = pjkHitung_(jumlah, null, d.pph && d.pph.tarif ? { jenis: 'PPh 21', tarif: d.pph.tarif } : null, 'Pengeluaran');   // v1.46.0
@@ -2000,14 +2020,14 @@ function waStafHonorBayar(token, id, d) {
     var idBayar = absId_();
     tb.sh.appendRow(absBaris_(tb, {
       'ID BAYAR': idBayar, 'REKAP HONOR': o.id, 'TANGGAL': tanggal, 'JUMLAH': jumlah, 'METODE': String(d.metode || rek.metode || '').slice(0, 40),
-      'REKENING TUJUAN': String(d.rekening || [rek.bank, rek.nomor, rek.atasNama].filter(String).join(' · ')).slice(0, 120), 'BUKTI': bukti,
+      'REKENING TUJUAN': tunai ? '' : String(d.rekening || [rek.bank, rek.nomor, rek.atasNama].filter(String).join(' · ')).slice(0, 120), 'BUKTI': bukti,
       'CATATAN': String(d.catatan || '').slice(0, 200), 'ID TRANSAKSI': idTrx, 'DIBAYAR OLEH': p.nama, 'DICATAT PADA': absWaktu_(), 'SUMBER DANA': sumber
     }));
     var lunas = jumlah >= sisa;
     var c = absCol_(t, 'STATUS');
     if (c >= 0) t.sh.getRange(b, c + 1).setValue(lunas ? 'Dibayar' : 'Dibayar Sebagian');
     catat_(p.peran, '', p.nama, 'Bayar honor', tutor.nama + ' ' + o.bulan + ' ' + honRp_(jumlah), 'OK');
-    npKirim_('honor_dibayar', { judul: 'Honor ' + o.bulan + ' dibayar', isi: honRp_(jumlah) + ' dibayar ke ' + (d.rekening || rek.bank || 'rekening Anda') + '.', aksi: 'honor', tutor: [o.tutor] });   // v1.50.0: notifikasi
+    npKirim_('honor_dibayar', { judul: 'Honor ' + o.bulan + ' dibayar', isi: tunai ? honRp_(jumlah) + ' dibayar tunai. Kuitansinya bisa diunduh di menu Saldo Honor.' : honRp_(jumlah) + ' dibayar ke ' + (d.rekening || rek.bank || 'rekening Anda') + '.', aksi: 'honor', tutor: [o.tutor] });   // v1.50.0: notifikasi
     return { sukses: true, lunas: lunas, sisa: sisa - jumlah, idBayar: idBayar, idTransaksi: idTrx };
   } catch (eKunci) { in2KunciGagal_(); throw eKunci; } finally { try { in2KunciSelesai_(); } finally { kunci.releaseLock(); } }
 }
@@ -2041,7 +2061,7 @@ function waStafHonorSaya(token) {
 function honSayaInti_(s, x) {
   var aturan = x.aturan || honAturan_();
   var bayar = x.bayar || honPembayaran_();
-  var t = x.tab || absBaca_(HON.TAB_REKAP), rekap = [];
+  var t = x.tab || absBaca_(HON.TAB_REKAP), rekap = [], beku = null, lama = false;
   for (var i = 1; i < t.v.length; i++) {
     var o = honBarisRekap_(t, t.v[i]);
     if (o.tutor !== s.id) continue;
@@ -2049,18 +2069,23 @@ function honSayaInti_(s, x) {
     o.dibayar = o.pembayaran.reduce(function(x, y) { return x + y.jumlah; }, 0);
     o.sisa = Math.max(0, o.total - o.dibayar);
     o.tanggalBayar = honTanggalBayar_(o.bulan, aturan);
+    if (hokKontrak_(o.bulan, aturan)) {   // v1.205.0
+      var bk = (beku || (beku = hokBaca_().HONOR))[o.bulan + '|' + s.id];
+      if (bk) o.bulanan = hokTampil_(bk.o);
+    } else if (HON.KUNCI.indexOf(o.status) < 0) lama = true;   // honor cara lama yang belum disetujui masih bisa ditahan
     rekap.push(o);
   }
   rekap.sort(function(a, b) { return b.bulan.localeCompare(a.bulan); });
   var disetujui = rekap.filter(function(o) { return HON.KUNCI.indexOf(o.status) >= 0; });
   var bulanIni = honBulanIni_();
-  var kini = (x.hadirIni || honKehadiran_(bulanIni, aturan))[s.id] || { jumlah: 0, total: 0, sesi: [] };
+  var kini = (x.hadirIni || honKehadiran_(bulanIni, aturan))[s.id] || { jumlah: 0, total: 0, sesi: [] }, kontrak = hokKontrak_(bulanIni, aturan);
+  var tungg = kontrak && !lama ? honTunggakan_(null) : x.tunggakan || honTunggakan_(honPetaPengguna_()[s.id], aturan, {});
   return {
-    tutor: s, aturan: { mode: aturan.mode, honor: honHonorTutor_(aturan, s.id), tanggalBayar: aturan.tanggalBayar, satuan: aturan.satuan, tarif: aturan.tarifBerlaku, tarifProgram: aturan.tarifProgram, batasDiskusiHari: aturan.batasDiskusiHari },
+    tutor: s, aturan: { kontrak: kontrak, mode: aturan.mode, honor: honHonorTutor_(aturan, s.id), tanggalBayar: aturan.tanggalBayar, satuan: aturan.satuan, tarif: aturan.tarifBerlaku, tarifProgram: aturan.tarifProgram, batasDiskusiHari: aturan.batasDiskusiHari },
     rekening: honRekening_(s.id, true),
     saldo: { belumDibayar: disetujui.reduce(function(x, o) { return x + o.sisa; }, 0), sudahDibayar: rekap.reduce(function(x, o) { return x + o.dibayar; }, 0), ditahan: rekap.filter(function(o) { return o.status === 'Ditahan'; }).reduce(function(x, o) { return x + o.total; }, 0) },
-    tunggakan: x.tunggakan || honTunggakan_(honPetaPengguna_()[s.id], aturan, {}),
-    bulanIni: { bulan: bulanIni, jumlah: kini.jumlah, total: kini.total, sesi: kini.sesi, bulanan: kini.bulanan || null, tanggalBayar: honTanggalBayar_(bulanIni, aturan) },
+    tunggakan: tungg,
+    bulanIni: { bulan: bulanIni, belumMulai: kontrak && nilUrutPer_(hokPer_(bulanIni)) > nilUrutPer_(nilPeriode_()), jumlah: kini.jumlah, total: kini.total, sesi: kini.sesi, bulanan: kini.bulanan || null, tanggalBayar: honTanggalBayar_(bulanIni, aturan) },
     rekap: rekap.slice(0, 24)
   };
 }
@@ -4720,7 +4745,7 @@ function brdStaf_(p, token, paksa) {
       if (!saya) return { judul: 'Honor', ikon: 'honor', menu: 'honorSaya', item: [], kosong: 'Akun Anda belum terhubung ke data tutor. Hubungi admin.' };
       var h = waStafHonorSaya(token), bulan = absHariIni_().slice(0, 7), hd = honKehadiran_(bulan, honAturan_())[saya.id] || { jumlah: 0, total: 0 };
       var item = [{ t: 'Belum dibayar', s: 'honor yang sudah disetujui', n: brdRp_(h.saldo.belumDibayar), w: h.saldo.belumDibayar > 0 ? 'hijau' : '' },
-        { t: 'Bulan ini (sementara)', s: hd.jumlah + ' kehadiran', n: brdRp_(hd.total), w: 'biru' }];
+        { t: 'Bulan ini (sementara)', s: hd.bulanan && hd.bulanan.kontrak ? 'perkiraan dari sesi dan TTM' : hd.jumlah + ' kehadiran', n: brdRp_(hd.total), w: 'biru' }];
       if (h.saldo.ditahan > 0) item.push({ t: 'Ditahan', s: 'selesaikan penilaian agar honor cair', n: brdRp_(h.saldo.ditahan), w: 'merah' });
       return { judul: 'Saldo honor', ikon: 'honor', menu: 'honorSaya', ringkas: brdRp_(h.saldo.belumDibayar), item: item, kosong: '' };
     });

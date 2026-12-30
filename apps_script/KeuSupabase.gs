@@ -17,7 +17,7 @@ var KSB = { PROP_SIDIK: 'KSB_SIDIK_', PROP_KECUALI: 'KSB_KECUALI_SIDIK', PROP_AK
   POLA_BACA: /Keu|Tagihan|Tunggakan|Kwitansi|Bayar|Aqr|VaCustom|Honor|Ref(Bayar|CekBayar|Verif|Tarik|Kembali|Konfirmasi)/,
   FN_ANTREAN: 'waStafKeuAntreanProses',
   // Honor (v1.108.0): penulis yang mengubah kehadiran/jadwal/tutor/tunggakan -> salinan honor tidak dipakai sampai disalin ulang
-  POLA_HON: /AbsenTutor|AbsenHarian|AbsenAtur|AbsenAcuan|AbsenIsi|Absensi|Pemetaan|Usulan|JadwalAturan|Induk|AjuTutor|TutorKeputusan|Nilai|Diskusi|Ujian|Libur|Pengguna/ };
+  POLA_HON: /AbsenTutor|AbsenHarian|AbsenAtur|AbsenAcuan|AbsenIsi|Absensi|Pemetaan|Usulan|JadwalAturan|Induk|AjuTutor|TutorKeputusan|Nilai|Diskusi|Ujian|Libur|Pengguna|Kewajiban|Kontrak|Agenda|Kaldik/ };
 
 // Rancangan 03c: cermin K1 (keu_wb / keu_tagihan / keu_transaksi / keu_keringanan) pensiun - rumus SQL membaca tabel utama.
 // Satu-satunya data turunan yang masih dikirim: pengecualian tagihan ujian (bpKecualiPasang_) -> keu_tag_kecuali.

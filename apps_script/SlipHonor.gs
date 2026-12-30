@@ -44,6 +44,7 @@ function shBendahara_(olehBayar) {
 
 // Rincian beku dari baris rekap (format teks ditulis waStafHonorHitung).
 function shRincian_(o) {
+  if (o.bulan && kwjBerlaku_(hokPer_(o.bulan))) { var bk = hokBaca_().HONOR[o.bulan + '|' + o.tutor]; if (bk) return hokSlip_(bk.o); }   // v1.205.0
   var pend = [], m = /Bulanan Rp([\d.]+), potong Rp([\d.]+) x (\d+)/.exec(o.tarif || '');
   var w = /Wajib (\d+) pertemuan, tidak hadir (\d+)(?: \(([^)]*)\))?/.exec(o.catatan || '');
   var angka = function(s) { return Number(String(s).replace(/\./g, '')) || 0; };

@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.205.0: honor menurut kontrak, kuitansi tunai, dan pemberitahuan jadwal (kontrak tutor tahap 4)
+
+Server `apps_script/HonorKontrak.gs`, tab baru `RINCIAN HONOR` (JENIS HONOR / JADWAL). Tanpa perubahan SQL: salinan honor di Supabase menyimpan JSON jadi, rincian baru ikut terbawa.
+
+- **Berlaku** untuk bulan mulai Januari 2027 (Genap 2026/2027) pada mode honor bulanan. Desember 2026 dan sebelumnya tetap `honBulanan_`.
+- **Hitungan**: nilai per kewajiban = honor / (sesi + TTM bulan itu; minggu UAS + 2 tugas), dibulatkan ke ribuan. TTM alpa = 1 nilai; sesi = nilai x kelas yang belum selesai / kelas; sesi percobaan tidak dipotong. Honor diambil dari kontrak yang disetujui tutor.
+- **Susulan**: sesi yang masih dinilai saat honor disetujui dianggap terlaksana; bila kemudian gagal dipotong di bulan terbuka berikutnya, sekali. Koreksinya tetap bisa diajukan sampai saat itu. Bulan terakhir semester (Juni/Desember) baru bisa disetujui setelah batas penilaiannya lewat.
+- **Persetujuan** ditolak bila bulannya belum berakhir, ada absensi manual/koreksi menunggu KS, atau tugas UAS belum diperiksa KS (`waStafKewajibanTugasPutus`). Honor kontrak tidak lagi berstatus Ditahan.
+- **Rincian tersimpan** tiap dihitung, disetujui, dan tiap pagi (`hokBekukan_`), dipakai setelah semester berganti atau tutor berhenti.
+- **Pembayaran**: tunai wajib tanda tangan tutor (berkas `TTD_` di folder bukti), transfer wajib bukti. Aplikasi lama tidak punya kotak tanda tangan honor, jadi pembayaran tunai perlu versi ini. Kuitansi: `waStafHonorKuitansi`.
+- **Perubahan jadwal**: `hokJadwalKabar_` membandingkan rencana sesi & TTM dengan yang terakhir diketahui tutor (awalnya lampiran kontrak) setelah agenda/kalender berubah dan tiap pukul 06.00. Pemberitahuan `jadwal_tutor`.
+
 ## v1.204.0: absensi TTM tutor, Mulai sesi, dan status kewajiban (kontrak tutor tahap 3)
 
 Server `apps_script/KewajibanTutor.gs`, tab `KEWAJIBAN TUTOR` (JENIS SESI / TTM / KOREKSI). Tanpa perubahan SQL. Aturannya mengikuti Lampiran 2 bagian D kontrak kerja.
@@ -859,7 +871,6 @@ Server `apps_script/KewajibanTutor.gs`, tab `KEWAJIBAN TUTOR` (JENIS SESI / TTM 
 - **Kelas selesai** = semua jawaban dan pengajuannya diproses tutor tepat waktu; tanpa jawaban = sesinya dibuka.
 - **Koreksi** diajukan tutor, diputuskan KS, tertutup setelah rekap honor bulan itu Disetujui/Dibayar.
 - Berlaku mulai Genap 2026/2027 (`KWJ.MULAI`); Sesi 1 dan 2 ditandai percobaan. Pengingat harian `kwjIngat_`.
-- Belum: honor masih dihitung cara lama (tahap 4), dan dua tugas tambahan minggu UAS (koreksi, nilai rapor) belum punya bukti otomatis.
 
 ## v1.203.0 — Kontrak kerja tutor per semester
 

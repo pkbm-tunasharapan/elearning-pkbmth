@@ -54,8 +54,11 @@ class _BelumBerlaku extends StatelessWidget {
 
 /// Rincian sesi dan TTM satu tutor. [onKoreksi] hanya diisi untuk tutor yang bersangkutan.
 class RincianKewajiban extends StatelessWidget {
-  const RincianKewajiban({super.key, required this.data, this.onKoreksi});
+  const RincianKewajiban({super.key, required this.data, this.onKoreksi, this.onTugas});
   final Map<String, dynamic> data;
+
+  /// Hanya untuk Kepala Sekolah: memeriksa koreksi UAS dan nilai rapor.
+  final void Function(Map<String, dynamic> tugas)? onTugas;
   final void Function(Map<String, dynamic> isi, String judul)? onKoreksi;
 
   Widget _koreksi(BuildContext context, Map<String, dynamic> x, Map<String, dynamic> isi, String judul, bool boleh) {
@@ -127,11 +130,26 @@ class RincianKewajiban extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sesi = daftar(data['sesi']).map(peta).toList().reversed.toList(), ttm = daftar(data['ttm']).map(peta).toList();
+    final sesi = daftar(data['sesi']).map(peta).toList().reversed.toList(), ttm = daftar(data['ttm']).map(peta).toList(), tugas = daftar(data['tugas']).map(peta).toList();
     final lewat = ttm.where((x) => teks(x['status']) != 'Mendatang').toList().reversed.toList(), depan = ttm.where((x) => teks(x['status']) == 'Mendatang').toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const JudulBagian('Sesi'),
       Card(child: sesi.isEmpty ? const Padding(padding: EdgeInsets.all(16), child: Text('Belum ada sesi yang dimulai.')) : Column(children: [for (final s in sesi) _sesi(context, s)])),
+      if (tugas.isNotEmpty) ...[
+        const JudulBagian('Tugas minggu UAS'),
+        Card(
+          child: Column(children: [
+            for (final t in tugas)
+              ListTile(
+                title: Text(teks(t['nama']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(t['diperiksa'] != true
+                    ? 'Belum diperiksa Kepala Sekolah'
+                    : (daftar(t['belum']).isEmpty ? 'Selesai' : 'Belum selesai: ${daftar(t['belum']).map(teks).join(', ')}${teks(t['catatan']).isEmpty ? '' : '\n${teks(t['catatan'])}'}')),
+                trailing: onTugas == null ? null : TextButton(onPressed: () => onTugas!(t), child: Text(t['diperiksa'] == true ? 'Ubah' : 'Periksa')),
+              ),
+          ]),
+        ),
+      ],
       const JudulBagian('Tatap muka (TTM)'),
       Card(
         child: Padding(
@@ -351,6 +369,17 @@ class _KewajibanTutorScreenState extends State<KewajibanTutorScreen> {
     setState(() => _v++);
   }
 
+  Future<void> _tugas(BuildContext layar, Map<String, dynamic> t, Map<String, dynamic> x) async {
+    final sesi = daftar(t['sesi']).map(peta).toList(), kelas = sesi.isEmpty ? <String>[] : daftar(sesi.first['kelas']).map((k) => teks(peta(k)['kelas'])).toList();
+    final isi = await showDialog<Map<String, dynamic>>(context: layar, builder: (_) => PeriksaTugas(tugas: x, kelas: kelas));
+    if (isi == null || !layar.mounted) return;
+    final r = await jalankan(layar, () async => peta(await Api.instance('waStafKewajibanTugasPutus', [_t, {'idTutor': teks(t['id']), 'kode': teks(x['kode']), ...isi}], const Duration(minutes: 3))), teksProses: 'Menyimpan...');
+    if (!r.ok || !layar.mounted) return;
+    kabar(layar, 'Tersimpan. ${teks(t['nama'])} diberi tahu.');
+    Navigator.pop(layar);
+    if (mounted) setState(() => _v++);
+  }
+
   Widget _pengajuan(Map<String, dynamic> x, bool putus) {
     final manual = teks(x['jenis']) == 'TTM', ttd = teks(x['ttd']), i = ttd.indexOf('base64,');
     return Card(
@@ -381,7 +410,7 @@ class _KewajibanTutorScreenState extends State<KewajibanTutorScreen> {
     );
   }
 
-  Widget _tutor(BuildContext context, Map<String, dynamic> t) {
+  Widget _tutor(BuildContext context, Map<String, dynamic> t, bool putus) {
     final r = ringkasKewajiban(t), sesi = daftar(t['sesi']).map(peta).toList(), jalan = sesi.where((s) => teks(s['status']) == 'Berjalan').toList();
     final proses = sesi.fold<int>(0, (a, s) => a + angka(s['proses']));
     return ListTile(
@@ -389,11 +418,12 @@ class _KewajibanTutorScreenState extends State<KewajibanTutorScreen> {
       subtitle: Text([
         'Sesi selesai ${r.sesi} dari ${r.sesiSemua} · TTM ${r.ttm} dari ${r.ttmSemua}',
         if (jalan.isNotEmpty) teks(jalan.first['dibuka']).isEmpty ? 'Sesi ${angka(jalan.first['n'])} belum dibuka' : 'Sesi ${angka(jalan.first['n'])} sudah dibuka',
+        if (daftar(t['tugas']).map(peta).any((x) => x['diperiksa'] != true)) 'Tugas UAS belum diperiksa',
         if (proses > 0) '$proses jawaban atau pengajuan belum diproses',
       ].join('\n')),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => Scaffold(appBar: AppBar(title: Text(teks(t['nama']))), body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [RincianKewajiban(data: t)])))),
+          builder: (c) => Scaffold(appBar: AppBar(title: Text(teks(t['nama']))), body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [RincianKewajiban(data: t, onTugas: putus ? (x) => _tugas(c, t, x) : null)])))),
     );
   }
 
@@ -414,10 +444,67 @@ class _KewajibanTutorScreenState extends State<KewajibanTutorScreen> {
                     ],
                     if (d['berlaku'] == true) ...[
                       JudulBagian('Semester ${teks(per['semester'])} ${teks(per['tahun'])}'),
-                      if (tutor.isEmpty) const Kosong(pesan: 'Belum ada tutor pengampu pada semester ini.') else Card(child: Column(children: [for (final t in tutor) _tutor(context, t)])),
+                      if (tutor.isEmpty) const Kosong(pesan: 'Belum ada tutor pengampu pada semester ini.') else Card(child: Column(children: [for (final t in tutor) _tutor(context, t, d['putus'] == true)])),
                     ],
                   ]),
           );
         },
       );
+}
+
+/// Kepala Sekolah mencentang kelas yang tugasnya sudah selesai. Hasil: {belum: [...], catatan}.
+class PeriksaTugas extends StatefulWidget {
+  const PeriksaTugas({super.key, required this.tugas, required this.kelas});
+  final Map<String, dynamic> tugas;
+  final List<String> kelas;
+
+  @override
+  State<PeriksaTugas> createState() => _PeriksaTugasState();
+}
+
+class _PeriksaTugasState extends State<PeriksaTugas> {
+  late final Set<String> _belum = daftar(widget.tugas['belum']).map(teks).toSet();
+  late final _c = TextEditingController(text: teks(widget.tugas['catatan']));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sah = _belum.isEmpty || _c.text.trim().length >= 5;
+    return AlertDialog(
+      title: Text(teks(widget.tugas['nama'])),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Hapus centang pada kelas yang belum selesai. Honor dipotong menurut jumlah kelas yang belum selesai.'),
+            for (final k in widget.kelas)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: !_belum.contains(k),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _belum.remove(k);
+                  } else {
+                    _belum.add(k);
+                  }
+                }),
+                title: Text(k),
+              ),
+            if (_belum.isNotEmpty)
+              TextField(controller: _c, maxLength: 300, minLines: 1, maxLines: 3, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Apa yang belum selesai')),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(onPressed: sah ? () => Navigator.pop(context, {'belum': _belum.toList(), 'catatan': _belum.isEmpty ? '' : _c.text.trim()}) : null, child: const Text('Simpan')),
+      ],
+    );
+  }
 }

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../absensi/umum.dart';
 import '../api.dart';
 import '../keuangan/keuangan.dart' show pilihAkunKas;
+import '../keuangan/kwitansi.dart' show cetakKuitansiHonor;
 import '../penanda.dart' show keuBaca;
+import '../pengguna/kontrak_tutor.dart' show goresTandaTangan;
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -91,6 +93,7 @@ class _RincianBulanan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (b['kontrak'] == true) return RincianHonorKontrak(b: b);
     final cs = Theme.of(context).colorScheme;
     final wajib = daftar(b['tanggalWajib']).map(teks).toList();
     final tidak = daftar(b['tidakHadir']).map(teks).toList();
@@ -137,7 +140,79 @@ class _RincianBulanan extends StatelessWidget {
   }
 }
 
-String _infoAturan(Map<String, dynamic> a, {dynamic honor}) {
+/// Kewajiban sebulan yang mengurangi honor atau belum pasti hasilnya: (keterangan, potongan). Potongan 0 = belum dipotong.
+List<(String, int)> butirHonorKontrak(Map<String, dynamic> b) {
+  final out = <(String, int)>[];
+  for (final s in daftar(b['sesi']).map(peta)) {
+    final p = angka(s['potong']), st = teks(s['status']), n = 'Sesi ${angka(s['n'])}';
+    if (p > 0) {
+      out.add(('$n: ${angka(s['beres'])} dari ${angka(s['kelas'])} kelas selesai', p));
+    } else if (s['coba'] == true && (st == 'Sebagian' || st == 'Tidak terlaksana')) {
+      out.add(('$n: ${angka(s['beres'])} dari ${angka(s['kelas'])} kelas selesai, sesi percobaan', 0));
+    } else if (s['coba'] != true && (st == 'Berjalan' || st == 'Masa penilaian')) {
+      out.add(('$n: masih dinilai sampai ${tglIndo(teks(s['batas']))}', 0));
+    }
+  }
+  for (final t in daftar(b['ttm']).map(peta)) {
+    if (angka(t['potong']) > 0) out.add(('TTM ${tglIndo(teks(t['t']))}: tidak dihadiri', angka(t['potong'])));
+    if (teks(t['status']) == 'Menunggu') out.add(('TTM ${tglIndo(teks(t['t']))}: absensi manual menunggu Kepala Sekolah', 0));
+  }
+  for (final t in daftar(b['tugas']).map(peta)) {
+    if (angka(t['potong']) > 0) {
+      out.add(('${teks(t['nama'])}: ${daftar(t['belum']).length} dari ${angka(t['kelas'])} kelas belum selesai', angka(t['potong'])));
+    } else if (t['diperiksa'] != true) {
+      out.add(('${teks(t['nama'])}: belum diperiksa Kepala Sekolah', 0));
+    }
+  }
+  for (final s in daftar(b['susulan']).map(peta)) {
+    out.add(('Sesi ${angka(s['n'])} bulan ${bulanIndo(teks(s['bulan']))}: ${angka(s['beres'])} dari ${angka(s['kelas'])} kelas selesai', angka(s['potong'])));
+  }
+  return out;
+}
+
+/// v1.205.0: honor satu bulan menurut kontrak (sesi + TTM).
+class RincianHonorKontrak extends StatelessWidget {
+  const RincianHonorKontrak({super.key, required this.b, this.halangan = const []});
+  final Map<String, dynamic> b;
+  final List<String> halangan;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme, butir = butirHonorKontrak(b), tugas = daftar(b['tugas']).length;
+    Widget baris(String k, String v, {bool tebal = false, Color? warna}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(k)),
+            const SizedBox(width: 12),
+            Text(v, style: TextStyle(fontWeight: tebal ? FontWeight.w800 : FontWeight.w600, color: warna)),
+          ]),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        baris('Honor bulanan', rp(b['honor'])),
+        baris('Kewajiban', '${daftar(b['sesi']).length} sesi, ${daftar(b['ttm']).length} TTM${tugas > 0 ? ', $tugas tugas UAS' : ''}'),
+        if (angka(b['q']) > 0) baris('Nilai per kewajiban', rp(b['per'])),
+        if (angka(b['q']) == 0) const Text('Tidak ada kewajiban bulan ini, honor dibayar penuh.'),
+        if (butir.isNotEmpty) const Divider(height: 14),
+        for (final x in butir) baris(x.$1, x.$2 > 0 ? '- ${rp(x.$2)}' : 'belum dipotong', warna: x.$2 > 0 ? cs.error : cs.onSurfaceVariant),
+        if (b['semuaGagal'] == true) const Text('Seluruh kewajiban bulan ini tidak terlaksana, jadi honornya tidak dibayarkan.'),
+        const Divider(height: 14),
+        baris('Honor diterima', rp(angka(b['honor']) - angka(b['potongan'])), tebal: true),
+        if (teks(b['tanggalBayar']).isNotEmpty) baris('Jadwal bayar', tglIndo(teks(b['tanggalBayar']))),
+        if (halangan.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text('Belum bisa disetujui: ${halangan.join('; ')}.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
+      ]),
+    );
+  }
+}
+
+String _infoAturan(Map<String, dynamic> a, {dynamic honor, bool kontrak = false}) {
+  if (kontrak || a['kontrak'] == true) {
+    return 'Honor mengikuti kontrak kerja: honor bulanan dibagi jumlah sesi dan TTM bulan itu, lalu yang tidak terlaksana dipotong. Dibayar tanggal ${angka(a['tanggalBayar']) > 0 ? angka(a['tanggalBayar']) : 5} bulan berikutnya; bila hari Minggu, dibayar hari Senin.';
+  }
   if (teks(a['mode'], 'bulanan') == 'kehadiran') {
     final tarif = a['tarifBerlaku'] ?? a['tarif'];
     return 'Tarif ${rp(tarif)} per ${a['satuan'] == 'hari' ? 'hari' : 'sesi'} hadir.';
@@ -166,9 +241,10 @@ class _DaftarBayar extends StatelessWidget {
               if (b['adaBukti'] == true)
                 IconButton(
                   tooltip: 'Lihat bukti',
-                  icon: const Icon(Icons.receipt_long_rounded),
+                  icon: const Icon(Icons.image_outlined),
                   onPressed: () => lihatFoto(context, () async => peta(await Api.instance('waStafHonorBukti', [_t, teks(b['id'])]))),
                 ),
+              IconButton(tooltip: 'Unduh kuitansi', icon: const Icon(Icons.download_rounded), onPressed: () => cetakKuitansiHonor(context, teks(b['id']))),
               if (onBatal != null) IconButton(tooltip: 'Batalkan pembayaran', icon: const Icon(Icons.undo_rounded), onPressed: () => onBatal!(b)),
             ]),
           ),
@@ -227,7 +303,11 @@ class HonorSayaScreen extends StatelessWidget {
             child: ExpansionTile(
               leading: const Icon(Icons.today_rounded),
               title: Text('${bulanIndo(teks(kini['bulan']))} (berjalan)', style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(kini['bulanan'] != null
+              subtitle: Text(kini['belumMulai'] == true
+                  ? 'Semester belum dimulai'
+                  : peta(kini['bulanan'])['kontrak'] == true
+                  ? 'Perkiraan ${rp(kini['total'])}'
+                  : kini['bulanan'] != null
                   ? 'Hadir ${angka(peta(kini['bulanan'])['wajib']) - daftar(peta(kini['bulanan'])['tidakHadir']).length} dari ${peta(kini['bulanan'])['wajib']} pertemuan sejauh ini · perkiraan ${rp(kini['total'])}'
                   : '${kini['jumlah']} ${aturan['satuan'] == 'hari' ? 'hari' : 'sesi'} hadir · perkiraan ${rp(kini['total'])}'),
               children: [
@@ -246,7 +326,7 @@ class HonorSayaScreen extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('${_infoAturan({...aturan, 'tarifBerlaku': aturan['tarif']}, honor: aturan['honor'])} Kehadiran dicatat Kepala Sekolah.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            child: Text('${_infoAturan({...aturan, 'tarifBerlaku': aturan['tarif']}, honor: aturan['honor'])}${aturan['kontrak'] == true ? '' : ' Kehadiran dicatat Kepala Sekolah.'}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
           ),
           JudulBagian('Riwayat honor', sub: '${rekap.length} bulan'),
           if (rekap.isEmpty) const Kosong(pesan: 'Belum ada rekap honor.', ikon: Icons.payments_outlined),
@@ -254,11 +334,12 @@ class HonorSayaScreen extends StatelessWidget {
             Card(
               child: ExpansionTile(
                 title: Text(bulanIndo(teks(r['bulan'])), style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${r['jumlah']} hadir · ${rp(r['total'])}${angka(r['dibayar']) > 0 ? ' · dibayar ${rp(r['dibayar'])}' : ''}'
+                subtitle: Text('${peta(r['bulanan'])['kontrak'] == true ? '' : '${r['jumlah']} hadir · '}${rp(r['total'])}${angka(r['dibayar']) > 0 ? ' · dibayar ${rp(r['dibayar'])}' : ''}'
                     '${teks(r['tanggalBayar']).isNotEmpty && angka(r['sisa']) > 0 ? ' · jadwal bayar ${tglIndo(teks(r['tanggalBayar']))}' : ''}'),
                 trailing: Lencana(teks(r['status']), warna: warnaHonor(context, teks(r['status']))),
                 children: [
-                  if (teks(r['catatan']).isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(teks(r['catatan']), style: const TextStyle(fontSize: 12.5))),
+                  if (teks(r['catatan']).isNotEmpty && peta(r['bulanan']).isEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(teks(r['catatan']), style: const TextStyle(fontSize: 12.5))),
+                  if (r['bulanan'] != null) _RincianBulanan(b: peta(r['bulanan'])),
                   _DaftarBayar(bayar: daftar(r['pembayaran']).map(peta).toList()),
                   if (_sudahBayar(r))
                     Padding(
@@ -310,7 +391,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
   Future<void> _setujui(Map<String, dynamic> r) async {
     final cat = await mintaTeks(context, 'Setujui honor ${teks(r['nama'])} ${rp(r['total'])}?', label: 'Catatan (opsional)');
     if (cat == null || !mounted) return;
-    final h = await jalankan(context, () => Api.instance('waStafHonorSetujui', [_t, teks(r['id']), cat], const Duration(seconds: 150)), teksProses: 'Memeriksa tunggakan & menyetujui...');
+    final h = await jalankan(context, () => Api.instance('waStafHonorSetujui', [_t, teks(r['id']), cat], const Duration(seconds: 150)), teksProses: 'Memeriksa & menyetujui...');
     if (mounted) setState(() => _v++);
     if (h.ok && mounted) kabar(context, 'Honor disetujui.');
   }
@@ -385,6 +466,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
             final belum = daftar(d['belumDihitung']).map(peta).toList();
             final peran = peta(d['peran']);
             final aturan = peta(d['aturan']);
+            final kontrak = d['kontrak'] == true, belumMulai = d['belumMulai'] == true;
             final total = rekap.fold<num>(0, (s, r) => s + (r['total'] as num? ?? 0));
             final dibayar = rekap.fold<num>(0, (s, r) => s + (r['dibayar'] as num? ?? 0));
             return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
@@ -394,8 +476,8 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Total honor ${rp(total)} · dibayar ${rp(dibayar)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                     if (teks(d['tanggalBayar']).isNotEmpty) Text('Jadwal bayar: ${tglIndo(teks(d['tanggalBayar']))}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text('${_infoAturan(aturan)}${teks(aturan['mode'], 'bulanan') == 'kehadiran' && peta(aturan['tarifProgram']).isNotEmpty ? ' (ada tarif khusus per program)' : ''} '
-                        'Honor ditahan bila ada tunggakan e-learning.',
+                    Text('${_infoAturan(aturan, kontrak: kontrak)}${teks(aturan['mode'], 'bulanan') == 'kehadiran' && peta(aturan['tarifProgram']).isNotEmpty ? ' (ada tarif khusus per program)' : ''} '
+                        '${kontrak ? '' : 'Honor ditahan bila ada tunggakan e-learning.'}',
                         style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                     if (rekap.any(_sudahBayar)) ...[
                       const SizedBox(height: 8),
@@ -405,7 +487,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                         label: Text('Unduh semua slip honor (${rekap.where(_sudahBayar).length})'),
                       ),
                     ],
-                    if (peran['kelola'] == true) ...[
+                    if (peran['kelola'] == true && !belumMulai) ...[
                       const SizedBox(height: 8),
                       FilledButton.icon(onPressed: _hitung, icon: const Icon(Icons.calculate_rounded), label: Text(rekap.isEmpty ? 'Hitung honor bulan ini' : 'Hitung ulang')),
                     ],
@@ -418,7 +500,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                   Card(
                     child: ExpansionTile(
                       title: Text(teks(b['nama'])),
-                      subtitle: Text('${b['jumlah']} hadir · ${rp(b['total'])} (pratinjau)'),
+                      subtitle: Text('${kontrak ? '' : '${b['jumlah']} hadir · '}${rp(b['total'])} (pratinjau)'),
                       children: [
                         if (b['bulanan'] != null) _RincianBulanan(b: peta(b['bulanan'])),
                         _RincianSesi(sesi: daftar(b['sesi']).map(peta).toList()),
@@ -426,17 +508,17 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                     ),
                   ),
               ],
-              if (rekap.isEmpty && belum.isEmpty) const Kosong(pesan: 'Belum ada jadwal atau kehadiran tutor (tatap muka) pada bulan ini.', ikon: Icons.payments_outlined),
+              if (rekap.isEmpty && belum.isEmpty) Kosong(pesan: belumMulai ? 'Semester bulan ini belum dimulai.' : 'Belum ada jadwal atau kehadiran tutor (tatap muka) pada bulan ini.', ikon: Icons.payments_outlined),
               if (rekap.isNotEmpty) JudulBagian('Rekap', sub: '${rekap.length} tutor'),
               for (final r in rekap)
                 Card(
                   child: ExpansionTile(
                     title: Text(teks(r['nama']), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text('${r['jumlah']} hadir · ${rp(r['total'])}${angka(r['dibayar']) > 0 ? ' · dibayar ${rp(r['dibayar'])}' : ''}${r['berubah'] == true ? ' · kehadiran berubah, hitung ulang' : ''}'),
+                    subtitle: Text('${kontrak ? '' : '${r['jumlah']} hadir · '}${rp(r['total'])}${angka(r['dibayar']) > 0 ? ' · dibayar ${rp(r['dibayar'])}' : ''}${r['berubah'] == true ? ' · ${kontrak ? 'catatan' : 'kehadiran'} berubah, hitung ulang' : ''}'),
                     trailing: Lencana(teks(r['status']), warna: warnaHonor(context, teks(r['status']))),
                     childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                     children: [
-                      if (teks(r['catatan']).isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: Text(teks(r['catatan']), style: const TextStyle(fontSize: 12.5))),
+                      if (teks(r['catatan']).isNotEmpty && !(kontrak && teks(r['status']) == 'Draft')) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: Text(teks(r['catatan']), style: const TextStyle(fontSize: 12.5))),
                       if (r['rekening'] != null)
                         ListTile(
                           dense: true,
@@ -444,7 +526,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                           title: Text('${teks(peta(r['rekening'])['metode'])} · ${teks(peta(r['rekening'])['bank'])}'),
                           subtitle: Text('${teks(peta(r['rekening'])['nomor'])} a.n. ${teks(peta(r['rekening'])['atasNama'])}'),
                         ),
-                      if (r['bulanan'] != null) _RincianBulanan(b: peta(r['bulanan'])),
+                      if (kontrak && r['bulanan'] != null) RincianHonorKontrak(b: peta(r['bulanan']), halangan: daftar(r['halangan']).map(teks).toList()) else if (r['bulanan'] != null) _RincianBulanan(b: peta(r['bulanan'])),
                       _RincianSesi(sesi: daftar(r['sesi']).map(peta).toList()),
                       _DaftarBayar(
                         bayar: daftar(r['pembayaran']).map(peta).toList(),
@@ -452,7 +534,7 @@ class _RekapHonorScreenState extends State<RekapHonorScreen> {
                         onBatal: peran['setuju'] == true ? (b) => _batalBayar(b) : null,
                       ),
                       Wrap(spacing: 8, runSpacing: 6, children: [
-                        OutlinedButton.icon(onPressed: () => _tunggakan(r), icon: const Icon(Icons.rule_rounded, size: 18), label: const Text('Cek tunggakan')),
+                        if (!kontrak) OutlinedButton.icon(onPressed: () => _tunggakan(r), icon: const Icon(Icons.rule_rounded, size: 18), label: const Text('Cek tunggakan')),
                         if (peran['setuju'] == true && (teks(r['status']) == 'Draft' || teks(r['status']) == 'Ditahan'))
                           FilledButton.icon(onPressed: () => _setujui(r), icon: const Icon(Icons.verified_rounded, size: 18), label: const Text('Setujui')),
                         if (peran['setuju'] == true && teks(r['status']) == 'Disetujui' && angka(r['dibayar']) == 0)
@@ -484,27 +566,27 @@ class _FormBayar extends StatefulWidget {
 
 class _FormBayarState extends State<_FormBayar> {
   late final TextEditingController _jumlah;
-  late final TextEditingController _metode;
   late final TextEditingController _rekening;
   final _sumber = TextEditingController(text: 'BOP');
   final _catatan = TextEditingController();
   final _tarifPph = TextEditingController(text: '2,5');
   bool _pph = false;   // v1.46.0: potong PPh 21
   DateTime _tgl = DateTime.now();
-  String? _bukti;
+  String? _bukti, _ttd;
+  bool _tunai = false;
 
   @override
   void initState() {
     super.initState();
     final rek = widget.r['rekening'] == null ? <String, dynamic>{} : peta(widget.r['rekening']);
     _jumlah = TextEditingController(text: '${angka(widget.r['sisa'])}');
-    _metode = TextEditingController(text: teks(rek['metode']));
+    _tunai = RegExp('tunai', caseSensitive: false).hasMatch(teks(rek['metode']));
     _rekening = TextEditingController(text: [teks(rek['bank']), teks(rek['nomor']), teks(rek['atasNama'])].where((x) => x.isNotEmpty).join(' · '));
   }
 
   @override
   void dispose() {
-    for (final c in [_jumlah, _metode, _rekening, _sumber, _catatan, _tarifPph]) {
+    for (final c in [_jumlah, _rekening, _sumber, _catatan, _tarifPph]) {
       c.dispose();
     }
     super.dispose();
@@ -513,24 +595,26 @@ class _FormBayarState extends State<_FormBayar> {
   Future<void> _simpan() async {
     final j = int.tryParse(_jumlah.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
     if (j <= 0) return kabar(context, 'Isi jumlah pembayaran.', galat: true);
+    if (_tunai && _ttd == null) return kabar(context, 'Minta tutor menandatangani tanda terima dulu.', galat: true);
+    if (!_tunai && _bukti == null && peta(widget.r['bulanan'])['kontrak'] == true) return kabar(context, 'Lampirkan bukti transfer dulu.', galat: true);
     if (!await konfirmasi(context, 'Catat pembayaran ${rp(j)}?', 'Untuk ${teks(widget.r['nama'])} bulan ${bulanIndo(teks(widget.r['bulan']))}. Pembayaran otomatis tercatat sebagai pengeluaran honor (HON) di Keuangan.', ya: 'Catat')) return;
     if (!mounted) return;
     String? akun;   // v1.45.0: dibayar dari akun kas mana
     try {
       final a = await keuBaca(_t, 'keu_akun_kas', {}) ?? peta(await Api.instance('waStafKeuAkun', [_t]));   // v1.109.0
       if (!mounted) return;
-      akun = await pilihAkunKas(context, daftar(a['akun']).map(peta).toList(), judul: 'Dibayar dari akun', awal: RegExp(r'tunai', caseSensitive: false).hasMatch(_metode.text) ? 'TUNAI' : 'BANK');
+      akun = await pilihAkunKas(context, daftar(a['akun']).map(peta).toList(), judul: 'Dibayar dari akun', awal: _tunai ? 'TUNAI' : 'BANK');
       if (akun == null) return;
     } on ApiException catch (_) {}
     if (!mounted) return;
     final h = await jalankanSaldo(context, (paksa) => Api.instance('waStafHonorBayar', [
           _t,
           teks(widget.r['id']),
-          {'jumlah': j, 'tanggal': tglIso(_tgl), 'metode': _metode.text, 'rekening': _rekening.text, 'sumberDana': _sumber.text, 'catatan': _catatan.text, if (_bukti != null) 'bukti': _bukti, if (akun != null) 'akun': akun,
+          {'jumlah': j, 'tanggal': tglIso(_tgl), 'metode': _tunai ? 'Tunai' : 'Transfer', 'rekening': _tunai ? '' : _rekening.text, 'sumberDana': _sumber.text, 'catatan': _catatan.text, if (_tunai) 'ttd': _ttd else if (_bukti != null) 'bukti': _bukti, if (akun != null) 'akun': akun,
             if (_pph) 'pph': {'tarif': double.tryParse(_tarifPph.text.replaceAll(',', '.').trim()) ?? 0}, 'paksa': paksa}
         ], const Duration(seconds: 150)), teksProses: 'Mencatat pembayaran...');
     if (h.ok && mounted) {
-      kabar(context, 'Pembayaran tercatat.');
+      kabar(context, 'Pembayaran tercatat. Kuitansinya bisa diunduh di rekap honor.');
       Navigator.pop(context, true);
     }
   }
@@ -552,7 +636,7 @@ class _FormBayarState extends State<_FormBayar> {
           title: const Text('Potong PPh 21'),
           subtitle: Text(_pph
               ? 'PPh ${rp(((int.tryParse(_jumlah.text.replaceAll(RegExp(r'[^\d]'), '')) ?? 0) * (double.tryParse(_tarifPph.text.replaceAll(',', '.')) ?? 0) / 100).round())} '
-                  'menjadi titipan pajak (wajib disetor, menu Keuangan → Pajak). Transfer ke tutor = jumlah − PPh.'
+                  'menjadi titipan pajak (wajib disetor, menu Keuangan → Pajak). Yang diterima tutor = jumlah − PPh.'
               : 'Bila dipotong, tercatat otomatis sebagai pajak dipungut.'),
         ),
         if (_pph) TextField(controller: _tarifPph, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tarif PPh 21 (%)', isDense: true)),
@@ -567,14 +651,31 @@ class _FormBayarState extends State<_FormBayar> {
           label: Text('Tanggal bayar ${tglIndo(tglIso(_tgl))}'),
         ),
         const SizedBox(height: 10),
-        TextField(controller: _metode, decoration: const InputDecoration(labelText: 'Metode (Rekening Bank / E-Wallet / Tunai)')),
+        SegmentedButton<bool>(
+          segments: const [ButtonSegment(value: false, label: Text('Transfer'), icon: Icon(Icons.account_balance_rounded)), ButtonSegment(value: true, label: Text('Tunai'), icon: Icon(Icons.payments_rounded))],
+          selected: {_tunai},
+          onSelectionChanged: (s) => setState(() => _tunai = s.first),
+        ),
         const SizedBox(height: 10),
-        TextField(controller: _rekening, decoration: const InputDecoration(labelText: 'Rekening tujuan')),
-        const SizedBox(height: 10),
+        if (!_tunai) ...[
+          TextField(controller: _rekening, decoration: const InputDecoration(labelText: 'Rekening tujuan')),
+          const SizedBox(height: 10),
+        ],
         TextField(controller: _sumber, decoration: const InputDecoration(labelText: 'Sumber dana', hintText: 'mis. BOP')),
         const SizedBox(height: 10),
         TextField(controller: _catatan, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
         const SizedBox(height: 10),
+        if (_tunai) ...[
+          OutlinedButton.icon(
+            onPressed: () async {
+              final t = await goresTandaTangan(context, 'Tanda terima ${teks(r['nama'])}');
+              if (t != null && mounted) setState(() => _ttd = t);
+            },
+            icon: Icon(_ttd == null ? Icons.draw_rounded : Icons.check_circle_rounded, color: _ttd == null ? null : Colors.green),
+            label: Text(_ttd == null ? 'Tanda tangan tutor' : 'Ulangi tanda tangan'),
+          ),
+          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Tutor menandatangani di HP ini setelah menerima uangnya. Tanda tangannya tercetak di kuitansi.', style: TextStyle(fontSize: 12.5))),
+        ] else
         Row(children: [
           OutlinedButton.icon(
             onPressed: () async {
@@ -582,7 +683,7 @@ class _FormBayarState extends State<_FormBayar> {
               if (f != null) setState(() => _bukti = f);
             },
             icon: const Icon(Icons.receipt_long_rounded),
-            label: Text(_bukti == null ? 'Lampirkan bukti transfer (opsional)' : 'Ganti bukti'),
+            label: Text(_bukti == null ? 'Lampirkan bukti transfer' : 'Ganti bukti'),
           ),
           if (_bukti != null) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.check_circle_rounded, color: Colors.green)),
         ]),
@@ -731,8 +832,8 @@ class _AturanHonorScreenState extends State<AturanHonorScreen> {
         TextField(controller: _tglBayar, enabled: !ro, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Tanggal pembayaran (bulan berikutnya)', helperText: 'Bila jatuh hari Minggu, dibayar hari Senin')),
         const SizedBox(height: 8),
-        Text('Potongan per pertemuan = honor bulanan ÷ jumlah pertemuan wajib bulan itu, dibulatkan ke ribuan terdekat (sesuai Jadwal Tatap Muka tutor, dikurangi hari libur). '
-            'Contoh ${rp(bawaan)}: 4 pertemuan → ${rp(bawaan / 4)} per pertemuan; 5 pertemuan → ${rp(bawaan / 5)}. Semua ketidakhadiran dipotong.',
+        Text('Mulai Genap 2026/2027 honor dihitung menurut kontrak kerja: honor bulanan ÷ jumlah sesi dan TTM bulan itu, dibulatkan ke ribuan terdekat. '
+            'Contoh ${rp(bawaan)}: 3 sesi + 2 TTM → ${rp((bawaan / 5000).round() * 1000)} per kewajiban. Honor yang diubah di sini baru berlaku setelah tutor menyetujui kontrak barunya.',
             style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
         JudulBagian('Hari libur', sub: '${_libur.length} tanggal · tidak dihitung sebagai pertemuan wajib'),
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -784,7 +885,7 @@ class _AturanHonorScreenState extends State<AturanHonorScreen> {
           ],
         ]),
       ],
-      const JudulBagian('Syarat honor cair (tunggakan e-learning)'),
+      const JudulBagian('Syarat honor cair (tunggakan e-learning)', sub: 'Hanya untuk honor sampai Desember 2026'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _cekDiskusi,

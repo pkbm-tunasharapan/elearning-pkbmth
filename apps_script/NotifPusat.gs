@@ -22,6 +22,7 @@ var NP = {
     { kode: 'keringanan', nama: 'Keringanan tagihan diberikan', grup: 'Siswa', sasaran: 'siswa', peran: ['Siswa'] },
     { kode: 'honor_disetujui', nama: 'Honor disetujui', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
     { kode: 'honor_dibayar', nama: 'Honor dibayar', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
+    { kode: 'jadwal_tutor', nama: 'Tanggal sesi / tatap muka berubah', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },   // v1.205.0
     { kode: 'honor_batal', nama: 'Pembayaran honor dibatalkan', grup: 'Tutor', sasaran: 'tutor', peran: ['Tutor'] },
     { kode: 'bayar_online_masuk', nama: 'Pembayaran online masuk', grup: 'Keuangan', sasaran: 'peran', peran: ['Bendahara', 'Admin'] },
     { kode: 'transfer_masuk', nama: 'Bukti transfer tagihan perlu diperiksa', grup: 'Keuangan', sasaran: 'peran', peran: ['Bendahara', 'Admin'] },
@@ -257,6 +258,7 @@ function npPastikanPemicu_(paksa) {
 function pemicuNotifHarian() {
   try { ktrIngat_(); } catch (eK) { try { pmlCatatGalat_('pemicu', 'ktrIngat_', String(eK && eK.message || eK), eK && eK.stack, '', ''); } catch (eK1) {} }   // v1.203.0
   try { kwjIngat_(); } catch (eW) { try { pmlCatatGalat_('pemicu', 'kwjIngat_', String(eW && eW.message || eW), eW && eW.stack, '', ''); } catch (eW1) {} }   // v1.204.0
+  [function hokBekukan() { hokBekukan_(); }, function hokJadwalKabar() { hokJadwalKabar_(''); }].forEach(function(f) { try { f(); } catch (eH) { try { pmlCatatGalat_('pemicu', f.name + '_', String(eH && eH.message || eH), eH && eH.stack, '', ''); } catch (eH1) {} } });   // v1.205.0
   try { sbPengingatRemedial_(); } catch (eR) {}   // v1.57.0
   try { if (typeof bsHarian_ === 'function') bsHarian_(); } catch (eB) { try { pmlCatatGalat_('pemicu', 'bsHarian_', String(eB && eB.message || eB), eB && eB.stack, '', ''); } catch (eB1) {} }   // v1.102.0: biaya standar
   try { if (typeof agPengingatLibur_ === 'function') agPengingatLibur_(); } catch (eL) { try { pmlCatatGalat_('pemicu', 'agPengingatLibur_', String(eL && eL.message || eL), eL && eL.stack, '', ''); } catch (eL1) {} }   // v1.95.0: pengingat H-1 libur

@@ -26,12 +26,12 @@ function kwjBaca_(segar) {
 function kwjTambah_(t, o) {
   o.ID = absId_(); o.PADA = absWaktu_();
   pgoTulisTeks_(t.sh, [absBaris_(t, o)]);
-  absLupakan_(KWJ.TAB);
+  absLupakan_(KWJ.TAB); HOK_MEMO_ = null;
   return o;
 }
 function kwjUbah_(t, x, isi) {
   tulisSelSekaligus_(t.sh, Object.keys(isi).map(function(h) { x[h] = isi[h]; return { r: x.baris, c: absCol_(t, h) + 1, v: isi[h] }; }));
-  absLupakan_(KWJ.TAB);
+  absLupakan_(KWJ.TAB); HOK_MEMO_ = null;
 }
 function kwjPeriode_(per) { return per.tahun + '|' + per.semester; }
 function kwjBerlaku_(per) { return nilUrutPer_(per) >= KWJ.MULAI; }   // 4053 = Genap 2026/2027, semester kontrak pertama
@@ -266,7 +266,7 @@ function kwjStatus_(ids) {
   daftar.forEach(function(id) {
     var milik = data.filter(function(x) { return x['ID TUTOR'] === id; }), kelas = hitung[id].kelas;
     out.tutor.push({ id: id, nama: (pt[id] || {}).nama || id, kelas: kelas.length,
-      sesi: kelas.length ? lewat.map(function(s) { return kwjSatuSesi_(s, kelas, (nilai[id] || {})[s.n] || {}, milik, hari, s.n <= coba); }) : [], ttm: kwjSatuTtm_(id, sesi, milik, hari) });
+      sesi: kelas.length ? lewat.map(function(s) { return kwjSatuSesi_(s, kelas, (nilai[id] || {})[s.n] || {}, milik, hari, s.n <= coba); }) : [], ttm: kwjSatuTtm_(id, sesi, milik, hari), tugas: kelas.length ? hokTugas_(sesi, milik, hari) : [] });
   });
   out.tutor.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   out.sesiKini = lewat.filter(function(s) { return s.b >= hari; })[0] || null;
@@ -363,11 +363,6 @@ function kwjSiswa_(idTutor, baris) {
   });
   return Object.keys(ada);
 }
-// Honor bulan itu sudah disetujui / dibayar?
-function kwjHonorKunci_(idTutor, bulan) {
-  var t = absBaca_(HON.TAB_REKAP);
-  return t.v.slice(1).some(function(r) { return sTeks_(absNilai_(t, r, 'TUTOR')).trim() === idTutor && honBulanTeks_(absNilai_(t, r, 'BULAN')) === bulan && HON.KUNCI.indexOf(sTeks_(absNilai_(t, r, 'STATUS')).trim()) >= 0; });
-}
 // d: {n} atau {tanggal}, {alasan}
 function waStafKewajibanKoreksiAjukan(token, d) {
   var x = kwjTutor_(token), alasan = String((d || {}).alasan || '').trim(), n = Number((d || {}).n) || 0, tgl = String((d || {}).tanggal || '').trim();
@@ -377,7 +372,7 @@ function waStafKewajibanKoreksiAjukan(token, d) {
   if (!k) throw new Error('Catatan itu tidak ditemukan. Muat ulang layar ini.');
   if (n ? k.status === 'Selesai' || k.status === 'Berjalan' : k.status !== 'Tidak hadir') throw new Error('Catatan ini belum perlu dikoreksi.');
   if (k.koreksi && k.koreksi.status === 'Menunggu') throw new Error('Koreksi untuk catatan ini sudah diajukan dan menunggu Kepala Sekolah.');
-  if (kwjHonorKunci_(x.id, (n ? k.a : k.t).slice(0, 7))) throw new Error('Honor bulan itu sudah disetujui, jadi catatannya tidak bisa dikoreksi lagi.');
+  if (hokKoreksiTutup_(x.id, n, (n ? k.a : k.t).slice(0, 7))) throw new Error('Honor bulan itu sudah disetujui, jadi catatannya tidak bisa dikoreksi lagi.');
   var nama = n ? 'Sesi ' + n : 'TTM ' + kwjTgl_(tgl), id = ktrKunciLock_(function() {
     var b = kwjBaca_(true);
     if (b.data.some(function(q) { return q.JENIS === 'KOREKSI' && q.STATUS === 'Menunggu' && q.PERIODE === kwjPeriode_(st.periode) && q['ID TUTOR'] === x.id && (n ? q.SESI === String(n) : q.TANGGAL === tgl); })) return '';
@@ -413,7 +408,7 @@ function waStafKewajibanPutus(token, d) {
     if (!k) throw new Error('Pengajuan tidak ditemukan.');
     if (k.STATUS !== 'Menunggu') throw new Error('Pengajuan ini sudah diputuskan. Muat ulang layar ini.');
     var bulan = (k.TANGGAL || ktrSesi_(nilPeriode_()).filter(function(s) { return String(s.n) === k.SESI; }).map(function(s) { return s.a; })[0] || '').slice(0, 7);
-    if (setuju && k.JENIS === 'KOREKSI' && kwjHonorKunci_(k['ID TUTOR'], bulan)) throw new Error('Honor bulan itu sudah disetujui, jadi koreksinya hanya bisa ditolak.');
+    if (setuju && k.JENIS === 'KOREKSI' && hokKoreksiTutup_(k['ID TUTOR'], Number(k.SESI) || 0, bulan)) throw new Error('Honor bulan itu sudah disetujui, jadi koreksinya hanya bisa ditolak.');
     kwjUbah_(b.t, k, { STATUS: setuju ? 'Disetujui' : 'Ditolak', 'DIPUTUS OLEH': p.nama, 'DIPUTUS PADA': absWaktu_(), CATATAN: cat });
     if (setuju && k.TANGGAL) kwjTulisSesi_(k['ID TUTOR'], k.TANGGAL, k.GANTI, p.nama, (k.JENIS === 'TTM' ? 'Absensi manual' : 'Koreksi') + ', disetujui ' + p.nama + ': ' + k.ISI, '');
     return k;

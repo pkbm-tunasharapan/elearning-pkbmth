@@ -34,6 +34,16 @@ Future<void> cetakKwitansi(BuildContext context, List<String> ids, {bool siswa =
   await bukaPdfBytes(context, r.data!, ids.length == 1 ? 'Kwitansi_${ids.first}.pdf' : 'Kwitansi_${tanggalBerkas()}.pdf');
 }
 
+/// v1.205.0: kuitansi satu pembayaran honor. Pembayaran tunai memuat tanda tangan tutor penerimanya.
+Future<void> cetakKuitansiHonor(BuildContext context, String idBayar) async {
+  final r = await jalankan(context, () async {
+    final d = peta(await Api.instance('waStafHonorKuitansi', [Sesi.instance.token, idBayar], const Duration(minutes: 2)));
+    return pdfKwitansi(daftar(d['kwitansi']).map(peta).toList(), peta(d['kop']));
+  }, teksProses: 'Menyusun kuitansi...');
+  if (!r.ok || !context.mounted) return;
+  await bukaPdfBytes(context, r.data!, 'Kuitansi_Honor_$idBayar.pdf');
+}
+
 Future<Uint8List> pngQr(String data) async {
   const sisi = 300.0;
   final rec = ui.PictureRecorder();
@@ -163,8 +173,21 @@ Future<List<int>> pdfKwitansi(List<Map<String, dynamic>> kw, [Map<String, dynami
     final yb = top + tinggiSlot - 24 - 80;
     g.drawRectangle(pen: PdfPen(PdfColor(30, 30, 30), width: 1.3), bounds: Rect.fromLTWH(tepi, yb + 24, 180, 32));
     g.drawString(rp(k['jumlah']), f(s: 15, b: true), brush: hitam, bounds: Rect.fromLTWH(tepi, yb + 24, 180, 32), format: tengah);
+    final penerima = peta(k['penerima']);
+    if (penerima.isNotEmpty) {
+      const wp = 170.0, xp = tepi + 190;
+      g.drawString('Yang menerima,', f(s: 8.5), brush: hitam, bounds: Rect.fromLTWH(xp, yb + 12, wp, 12), format: tengahAtas);
+      try {
+        final gb = PdfBitmap(base64Decode(teks(penerima['gambar'])));
+        final sk = math.min(110 / gb.width, 34 / gb.height), lg = gb.width * sk;
+        g.drawImage(gb, Rect.fromLTWH(xp + (wp - lg) / 2, yb + 25, lg, gb.height * sk));
+      } catch (_) {}
+      g.drawString(teks(penerima['nama']), f(s: 10, b: true), brush: hitam, bounds: Rect.fromLTWH(xp, yb + 60, wp, 13), format: tengahAtas);
+      g.drawLine(PdfPen(PdfColor(30, 30, 30), width: 0.7), Offset(xp + 14, yb + 73), Offset(xp + wp - 14, yb + 73));
+      g.drawString('Tutor', f(s: 8.5), brush: abu, bounds: Rect.fromLTWH(xp, yb + 75, wp, 12), format: tengahAtas);
+    }
     g.drawString('Sah bila bertanda tangan & berstempel lembaga.\nID ${teks(k['id'])} · verifikasi lewat QR.', f(s: 6.3), brush: abu,
-        bounds: Rect.fromLTWH(tepi, yb + 59, 240, 18), format: kiri);
+        bounds: Rect.fromLTWH(tepi, yb + 59, penerima.isEmpty ? 240 : 184, 18), format: kiri);
     const wt = 190.0;
     final xt = tepi + w - wt;
     final tgl = '${kota.isEmpty ? '' : '$kota, '}${tglIndo(teks(k['tanggal']))}';

@@ -7741,9 +7741,10 @@ tes('v1.203.0 kontrak: pengingat harian sekali sehari, berhenti sesudah semester
 // v1.204.0: kewajiban tutor (sesi + TTM)
 const kwjDunia = (f) => ktrDunia((d) => {
   const H = { JWB: ['ID Rombel', 'ID Mapel', 'Nama Mapel', 'ID Materi', 'Judul Materi', 'Jenis', 'Nama Siswa', 'Jawaban', 'Nilai', 'Waktu Kirim', 'Komentar Tutor', 'Dinilai Oleh', 'Waktu Dinilai'], SB: ['ID SESI', 'TANGGAL', 'ROMBEL', 'MAPEL', 'TUTOR', 'KEGIATAN', 'STATUS', 'JAM HADIR', 'KETERANGAN', 'JADWAL', 'UNIT', 'DICATAT OLEH'] };
-  Object.assign(d, { hari: '2027-01-16', kwj: lembarSel([g.KWJ.HDR.slice()]), sb: lembarSel([H.SB.slice()]), rekap: lembarSel([['ID REKAP', 'BULAN', 'TUTOR', 'STATUS']]), aw: lembarSel([['ID PENGAWAS', 'TANGGAL', 'JAM ABSEN']]), jwb: [H.JWB.slice()], log: [['Waktu']], aju: [], tolak: '', no: 0 });
-  d.sb.appendRow = (r) => { d.sb.getRange(d.sb.getLastRow() + 1, 1, 1, r.length).setValues([r]); };
-  const tab = (n) => ({ [g.KWJ.TAB]: d.kwj, 'SESI BELAJAR': d.sb, [g.HON.TAB_REKAP]: d.rekap, [g.APW.TAB]: d.aw }[n] || lembarSel([['X']]));
+  Object.assign(d, { hari: '2027-01-16', kwj: lembarSel([g.KWJ.HDR.slice()]), sb: lembarSel([H.SB.slice()]), rekap: lembarSel([['ID REKAP', 'BULAN', 'TUTOR', 'STATUS', 'JUMLAH HADIR', 'HONOR PER HADIR', 'TOTAL HONOR', 'CATATAN', 'DIBUAT OLEH', 'DIBUAT PADA']]), rinci: lembarSel([g.HOK.HDR.slice()]), byr: lembarSel([['ID BAYAR', 'REKAP HONOR', 'TANGGAL', 'JUMLAH', 'METODE', 'REKENING TUJUAN', 'BUKTI', 'ID TRANSAKSI', 'DIBATALKAN']]), trx: lembarSel([['ID TRANSAKSI', 'JUMLAH', 'BUKTI', 'URAIAN']]), aw: lembarSel([['ID PENGAWAS', 'TANGGAL', 'JAM ABSEN']]), jwb: [H.JWB.slice()], log: [['Waktu']], aju: [], tolak: '', no: 0 });
+  [d.sb, d.rekap, d.byr, d.trx].forEach((s) => { s.appendRow = (r) => { s.getRange(s.getLastRow() + 1, 1, 1, r.length).setValues([r]); }; });
+  g.HOK_MEMO_ = null;
+  const tab = (n) => ({ [g.KWJ.TAB]: d.kwj, 'SESI BELAJAR': d.sb, [g.HON.TAB_REKAP]: d.rekap, [g.APW.TAB]: d.aw, [g.HOK.TAB]: d.rinci, [g.HON.TAB_BAYAR]: d.byr }[n] || lembarSel([['X']]));
   const unitSiswa = { Ani: 'SMP', Budi: 'LSR' }, pm = g.jadBacaPm_().data;
   // [idMapel, sesi, siswa, nilai, penilai, waktu dinilai, waktu kirim]
   d.jawab = (m, n, siswa, nilai, oleh, dinilai, kirim) => d.jwb.push(['BR1', m, '', 'S' + n, '', 'Diskusi', siswa, 'jawaban', nilai === undefined ? '' : nilai, kirim || '2027-01-13 09:00:00', '', oleh || '', dinilai || '']);
@@ -7757,7 +7758,7 @@ const kwjDunia = (f) => ktrDunia((d) => {
     pgoFnUnit_: (kunci) => (nama) => String(kunci).split(',').indexOf(unitSiswa[nama]) >= 0, absWbRombel_: () => [{ id: 'W1' }, { id: 'W2' }], ubUnitEf_: (w) => (w === 'W1' ? 'SMP' : 'LSR'),
     kwjMateriSesi_: () => ({ S1: 1, S2: 2, S3: 3 }), getSheetData: () => d.jwb, ndSheetLog_: () => ({ getDataRange: () => ({ getValues: () => d.log }) }), ujBaca_: () => d.aju,
     npKirim_: (k, o) => { d.kabar.push([k, o.ref, (o.tutor || o.siswa || []).join(), o.isi]); },
-  }, () => f(d));
+  }, () => { try { return f(d); } finally { g.HOK_MEMO_ = null; } });
 });
 const kwjTtm = (id, t) => g.kwjStatus_([id]).tutor[0].ttm.find((x) => x.t === t), kwjSesi = (id, n) => g.kwjStatus_([id]).tutor[0].sesi.find((x) => x.n === n);
 tes('v1.204.0 TTM: satu pindaian KS untuk semua kelas hari itu; admin tidak bisa memindai; FO wajib kode; diulang tidak ganda', () => kwjDunia((d) => {
@@ -7867,6 +7868,113 @@ tes('v1.204.0 pengingat: hari pertama sesi, dua hari terakhir bila belum dibuka,
   sama(ingat('2027-01-17'), ['kwjbT2']);
   d.jawab('M3', 1, 'Budi');
   sama(ingat('2027-01-22'), ['kwjnT2']);
+}));
+
+// v1.205.0: honor menurut kontrak
+const hokDunia = (f) => kwjDunia((d) => gantiG({
+  getSheetData: () => d.jwb, absHariIni_: () => { g.HOK_MEMO_ = null; return d.hari; }, honBulanIni_: () => d.hari.slice(0, 7), stafDariToken_: (t) => ({ KY: { id: 'KY', nama: 'Ketua', peran: 'Superadmin' }, AD: { id: 'AD', nama: 'Admin', peran: 'Admin' }, KS: { id: 'KS', nama: 'Kepala Satu, M.Pd', peran: 'Kepala Sekolah' }, P1: { id: 'P1', nama: 'Bu Tutor', peran: 'Tutor' }, P2: { id: 'P2', nama: 'Pak Dua', peran: 'Tutor' } }[t]),
+  in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, honKehadiran_: (b, a) => { const o = {}; g.hokGabung_(b, a, o); return o; },
+  honRekening_: () => ({ bank: 'BRI', nomor: '1', atasNama: 'T' }), honTunggakan_: () => { throw new Error('tunggakan tidak boleh diperiksa'); }, kalCekSaldo_: () => {}, kalAkunSah_: (x) => x, kalAkunBawaan_: () => 'TUNAI', keuTrxTab_: () => g.absBaca_('TRX'),
+  honFolder_: () => ({ createFile: (b) => { (d.berkas = d.berkas || []).push(b.nama); return { getId: () => 'F' + d.berkas.length }; } }),
+  Utilities: Object.assign({}, g.Utilities, { newBlob: (b, m, nama) => ({ nama }), base64Decode: () => [1], formatDate: () => '20270205_100000' }),
+}, () => { const baca = g.absBaca_; return gantiG({ absBaca_: (n) => { if (n !== 'TRX') return baca(n); const v = d.trx.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: d.trx, v, h }; } }, () => f(d)); }));
+const hokBaris = (s) => { const v = s.getDataRange().getValues(); return v.slice(1).map((r) => v[0].reduce((o, h, i) => Object.assign(o, { [h]: r[i] }), {})); };
+const hokBuka = (d, id, n, hari) => { const k = d.hari; d.hari = hari; g.waStafKewajibanMulaiSimpan(id === 'T1' ? 'P1' : 'P2', { n, pesan: 'Selamat datang di sesi minggu ini.' }); d.hari = k; };
+const hokHadir = (d, t) => { const k = d.hari; d.hari = t; g.waStafAbsenTutorTtmCatat('KS', { idTutor: 'T1' }); d.hari = k; };
+tes('v1.205.0 honor: Januari = 3 sesi + 3 TTM; percobaan tidak dipotong, TTM alpa satu nilai, sesi berjalan belum dipotong; Desember tetap cara lama', () => hokDunia((d) => {
+  d.hari = '2027-01-31';
+  hokHadir(d, '2027-01-16'); hokHadir(d, '2027-01-30');
+  const a = g.honAturan_(), o = g.hokHitung_('2027-01', a).T1;
+  sama([g.hokKontrak_('2026-12', a), g.hokKontrak_('2027-01', a), g.hokKontrak_('2027-07', a), g.hokKontrak_('2027-01', { mode: 'kehadiran' })], [false, true, true, false]);
+  sama([o.q, o.per, o.potongan, o.total], [6, 42000, 42000, 208000], JSON.stringify(o.sesi.map((s) => [s.n, s.status, s.potong])));
+  sama([o.sesi.map((s) => [s.coba, s.potong]), o.tunda.map((x) => x.n)], [[[true, 0], [true, 0], [false, 0]], [3]]);
+  sama(g.hokTampil_(o).tidakHadir, ['2027-01-23']);
+  sama(g.hokSlip_(o).map((x) => x.label.slice(0, 30)), ['Honor bulanan', 'Kewajiban (nilai per kewajiban', 'Potongan TTM tidak dihadiri: 2']);
+  sama(Object.keys(g.hokHitung_('2027-07', a)), [], 'semester berikutnya belum ada');
+}));
+tes('v1.205.0 honor: hanya sebagian kelas selesai dipotong sebanding; semua gagal = Rp0; tanpa kewajiban = penuh; honor dari kontrak yang disetujui', () => hokDunia((d) => {
+  const s = (n, beres, kelas, status) => ({ n, beres, kelas, status: status || 'Sebagian' }), t = (x) => ({ t: '2027-02-06', status: x }), hit = (x) => g.hokSusun_(Object.assign({ honor: 250000, sesi: [], ttm: [], tugas: [], susulan: [] }, x));
+  sama([hit({ sesi: [s(4, 1, 3)], ttm: [t('Hadir')] }).potongan, hit({ sesi: [s(4, 0, 3, 'Tidak terlaksana')], ttm: [t('Tidak hadir'), t('Tidak hadir')] }).total, hit({}).total], [83000, 0, 250000]);
+  sama(hit({ sesi: [s(4, 3, 3, 'Selesai')], susulan: [{ potong: 400000 }] }).total, 0, 'tidak pernah minus');
+  gantiG({ ktrBaca_: () => ({ data: [{ PERIODE: g.arsKunciPer_(d.per), 'ID TUTOR': 'T1', STATUS: 'Disetujui', 'DISETUJUI PADA': 'x', ISI: '{"honor":300000}' }, { PERIODE: g.arsKunciPer_(d.per), 'ID TUTOR': 'T2', STATUS: 'Terkirim', 'DISETUJUI PADA': '', ISI: '{"honor":900000}' }] }) }, () => {
+    const h = g.hokHitung_('2027-02', g.honAturan_());
+    sama([h.T1.honor, h.T2.honor], [300000, 250000]);
+  });
+}));
+tes('v1.205.0 honor: ditolak sebelum bulannya berakhir atau ada yang menunggu KS; setelah disetujui terkunci; sesi yang kemudian gagal dipotong bulan berikutnya, sekali', () => hokDunia((d) => {
+  d.hari = '2027-01-31';
+  ['2027-01-16', '2027-01-23', '2027-01-30'].forEach((t) => hokHadir(d, t));
+  g.waStafHonorHitung('AD', '2027-01');
+  const id = (b) => hokBaris(d.rekap).find((r) => r.TUTOR === 'T1' && r.BULAN === b)['ID REKAP'];
+  sama([hokBaris(d.rekap).map((r) => r.STATUS), /belum berakhir/.test(galatDari(() => g.waStafHonorSetujui('KY', id('2027-01'))))], [['Draft', 'Draft'], true]);
+  d.hari = '2027-02-02';
+  g.waStafHonorHitung('AD', '2027-01');
+  d.kwj.getRange(d.kwj.getLastRow() + 1, 1, 1, g.KWJ.HDR.length).setValues([g.KWJ.HDR.map((h) => ({ ID: 'Z', JENIS: 'KOREKSI', PERIODE: g.kwjPeriode_(d.per), 'ID TUTOR': 'T1', SESI: '1', STATUS: 'Menunggu' }[h] || ''))]);
+  g.HOK_MEMO_ = null;
+  sama(/menunggu keputusan/.test(galatDari(() => g.waStafHonorSetujui('KY', id('2027-01')))), true);
+  d.kwj.getRange(d.kwj.getLastRow(), g.KWJ.HDR.indexOf('STATUS') + 1).setValue('Ditolak'); g.HOK_MEMO_ = null;
+  g.waStafHonorSetujui('KY', id('2027-01'));
+  sama([hokBaris(d.rekap).find((r) => r.TUTOR === 'T1').STATUS, g.hokBaca_().HONOR['2027-01|T1'].o.total, g.hokBaca_().HONOR['2027-01|T1'].o.tunda.map((x) => x.n)], ['Disetujui', 250000, [3]]);
+  sama([g.hokKoreksiTutup_('T1', 1, '2027-01'), g.hokKoreksiTutup_('T1', 3, '2027-01'), g.hokKoreksiTutup_('T1', 0, '2027-01'), g.hokKoreksiTutup_('T2', 1, '2027-01')], [true, false, true, false]);
+  d.hari = '2027-03-01'; g.HOK_MEMO_ = null;
+  const f = g.hokHitung_('2027-02', g.honAturan_()).T1, mar = g.hokHitung_('2027-03', g.honAturan_()).T1;
+  sama([f.susulan, f.tuntas, mar.susulan], [[{ n: 3, bulan: '2027-01', beres: 0, kelas: 3, potong: 42000 }], [3], []], 'Maret tidak ikut menagih selama Februari terbuka');
+  g.waStafHonorHitung('AD', '2027-02'); g.waStafHonorHitung('AD', '2027-02');
+  sama(hokBaris(d.rekap).filter((r) => r.TUTOR === 'T1').length, 2, 'dihitung dua kali tidak ganda');
+  d.rekap.getRange(hokBaris(d.rekap).findIndex((r) => r.TUTOR === 'T1' && r.BULAN === '2027-02') + 2, 4).setValue('Disetujui');
+  sama([g.hokHitung_('2027-03', g.honAturan_()).T1.susulan, g.hokKoreksiTutup_('T1', 3, '2027-01')], [[], true], 'sudah ditagih di Februari');
+}));
+tes('v1.205.0 honor: tugas UAS diperiksa KS per kelas dan menahan persetujuan sampai diperiksa; rincian tersimpan dipakai setelah semester berganti atau tutor berhenti', () => hokDunia((d) => {
+  sama([/Kepala Sekolah/.test(galatDari(() => g.waStafKewajibanTugasPutus('AD', { idTutor: 'T1' }))), /belum dimulai/.test(galatDari(() => g.waStafKewajibanTugasPutus('KS', { idTutor: 'T1', kode: 'KOREKSI UAS' })))], [true, true]);
+  const uas = g.ktrSesi_(d.per).find((s) => s.jenis === 'UAS'), b = uas.a.slice(0, 7);
+  d.hari = uas.a;
+  let o = g.hokHitung_(b, g.honAturan_()).T1;
+  sama([o.q, o.per, o.tugas.map((t) => t.diperiksa), g.hokHalangan_(b, o).some((x) => /belum diperiksa/.test(x))], [3, 83000, [false, false], true]);
+  sama(/belum selesai/.test(galatDari(() => g.waStafKewajibanTugasPutus('KS', { idTutor: 'T1', kode: 'KOREKSI UAS', belum: ['IPA C10'] }))), true);
+  g.waStafKewajibanTugasPutus('KS', { idTutor: 'T1', kode: 'KOREKSI UAS', belum: ['IPA C10', 'bukan kelasnya'], catatan: 'Belum dikoreksi' });
+  g.waStafKewajibanTugasPutus('KS', { idTutor: 'T1', kode: 'NILAI RAPOR' });
+  o = g.hokHitung_(b, g.honAturan_()).T1;
+  sama([o.tugas.map((t) => [t.diperiksa, t.potong]), o.potongan], [[[true, 28000], [true, 0]], 28000]);
+  sama([g.hokBekukan_() > 0, g.hokBekukan_()], [true, 0], 'yang sama tidak ditulis ulang');
+  const peta = d.peta; d.peta = { 'R1|IPA': { LSR: 'T2' } }; g.HOK_MEMO_ = null;
+  const k = g.hokHitung_(b, g.honAturan_()).T1;
+  sama([k.berhenti, k.sesi[0].status, k.potongan], [true, 'Tidak terlaksana', 111000], 'berhenti di minggu UAS: hanya yang dikerjakan');
+  d.peta = peta; d.per = { tahun: '2027/2028', semester: 'Ganjil' };
+  sama([g.hokHitung_(b, g.honAturan_()).T1.total, g.hokHitung_(b, g.honAturan_()).T1.arsip], [222000, true]);
+}));
+tes('v1.205.0 bayar: tunai wajib tanda tangan (rekening kosong), transfer wajib bukti; honor sebelum kontrak tetap seperti dulu', () => hokDunia((d) => {
+  [['H1', '2027-01', 'T1'], ['H2', '2027-01', 'T2'], ['H0', '2026-12', 'T1']].forEach((r) => d.rekap.appendRow([r[0], r[1], r[2], 'Disetujui', 3, '', 250000, '', '', '']));
+  sama([/tanda tangan/.test(galatDari(() => g.waStafHonorBayar('AD', 'H1', { metode: 'Tunai' }))), /bukti transfer/.test(galatDari(() => g.waStafHonorBayar('AD', 'H1', { metode: 'Transfer' }))), hokBaris(d.byr).length], [true, true, 0]);
+  sama(g.waStafHonorBayar('AD', 'H1', { metode: 'Tunai', ttd: KTR_G }).lunas, true);
+  const b = hokBaris(d.byr)[0];
+  sama([b.METODE, b['REKENING TUJUAN'], b.BUKTI, /^TTD_2027-01_T1/.test(d.berkas[0]), /tunai/.test(d.kabar.slice(-1)[0][3]), hokBaris(d.rekap)[0].STATUS], ['Tunai', '', 'F1', true, true, 'Dibayar']);
+  g.waStafHonorBayar('AD', 'H2', { metode: 'Transfer', bukti: 'data:image/png;base64,AAAA' });
+  g.waStafHonorBayar('AD', 'H0', { metode: 'Transfer' });
+  sama(hokBaris(d.byr).map((x) => x.BUKTI), ['F1', 'F2', '']);
+}));
+tes('v1.205.0 kuitansi honor: memuat tanda tangan penerima tunai; tutor hanya miliknya; yang dibatalkan ditolak', () => hokDunia((d) => {
+  d.rekap.appendRow(['H1', '2027-01', 'T1', 'Dibayar', 3, '', 250000, '', '', '']);
+  [['B1', 'H1', '2027-02-05', 250000, 'Tunai', '', 'F1', 'X1', ''], ['B2', 'H1', '2027-02-05', 1000, 'Transfer', 'BRI', 'F2', 'X1', 'salah']].forEach((r) => d.byr.appendRow(r));
+  gantiG({ keuSemua_: () => [{ id: 'X1', jenis: 'Pengeluaran', jumlah: 250000, pihak: 'Bu Tutor' }], keuSah_: () => true, kwTerbitkan_: () => [{ nomor: 'KW-1', kode: 'K', ttd: {} }], kwKonteks_: () => ({ kat: {}, wb: {}, akun: {}, lembaga: {} }), kwIsi_: (x, no) => ({ nomor: no.nomor, cara: 'Kas' }),
+    DriveApp: { getFileById: () => ({ getName: () => 'TTD_2027-01_T1.png', getBlob: () => ({ getBytes: () => [1] }) }) }, Utilities: Object.assign({}, g.Utilities, { base64Encode: () => 'AQ==' }) }, () => {
+    sama(g.waStafHonorKuitansi('P1', 'B1').kwitansi, [{ nomor: 'KW-1', cara: 'Tunai', penerima: { nama: 'Bu Tutor', gambar: 'AQ==' } }]);
+    sama([/tidak tersedia/.test(galatDari(() => g.waStafHonorKuitansi('P2', 'B1'))), /dibatalkan/.test(galatDari(() => g.waStafHonorKuitansi('AD', 'B2')))], [true, true]);
+  });
+}));
+tes('v1.205.0 jadwal: pertama kali diam, libur baru dikabarkan sekali beserta kewajibannya, yang sudah lewat tidak', () => hokDunia((d) => {
+  d.hari = '2027-01-20';
+  sama([g.hokJadwalKabar_(''), hokBaris(d.rinci).filter((r) => r.JENIS === 'JADWAL').length], [[], 2]);
+  d.libur = '2027-01-30';
+  sama(g.hokKabari_('Rapat dinas'), ['T1']);
+  const k = d.kabar.filter((x) => x[0] === 'jadwal_tutor');
+  sama([k.length, k[0][2], /TTM ditiadakan: .*30/.test(k[0][3]), /Januari dari 6 menjadi 5/.test(k[0][3]), /Honor bulanan tidak berubah/.test(k[0][3])], [1, 'T1', true, true, true], k[0][3]);
+  sama([g.hokKabari_('lagi'), d.kabar.filter((x) => x[0] === 'jadwal_tutor').length], [[], 1]);
+  d.libur = '2027-01-16';
+  sama([g.hokKabari_('').length, /TTM baru/.test(d.kabar.slice(-1)[0][3]), /16 Januari/.test(d.kabar.slice(-1)[0][3])], [1, true, false], 'tanggal lewat tidak disebut');
+  const s = g.ktrSesi_(d.per), x = { sesi: s, ttm: [] }, y = { sesi: s.map((q) => (q.n > 5 ? Object.assign({}, q, { a: g.ujtTambahHari_(q.a, 7), b: g.ujtTambahHari_(q.b, 7) }) : q)), ttm: [] };
+  sama(/^Sesi 6 sampai \d+ bergeser/.test(g.hokBeda_(x, y, d.hari)[0]), true);
+  d.per = { tahun: '2026/2027', semester: 'Ganjil' };
+  sama(g.hokKabari_('x'), [], 'sebelum kontrak memakai pesan lama');
 }));
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
