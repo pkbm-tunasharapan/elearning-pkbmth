@@ -2421,6 +2421,17 @@ tes('sesi interaktif: jawaban Gemini dibersihkan, izin dan prompt', () => {
   const p = g.siPrompt_({ namaMapel: 'IPA', namaRombel: 'B7' }, { judul: 'Zat', konten: 'ISI BACAAN' }, 'contoh pasar', true);
   sama([/Fase D, kelas 7/.test(p), p.includes('ISI BACAAN'), p.includes('contoh pasar'), p.includes('blok kode')], [true, true, true, true]);
 });
+tes('sesi interaktif: prompt mengikuti mapel, tidak menyarankan warung/takaran, dan tebakan tanpa jawaban benar ditandai', () => {
+  const buat = (m) => g.siPrompt_({ namaMapel: m, namaRombel: 'B8' }, { judul: 'J', konten: 'K' }, '', false);
+  const nama = ['Bahasa Indonesia', 'Bahasa Inggris', 'Ekonomi', 'Geografi', 'Ilmu Pengetahuan Alam (IPA)', 'Ilmu Pengetahuan Alam dan Sosial (IPAS)', 'Ilmu Pengetahuan Sosial (IPS)', 'Informatika', 'Matematika',
+    'Pendidikan Agama Islam dan Budi Pekerti', 'Pendidikan Jasmani Olahraga dan Kesehatan (PJOK)', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'Pendidikan Pancasila', 'Sejarah', 'Seni Budaya', 'Sosiologi'];
+  const materi = nama.map((m) => (/materi ([^)]+)\)/.exec(g.siMapel_(m).contoh) || [])[1]);
+  sama(materi, ['tanda baca', 'menawarkan bantuan', 'APBN', 'hujan orografis', 'kalor', 'wujud zat', 'interaksi antarwilayah', 'keamanan data', 'keliling dan luas', 'jujur', 'pemanasan', 'pemanasan', 'musyawarah', 'Proklamasi', 'warna', 'perubahan sosial']);
+  nama.forEach((m) => { const p = buat(m); sama([p.includes('KHUSUS MAPEL ' + m), p.includes(g.siMapel_(m).cerita), /undefined|Bu Rini|sawah, bengkel/.test(p)], [true, true, false], m); });
+  sama([g.siMapel_('Bahasa Sunda').contoh, /undefined/.test(buat('Bahasa Sunda'))], ['', false], 'mapel lain tetap jalan');
+  const h = (benar) => g.siSusun_({ tebak: { tanya: 'a', pilihan: ['Es mencair.', 'Bocor'], benar, jawab: 'x' } });
+  sama([h('es mencair').periksa, h('').periksa, h('Embun').periksa.length, /tidak ada di pilihannya/.test(h('Embun').isi.tutor), 'benar' in h('Embun').isi.tebak], [[], [], 1, true, false]);
+});
 
 // 49. sinkron SIM tidak menimpa peran & status dari aplikasi (v1.75.1)
 tes('sinkron SIM: peran & status di tab Pengguna tidak ditimpa, peran kosong diisi, tutor aktif di Data Induk diaktifkan', () => {

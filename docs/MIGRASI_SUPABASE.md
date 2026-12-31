@@ -849,6 +849,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## Server 31 Desember 2026: prompt Sesi Interaktif mengikuti mapel
+
+- `SI_MAPEL` di `apps_script/SesiInteraktif.gs`: bahan cerita, bahan latihan, dan contoh per mapel. Dulu satu aturan untuk semua mapel (rumah, pasar, sawah, bengkel) dengan contoh takaran, sehingga hasilnya berulang: warung/bengkel dan menghitung catatan.
+- Gagasan pokok harus terjadi di dalam cerita (UJI CERITA), bukan perumpamaan. Materi yang menyebut jumlah tertentu harus lengkap kartunya (sampai 8).
+- Kunci baru `tebak.benar` hanya dipakai untuk memeriksa: bila tidak ada di pilihan, muncul di "Perlu diperiksa". Tidak disimpan.
+- Sesi yang sudah ada tidak berubah.
+
 ## v1.205.0: honor menurut kontrak, kuitansi tunai, dan pemberitahuan jadwal (kontrak tutor tahap 4)
 
 Server `apps_script/HonorKontrak.gs`, tab baru `RINCIAN HONOR` (JENIS HONOR / JADWAL). Tanpa perubahan SQL: salinan honor di Supabase menyimpan JSON jadi, rincian baru ikut terbawa.
