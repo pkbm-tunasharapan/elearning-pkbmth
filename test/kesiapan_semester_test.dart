@@ -117,6 +117,25 @@ void main() {
     expect(KartuKesiapanSemester.isi(null, {'lampau': true, 'periode': {'semester': 'Ganjil', 'tahun': '2026/2027'}}), startsWith('Semester Ganjil 2026/2027 belum ditutup'));
   });
 
+  testWidgets('tombol tutup: terkunci dengan alasan selama nilai masih dihitung', (t) async {
+    t.view.physicalSize = const Size(400, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Future<FilledButton> pasang(bool basi) async {
+      final d = {..._data(), 'basi': basi};
+      final hal = susunHal(d, belumDinilai: {'total': 0}, nilaiUnit: {'data': <dynamic>[]}, kotak: {'remedial': <dynamic>[], 'hitung': <String, dynamic>{}}, rombel: {'data': <dynamic>[]});
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(body: DaftarHalSemester(d: d, hal: hal, status: const {'kecuali': <String, dynamic>{}}, onTutup: () {}, onUlang: () {}, onBaris: (_) {}, onTujuan: (_) {}))));
+      return t.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton));
+    }
+
+    expect((await pasang(true)).onPressed, isNull);
+    expect(find.textContaining('masih dihitung'), findsOneWidget);
+    expect(find.text('Nilai terakhir sedang dihitung'), findsOneWidget);
+    expect((await pasang(false)).onPressed, isNotNull);
+    expect(find.text('Semester Ganjil 2026/2027 siap ditutup'), findsOneWidget);
+  });
+
   testWidgets('halaman: baris membuka kelasnya, kartu membuka layarnya', (t) async {
     t.view.physicalSize = const Size(400, 2400);
     t.view.devicePixelRatio = 1;

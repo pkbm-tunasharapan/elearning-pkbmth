@@ -869,6 +869,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.205.2: Tutup Semester menjelaskan tombol yang terkunci
+
+- Gejala (1 Jan 2027): semua pemeriksaan tuntas, tertulis "Semua sudah siap", tetapi tombol Tutup Semester mati.
+- Sebab: nilai UTS baru disimpan, salinan nilai belum selesai dihitung ulang (`basi`, sampai 5 menit), dan halaman tidak memeriksa lagi sendiri.
+- Sekarang alasannya ditulis di kartu, ringkasan dibaca lagi tiap 20 detik, dan tombol terbuka sendiri. Pemeriksaan server saat menutup tidak berubah.
+
 ## v1.205.1: tanda "Rombel siswa tidak cocok" menurut data
 
 - `tsRombelBeda_` membandingkan jumlah absensi dan nilai diskusi di mapel rombel sekarang dengan mapel rombel lain. Tertandai hanya bila di rombel lain lebih banyak. Dulu memakai absensi terakhir, sehingga siswa pindahan yang datanya sudah dilengkapi tertandai terus.

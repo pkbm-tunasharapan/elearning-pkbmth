@@ -23,6 +23,7 @@ import 'nilai_unit.dart';
 // v1.187.0: tiga tahap berurutan: tuntaskan semester -> siapkan semester berikutnya -> Tutup Semester. Hal yang memang wajar
 // (mis. mapel tatap muka tanpa diskusi) ditandai Admin "sudah diperiksa" beserta alasannya. Selama semester lama belum ditutup,
 // halaman ini tetap memeriksa semester itu walau semester berikutnya sudah berjalan.
+// v1.205.2: selama nilai yang baru disimpan masih dihitung ulang (basi), alasannya ditulis di tombol dan halaman memeriksa sendiri sampai selesai.
 
 String? get _t => Sesi.instance.token;
 
@@ -204,6 +205,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
   bool _muat = true;
   Set<String> _memuat = {};
   int _urut = 0;
+  Timer? _tunggu;
 
   @override
   void initState() {
@@ -211,8 +213,32 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
     unawaited(_periksa());
   }
 
+  @override
+  void dispose() {
+    _tunggu?.cancel();
+    super.dispose();
+  }
+
+  /// Nilai masih dihitung ulang: baca lagi ringkasannya tiap 20 detik sampai selesai.
+  void _jadwalTunggu(int no) {
+    _tunggu?.cancel();
+    if (_d?['basi'] != true || _status?['lampau'] == true) return;
+    _tunggu = Timer(const Duration(seconds: 20), () async {
+      Map<String, dynamic>? d;
+      try {
+        d = await muatSemester();
+      } catch (_) {
+        d = null; // dicoba lagi pada giliran berikutnya
+      }
+      if (!mounted || no != _urut) return;
+      if (d != null) setState(() => _d = d);
+      _jadwalTunggu(no);
+    });
+  }
+
   Future<void> _periksa() async {
     final no = ++_urut;
+    _tunggu?.cancel();
     setState(() {
       _muat = true;
       _memuat = {'bdn', 'unit', 'ujian', 'rombel'};
@@ -255,6 +281,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
           _d = d;
           _muat = false;
         });
+        _jadwalTunggu(no);
       }(),
       ambil('bdn', () => muatBelumDinilai(_t), (h) => _bdn = h),
       ambil('unit', () async => peta(await Api.instance('waStafNilaiUnitDaftar', [_t, <String, dynamic>{}])), (h) => _unit = h),
@@ -472,7 +499,9 @@ class DaftarHalSemester extends StatelessWidget {
                                 ? '$gagal pemeriksaan belum berhasil'
                                 : belum2 > 0
                                     ? 'Semester berikutnya belum siap'
-                                    : '$nama siap ditutup',
+                                    : d['basi'] == true
+                                        ? 'Nilai terakhir sedang dihitung'
+                                        : '$nama siap ditutup',
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             if (tutup.isNotEmpty)
@@ -497,7 +526,7 @@ class DaftarHalSemester extends StatelessWidget {
       ),
       Row(children: [
         Expanded(
-          child: Text('Nilai per ${dd(w.day)}/${dd(w.month)} ${dd(w.hour)}.${dd(w.minute)}${d['basi'] == true ? ' · perubahan terakhir sedang dihitung, periksa lagi beberapa menit' : ''}',
+          child: Text('Nilai per ${dd(w.day)}/${dd(w.month)} ${dd(w.hour)}.${dd(w.minute)}${d['basi'] == true ? ' · perubahan terakhir sedang dihitung' : ''}',
               style: TextStyle(fontSize: 12, color: d['basi'] == true ? cs.error : cs.onSurfaceVariant)),
         ),
         memeriksa
@@ -554,7 +583,11 @@ class DaftarHalSemester extends StatelessWidget {
                           ? 'Bisa dijalankan setelah tahap 1 dan 2 selesai.'
                           : !dua
                               ? 'Bisa dijalankan setelah tahap 2 selesai.'
-                              : 'Semua sudah siap. Nilai dan rapor dikunci, lalu datanya disalin ke arsip.'),
+                              : d['basi'] == true
+                                  ? 'Semua sudah siap, tetapi nilai yang baru disimpan masih dihitung. Tombol terbuka sendiri setelah selesai, biasanya dalam 5 menit.'
+                                  : memeriksa
+                                      ? 'Sedang memeriksa ulang...'
+                                      : 'Semua sudah siap. Nilai dan rapor dikunci, lalu datanya disalin ke arsip.'),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: admin && status != null && satu && dua && !memeriksa && d['basi'] != true ? onTutup : null,
