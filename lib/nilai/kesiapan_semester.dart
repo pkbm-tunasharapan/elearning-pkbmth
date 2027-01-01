@@ -41,6 +41,8 @@ Future<Map<String, dynamic>> muatStatusSemester() async => peta(await Api.instan
 /// Semester Genap 2026/2027 -> "Semester Genap 2026/2027".
 String namaSemester(Object? per) => 'Semester ${teks(peta(per)['semester'])} ${teks(peta(per)['tahun'])}';
 
+String _isiRombel(dynamic x) => '${angka(peta(x)['absensi'])} absensi, ${angka(peta(x)['diskusi'])} nilai diskusi';
+
 /// Satu baris di dalam pemeriksaan. [kelas] -> leger mapel; [idMapel] -> konten mapel; [tujuan] -> layar lain.
 class BarisHal {
   const BarisHal(this.judul, this.ket, {this.angkaTeks = '', this.kelas, this.idMapel = '', this.namaMapel = '', this.namaRombel = '', this.tujuan = '', this.data = const {}});
@@ -130,7 +132,7 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
         satuan: 'siswa',
         tanda: peta(kecuali['rombel']),
         memuat: d['rombel'] == null && memuat.contains('rombel'),
-        saran: 'Pastikan rombel yang benar lebih dulu, karena nilai dan rapor mengikuti rombel. Bila akunnya yang tertinggal, tekan Samakan di Sinkron & Data Ganda. Bila riwayatnya yang tertinggal, ketuk namanya untuk memindahkan. Bila rombelnya memang benar, tandai sudah diperiksa.',
+        saran: 'Pastikan rombel yang benar lebih dulu, karena nilai dan rapor mengikuti rombel. Bila akunnya yang tertinggal, tekan Samakan di Sinkron & Data Ganda. Bila riwayatnya yang tertinggal, ketuk namanya untuk memindahkan. Bila datanya masih di mapel rombel lain, lengkapi absensi dan nilai diskusi di mapel rombel sekarang, karena rapor hanya membaca mapel itu. Bila rombelnya memang benar, tandai sudah diperiksa.',
         baris: [
           for (final s in beda ?? const <Map<String, dynamic>>[])
             BarisHal(
@@ -138,7 +140,10 @@ List<HalSemester> susunHal(Map<String, dynamic> d,
                 [
                   'Data Induk ${teks(s['induk'])}, akun belajar ${teks(s['akun'])}',
                   for (final r in daftar(s['riwayat']).map(peta)) '${angka(r['jumlah'])} absensi dan diskusi masih tercatat di ${teks(r['nama'])}',
-                  if (teks(s['aktif']).isNotEmpty) 'Terakhir belajar di mapel ${teks(s['aktif'])} (${angka(s['jumlahAktif'])} absensi)',
+                  if (teks(s['aktif']).isNotEmpty)
+                    s['sana'] == null
+                        ? 'Terakhir belajar di mapel ${teks(s['aktif'])} (${angka(s['jumlahAktif'])} absensi)'
+                        : 'Di mapel ${teks(s['akun'])}: ${_isiRombel(s['sini'])}. Di mapel ${teks(s['aktif'])}: ${_isiRombel(s['sana'])}',
                 ].join('\n'),
                 data: s,
                 tujuan: s['bedaAkun'] == true ? 'ganda' : daftar(s['riwayat']).isNotEmpty ? 'riwayat' : 'induk'),

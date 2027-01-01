@@ -849,6 +849,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## v1.205.1: tanda "Rombel siswa tidak cocok" menurut data
+
+- `tsRombelBeda_` membandingkan jumlah absensi dan nilai diskusi di mapel rombel sekarang dengan mapel rombel lain. Tertandai hanya bila di rombel lain lebih banyak. Dulu memakai absensi terakhir, sehingga siswa pindahan yang datanya sudah dilengkapi tertandai terus.
+- Layar menampilkan kedua jumlah itu (`sini`, `sana`).
+- SQL 34: `bl_sinkron` ikut memperbarui `id_rombel` dan `nama` di `bl_absensi`. Dulu hanya baris baru yang membawa label rombel, jadi riwayat yang dipindahkan di Sheet tetap berlabel lama di Supabase.
+
 ## Server 31 Desember 2026: prompt Sesi Interaktif mengikuti mapel
 
 - `SI_MAPEL` di `apps_script/SesiInteraktif.gs`: bahan cerita, bahan latihan, dan contoh per mapel. Dulu satu aturan untuk semua mapel (rumah, pasar, sawah, bengkel) dengan contoh takaran, sehingga hasilnya berulang: warung/bengkel dan menghitung catatan.

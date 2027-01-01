@@ -688,7 +688,7 @@ tes('idsPindahJejak_: absensi pindah rombel dalam satu kiriman, siswa lain tidak
     sama(kirim, [['ab_ubah', { p_tulis: [{ m: 'M1', smt: 1, n: 2, k: g.normNama_('Yogi'), r: 'R-C11', nama: 'Yogi', st: 'Hadir', w: '2026-08-01 10:00:00', c: 'cat' }], p_hapus: [], p_semua: false }]]);
   });
 });
-tes('tsRombelBeda_: akun tertinggal & aktivitas di rombel lain tertandai; isian massal dan pindah rombel yang wajar tidak', () => {
+tes('tsRombelBeda_: akun tertinggal & data yang masih di mapel rombel lain tertandai; siswa pindahan yang datanya sudah lengkap tidak', () => {
   const s = (nama, rombel, namaRombel, wb) => ({ nama, rombel, namaRombel, wb });
   const a = (nama, idRombel, idMapel, waktu, smt) => ({ idRombel, idMapel, smt: smt || 1, kunciNama: g.normNama_(nama), waktu, waktuMs: Date.parse(waktu.replace(' ', 'T')) });
   let akunYogi = ['R-A5', 'Kelas A5'], jejakYogi = 'R-A5', vJwb = [['ID Rombel', 'Nama Siswa']];
@@ -699,11 +699,19 @@ tes('tsRombelBeda_: akun tertinggal & aktivitas di rombel lain tertandai; isian 
     abBaca_: () => [a('Yogi', jejakYogi, 'A', '2026-11-16 00:01:00'), a('Yogi', jejakYogi, 'C', '2026-10-25 14:00:00'), a('Yogi', jejakYogi, 'C', '2026-11-10 19:05:12'),
       a('Nadin', 'R-B8', 'B8', '2026-11-16 00:01:00'), a('Nadin', 'R-B8', 'B7', '2026-11-11 12:00:00'), a('Fachri', 'R-C11', 'B7', '2026-11-17 22:00:00'), a('Fachri', 'R-C11', 'C', '2026-11-21 14:00:00'),
       a('Fachri', 'R-C11', 'B7', '2027-01-12 09:00:00', 2)] }, () => {
-    sama(g.tsRombelBeda_({ smt: 1 }), [{ nama: 'Nadin', idRombel: 'R-B8', induk: 'B8', akun: 'Kelas B8', bedaAkun: false, riwayat: [], aktif: 'Kelas B7', jumlahAktif: 1 },
-      { nama: 'Yogi', idRombel: 'R-A5', induk: 'C11', akun: 'Kelas A5', bedaAkun: true, riwayat: [], aktif: 'Kelas C11', jumlahAktif: 2 }]);
+    // Nadin dan Fachri: absensi terakhir di rombel lama, tetapi data di rombel sekarang tidak kurang -> tidak tertandai
+    sama(g.tsRombelBeda_({ smt: 1 }), [{ nama: 'Yogi', idRombel: 'R-A5', induk: 'C11', akun: 'Kelas A5', bedaAkun: true, riwayat: [], aktif: 'Kelas C11', jumlahAktif: 2,
+      sini: { absensi: 1, diskusi: 0 }, sana: { absensi: 2, diskusi: 0 } }]);
+    // kasus Edy: label sudah dipindah, tetapi semua datanya masih di mapel rombel lama (isian massal ikut dihitung, data semester lain tidak)
+    const H = ['ID Rombel', 'ID Mapel', 'Jenis', 'Nama Siswa', 'Nilai', 'Waktu Kirim'];
+    vJwb = [H, ['R-B8', 'B7', 'Diskusi', 'NADIN', '80', '2026-09-01'], ['R-B8', 'B7', 'Diskusi', 'Nadin', '85', '2027-02-01'], ['R-B8', 'B7', 'Diskusi', 'Nadin', '', '2026-09-08'], ['R-B8', 'B7', 'Tugas', 'Nadin', '90', '2026-09-08']];
+    gantiG({ absTgl_: (x) => x }, () => {
+      const n = g.tsRombelBeda_({ smt: 1, dari: '2026-07-01', sampai: '2026-12-31' })[0];
+      sama([n.nama, n.bedaAkun, n.riwayat, n.aktif, n.sini, n.sana], ['Nadin', false, [], 'Kelas B7', { absensi: 1, diskusi: 0 }, { absensi: 1, diskusi: 1 }]);
+    });
     akunYogi = ['R-C11', 'Kelas C11'];   // akun dipindah tanpa riwayat (impor Dapodik lama)
     vJwb = [['ID Rombel', 'Nama Siswa'], ['R-A5', 'YOGI']];
-    sama(g.tsRombelBeda_({ smt: 1 })[1], { nama: 'Yogi', idRombel: 'R-C11', induk: 'C11', akun: 'Kelas C11', bedaAkun: false, riwayat: [{ rombel: 'R-A5', nama: 'Kelas A5', jumlah: 4 }], aktif: '', jumlahAktif: 0 });
+    sama(g.tsRombelBeda_({ smt: 1 })[0], { nama: 'Yogi', idRombel: 'R-C11', induk: 'C11', akun: 'Kelas C11', bedaAkun: false, riwayat: [{ rombel: 'R-A5', nama: 'Kelas A5', jumlah: 4 }], aktif: '', jumlahAktif: 0, sini: null, sana: null });
     const pindah = [];
     gantiG({ wajibAdmin_: () => ({ id: 'A', nama: 'Admin' }), tsStatus_: () => ({ periode: { smt: 1 } }), in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, catat_: () => {}, idsPindahJejak_: (d, k) => { pindah.push([d.rombel, k.rombel]); return { Absensi: 3 }; } }, () => {
       sama(g.waAdminSemesterRiwayat('T', { nama: 'Yogi', idRombel: 'R-C11' }).jejak, { Absensi: 3 });
@@ -711,7 +719,7 @@ tes('tsRombelBeda_: akun tertinggal & aktivitas di rombel lain tertandai; isian 
       sama(/Tidak ada riwayat/.test(galatDari(() => g.waAdminSemesterRiwayat('T', { nama: 'Nadin', idRombel: 'R-B8' }))), true);
     });
     jejakYogi = 'R-C11'; vJwb = [['ID Rombel', 'Nama Siswa']];   // riwayat sudah dipindah
-    sama(g.tsRombelBeda_({ smt: 1 }).map((x) => x.nama), ['Nadin']);
+    sama(g.tsRombelBeda_({ smt: 1 }).map((x) => x.nama), []);
   });
 });
 tes('taSelaraskanSemester_: Ganjil -> Genap tepat pada Sesi 1 Semester 2, hanya maju', () => {

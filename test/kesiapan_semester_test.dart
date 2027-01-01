@@ -50,7 +50,7 @@ void main() {
     final r = {
       'data': [
         {'nama': 'Ani', 'induk': 'C11', 'akun': 'Kelas A5', 'bedaAkun': true, 'aktif': 'Kelas C11', 'jumlahAktif': 21},
-        {'nama': 'Budi', 'induk': 'B8', 'akun': 'Kelas B8', 'bedaAkun': false, 'aktif': 'Kelas B7', 'jumlahAktif': 17},
+        {'nama': 'Budi', 'induk': 'B8', 'akun': 'Kelas B8', 'bedaAkun': false, 'aktif': 'Kelas B7', 'jumlahAktif': 17, 'sini': {'absensi': 0, 'diskusi': 0}, 'sana': {'absensi': 17, 'diskusi': 8}},
         {'nama': 'Cici', 'induk': 'B7', 'akun': 'Kelas B7', 'bedaAkun': false, 'riwayat': [{'rombel': 'R-B8', 'nama': 'Kelas B8', 'jumlah': 320}]},
       ]
     };
@@ -58,6 +58,7 @@ void main() {
     expect(h.jumlah, 3);
     expect(h.baris.last.ket, 'Data Induk B7, akun belajar Kelas B7\n320 absensi dan diskusi masih tercatat di Kelas B8');
     expect(h.baris.first.ket, 'Data Induk C11, akun belajar Kelas A5\nTerakhir belajar di mapel Kelas C11 (21 absensi)');
+    expect(h.baris[1].ket, 'Data Induk B8, akun belajar Kelas B8\nDi mapel Kelas B8: 0 absensi, 0 nilai diskusi. Di mapel Kelas B7: 17 absensi, 8 nilai diskusi');
     expect(h.baris.map((b) => b.tujuan), ['ganda', 'induk', 'riwayat']);
     expect(_hal(susunHal({..._data(), 'rombel': <dynamic>[]}, rombel: r), 'rombel').status, StatusHal.tuntas);
   });

@@ -112,34 +112,48 @@ function tsPeriksa_(p, per, kini) {
 // v1.189.0: siswa yang rombelnya patut dicurigai salah. Tiga tanda:
 //   akun      : rombel akun belajar berbeda dari Data Induk (absensi, diskusi, dan ujiannya tercatat di rombel lain);
 //   riwayat   : absensi/diskusinya masih tercatat atas rombel lama (akun dipindah tanpa membawa riwayat, mis. impor Dapodik);
-//   aktivitas : absensi TERAKHIR yang dilakukan sendiri ada di mapel rombel lain. Isian massal (jam 00:01:00) diabaikan, dan
-//               siswa yang pindah lalu belajar di rombel barunya tidak ikut tertandai.
+//   data      : absensi atau nilai diskusinya di mapel rombel lain lebih banyak daripada di mapel rombel sekarang. Rapor hanya membaca
+//               mapel rombel sekarang, jadi datanya tidak terhitung (v1.205.1; dulu melihat absensi terakhir, sehingga siswa yang
+//               sudah dipindah dan datanya sudah lengkap tertandai terus).
 function tsRombelBeda_(per) {
-  var bm = sswBacaBm_(), out = [], milik = {}, akhir = {}, nAkun = {}, jejak = {};
+  var bm = sswBacaBm_(), out = [], milik = {}, isi = {}, nAkun = {}, jejak = {};
   sswCocokkan_(bm, sswBacaMenu_());
   bm.rows.forEach(function(s) { var k = normNama_(s.nama); nAkun[k] = (nAkun[k] || 0) + 1; });
   function catatJejak(k, r) { if (nAkun[k] === 1 && r) { var j = jejak[k] || (jejak[k] = {}); j[r] = (j[r] || 0) + 1; } }   // nama ganda tidak bisa dibedakan
   var vj = getSheetData(CONFIG.SHEETS.JAWABAN), hj = (vj[0] || []).map(function(x) { return String(x).trim(); }), jN = hj.indexOf('Nama Siswa'), jR = hj.indexOf('ID Rombel');
-  if (jN >= 0 && jR >= 0) vj.slice(1).forEach(function(r) { catatJejak(normNama_(r[jN]), String(r[jR]).trim()); });
+  var jM = hj.indexOf('ID Mapel'), jJ = hj.indexOf('Jenis'), jS = hj.indexOf('Nilai'), jW = hj.indexOf('Waktu Kirim');
   mapelAktifSemua_().forEach(function(m) { milik[String(m.idMapel)] = String(m.idRombel); });
+  function catatIsi(rombel, k, idMapel, apa) {
+    var r = milik[idMapel], x;
+    if (!r) return;
+    x = isi[rombel + '|' + k] || (isi[rombel + '|' + k] = {});
+    x = x[r] || (x[r] = { absensi: 0, diskusi: 0 });
+    x[apa]++;
+  }
+  if (jN >= 0 && jR >= 0) vj.slice(1).forEach(function(r) {
+    var k = normNama_(r[jN]), rb = String(r[jR]).trim();
+    catatJejak(k, rb);
+    if (jM < 0 || jJ < 0 || jS < 0 || sTeks_(r[jJ]).trim() !== 'Diskusi' || !sTeks_(r[jS]).trim()) return;
+    var tgl = jW >= 0 && per.dari ? absTgl_(r[jW]) : '';
+    if (tgl && (tgl < per.dari || tgl > per.sampai)) return;
+    catatIsi(rb, k, sTeks_(r[jM]).trim(), 'diskusi');
+  });
   abBaca_(null).forEach(function(a) {
     catatJejak(a.kunciNama, a.idRombel);
-    var r = milik[a.idMapel];
-    if (!r || a.smt !== per.smt || / 00:01(:00)?$/.test(a.waktu)) return;
-    var k = a.idRombel + '|' + a.kunciNama, x = akhir[k] || (akhir[k] = { ms: -1, r: '', n: {} });
-    x.n[r] = (x.n[r] || 0) + 1;
-    if (a.waktuMs > x.ms) { x.ms = a.waktuMs; x.r = r; }
+    if (a.smt === per.smt) catatIsi(a.idRombel, a.kunciNama, a.idMapel, 'absensi');
   });
   bm.rows.forEach(function(s) {
     var w = s.wb;
     if (!w || w.status === 'Nonaktif') return;
     var akun = !!w.namaRombel && sswKunciKelas_(w.namaRombel) !== sswKunciKelas_(s.namaRombel);
-    var k = normNama_(s.nama), x = akhir[s.rombel + '|' + k], lain = x && x.r !== s.rombel;
+    var k = normNama_(s.nama), x = isi[s.rombel + '|' + k] || {}, sini = x[s.rombel] || { absensi: 0, diskusi: 0 };
+    var lain = Object.keys(x).filter(function(r) { return r !== s.rombel && (x[r].absensi > sini.absensi || x[r].diskusi > sini.diskusi); })
+      .sort(function(p, q) { return x[q].absensi + x[q].diskusi - x[p].absensi - x[p].diskusi; })[0];
     var sisa = Object.keys(jejak[k] || {}).filter(function(r) { return r !== s.rombel; })
       .map(function(r) { return { rombel: r, nama: bm.namaRombel[r] || r, jumlah: jejak[k][r] }; });
     if (!akun && !lain && !sisa.length) return;
     out.push({ nama: s.nama, idRombel: s.rombel, induk: w.namaRombel || '-', akun: s.namaRombel, bedaAkun: akun, riwayat: sisa,
-      aktif: lain ? (bm.namaRombel[x.r] || x.r) : '', jumlahAktif: lain ? x.n[x.r] : 0 });
+      aktif: lain ? (bm.namaRombel[lain] || lain) : '', jumlahAktif: lain ? x[lain].absensi : 0, sini: lain ? sini : null, sana: lain ? x[lain] : null });
   });
   return out.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
 }
