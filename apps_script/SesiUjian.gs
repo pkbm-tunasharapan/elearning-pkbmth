@@ -237,7 +237,7 @@ function waSubmitUjianAsli_(payload) {
   // Ringkasan hasil ditulis ke sheet Jawaban yang SAMA seperti jenis materi
   // lain (ID Materi = ID Ujian) - supaya tanda "✓ Selesai" di tree siswa
   // dan rekap nilai tutor otomatis ikut bekerja tanpa perlu logika baru.
-  var jawabanSheet = getSheet(CONFIG.SHEETS.JAWABAN);
+  var jawabanSheet = jwSheet_(idMapel);
   var existing = jawabanSheet.getDataRange().getValues();
   var sudahAda = false;
   for (var i = 1; i < existing.length; i++) {

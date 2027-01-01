@@ -123,7 +123,7 @@ function riwayatCache_(idMapel, nama) {
   return out;
 }
 function riwayatHitung_(idMapel, nama) {
-  var sheet = getSheet(CONFIG.SHEETS.JAWABAN);
+  var sheet = jwSheet_(idMapel, nama);   // Rancangan 07
   var values = sheet.getDataRange().getValues();
   var out = {};
   var hdR = values.length ? values[0].map(function(x) { return String(x).trim(); }) : [];
@@ -193,7 +193,7 @@ function waSubmitJawabanAsli_(payload) {
   }
 
   var namaMapel = getNamaMapel_(idMapel);
-  var jawabanSheet = getSheet(CONFIG.SHEETS.JAWABAN);
+  var jawabanSheet = jwSheet_(idMapel);
 
   // Cegah duplikasi: kalau siswa sudah pernah submit untuk materi yang sama,
   // TIMPA baris lama (dianggap perbaikan jawaban) alih-alih menambah baris baru.

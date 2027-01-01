@@ -133,7 +133,8 @@ function bljKirim_(baris, penuh, ms, buka, massal) {
 // Riwayat MENTAH semua siswa (bentuk sama dengan riwayatHitung_, sebelum saring syarat bayar) dari satu kali
 // baca tab Jawaban & Absensi. Hasil: { 'idMapel|kunciNama': { m, k, nama, d } }.
 function bljMentah_() {
-  var per = {};
+  jwLupakan_();
+  var per = {}, utamaJ = jwUtama_();
   function ambil(m, nama) {
     var k = m + '|' + normNama_(nama);
     if (!per[k]) per[k] = { m: m, k: normNama_(nama), nama: String(nama), d: {}, j: {}, a: {}, t: [], rb: {} };
@@ -154,6 +155,7 @@ function bljMentah_() {
     var e = ambil(m, nama);
     e.d[String(row[3])] = item;
     e.rb[sTeks_(row[0]).trim()] = 1;
+    if (utamaJ) continue;   // Rancangan 07: jawaban sudah di bl_jawaban; yang dikirim hanya daftar nilai tertahan
     // baris mentah untuk tabel bl_jawaban (kunci ID Materi + nama persis; baris ganda: yang terakhir dipakai)
     e.j[String(row[3]) + '|' + nama] = {
       id: String(row[3]), nama: nama, r: sTeks_(row[0]).trim(), nm: sTeks_(row[2]), jd: sTeks_(row[4]), je: sTeks_(row[5]),
@@ -412,7 +414,11 @@ function bljSinkron_(penuh) {
   bljWaktu_((penuh ? 'kirim penuh ' : 'kirim inkremental ') + (hasil.baris.length + hapus.length) + ' pasang (HTTP ' + kode + ')');
   if (kode === 200) {
     bljStatusTulis_(sidik, hasil.tahan, sidikAcuan);
-    if (penuh) { try { abBanding_(per); } catch (eAb) {} }
+    if (penuh) {
+      try { abBanding_(per); } catch (eAb) {}
+      try { jwBanding_(per); } catch (eJw) {}
+      try { jwSalin_(); } catch (eJs) { try { pmlCatatGalat_('pemicu', 'jwSalin_', String(eJs && eJs.message || eJs), eJs && eJs.stack, '', ''); } catch (eJl) {} }
+    }
     var sp = PropertiesService.getScriptProperties();
     try {
       sp.setProperty(BLJ.PROP_AKHIR, String(mulai));
@@ -426,6 +432,16 @@ function bljSinkronPenuh_() { return bljSinkron_(true); }
 // v1.205.2: kirim HANYA pasang siswa-mapel yang berubah, sekarang juga. Tanpa acuan & izin staf (langkah lain di salSegarkan_ yang mengirimnya);
 // bljSinkron_ lengkap rata-rata 2 menit. Hasil: kode HTTP, atau 0 bila harus menunggu sinkron lengkap (status hilang / terlalu banyak).
 var BLJ_CEPAT_MAKS = 400;
+// Status hilang (mis. sesudah buka/tutup nilai satu masa ujian) atau perubahannya terlalu banyak: sinkron penuh dijalankan sekarang juga bila
+// waktunya cukup dan tidak ada sinkron lain yang berjalan; selain itu pemicu mengerjakannya (tanda kotor tetap ada).
+function bljSinkronSegera_(mulai) {
+  var kode = bljSinkronCepat_();
+  if (kode !== 0 || Date.now() - mulai > 60000) return kode;
+  var c = CacheService.getScriptCache();
+  if (c.get('blj_jalan')) return 0;
+  c.put('blj_jalan', '1', 300);
+  try { return bljSinkron_(false); } finally { c.remove('blj_jalan'); }
+}
 function bljSinkronCepat_() {
   var mulai = Date.now(), lama = bljStatusBaca_();
   if (!lama || !lama.ac) return 0;
@@ -622,6 +638,7 @@ function bljAntreanProses_() {
 function bljAntreanProses0_() {
   var total = 0;
   for (var putaran = 0; putaran < 5; putaran++) {
+    jwLupakan_();
     var r = bljRpc_('bl_antrean_ambil', { p_maks: 50 });
     if (r.kode !== 200 || !Array.isArray(r.data) || !r.data.length) break;
     var selesai = [], absWb = [], galat = [];
@@ -705,15 +722,17 @@ function bljAntreanUlang(ids) {
 }
 
 function bljSalinJawaban_(d) {
-  var sh = getSheet(CONFIG.SHEETS.JAWABAN), waktu = new Date(Number(d.waktuMs) || Date.now());
-  var isi = [d.idRombel, d.idMapel, d.namaMapel, d.idMateri, d.judul, d.jenis, d.nama, d.jawaban, '', waktu];
-  var kunci = LockService.getScriptLock();
-  kunci.waitLock(20000);
-  try {
-    var baris = jwbCariBaris_(sh, d.idMateri, d.nama);
-    if (baris) sh.getRange(baris, 1, 1, 10).setValues([isi]);
-    else sh.appendRow(isi);
-  } finally { kunci.releaseLock(); }
+  if (!jwUtama_()) {   // Rancangan 07: bila utama, jawabannya sudah di bl_jawaban (mungkin bahkan sudah dinilai)
+    var sh = getSheet(CONFIG.SHEETS.JAWABAN), waktu = new Date(Number(d.waktuMs) || Date.now());
+    var isi = [d.idRombel, d.idMapel, d.namaMapel, d.idMateri, d.judul, d.jenis, d.nama, d.jawaban, '', waktu];
+    var kunci = LockService.getScriptLock();
+    kunci.waitLock(20000);
+    try {
+      var baris = jwbCariBaris_(sh, d.idMateri, d.nama);
+      if (baris) sh.getRange(baris, 1, 1, 10).setValues([isi]);
+      else sh.appendRow(isi);
+    } finally { kunci.releaseLock(); }
+  }
   var p = { idRombel: d.idRombel, idMapel: d.idMapel, idMateri: d.idMateri, nama: d.nama, jawaban: d.jawaban };
   if (d.baru) { try { nvCatatJawaban_(p); } catch (e) {} }
   try { draftHapus_(d.idRombel, d.idMateri, d.nama); } catch (e) {}
@@ -1395,14 +1414,18 @@ function bljSalinNilai_(d) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
-    ndPastikanKolom_(getSheet(CONFIG.SHEETS.JAWABAN));
-    var data = ndDaftarJawaban_(d.idMapel, d.idMateri), peta = {};
-    data.baris.forEach(function(b) { peta[b.siswa.toLowerCase()] = b; });
+    var utamaJ = jwUtama_(), data = null, peta = {};   // Rancangan 07: bila utama, nilainya sudah di bl_jawaban; di sini hanya log & kabar
+    if (!utamaJ) {
+      ndPastikanKolom_(getSheet(CONFIG.SHEETS.JAWABAN));
+      data = ndDaftarJawaban_(d.idMapel, d.idMateri);
+      data.baris.forEach(function(b) { peta[b.siswa.toLowerCase()] = b; });
+    }
     var log = ndSheetLog_();
     (d.daftar || []).forEach(function(x) {
-      var b = peta[String(x.siswa || '').trim().toLowerCase()];
-      if (!b) return;
+      var b = utamaJ ? { siswa: String(x.siswa || '').trim(), rombel: x.rombel || '' } : peta[String(x.siswa || '').trim().toLowerCase()];
+      if (!b || !b.siswa) return;
       var skor = Number(x.nilai);
+      if (!utamaJ) {
       data.sh.getRange(b.baris, data.k.nilai + 1).setValue(skor);
       if (data.k.komentar >= 0 && x.ubahKomentar) {
         var sel = data.sh.getRange(b.baris, data.k.komentar + 1);
@@ -1411,6 +1434,7 @@ function bljSalinNilai_(d) {
       }
       if (data.k.penilai >= 0) data.sh.getRange(b.baris, data.k.penilai + 1).setValue(d.oleh);
       if (data.k.waktuNilai >= 0) data.sh.getRange(b.baris, data.k.waktuNilai + 1).setValue(new Date());
+      }
       log.appendRow([d.waktu, String(d.idMapel), String(d.idMateri), b.siswa, x.skorAi === '' ? '' : Number(x.skorAi), skor, String(x.alasanAi || ''), d.oleh]);
       salSiswa_(normNama_(b.siswa));   // v1.200.0
       kabar.push({ rombel: b.rombel, idMapel: String(d.idMapel), mapel: d.mapel, idMateri: String(d.idMateri), judul: d.judul, siswa: b.siswa, nilai: skor, oleh: d.oleh });

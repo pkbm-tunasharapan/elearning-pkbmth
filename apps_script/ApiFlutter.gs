@@ -2976,7 +2976,7 @@ function nilDiskusi_(per) {
     }
   }
   var d = nilDiskusiSheet_(per);
-  try { nilDiskusiBanding_(per, d); } catch (eB) {}
+  try { if (!jwUtama_()) nilDiskusiBanding_(per, d); } catch (eB) {}   // Rancangan 07: tab Jawaban sudah dari Supabase
   return d;
 }
 function nilDiskusiSheet_(per) {

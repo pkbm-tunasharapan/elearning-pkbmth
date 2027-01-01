@@ -352,7 +352,7 @@ function ujAkhiriKadaluarsa_(j, idRombel, nama, sesi) {
 }
 
 function ujTulisJawaban_(j, idRombel, nama, ringkasan, nilai) {
-  var sheet = getSheet(CONFIG.SHEETS.JAWABAN), v = sheet.getDataRange().getValues();
+  var sheet = jwSheet_(j.idMapel), v = sheet.getDataRange().getValues();
   var found = getMateriById_(j.idUjian);
   var judul = found ? found.row[found.cols.judul - 1] : ujJudul_(j.jenis, j.smt);
   var namaMapel = getNamaMapel_(j.idMapel), now = new Date();

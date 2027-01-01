@@ -39,6 +39,7 @@ function getSheetMentah_(name) {
   // Rancangan 06b bagian 2: Percobaan Ujian & Soal Ujian
   if ((name === 'Percobaan Ujian' || name === 'Soal Ujian') && typeof in2LembarUntuk_ === 'function') { var tiruanU = in2LembarUntuk_(name); if (tiruanU) return tiruanU; }
   if ((name === 'Siswa' || name === 'Siswa Nonaktif') && typeof in2LembarUntuk_ === 'function') { var tiruan = in2LembarUntuk_(name); if (tiruan) return tiruan; }
+  if (name === 'Jawaban' && typeof jwUtama_ === 'function' && jwUtama_()) return jwSheetSemua_(false);   // Rancangan 07
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(name);
   if (!sheet) {

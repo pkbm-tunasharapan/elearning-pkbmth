@@ -193,7 +193,7 @@ function onJalankan_(oleh, saring) {
     var waktu = Utilities.formatDate(kini, absTz_(), 'yyyy-MM-dd HH:mm:ss');
     var tanggal = Utilities.formatDate(kini, absTz_(), 'yyyy-MM-dd');
     var catatan = [], kinerja = [], kabar = [], log = [], poin = 0;
-    c.grup.forEach(function(g) {
+    jwKelompok_(sh, function() { c.grup.forEach(function(g) {
       g.baris.forEach(function(b) {
         sh.getRange(b.baris, k.nilai + 1).setValue(a.kkm);
         if (k.penilai >= 0) sh.getRange(b.baris, k.penilai + 1).setValue(ON.PENILAI);
@@ -211,7 +211,7 @@ function onJalankan_(oleh, saring) {
       } else {
         kinerja.push([absId_(), waktu, tanggal, '(tanpa pengampu)', g.idMapel, g.mapel, g.rombel, g.idMateri, g.judul, g.baris.length, 0, ket + ' Mapel belum punya tutor pengampu.', oleh]);
       }
-    });
+    }); });
     var shC = onSheet_(ON.TAB_CATATAN, ON.HDR_CATATAN);
     shC.getRange(shC.getLastRow() + 1, 1, catatan.length, ON.HDR_CATATAN.length).setValues(catatan);
     var shK = onSheet_(ON.TAB_KINERJA, ON.HDR_KINERJA);

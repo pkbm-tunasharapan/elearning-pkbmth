@@ -102,6 +102,11 @@ function idsPindahJejak_(dari, ke) {
       hasil[tab] = kena.length;
       return;
     }
+    if (tab === 'Jawaban' && typeof jwUtama_ === 'function' && jwUtama_()) {   // Rancangan 07
+      var nJ = jwPindahJejak_(dari, ke);
+      if (nJ) hasil[tab] = nJ;
+      return;
+    }
     var sh = typeof in2SheetAtau_ === 'function' ? in2SheetAtau_(ss, tab) : ss.getSheetByName(tab);   // 06b
     if (!sh || sh.getLastRow() < 2) return;
     var v = sh.getDataRange().getValues(), hd = v[0].map(function(x) { return String(x).trim(); });

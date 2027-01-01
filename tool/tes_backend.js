@@ -3900,6 +3900,111 @@ tes('v1.205.2: absensi & nilai diskusi yang ditulis staf langsung dikirim, hanya
   });
 });
 
+// Fungsi asli SheetUtils.gs (tes lain menggantinya); dikembalikan sesudahnya.
+function denganSheetUtils(fn) {
+  const isi = fs.readFileSync(path.join(dir, 'SheetUtils.gs'), 'utf8'), lama = {};
+  [...isi.matchAll(/^(?:function|var) (\w+)/gm)].forEach((m) => { lama[m[1]] = g[m[1]]; });
+  vm.runInContext(isi, konteks);
+  try { return fn(); } finally { Object.keys(lama).forEach((k) => { g[k] = lama[k]; }); g.jwLupakan_(); }
+}
+// Rancangan 07: tiruan jw_baca/jw_ubah/jw_pindah di atas larik baris.
+function dbJawaban(baris) {
+  const K = ['r', 'm', 'nm', 'id', 'jd', 'je', 'nama', 'jw', 'nl', 'wm', 'ko', 'pe', 'wn'], db = { baris, rpc: [], gagal: false };
+  const cari = (e) => db.baris.findIndex((x) => x[3] === e.id && x[6] === e.nama);
+  db.fn = (fn, isi) => {
+    isi = JSON.parse(JSON.stringify(isi)); db.rpc.push([fn, isi]);
+    if (db.gagal) return { kode: 500 };
+    if (fn === 'jw_baca') return { kode: 200, data: db.baris.filter((x) => (!isi.p_mapel || x[1] === isi.p_mapel) && (!isi.p_kunci || g.normNama_(x[6]) === isi.p_kunci))
+      .map((x) => x.map((y, i) => (i === 7 && isi.p_potong ? y.slice(0, isi.p_potong) : y))) };
+    if (fn === 'jw_ubah') {
+      isi.p_hapus.forEach((e) => { const i = cari(e); if (i >= 0) db.baris.splice(i, 1); });
+      isi.p_tulis.forEach((e) => {
+        let i = cari(e);
+        if (i < 0) { if (!e.m) return; i = db.baris.push(K.map((k) => (k === 'wm' ? 0 : ''))) - 1; db.baris[i][3] = e.id; db.baris[i][6] = e.nama; }
+        K.forEach((k, n) => { if (k !== 'id' && k !== 'nama' && k in e) db.baris[i][n] = e[k]; });
+      });
+    }
+    return { kode: 200, data: fn === 'jw_pindah' ? { pindah: 2, lewat: 1 } : {} };
+  };
+  db.ubah = () => db.rpc.filter((x) => x[0] === 'jw_ubah').map((x) => x[1]);
+  return db;
+}
+const JW_PANJANG = 'x'.repeat(500);
+const jwContoh = () => [['R1', 'M1', 'Mat', 'T1', 'Diskusi 1', 'Diskusi', 'Ani', JW_PANJANG, '80', 1764550800000, 'bagus', 'Tutor A', '2025-12-01 09:30:00'],
+  ['R1', 'M1', 'Mat', 'T1', 'Diskusi 1', 'Diskusi', 'Budi', 'jawab', '', 1764550900000, '', '', ''], ['R1', 'M2', 'IPA', 'T9', 'Diskusi 9', 'Diskusi', 'Ani', 'ipa', '', 1764551000000, '', '', '']];
+
+tes('Rancangan 07: tab Jawaban dari bl_jawaban (hanya kolom yang berubah dikirim, teks utuh tidak tertimpa)', () => denganSheetUtils(() => {
+  const db = dbJawaban(jwContoh());
+  gantiG({ in2Mode_: () => ({ jwb: true }), bljRpc_: db.fn, jwTahan_: () => [] }, () => {
+    g.jwLupakan_();
+    const sh = g.getSheet('Jawaban'), v = sh.getDataRange().getValues();
+    sama([v[0].slice(-3), v[1][7].length, v[1][8], v[1][9].getTime(), v[1][12].getTime()], [['Komentar Tutor', 'Dinilai Oleh', 'Waktu Dinilai'], 200, 80, 1764550800000, Date.parse('2025-12-01T09:30:00+07:00')]);
+    sama([g.jwSheet_('M1', 'Ani').getDataRange().getValues()[1][7].length, g.in2LembarUntuk_('Jawaban')._penuh], [500, true]);
+    // satu sel
+    db.rpc.length = 0; sh.getRange(3, 9).setValue(75);
+    sama(db.ubah(), [{ p_tulis: [{ id: 'T1', nama: 'Budi', k: 'budi', nl: '75' }], p_hapus: [], p_tahan: [] }]);
+    // tulis blok kolom: yang tidak berubah tidak dikirim; teks jawaban panjang tetap utuh
+    db.rpc.length = 0; g.tulisSelSekaligus_(sh, [{ r: 2, c: 9, v: 90 }, { r: 4, c: 9, v: 60 }, { r: 4, c: 12, v: 'Tutor B' }]);
+    sama(db.ubah(), [{ p_tulis: [{ id: 'T1', nama: 'Ani', k: 'ani', nl: '90' }, { id: 'T9', nama: 'Ani', k: 'ani', nl: '60', pe: 'Tutor B' }], p_hapus: [], p_tahan: [] }], 'satu transaksi');
+    sama([db.baris[0][7].length, db.baris[0][8]], [500, '90']);
+    db.rpc.length = 0; sh.getRange(1, 1, 4, 13).setValues(sh.getDataRange().getValues()); sama(db.ubah(), [], 'isi sama: tidak ada kiriman');
+    // baris baru lalu dipotong
+    sh.appendRow(['R1', 'M1', 'Mat', 'T2', 'Diskusi 2', 'Diskusi', 'Ani', 'baru', '', new Date(1764552000000)]);
+    sama([db.baris.length, db.baris[3][9], sh.getLastRow()], [4, 1764552000000, 5]);
+    sama(/tidak dapat diganti/.test(galatDari(() => sh.getRange(2, 7).setValue('Ani B'))), true);
+    sama([db.baris[0][6], sh.getRange(2, 7).getValue()], ['Ani', 'Ani'], 'penolakan tidak mengubah apa pun');
+    // kelompok gagal: tidak ada yang tersimpan, memo dibuang
+    db.rpc.length = 0;
+    galatDari(() => g.jwKelompok_(sh, () => { sh.getRange(3, 9).setValue(10); throw new Error('putus'); }));
+    sama([db.ubah(), g.getSheet('Jawaban').getRange(3, 9).getValue()], [[], 75]);
+    db.gagal = true; sama(/Coba lagi/.test(galatDari(() => sh.getRange(3, 9).setValue(11))), true); db.gagal = false;
+    sama(sh.getRange(3, 9).getValue(), 75, 'gagal tersimpan: isi lembar tidak ikut berubah');
+    // hapus: per kunci
+    g.jwLupakan_(); db.rpc.length = 0; const u = g.in2LembarUntuk_('Jawaban'); u.deleteRows(2, 2);
+    sama([db.ubah()[0].p_hapus, db.baris.length, u.getLastRow()], [[{ id: 'T1', nama: 'Ani' }, { id: 'T1', nama: 'Budi' }], 2, 3]);
+  });
+}));
+
+tes('Rancangan 07: nilai ujian tertahan ditandai bersamaan; antrean, sinkron, pindah identitas & cadangan', () => denganSheetUtils(() => {
+  const db = dbJawaban(jwContoh()), log = [], kabar = [];
+  gantiG({ in2Mode_: () => ({ jwb: true }), bljRpc_: db.fn, bljWaktu_: () => {}, abBaca_: () => [], ujJadwalSemua_: () => [{ masa: 'X', idMapel: 'M1', idUjian: 'U1' }],
+    mapelAktifSemua_: () => [{ idMapel: 'M1', idRombel: 'R1' }], sbTertahan_: (j, r, n) => (n === 'Ani' ? { pesan: 'x' } : null), pmlCatatGalat_: () => {},
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) }, ndSheetLog_: () => ({ appendRow: (r) => log.push(r) }), nvTulis_: (t, d) => kabar.push(...d),
+    catat_: () => {}, salSiswa_: () => {}, nvCatatJawaban_: () => {}, draftHapus_: () => {}, kcpTanda_: () => {}, brdLupakanSiswa_: () => {} }, () => {
+    g.jwLupakan_();
+    const sh = g.jwSheet_('M1');
+    sh.appendRow(['R1', 'M1', 'Mat', 'U1', 'UTS', 'Ujian', 'Ani', '8 dari 10', 80, new Date(1764552000000)]);
+    sh.appendRow(['R1', 'M1', 'Mat', 'U1', 'UTS', 'Ujian', 'Budi', '9 dari 10', 90, new Date(1764552000000)]);
+    sama(db.ubah().map((x) => x.p_tahan), [[{ m: 'M1', k: 'ani', id: 'U1' }], []]);
+    // sinkron: jawaban tidak dikirim balik, hanya daftar tertahan
+    const per = g.bljMentah_(), h = g.bljSaring_(per, ['M1|ani', 'M1|budi']);
+    sama(h.baris.map((x) => [x.k, x.j, x.t]), [['ani', [], ['U1']], ['budi', [], []]]);
+    // antrean: sudah di Supabase -> tidak ditulis ulang
+    db.rpc.length = 0;
+    g.bljSalinJawaban_({ idRombel: 'R1', idMapel: 'M1', idMateri: 'T1', nama: 'Budi', jawaban: 'lama', waktuMs: 1, jenis: 'Diskusi' });
+    g.bljSalinNilai_({ idMapel: 'M1', mapel: 'Mat', idMateri: 'T1', judul: 'D', oleh: 'Tutor A', waktu: 'w', daftar: [{ siswa: 'Budi', rombel: 'R1', nilai: '77', skorAi: '' }] });
+    sama([db.ubah(), log.length, kabar[0].nilai, kabar[0].rombel], [[], 1, 77, 'R1']);
+    // pindah identitas: satu RPC
+    db.rpc.length = 0; sama(g.jwPindahJejak_({ nama: 'Ani', rombel: 'R1' }, { nama: 'Ani B', rombel: 'R2' }), 2);
+    sama([db.rpc[0][1].p_kunci, db.rpc[0][1].p_kunci_baru, db.rpc[0][1].p_rombel_baru], ['ani', 'ani b', 'R2']);
+    // cadangan: teks utuh; 0 baris tidak menghapus cadangan
+    const tulis = [], tab = { getLastRow: () => 9, getRange: (...a) => ({ setValues: (x) => tulis.push([a, x]), clearContent: () => tulis.push([a, 'kosong']) }) };
+    gantiG({ SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => tab }) } }, () => {
+      sama([g.jwSalin_(), tulis[1][1][0][7].length, tulis[2]], [5, 500, [[7, 1, 3, 13], 'kosong']]);
+      tulis.length = 0; db.baris = []; sama([g.jwSalin_(), tulis], [0, []]);
+    });
+  });
+  // pembanding sebelum sakelar dinyalakan
+  const ops = [], db2 = dbJawaban(jwContoh());
+  gantiG({ in2Mode_: () => ({}), bljRpc_: db2.fn, opsCatat_: (a, b, n) => ops.push([b, n]), pmlCatatGalat_: () => {} }, () => {
+    const per = {};
+    db2.baris.forEach((x) => { const k = x[1] + '|' + g.normNama_(x[6]), e = per[k] = per[k] || { m: x[1], j: {} }; e.j[x[3] + '|' + x[6]] = { id: x[3], nama: x[6], r: x[0], jw: x[7], nl: x[8], wm: x[9], ko: x[10], pe: x[11] }; });
+    sama(g.jwBanding_(per), 0);
+    db2.baris[0][7] += 'y'; db2.baris.pop(); sama(g.jwBanding_(per), 2, 'teks di luar 200 huruf pun dibandingkan');
+    sama(ops, [['jwb_sama', 0], ['jwb_beda', 2]]);
+  });
+}));
+
 tes('v1.200.0: tugas segar dikerjakan sekali, tanpa memicu dirinya sendiri', () => {
   const nama = ['iksIndukSegera_', 'bljKredSinkron_', 'salAcuan_', 'iksSalin_', 'iksBukaData_', 'ahsKirim_', 'aisUlangTahun_', 'bljIzinSidik_', 'bljIzinSegarkan_', 'bdnKirim_', 'iksMateri_', 'bljKotor_',
     'salBuangMemo_', 'pmlCatatGalat_', 'bljRpc_', 'bljKunci_', 'CacheService', 'PropertiesService'], asli = {};

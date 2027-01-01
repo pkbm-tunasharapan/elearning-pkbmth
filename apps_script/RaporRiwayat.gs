@@ -253,14 +253,14 @@ function waAdminTugasNilaiOtomatis(token, terapkan) {
   try { if (typeof in2KunciMulai_ === 'function') in2KunciMulai_();   // Rancangan 06a: baca segar; simpan sebelum kunci dilepas
     ndPastikanKolom_(getSheet(CONFIG.SHEETS.JAWABAN));
     var d = nilTugasBelumDinilai_(), oleh = p.nama + ' (otomatis)', kabar = [], waktu = new Date();
-    d.baris.forEach(function(b) {
+    jwKelompok_(d.sh, function() { d.baris.forEach(function(b) {
       var skor = nilAcak_(at);
       d.sh.getRange(b.baris, d.k.nilai + 1).setValue(skor);
       if (d.k.penilai >= 0) d.sh.getRange(b.baris, d.k.penilai + 1).setValue(oleh);
       if (d.k.waktuNilai >= 0) d.sh.getRange(b.baris, d.k.waktuNilai + 1).setValue(waktu);
       kabar.push({ rombel: b.idRombel, idMapel: b.idMapel, mapel: b.mapel, idMateri: b.idMateri, judul: b.judul, siswa: b.siswa, nilai: skor, oleh: oleh });
       jml++;
-    });
+    }); });
     nvTulis_('NILAI', kabar);
     kcpTanda_('jwb');
   } catch (eK) { if (typeof in2KunciGagal_ === 'function') in2KunciGagal_(); throw eK;

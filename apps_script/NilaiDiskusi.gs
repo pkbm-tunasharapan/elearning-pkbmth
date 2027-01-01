@@ -86,7 +86,7 @@ function ndKolomJawaban_(hd) {
 }
 
 function ndDaftarJawaban_(idMapel, idMateri) {
-  var sh = getSheet(CONFIG.SHEETS.JAWABAN);
+  var sh = jwSheet_(idMapel);   // Rancangan 07: satu mapel, teks utuh
   var v = sh.getDataRange().getValues();
   if (v.length < 2) return { sh: sh, k: null, baris: [] };
   var k = ndKolomJawaban_(v[0]);
@@ -244,7 +244,7 @@ function waStafDiskusiSimpanNilai(token, idMapel, idMateri, daftar, setuju) {
     var log = ndSheetLog_();
     var waktu = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     var tersimpan = 0, kabar = [];
-    daftar.forEach(function(x) {
+    jwKelompok_(data.sh, function() { daftar.forEach(function(x) {
       var b = peta[String(x && x.siswa || '').trim().toLowerCase()];
       var skor = Number(x && x.skor);
       if (!b || x.skor === '' || x.skor === null || x.skor === undefined || isNaN(skor)) return;
@@ -262,7 +262,7 @@ function waStafDiskusiSimpanNilai(token, idMapel, idMateri, daftar, setuju) {
       log.appendRow([waktu, String(idMapel), String(idMateri), b.siswa, skorAi, skor, aiTeks_(x.alasanAi, 300), r.p.nama]);
       tersimpan++;
       kabar.push({ rombel: b.rombel, idMapel: String(idMapel), mapel: r.m.namaMapel, idMateri: String(idMateri), judul: disk.judul, siswa: b.siswa, nilai: skor, oleh: r.p.nama });
-    });
+    }); });
     nvTulis_('NILAI', kabar);
     kmCatat_(r.p, idMapel, 'Simpan nilai diskusi', idMateri + ' · ' + tersimpan + ' nilai (disetujui tutor)', 'OK');
     return { tersimpan: tersimpan };
@@ -633,6 +633,9 @@ function waStafSesiDiskusi(token, idMapel, idMateri) {
 // v1.124.10: tulis banyak sel sekaligus. ed: [{r: baris, c: kolom (1-based), v: nilai}]. Per kolom: baca rentang min..maks, ubah, tulis sekali.
 function tulisSelSekaligus_(sh, ed) {
   if (!ed || !ed.length) return;
+  jwKelompok_(sh, function() { tulisSelSekaligus0_(sh, ed); });
+}
+function tulisSelSekaligus0_(sh, ed) {
   var g = {};
   ed.forEach(function(e) { (g[e.c] = g[e.c] || []).push(e); });
   Object.keys(g).forEach(function(c) {

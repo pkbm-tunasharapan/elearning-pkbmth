@@ -178,7 +178,7 @@ function salTugasJalan_(mulai) {
 function salBuangMemo_() {
   SHEET_MEMO_ = null; MATERI_MEMO_ = null; TA_MEMO_ = null; TA_JADWAL_MEMO_ = null;
   PERF_DATA_MEMO_ = {}; PERF_MEMO_.pengguna = null; PERF_MEMO_.sim = null;
-  absLupakan_();
+  absLupakan_(); abLupakan_(); jwLupakan_();
   if (typeof in2BuangInduk_ === 'function') in2BuangInduk_();
   WBU_MEMO_.wb = WBU_MEMO_.bio = null;
 }
@@ -194,7 +194,7 @@ function salSegarkan_(t, mulai) {
     salBuangMemo_();
     SHEET_MEMO_ = {}; MATERI_MEMO_ = {};
     var bdn = t.bdn === true;
-    if (t.belajar) langkah('belajar', function() { bljSinkronCepat_(); });   // paling dulu: absensi & nilai yang baru disimpan
+    if (t.belajar) langkah('belajar', function() { bljSinkronSegera_(mulai); });   // paling dulu: absensi & nilai yang baru disimpan
     if (t.induk) {
       langkah('login', function() { iksIndukSegera_(); bljKredSinkron_(false); });
       langkah('acuan', salAcuan_);

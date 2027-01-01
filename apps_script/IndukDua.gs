@@ -274,6 +274,7 @@ var IN2_MEMO_ = { semua: false, mode: null, data: null, tunda: null, tundaKeu: n
 // Rancangan 04: kaitan untuk tab yang dibuka langsung (getSheetByName). Jenis utama -> lembar tiruan; selain itu null (pakai Sheet).
 function in2LembarUntuk_(nama) {
   if (nama === 'Absensi' && typeof abUtama_ === 'function' && abUtama_()) return abTiruan_();   // Rancangan 05c
+  if (nama === 'Jawaban' && typeof jwUtama_ === 'function' && jwUtama_()) return jwSheetSemua_(true);   // Rancangan 07 (teks utuh)
   var j = in2Jenis_(nama);
   return j && in2Utama_(j) ? in2Baca_(nama).sh : null;
 }
@@ -311,8 +312,8 @@ function in2PesanRo_(j) { return in2Keu_(j) ? IN2.PESAN_RO_KEU : (IN2.UJ.indexOf
 function in2Judul_(j, k) { var x = IN2.TABEL[j].kol.filter(function(q) { return q[1] === k; })[0]; return x ? (x[2] || x[0]) : k; }
 
 // {jenis: true} untuk jenis yang utama (Supabase). Supabase tidak menjawab -> jawaban terakhir yang tersimpan.
-// Sakelar di daftar induk2_sumber_tabel yang bukan tabel IN2 (jalur khusus): abo = Absensi (05c), nld = nilai diskusi (06c).
-var IN2_SAKELAR_LAIN_ = { abo: true, nld: true };
+// Sakelar di daftar induk2_sumber_tabel yang bukan tabel IN2 (jalur khusus): abo = Absensi (05c), nld = nilai diskusi (06c), jwb = tab Jawaban (07).
+var IN2_SAKELAR_LAIN_ = { abo: true, nld: true, jwb: true };
 function in2Mode_() {
   if (IN2_MEMO_.mode !== null) return IN2_MEMO_.mode;
   var c = CacheService.getScriptCache(), daftar = null;

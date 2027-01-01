@@ -849,6 +849,18 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## Rancangan 07 (2 Januari 2027): jawaban & nilai diskusi langsung di Supabase (sakelar `jwb`, masih mati)
+
+- Modul `JawabanSupabase.gs`, SQL `35_jawaban_utama.sql` (`jw_baca`, `jw_ubah`, `jw_pindah`, dan `bl_sinkron` yang melewati `bl_jawaban` bila `jwb` utama).
+- Bila menyala, `getSheet('Jawaban')` menjadi lembar tiruan. Tulisan hanya membawa kolom yang berubah dan kuncinya ID Materi + Nama Siswa, jadi tidak menimpa kiriman siswa pada saat yang sama. Nilai banyak siswa disimpan dalam satu transaksi.
+- Teks jawaban di lembar ringkas dipotong 200 huruf. Yang perlu teks utuh memakai `jwSheet_(idMapel, nama)`; arsip, tahun ajaran baru, dan reset memakai `in2LembarUntuk_`.
+- Nilai ujian yang harus ditahan dimasukkan ke `bl_tahan` dalam transaksi yang sama.
+- Ganti nama/rombel: jawaban yang materinya sudah dijawab identitas tujuan dibiarkan pada nama lama.
+- Tab Jawaban menjadi cadangan harian. Yang diketik langsung di tab itu TIDAK dipakai dan akan tertimpa.
+- Syarat menyalakan: SQL 35 terpasang, `jwb_sama` tercatat di `ops_harian` sesudah sinkron penuh, di luar jam belajar. Nyalakan: `update private.konfig set nilai = nilai || ',jwb' where kunci = 'induk2_sumber_tabel'`.
+- Mengembalikan ke Spreadsheet: jalankan `jwSalinSekarang` dari editor dulu selagi sakelar menyala, baru hapus `jwb` dari daftar.
+- Nilai diskusi rapor ikut dari Supabase lewat sakelar ini. Selisih `nld_beda` 1 Januari (2 kunci) tampak berasal dari baris ganda di tab Jawaban; `jwBanding_` memastikannya.
+
 ## Server 1 Januari 2027: absensi & nilai diskusi langsung terkirim
 
 - Dulu: tulisan staf ke tab Absensi/Jawaban menunggu pemicu 10 menit, lalu sinkron lengkap (rata-rata 2 menit). Penyelesaian Admin yang hanya berisi absensi dan pemindahan riwayat bahkan tidak menandai apa pun.

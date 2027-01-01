@@ -614,7 +614,7 @@ function ndGerbangEdit_(payload) {
     var c = found.cols, row = found.row;
     if (String(row[c.idMapel - 1]) !== String(payload.idMapel)) return '';
     if (String(row[c.jenis - 1] || '').trim() !== 'Diskusi') return '';
-    var sh = getSheet(CONFIG.SHEETS.JAWABAN);
+    var sh = jwSheet_(payload.idMapel);
     var baris = jwbCariBaris_(sh, payload.idMateri, payload.nama);
     if (baris) {
       var wk = sh.getRange(baris, 10).getValue();
