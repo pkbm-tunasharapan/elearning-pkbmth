@@ -228,6 +228,7 @@ function waAdminPaProses(token, d) {
     try { brdLupakanSiswa_(s.idRombel, s.nama); } catch (e2) {}
   });
   if (total.diskusi || total.materi) { try { kcpTanda_('jwb'); } catch (e3) {} }
+  if (total.absensi) bljKotor_();   // v1.205.2: dulu absensi saja tidak menandai apa pun
   catat_(p.peran, '', p.nama, 'Penyelesaian oleh Admin', m.siswa.length + ' siswa: absensi ' + total.absensi + ', materi ' + total.materi + ', diskusi ' + total.diskusi + ' · ' + alasan, 'OK');
   return { sukses: true, siswa: m.siswa.length, total: total };
 }

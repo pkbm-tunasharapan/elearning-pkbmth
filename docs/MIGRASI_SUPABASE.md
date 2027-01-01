@@ -849,6 +849,14 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Izin bawaan tiap peran tidak berubah. Peran yang tingkat fiturnya diatur ke **lihat** tetap dapat membuka layarnya. Cetak ulang Surat Keterangan Sekolah memerlukan izin **ubah**, sama dengan Surat Keterangan Diterima, karena tiap cetakan dicatat di riwayat.
 - Fungsi baru yang mengubah data tetapi namanya berakhiran seperti fungsi baca (misalnya `...Aktif`, `...Semua`, `...Soal`) ditambahkan ke `IZN.TULIS_PAKSA`. `tool/tes_backend.js` memeriksanya dari nama dan isi fungsi.
 
+## Server 1 Januari 2027: absensi & nilai diskusi langsung terkirim
+
+- Dulu: tulisan staf ke tab Absensi/Jawaban menunggu pemicu 10 menit, lalu sinkron lengkap (rata-rata 2 menit). Penyelesaian Admin yang hanya berisi absensi dan pemindahan riwayat bahkan tidak menandai apa pun.
+- Sekarang: `bljKotor_` -> `salSesudah_` -> tugas `belajar` di `bl_antrean` -> `bljSinkronCepat_`, yang hanya mengirim pasang siswa-mapel yang berubah. Pembayaran dan dispensasi ikut memicunya.
+- Label rombel ikut dihitung dalam sidik pasang, jadi riwayat yang dipindah rombel langsung terkirim.
+- Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
+- Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
+
 ## v1.205.1: tanda "Rombel siswa tidak cocok" menurut data
 
 - `tsRombelBeda_` membandingkan jumlah absensi dan nilai diskusi di mapel rombel sekarang dengan mapel rombel lain. Tertandai hanya bila di rombel lain lebih banyak. Dulu memakai absensi terakhir, sehingga siswa pindahan yang datanya sudah dilengkapi tertandai terus.

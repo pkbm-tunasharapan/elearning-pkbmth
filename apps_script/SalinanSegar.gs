@@ -32,6 +32,8 @@ var SAL = {
     masaStaf: ['wb', 'bio', 'rombel', 'mapel', 'enroll', 'tutor', 'pengguna', 'peran', 'izin', 'unit', 'muj', 'slu', 'jun', 'ndis', 'dis'],
     stafProfil: ['pengguna', 'peran', 'izin', 'tugas', 'rombel', 'mapel', 'enroll', 'tutor']
   },
+  // pembayaran & dispensasi membuka nilai diskusi/ujian yang tertahan di riwayat belajar siswa
+  BELAJAR: ['trx', 'tag', 'ker', 'dis', 'ndis'],
   // nilai ujian siswa ikut ditulis ke NILAI saat ujian berlangsung: hanya dihitung bila penulisnya staf
   NILAI: ['nil', 'nu'],
   // ---- fungsi simpan staf yang menulis langsung ke Spreadsheet
@@ -73,7 +75,8 @@ function salFnTulis_(fn) {
 
 // fn/args: fungsi aplikasi yang berhasil ('' bila gagal / bukan dari aplikasi). tanpaIts: ind_tampil sudah diperbarui Supabase sendiri.
 function salSesudah_(tanpaIts, fn, args) {
-  var u = SAL_UBAH_, siswa = SAL_SISWA_, sudah = SAL_SUDAH_, tulis = salFnTulis_(fn);
+  var u = SAL_UBAH_, siswa = SAL_SISWA_, sudah = SAL_SUDAH_, tulis = salFnTulis_(fn), belajar = BLJ_UBAH_;
+  BLJ_UBAH_ = false;
   if (tulis && Array.isArray(args)) salTeks_(args.slice(1), 0);   // args[0] = token
   var teks = Object.keys(SAL_TEKS_);
   SAL_UBAH_ = {}; SAL_SISWA_ = {}; SAL_TEKS_ = {}; SAL_SUDAH_ = {};
@@ -94,13 +97,16 @@ function salSesudah_(tanpaIts, fn, args) {
   if (ada(SAL.INDUK) || fInduk) tugas.push('induk');
   // iksMateriSesudah_ sudah mengirim mapel yang disebut; selain itu semua mapel diperiksa di belakang layar
   if (tulis && SAL.F_MATERI.test(fn) && !(IKS_KM.POLA_TULIS.test(fn) && args && typeof args[1] === 'string' && args[1])) tugas.push('materi');
+  var kotor = tugas.length > 0;
+  if (belajar || ada(SAL.BELAJAR)) tugas.push('belajar');
   if (!jenis.length && !beranda && !lunak.length && !keras.length && !tugas.length) return;
 
   // cache data Apps Script (beranda, daftar): fungsi yang tidak dikenali perfSetelah_ tetap membuangnya
   var perf = tulis && (PERF.POLA_UBAH.test(fn) || PERF.POLA_DATA.test(fn));
   if (!perf && (tulis || ada(SAL.STAF) || ada(SAL.INDUK))) { try { salVersi_(ada(SAL.INDUK) || fInduk); } catch (eV) {} }
-  if (tugas.length) { try { bljKotor_(); } catch (eK) {} }   // cadangan: sinkron belajar pada pemicu berikutnya
+  if (kotor) { try { bljKotor_(); } catch (eK) {} BLJ_UBAH_ = false; }   // cadangan: sinkron belajar pada pemicu berikutnya
   if (!bljKunci_()) return;
+  if (belajar) { try { SpreadsheetApp.flush(); } catch (eF) {} }   // eksekusi yang dibangunkan harus sudah membaca isi terbaru
   var r = bljRpc_('salinan_tandai', { p_jenis: jenis, p_siswa: lunak, p_sesi: keras, p_teks: teks.slice(0, SAL.MAKS_TEKS), p_beranda: beranda, p_identitas: identitas,
     p_semua: fSiswa || ada(SAL.UMUM) || (beranda && teks.length > SAL.MAKS_TEKS), p_tugas: tugas });
   if (r && r.kode === 200 && r.data && Array.isArray(r.data.siswa) && r.data.siswa.length) salBrsTambah_(r.data.siswa);
@@ -188,6 +194,7 @@ function salSegarkan_(t, mulai) {
     salBuangMemo_();
     SHEET_MEMO_ = {}; MATERI_MEMO_ = {};
     var bdn = t.bdn === true;
+    if (t.belajar) langkah('belajar', function() { bljSinkronCepat_(); });   // paling dulu: absensi & nilai yang baru disimpan
     if (t.induk) {
       langkah('login', function() { iksIndukSegera_(); bljKredSinkron_(false); });
       langkah('acuan', salAcuan_);
@@ -205,7 +212,7 @@ function salSegarkan_(t, mulai) {
       else PropertiesService.getScriptProperties().deleteProperty('IKS_KM_AKHIR');
     }
   } finally {
-    SAL_DIAM_ = false; SAL_UBAH_ = {}; SAL_SISWA_ = {}; SAL_TEKS_ = {}; SAL_SUDAH_ = {};
+    SAL_DIAM_ = false; BLJ_UBAH_ = false; SAL_UBAH_ = {}; SAL_SISWA_ = {}; SAL_TEKS_ = {}; SAL_SUDAH_ = {};
     SHEET_MEMO_ = memo; MATERI_MEMO_ = null;
   }
 }

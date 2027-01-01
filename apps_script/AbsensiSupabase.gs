@@ -154,6 +154,24 @@ function abSalin_() {
   return rows.length;
 }
 
+// Sesudah sinkron penuh: isi tab Absensi vs bl_absensi (rombel, status, waktu). Selama 'abo_beda' tidak muncul, sakelar 'abo' aman dinyalakan.
+function abBanding_(per) {
+  if (abUtama_()) return null;
+  var sb = {}, beda = [];
+  (abRpc_('ab_baca', { p_mapel: null }) || []).forEach(function(x) { sb[x[1] + '|' + x[8] + '|' + x[2] + '|' + x[3]] = [x[0], x[5], x[6]].join('~'); });
+  Object.keys(per).forEach(function(k) {
+    Object.keys(per[k].a).forEach(function(n) {
+      var a = per[k].a[n], kk = k + '|' + n;
+      if (sb[kk] !== [a.r, a.st, a.w].join('~')) beda.push(kk);
+      delete sb[kk];
+    });
+  });
+  beda = beda.concat(Object.keys(sb));
+  opsCatat_('banding', beda.length ? 'abo_beda' : 'abo_sama', beda.length);
+  if (beda.length) pmlCatatGalat_('pemicu', 'abBanding_', beda.length + ' absensi beda antara Sheet dan Supabase', beda.slice(0, 5).join('; '), '', '');
+  return beda.length;
+}
+
 // Editor: bandingkan jumlah baris tab Absensi dengan bl_absensi sebelum sakelar dinyalakan.
 function abCocokkan() {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(AB.SHEET), v = sh ? sh.getDataRange().getValues() : [], kunciSheet = {};

@@ -3828,7 +3828,7 @@ tes('v1.200.0: tulisan lewat jalur mana pun menandai semua salinan terkait sekal
     sama([its, nsb, d.p_semua, d.p_jenis.includes('stafProfil'), d.p_jenis.includes('bdn'), versi, kotor], [1, 1, true, true, true, 1, 1]);
     // pembayaran (webhook, tanpa nama fungsi): hanya siswa itu
     g.in2KirimOp_([{ tabel: 'trx', id: 'TRX-9', isi: { wb: 'WB-2B', jumlah: 50000 } }], true); d = flush(false, '');
-    sama([its, nsb, d.p_beranda, d.p_identitas, d.p_semua, d.p_tugas.length, d.p_jenis], [0, 0, true, false, false, 0, ['stafBeranda']]);
+    sama([its, nsb, d.p_beranda, d.p_identitas, d.p_semua, d.p_tugas, kotor, d.p_jenis], [0, 0, true, false, false, ['belajar'], 0, ['stafBeranda']]);
     sama([urut(d.p_teks), versi], [['TRX-9', 'WB-2B'], 0], 'snapshot materi tidak ikut basi');
     // ujian siswa: tidak menandai salinan umum
     ['pcu', 'ujh', 'ujk', 'plu', 'nil'].forEach(t => g.in2KirimOp_([{ tabel: t, id: 'X-1', isi: {} }]));
@@ -3858,6 +3858,46 @@ tes('v1.200.0: tulisan lewat jalur mana pun menandai semua salinan terkait sekal
     g.wbuKirimOp_([{ aksi: 'ubah', id: 'WB-1' }]); g.itsSesudah_('waStafIndukSimpan'); g.salSesudah_();
     sama(rpc, ['wb_tulis', 'ind_kotor', 'nl_kotor', 'salinan_tandai']);
   } finally { Object.assign(g, asli); g.salSesudah_(); }
+});
+
+tes('v1.205.2: absensi & nilai diskusi yang ditulis staf langsung dikirim, hanya pasang yang berubah', () => {
+  // penanda: tulisan -> tugas 'belajar'; salinan dari Supabase dan penyegaran tidak memicu apa pun
+  const c = {}, kirimTanda = [];
+  const cache = { getScriptCache: () => ({ get: (k) => c[k] || null, put: (k, v) => { c[k] = v; }, remove: (k) => { delete c[k]; } }) };
+  let antre = [[{ id: 1, jenis: 'absensi', data: {} }, { id: 2, jenis: 'jawaban', data: {} }]];
+  gantiG({ CacheService: cache, bljKunci_: () => 'k', bljRpc_: (f, d) => { if (f === 'salinan_tandai') kirimTanda.push(d.p_tugas); return { kode: 200, data: f === 'bl_antrean_ambil' ? antre.shift() || [] : {} }; },
+    bljSalinAbsensi_: () => g.bljKotor_(), bljSalinJawaban_: () => g.kcpTanda_('jwb') }, () => {
+    g.salSesudah_(); kirimTanda.length = 0;
+    g.bljKotor_(); g.salSesudah_(); g.salSesudah_();
+    sama(kirimTanda, [['belajar']], 'sekali saja');
+    kirimTanda.length = 0; sama(g.bljAntreanProses0_(), 2); g.salSesudah_();
+    sama(kirimTanda, [], 'kiriman siswa sudah ada di Supabase');
+  });
+  // pengiriman
+  const pasang = (r, st) => ({ m: 'M1', k: 'ani', nama: 'Ani', d: { 'ABS|1|1': { jawaban: st } }, j: {}, a: {}, t: [], rb: { [r]: 1 } });
+  let per = { 'M1|ani': pasang('R1', 'Hadir'), 'M1|budi': { ...pasang('R1', 'Hadir'), k: 'budi' } }, terkirim = null, lengkap = 200;
+  const status = () => JSON.parse(c.blj_status);
+  gantiG({ CacheService: cache, bljMentah_: () => per, bljBukaSemua_: () => [], bljMassalSemua_: () => [], bljKirim_: () => 200,
+    bljSaring_: (p, k) => ({ baris: k.map((x) => ({ m: p[x].m, k: p[x].k })), tahan: [] }), bljKirimPotong_: (ac, iz, ps, penuh) => { terkirim = [ac, iz, ps.map((x) => x.k), penuh]; return lengkap; } }, () => {
+    delete c.blj_status; sama([g.bljSinkronCepat_(), terkirim], [0, null], 'belum ada status: tunggu sinkron lengkap');
+    const s = {}; Object.keys(per).forEach((k) => { s[k] = g.bljSidikPasang_(per[k]); });
+    g.bljStatusTulis_(s, [], 'AC');
+    sama([g.bljSinkronCepat_(), terkirim], [200, null], 'tidak ada perubahan');
+    per = { ...per, 'M1|ani': pasang('R2', 'Hadir') };   // hanya label rombel
+    lengkap = 500; sama([g.bljSinkronCepat_(), status().s['M1|ani'] === s['M1|ani']], [500, true], 'gagal: diulang nanti');
+    lengkap = 200; sama([g.bljSinkronCepat_(), terkirim], [200, [null, null, ['ani'], false]]);
+    sama([status().ac, status().s['M1|ani'] === g.bljSidikPasang_(per['M1|ani']), status().s['M1|budi']], ['AC', true, s['M1|budi']]);
+    delete per['M1|budi']; g.bljSinkronCepat_(); sama([terkirim[2], Object.keys(status().s)], [['budi'], ['M1|ani']], 'yang hilang ikut dihapus');
+    terkirim = null; for (let i = 0; i <= g.BLJ_CEPAT_MAKS; i++) per['M1|s' + i] = pasang('R1', 'x'); sama([g.bljSinkronCepat_(), terkirim], [0, null], 'terlalu banyak');
+  });
+  // pembanding Sheet vs Supabase
+  const ops = [];
+  const sb = [['R1', 'M1', 1, 1, 'Ani', 'Hadir', 'w', '', 'ani']];
+  gantiG({ abUtama_: () => false, abRpc_: () => sb, opsCatat_: (a, b, n) => ops.push([b, n]), pmlCatatGalat_: () => {} }, () => {
+    const p = (r) => ({ 'M1|ani': { a: { '1|1': { r, st: 'Hadir', w: 'w' } } } });
+    sama([g.abBanding_(p('R1')), g.abBanding_(p('R2')), g.abBanding_({})], [0, 1, 1]);
+    sama(ops, [['abo_sama', 0], ['abo_beda', 1], ['abo_beda', 1]]);
+  });
 });
 
 tes('v1.200.0: tugas segar dikerjakan sekali, tanpa memicu dirinya sendiri', () => {

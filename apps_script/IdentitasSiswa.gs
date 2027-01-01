@@ -152,6 +152,7 @@ function idsPindahJejak_(dari, ke) {
     }
   } catch (e4) {}
   idsCatatGanti_(dari, ke);
+  bljKotor_();
   return hasil;
 }
 // Peta ganti nama/rombel: sesi lama di HP (nama/rombel lama) dipulihkan ke identitas baru.

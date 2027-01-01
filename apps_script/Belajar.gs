@@ -107,7 +107,10 @@ function waStafTandaBelajar(token) {
 }
 
 // Tandai data belajar berubah: sinkron penuh berikutnya akan berjalan (bljPemicu).
+// v1.205.2: BLJ_UBAH_ dibaca salSesudah_ di akhir permintaan -> perubahannya langsung dikirim (bljSinkronCepat_), tidak menunggu pemicu.
+var BLJ_UBAH_ = false;
 function bljKotor_() {
+  BLJ_UBAH_ = true;
   try { CacheService.getScriptCache().put(BLJ.KOTOR, String(Date.now()), 21600); } catch (e) {}
 }
 
@@ -133,7 +136,7 @@ function bljMentah_() {
   var per = {};
   function ambil(m, nama) {
     var k = m + '|' + normNama_(nama);
-    if (!per[k]) per[k] = { m: m, k: normNama_(nama), nama: String(nama), d: {}, j: {}, a: {}, t: [] };
+    if (!per[k]) per[k] = { m: m, k: normNama_(nama), nama: String(nama), d: {}, j: {}, a: {}, t: [], rb: {} };
     return per[k];
   }
   var v = getSheet(CONFIG.SHEETS.JAWABAN).getDataRange().getValues();
@@ -150,6 +153,7 @@ function bljMentah_() {
     }
     var e = ambil(m, nama);
     e.d[String(row[3])] = item;
+    e.rb[sTeks_(row[0]).trim()] = 1;
     // baris mentah untuk tabel bl_jawaban (kunci ID Materi + nama persis; baris ganda: yang terakhir dipakai)
     e.j[String(row[3]) + '|' + nama] = {
       id: String(row[3]), nama: nama, r: sTeks_(row[0]).trim(), nm: sTeks_(row[2]), jd: sTeks_(row[4]), je: sTeks_(row[5]),
@@ -163,6 +167,7 @@ function bljMentah_() {
       if (!r.idMapel) return;
       var e = ambil(r.idMapel, r.nama);
       e.d[abIdItem_(r.smt, r.n)] = { jawaban: r.status, nilai: '', waktu: r.waktu, waktuMs: r.waktuMs, catatan: r.catatan };
+      e.rb[r.idRombel] = 1;
       e.a[r.smt + '|' + r.n] = { smt: r.smt, n: r.n, nama: r.nama, r: r.idRombel, st: r.status, w: r.waktu, c: r.catatan };
     });
   } catch (eA) {}
@@ -318,6 +323,9 @@ function bljSidik_(e) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(e.d), Utilities.Charset.UTF_8)).slice(0, 12);
 }
 
+// Label rombel ikut dihitung: riwayat yang dipindah rombel (isinya sama) juga terkirim.
+function bljSidikPasang_(e) { return bljSidik_({ d: [e.d, Object.keys(e.rb || {}).sort()] }); }
+
 // Status sinkron terakhir di cache (sidik per pasang + kunci bernilai tertahan). null bila hilang/kedaluwarsa.
 function bljStatusBaca_() {
   try { var s = CacheService.getScriptCache().get('blj_status'); return s ? JSON.parse(s) : null; } catch (e) { return null; }
@@ -377,7 +385,7 @@ function bljSinkron_(penuh) {
   if (!lama || !lama.ac) penuh = true;   // status versi lama (tanpa acuan/baris mentah) -> sinkron penuh
   var sidik = {}, kunci = [], hapus = [];
   Object.keys(per).forEach(function(k) {
-    sidik[k] = bljSidik_(per[k]);
+    sidik[k] = bljSidikPasang_(per[k]);
     if (penuh || lama.s[k] !== sidik[k] || lama.t.indexOf(k) >= 0) kunci.push(k);
   });
   if (!penuh) Object.keys(lama.s).forEach(function(k) {
@@ -404,6 +412,7 @@ function bljSinkron_(penuh) {
   bljWaktu_((penuh ? 'kirim penuh ' : 'kirim inkremental ') + (hasil.baris.length + hapus.length) + ' pasang (HTTP ' + kode + ')');
   if (kode === 200) {
     bljStatusTulis_(sidik, hasil.tahan, sidikAcuan);
+    if (penuh) { try { abBanding_(per); } catch (eAb) {} }
     var sp = PropertiesService.getScriptProperties();
     try {
       sp.setProperty(BLJ.PROP_AKHIR, String(mulai));
@@ -413,6 +422,34 @@ function bljSinkron_(penuh) {
   return kode;
 }
 function bljSinkronPenuh_() { return bljSinkron_(true); }
+
+// v1.205.2: kirim HANYA pasang siswa-mapel yang berubah, sekarang juga. Tanpa acuan & izin staf (langkah lain di salSegarkan_ yang mengirimnya);
+// bljSinkron_ lengkap rata-rata 2 menit. Hasil: kode HTTP, atau 0 bila harus menunggu sinkron lengkap (status hilang / terlalu banyak).
+var BLJ_CEPAT_MAKS = 400;
+function bljSinkronCepat_() {
+  var mulai = Date.now(), lama = bljStatusBaca_();
+  if (!lama || !lama.ac) return 0;
+  var per = bljMentah_(), ubah = {}, kunci = [], hapus = [];
+  Object.keys(per).forEach(function(k) {
+    var s = bljSidikPasang_(per[k]);
+    if (lama.s[k] !== s) ubah[k] = s;
+    if (ubah[k] || lama.t.indexOf(k) >= 0) kunci.push(k);
+  });
+  Object.keys(lama.s).forEach(function(k) {
+    if (!per[k]) { var i = k.indexOf('|'); hapus.push({ m: k.slice(0, i), k: k.slice(i + 1), j: [], a: [], t: [] }); }
+  });
+  if (kunci.length + hapus.length > BLJ_CEPAT_MAKS) return 0;
+  bljKirim_([], false, mulai, bljBukaSemua_(mulai), bljMassalSemua_(mulai));
+  if (!kunci.length && !hapus.length) return 200;
+  var hasil = bljSaring_(per, kunci), kode = bljKirimPotong_(null, null, hasil.baris.concat(hapus), false, mulai);
+  if (kode !== 200) return kode;
+  var kini = bljStatusBaca_();   // sinkron lengkap bisa selesai di tengah jalan: hanya pasang yang dikirim di sini yang diperbarui
+  if (!kini || !kini.ac) return kode;
+  Object.keys(ubah).forEach(function(k) { kini.s[k] = ubah[k]; });
+  hapus.forEach(function(x) { delete kini.s[x.m + '|' + x.k]; });
+  bljStatusTulis_(kini.s, kini.t.filter(function(k) { return kunci.indexOf(k) < 0; }).concat(hasil.tahan), kini.ac);
+  return kode;
+}
 
 // v1.113.1: kirim bl_sinkron dalam beberapa panggilan. Kunci publik dibatasi 3 detik per statement; satu panggilan
 // berisi izin + acuan + ratusan pasang melebihinya (HTTP 500), status tidak pernah tersimpan dan sinkron penuh
@@ -525,7 +562,11 @@ function bljPemicu0_() {
   var c = CacheService.getScriptCache();
   if (c.get('blj_jalan')) return;
   c.put('blj_jalan', '1', 300);
-  try { bljSinkron_(penuh); opsLangkah_('bljSinkron_'); } finally { c.remove('blj_jalan'); }
+  try {
+    bljSinkron_(penuh); opsLangkah_('bljSinkron_');
+    // perubahan yang masuk selama sinkron berjalan bisa tertimpa bacaan lama -> dikirim lagi sekarang
+    if (Number(c.get(BLJ.KOTOR) || 0) > now && Date.now() - now < 240000) { bljSinkronCepat_(); opsLangkah_('bljSinkronCepat_'); }
+  } finally { c.remove('blj_jalan'); }
 }
 
 // ---------------------------------------------------------------- antrean Supabase -> Spreadsheet
@@ -585,6 +626,7 @@ function bljAntreanProses0_() {
     if (r.kode !== 200 || !Array.isArray(r.data) || !r.data.length) break;
     var selesai = [], absWb = [], galat = [];
     r.data.forEach(function(x) {
+      var ubahLama = BLJ_UBAH_;
       if (x.jenis === 'absen_wb') { absWb.push(x); return; }   // v1.104.5: absensi WB per mapel, disalin sekaligus di bawah
       try {
         if (x.jenis === 'jawaban') bljSalinJawaban_(x.data);
@@ -614,6 +656,8 @@ function bljAntreanProses0_() {
             else if (x.jenis === 'ujian_pw' && typeof pwSbTindakan_ === 'function') pwSbTindakan_(x.data);   // v1.115.0
           } finally { UJS_DIAM_ = false; }
         }
+        // isinya berasal dari Supabase: tidak perlu dikirim balik
+        if (x.jenis === 'jawaban' || x.jenis === 'absensi' || x.jenis === 'nilai') BLJ_UBAH_ = ubahLama;
         selesai.push(x.id);
       } catch (e) {
         galat.push({ id: x.id, galat: x.jenis + ': ' + String(e && e.message || e) });   // Fase 0.5: dicatat di butir antrean
