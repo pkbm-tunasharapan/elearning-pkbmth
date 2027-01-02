@@ -8001,6 +8001,20 @@ tes('v1.208.0 hari & jam dari Pengampu: kelas harus milik tutor, jadwal lama dit
   });
 }));
 
+tes('v1.210.0 kode server baru: salinan ditandai lalu dihitung ulang sekali, kode lama tidak berpengaruh', () => {
+  const props = {}, jejak = [], lama = g.KODE_DIPASANG;
+  const jalan = (r) => { g.KODE_DIPASANG = r; return g.salRilisBaru_(); };
+  gantiG({ PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) }, bljKunci_: () => true, perfHapusCache_: () => jejak.push('cache'),
+    itsTandai_: () => jejak.push('its!'), nsbTandai_: () => jejak.push('nsb!'), itsPemicu_: (p) => jejak.push('its ' + p), nsbPemicu_: (p) => jejak.push('nsb ' + p),
+    bljRpc_: (f, d) => { jejak.push(f + ' ' + d.p_tugas.join(',') + ' ' + d.p_semua + ' ' + (d.p_jenis.indexOf('kartu') >= 0)); return { kode: 200 }; } }, () => {
+    try {
+      sama([jalan(0), jejak.length], [false, 0], 'bukan pemasangan dari GitHub');
+      sama([jalan(200), jejak], [true, ['cache', 'its!', 'nsb!', 'salinan_tandai bdn,induk,materi,belajar true true', 'its true', 'nsb true']]);
+      sama([jalan(200), jalan(100), jejak.length, props.SAL_RILIS], [false, false, 6, '200'], 'sekali saja, hanya maju');
+    } finally { g.KODE_DIPASANG = lama; }
+  });
+});
+
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
   '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));

@@ -519,6 +519,7 @@ function bljPemicu0_() {
   IN2_MEMO_.semua = true;   // v1.166.0: muat data induk sekaligus (satu induk2_semua per putaran)
   if (!bljKunci_()) return;
   if (PropertiesService.getScriptProperties().getProperty('BLJ_PEMICU_MENIT') !== String(BLJ.PEMICU_MENIT)) bljPastikanPemicu_();
+  try { salRilisBaru_(); } catch (eRl) { try { pmlCatatGalat_('pemicu', 'salRilisBaru_', String(eRl && eRl.message || eRl), eRl && eRl.stack, '', ''); } catch (eR2) {} }   // v1.210.0
   // satu putaran saja (waSbAntrean menunggu +-25 dtk saat sepi; di pemicu itu menghabiskan kuota 90 menit/hari)
   try { var cA = CacheService.getScriptCache(); if (!cA.get('blj_antrean')) bljAntreanProses_(); } catch (eA) {}
   try { salTugasPemicu_(); } catch (eSg) {}   // v1.200.0: penyegaran yang tertunda ikut langkah pemicu di bawah

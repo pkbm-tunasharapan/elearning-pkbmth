@@ -869,6 +869,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.210.0: salinan disegarkan begitu kode server baru terpasang
+
+- Alur "Unggah Apps Script" menulis waktu pemasangan ke `KodeDipasang.gs` (`KODE_DIPASANG`), lalu memanggil `ping`. `salRilisBaru_` (SalinanSegar.gs) menandai semua salinan basi dan langsung menghitungnya ulang: data induk, nilai, menu, beranda, materi.
+- Sekali per pemasangan (properti `SAL_RILIS`, hanya maju). Bila `ping` gagal, `bljPemicu` berikutnya yang mengerjakan.
+- Sebelumnya perubahan bentuk layar (kolom dikunci / disembunyikan) menunggu giliran berkala 30-40 menit.
+
 ## v1.209.0: tahun pelajaran & semester berganti sendiri, honor per hadir dilepas
 
 - **Tahun Pelajaran dan Semester** di Pengaturan Lembaga hanya bisa dilihat (`ro`), dengan keterangan kapan berganti (`taKetGanti_`). Keduanya hanya berubah lewat `taSelaraskanSemester_` (pemicu harian). Bila perlu dikoreksi: langsung di tab PENGATURAN.

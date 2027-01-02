@@ -54,7 +54,9 @@ function doPost(e) {
       if (typeof ksbKotor_ === 'function') ksbKotor_();   // v1.105.0 (K2)
       if (typeof perfGantiVersi_ === 'function') perfGantiVersi_();   // v1.88.3: pembayaran masuk -> tagihan di beranda segar
     } else if (fn === 'ping') {
-      out = { ok: true, data: { versi: API_FLUTTER.VERSI, waktu: waktuSekarang_() } };
+      var segar = false;
+      try { segar = salRilisBaru_(); } catch (eRl) { pmlCatatGalat_('server', 'salRilisBaru_', String(eRl && eRl.message || eRl), eRl && eRl.stack, '', ''); }
+      out = { ok: true, data: { versi: API_FLUTTER.VERSI, waktu: waktuSekarang_(), rilis: KODE_DIPASANG, segar: segar } };
     } else {
       var boleh = (API_FLUTTER.POLA.test(fn) || API_FLUTTER.TAMBAHAN[fn] === true) && typeof globalThis[fn] === 'function';
       if (!boleh) throw new Error('Fungsi tidak diizinkan: ' + fn);

@@ -601,7 +601,7 @@ class _FormIndukState extends State<FormInduk> {
         return DropdownButtonFormField<String>(
           isExpanded: true,
           initialValue: p.contains(_nilai[n]) ? _nilai[n] as String : null,
-          decoration: InputDecoration(labelText: lbl),
+          decoration: InputDecoration(labelText: lbl, helperText: teks(k['ket']).isEmpty ? null : teks(k['ket']), helperMaxLines: 3),
           items: [for (final x in p) DropdownMenuItem(value: x, child: Text(x.isEmpty ? '—' : x))],
           onChanged: ro ? null : (v) => setState(() => _nilai[n] = v ?? ''),
         );

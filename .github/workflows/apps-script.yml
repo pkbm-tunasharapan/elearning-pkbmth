@@ -33,6 +33,15 @@ jobs:
         run: |
           npm install -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          RILIS=$(date +%s)
+          echo "var KODE_DIPASANG = $RILIS;" > apps_script/KodeDipasang.gs
           clasp push --force
           clasp deploy -i AKfycbyNaVNpk4IJ4d-JrZbIGlP0vaYB2Fh1uRwvWgUK7u18eusfWmh7u_xVBNyi3YFoD-_1xg -d "GitHub ${GITHUB_SHA::7}"
           rm -f ~/.clasprc.json
+          # Kode baru aktif -> server langsung menyegarkan semua salinan di Supabase (salRilisBaru_). Gagal = dikerjakan pemicu berikutnya.
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            R=$(curl -sL -m 300 -H 'Content-Type: text/plain' -d '{"fn":"ping"}' "https://script.google.com/macros/s/AKfycbyNaVNpk4IJ4d-JrZbIGlP0vaYB2Fh1uRwvWgUK7u18eusfWmh7u_xVBNyi3YFoD-_1xg/exec" || true)
+            if echo "$R" | grep -q "\"rilis\":$RILIS"; then echo "::notice::Salinan disegarkan: $R"; exit 0; fi
+          done
+          echo "::warning::Kode baru belum menjawab; salinan disegarkan oleh pemicu berikutnya."

@@ -136,6 +136,22 @@ function salBerandaStaf_(p, d, mulai) {
   try { bljRpc_('br_staf_set', { p_baris: [{ id: p.id, peran: p.peran, tanggal: absHariIni_(), data: d }], p_ms: mulai }); } catch (e) {}
 }
 
+// ---------- v1.210.0: kode baru dipasang -> semua salinan dihitung ulang dengan kode itu ----------
+// Dipanggil dari ping (dikirim GitHub sesudah pemasangan) dan bljPemicu (cadangan). Sekali per pemasangan; kode yang lebih lama tidak berpengaruh.
+function salRilisBaru_() {
+  var sp = PropertiesService.getScriptProperties();
+  if (!(KODE_DIPASANG > Number(sp.getProperty('SAL_RILIS') || 0)) || !bljKunci_()) return false;
+  sp.setProperty('SAL_RILIS', String(KODE_DIPASANG));
+  try { perfHapusCache_(); } catch (e0) {}
+  // tandai dulu: layar yang dibuka selama penyegaran menghitung langsung, tidak memakai salinan lama
+  itsTandai_(); nsbTandai_();
+  bljRpc_('salinan_tandai', { p_jenis: Object.keys(SAL.MENU).concat(['stafBeranda', 'dasbor', 'bdn']), p_siswa: [], p_sesi: [], p_teks: [], p_beranda: true, p_identitas: false,
+    p_semua: true, p_tugas: ['bdn', 'induk', 'materi', 'belajar'] });
+  try { CacheService.getScriptCache().remove('dsb|' + absHariIni_()); } catch (e1) {}
+  itsPemicu_(true); nsbPemicu_(true);
+  return true;
+}
+
 // ---------- tugas 'segar': salinan tanpa jalur cadangan disegarkan di belakang layar ----------
 function salTugas_(d) {
   if (!SAL_TUGAS_) SAL_TUGAS_ = {};
