@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../absensi/umum.dart';
@@ -78,6 +79,7 @@ class JamTutorScreen extends StatefulWidget {
 
 class _JamTutorScreenState extends State<JamTutorScreen> {
   int _v = 0;
+  static bool get _sentuh => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   bool? _papan; // null = papan di layar lebar, daftar di ponsel
 
   Future<void> _atur(Map<String, dynamic> d, KelompokJadwal g, {String hari = '', String slot = ''}) async {
@@ -103,14 +105,23 @@ class _JamTutorScreenState extends State<JamTutorScreen> {
         );
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: LongPressDraggable<KelompokJadwal>(
-        data: g,
-        delay: const Duration(milliseconds: 120),
-        dragAnchorStrategy: pointerDragAnchorStrategy,
-        feedback: isi(true),
-        childWhenDragging: Opacity(opacity: .35, child: isi(false)),
-        child: InkWell(onTap: () => _atur(d, g), child: isi(false)),
-      ),
+      // mouse langsung menyeret; layar sentuh menahan dulu supaya halaman tetap bisa digulir
+      child: _sentuh
+          ? LongPressDraggable<KelompokJadwal>(
+              data: g,
+              delay: const Duration(milliseconds: 250),
+              dragAnchorStrategy: pointerDragAnchorStrategy,
+              feedback: isi(true),
+              childWhenDragging: Opacity(opacity: .35, child: isi(false)),
+              child: InkWell(onTap: () => _atur(d, g), child: isi(false)),
+            )
+          : Draggable<KelompokJadwal>(
+              data: g,
+              dragAnchorStrategy: pointerDragAnchorStrategy,
+              feedback: isi(true),
+              childWhenDragging: Opacity(opacity: .35, child: isi(false)),
+              child: InkWell(onTap: () => _atur(d, g), child: isi(false)),
+            ),
     );
   }
 
@@ -193,7 +204,7 @@ class _JamTutorScreenState extends State<JamTutorScreen> {
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
               Text(papan
-                  ? 'Seret kartu kelas ke hari dan jamnya, atau ketuk kartu untuk mengatur ruang dan minggunya. Di ponsel, tahan kartunya sebentar lalu geser.'
+                  ? 'Seret kartu kelas ke hari dan jamnya, atau ketuk kartu untuk mengatur ruang dan minggunya.${_sentuh ? ' Tahan kartunya sebentar, lalu geser.' : ''}'
                   : 'Ketuk kelas untuk mengatur hari, jam, dan ruangnya. Tutor, mapel, dan rombel mengikuti daftar Pengampu.'),
               const SizedBox(height: 8),
               Align(
