@@ -2289,13 +2289,17 @@ function jadDaftar_(token, cetak) {
   var hariIni = absHariIni_();   // v1.70.2: jadwal yang sudah berakhir (dibatalkan) tidak ditampilkan lagi
   var data = jadBacaPm_().data.filter(function(x) { return x.aktif && (!x.sampai || x.sampai >= hariIni) && jadKelasAktif_()[x.idRombel + '|' + x.kodeMapel]; });
   var saya = null;
-  try { w = rpgMenunggu_(); } catch (eW) { pmlCatatGalat_('server', 'rpgMenunggu_', String(eW && eW.message || eW), eW && eW.stack, '', ''); }
+  try { w = rpgMenunggu_(true); } catch (eW) { pmlCatatGalat_('server', 'rpgMenunggu_', String(eW && eW.message || eW), eW && eW.stack, '', ''); }
+  if (w && !w.tetap && (cetak || jp.tutor)) w = null;
   if (w && (cetak || jp.tutor)) data = jadDenganRencana_(data, w);
   else if (w) {
     var nt = absPetaTutor_();
     data.forEach(function(x) {
       var b = jadDenganRencana_([x], w);
-      if (b.length !== 1 || b[0] !== x) x.berikut = b.filter(function(y) { return y.dari >= w.mulai; }).map(function(y) { return (nt[y.idTutor] || {}).nama || y.idTutor; }).join(', ') || 'tidak ada';
+      if (b.length === 1 && b[0] === x) return;
+      b = b.filter(function(y) { return y.dari >= w.mulai; });
+      x.idBerikut = b.map(function(y) { return y.idTutor; });
+      if (w.tetap) x.berikut = b.map(function(y) { return (nt[y.idTutor] || {}).nama || y.idTutor; }).join(', ') || 'tidak ada';
     });
   }
   if (jp.tutor) { saya = absTutorSaya_(p); data = saya ? data.filter(function(x) { return x.idTutor === saya.id; }) : []; }
@@ -2310,7 +2314,7 @@ function jadDaftar_(token, cetak) {
     try { out.unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; }); } catch (eU) { out.unit = []; }
     // v1.206.0: tutor tatap muka per unit dari daftar Pengampu: satu-satunya sumber form jadwal
     var tatap = {};
-    try { tatap = rpgTatapForm_(); out.tatapNama = tatap.nama; out.belumJadwal = tatap.belum; } catch (eT) { pmlCatatGalat_('server', 'rpgTatapForm_', String(eT && eT.message || eT), eT && eT.stack, '', ''); }
+    try { tatap = rpgTatapForm_(); out.tatapNama = tatap.nama; out.belumJadwal = tatap.belum; out.belumMulai = tatap.mulai; } catch (eT) { pmlCatatGalat_('server', 'rpgTatapForm_', String(eT && eT.message || eT), eT && eT.stack, '', ''); }
     // v1.79.2: tiap kelas membawa daftar Tutor Online (tab Pengampu, unit mana pun) agar form jadwal menyaring mapel dengan benar
     out.kelas = absKelas_('').map(function(k) {
       var o = {};
@@ -2506,7 +2510,13 @@ function waStafJadwalHari(token, tanggal) {
     x.jamHadir = sesi ? absJam_(absNilai_(ts, sesi.r, 'JAM HADIR')) : '';
   });
   data.sort(function(a, b) { return a.mulai.localeCompare(b.mulai) || a.namaRombel.localeCompare(b.namaRombel); });
-  return { tanggal: tanggal, hari: jadHariDari_(tanggal), jadwal: data };
+  var out = { tanggal: tanggal, hari: jadHariDari_(tanggal), jadwal: data };
+  if (jp.kelola && tanggal >= absHariIni_()) {   // v1.208.0: tutor pengganti dari tab Per tanggal
+    var pt = absPetaTutor_();
+    out.kelola = true;
+    out.tutor = Object.keys(pt).map(function(k) { return { id: pt[k].id, nama: pt[k].nama, aktif: pt[k].aktif }; }).filter(function(x) { return x.aktif; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); });
+  }
+  return out;
 }
 
 // ---------- usulan jadwal (tutor) -> persetujuan Kepala Sekolah ----------

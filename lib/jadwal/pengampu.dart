@@ -5,6 +5,8 @@ import '../nilai/kesiapan_semester.dart' show tanggalPanjang;
 import '../session.dart';
 import '../widgets.dart';
 import 'ganti_tutor.dart';
+import 'jadwal_impor.dart';
+import 'jam_tutor.dart';
 import 'pengampu_impor.dart';
 
 String? get _t => Sesi.instance.token;
@@ -182,7 +184,7 @@ class _PengampuTabState extends State<PengampuTab> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Jadwal yang bentrok'),
-        content: SingleChildScrollView(child: Text('Pengampu sudah disimpan, tetapi jadwal mingguan ini masih atas nama tutor lama karena bentrok. Ubah harinya di Jadwal mingguan.\n\n${gagal.map((g) => '• $g').join('\n')}')),
+        content: SingleChildScrollView(child: Text('Pengampu sudah disimpan, tetapi jadwal mingguan ini masih atas nama tutor lama karena bentrok. Ubah harinya lewat Hari & jam.\n\n${gagal.map((g) => '• $g').join('\n')}')),
         actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti'))],
       ),
     );
@@ -194,6 +196,18 @@ class _PengampuTabState extends State<PengampuTab> {
         MaterialPageRoute(builder: (_) => _AturTutor(id: id, nama: teks(t['nama']), semester: _smt(_d!['periode']), baris: semua, namaTutor: _nama, ganti: () => _gantiTutor(id))));
     if (ubah == null || !mounted) return;
     await _simpan(ubah, 'Pengampu ${teks(t['nama'])} disimpan.');
+    if (mounted) await _isiJam(ubah, id);
+  }
+
+  /// v1.208.0: kelas tatap muka yang baru dipetakan dan belum punya jadwal langsung diisi hari & jamnya.
+  Future<void> _isiJam(List<Map<String, dynamic>> ubah, String id) async {
+    final kunci = {for (final x in ubah) if (teks(x['tatap']) == id) '${teks(x['idRombel'])}|${teks(x['kodeMapel'])}|${teks(x['unit'])}'};
+    if (barisAmpuan(_d!).any((b) => b.tatap == id && !b.jam && kunci.contains(b.kunci))) await _jam(id);
+  }
+
+  Future<void> _jam([String id = '']) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => JamTutorScreen(idTutor: id, nama: id.isEmpty ? '' : _nama(id), lanjut: !_kini)));
+    if (mounted) await _muat();
   }
 
   Future<void> _gantiTutor([String dari = '']) async {
@@ -220,6 +234,7 @@ class _PengampuTabState extends State<PengampuTab> {
     final isi = b.isi(online: bentuk.adaOnline && id != b.baru ? id : null, tatapMuka: bentuk.adaTatap && id != b.tatap ? id : null);
     if (isi.length == 3) return;
     await _simpan([isi], 'Pengampu ${b.judul} disimpan.');
+    if (mounted && id.isNotEmpty) await _isiJam([isi], id);
   }
 
   Future<void> _semesterLalu(List<BarisAmpuan> isi) async {
@@ -252,7 +267,7 @@ class _PengampuTabState extends State<PengampuTab> {
 
   Widget _kepala(ColorScheme cs, List<BarisAmpuan> semua) {
     final d = _d!, tetap = peta(d['tetap']), total = angka(d['total']), isi = total - angka(d['kosong']), galat = teks(d['galat']);
-    final ubah = d['ubah'] == true, pilihan = daftar(d['pilihan']).map(peta).toList(), beda = semua.where((b) => b.beda).toList();
+    final ubah = d['ubah'] == true, pilihan = daftar(d['pilihan']).map(peta).toList(), beda = semua.where((b) => b.beda).toList(), tanpaJam = semua.where((b) => b.tatap.isNotEmpty && !b.jam).length;
     final aktif = {for (final t in _tutor) teks(t['id'])};
     final lalu = semua.where((b) => b.baru.isEmpty && b.siswa > 0 && aktif.contains(b.lama)).toList();
     final status = _kini
@@ -280,14 +295,20 @@ class _PengampuTabState extends State<PengampuTab> {
                             }),
                     ]),
             ),
-            if (ubah && _kini)
+            if (ubah)
               PopupMenuButton<String>(
                 tooltip: 'Excel',
                 onSelected: (v) async {
                   if (v == 'unduh') return unduhTemplatPengampu(context);
-                  if (await unggahPengampu(context) && mounted) await _muat();
+                  if (v == 'unduhJam') return unduhTemplatJadwal(context);
+                  if (await (v == 'unggah' ? unggahPengampu(context) : unggahJadwal(context)) && mounted) await _muat();
                 },
-                itemBuilder: (_) => const [PopupMenuItem(value: 'unduh', child: Text('Unduh templat Excel')), PopupMenuItem(value: 'unggah', child: Text('Unggah templat Excel'))],
+                itemBuilder: (_) => [
+                  if (_kini) const PopupMenuItem(value: 'unduh', child: Text('Unduh templat pengampu')),
+                  if (_kini) const PopupMenuItem(value: 'unggah', child: Text('Unggah templat pengampu')),
+                  const PopupMenuItem(value: 'unduhJam', child: Text('Unduh templat hari & jam')),
+                  const PopupMenuItem(value: 'unggahJam', child: Text('Unggah templat hari & jam')),
+                ],
               ),
           ]),
           const SizedBox(height: 6),
@@ -306,10 +327,12 @@ class _PengampuTabState extends State<PengampuTab> {
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (!_kini && (tetap.isEmpty || galat.isNotEmpty))
                 FilledButton.icon(onPressed: isi == 0 ? null : _tetapkan, icon: const Icon(Icons.check_circle_rounded, size: 18), label: Text(galat.isEmpty ? 'Tetapkan pengampu' : 'Coba lagi')),
+              OutlinedButton.icon(onPressed: () => _jam(), icon: const Icon(Icons.schedule_rounded, size: 18), label: const Text('Hari & jam tatap muka')),
               OutlinedButton.icon(onPressed: () => _gantiTutor(), icon: const Icon(Icons.swap_horiz_rounded, size: 18), label: const Text('Ganti tutor')),
               if (lalu.isNotEmpty) OutlinedButton(onPressed: () => _semesterLalu(lalu), child: const Text('Pakai pengampu semester lalu')),
             ]),
           ],
+          if (tanpaJam > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('$tanpaJam kelas tatap muka belum ada hari & jam.', style: TextStyle(color: cs.error))),
           if (beda.isNotEmpty) ...[
             const Divider(height: 24),
             Text('${beda.length} kelas: tatap muka masih atas nama ${beda.map((b) => _nama(b.tatap)).toSet().join(', ')}, sedangkan tutor onlinenya ${beda.map((b) => _nama(b.baru)).toSet().join(', ')}.',
@@ -340,6 +363,12 @@ class _PengampuTabState extends State<PengampuTab> {
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (online.isNotEmpty) bagian(Bentuk.online, online),
           if (tatap.isNotEmpty) bagian(Bentuk.tatap, tatap),
+          if (tatap.isNotEmpty && ubah)
+            TextButton.icon(
+              onPressed: () => _jam(id),
+              icon: const Icon(Icons.schedule_rounded, size: 18),
+              label: Text(tatap.any((b) => !b.jam) ? 'Hari & jam (${tatap.where((b) => !b.jam).length} kelas belum)' : 'Hari & jam'),
+            ),
           if (!ada) Text(lama.isEmpty ? 'Belum mengampu' : 'Belum dipetakan. Semester lalu:\n${ringkasAmpuan(lama)}'),
         ]),
         trailing: ubah ? const Icon(Icons.chevron_right_rounded) : null,

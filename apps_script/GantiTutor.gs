@@ -119,7 +119,7 @@ function gttBentrok_(s, mulai) {
 function gttSisa_(dari, mulai) {
   var out = [], hari = absHariIni_(), n = 0, us = 0, ktr = 0;
   jadBacaPm_().data.forEach(function(x) { if (x.aktif && x.idTutor === dari && x.dari && x.dari === x.sampai && x.dari >= hari) n++; });
-  if (n) out.push(n + ' jadwal tutor pengganti satu tanggal. Ganti di Jadwal mingguan.');
+  if (n) out.push(n + ' jadwal tutor pengganti satu tanggal. Ganti di Jadwal > Per tanggal.');
   var t = jadTabUsulan_();
   for (var i = 1; i < t.v.length; i++) { var o = jadUsulanObj_(t, t.v[i]); if (o.tutor === dari && o.status === 'Menunggu') us++; }
   if (us) out.push(us + ' usulan jadwal yang menunggu persetujuan. Tolak di Usulan Jadwal bila tidak dipakai.');

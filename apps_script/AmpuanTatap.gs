@@ -54,9 +54,10 @@ function rpgJadwalIkut_(per) {
   return out;
 }
 // v1.207.1: semester berikutnya yang sudah ditetapkan tetapi belum berlaku: {per, asal, mulai}; selain itu null.
-function rpgMenunggu_() {
-  var t = rpgTujuan_(), mulai = t.terbuka && !t.langsung && t.meta.tetap ? taGantiPada_(t.asal) : '';
-  return mulai && mulai > absHariIni_() ? { per: t.periode, asal: t.asal, mulai: mulai } : null;
+// draf = true: termasuk yang belum ditetapkan.
+function rpgMenunggu_(draf) {
+  var t = rpgTujuan_(), mulai = t.terbuka && !t.langsung && (draf || t.meta.tetap) ? taGantiPada_(t.asal) : '';
+  return mulai && mulai > absHariIni_() ? { per: t.periode, asal: t.asal, mulai: mulai, tetap: !!t.meta.tetap } : null;
 }
 // Jadwal dipecah pada hari ganti semester: tutor lama sampai sehari sebelumnya, tutor baru sesudahnya. Hanya untuk ditampilkan / dicetak.
 function jadDenganRencana_(data, w) {
@@ -130,5 +131,5 @@ function rpgTatapForm_() {
     var q = k.split('|');
     Object.keys(peta[k]).forEach(function(u) { if (!ada[k + '|' + u]) belum.push({ idRombel: q[0], kodeMapel: q[1], unit: u, idTutor: peta[k][u] }); });
   });
-  return { nama: arsNamaPer_(s.periode), peta: peta, belum: belum };
+  return { nama: arsNamaPer_(s.periode), peta: peta, belum: belum, mulai: s.jenis === 'lanjut' && !s.langsung ? taGantiPada_(s.asal) : '' };
 }

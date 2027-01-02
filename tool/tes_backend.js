@@ -7943,6 +7943,34 @@ tes('v1.207.1 jadwal: semester berikutnya yang ditetapkan tampil mulai hari gant
   sama(g.rpgMenunggu_(), null, 'sudah berganti');
 })));
 
+tes('v1.208.0 hari & jam dari Pengampu: kelas harus milik tutor, jadwal lama ditutup, gabungan boleh, bentrok ditolak', () => rpgDunia((d) => {
+  const pm = (id, m, t, jam, x) => PM_HDR.map((h) => Object.assign({ 'ID PEMETAAN': id, ROMBEL: 'R1', MAPEL: m, TUTOR: t, HARI: 'Jumat', 'JAM MULAI': jam, 'JAM SELESAI': jam.slice(0, 2) + ':59', 'TANGGAL MULAI': '2026-11-20', 'TANGGAL SELESAI': '', AKTIF: true, UNIT: 'SMP' }, x)[h] || '');
+  d.pm = lembarSel([PM_HDR.slice(), pm('P1', 'MTK', 'T1', '15:00'), pm('P2', 'IPA', 'T2', '16:00')]);
+  const baca = g.absBaca_, isi = () => d.pm.getDataRange().getValues().slice(1).map((r) => [r[2], r[3], r[4], r[5], r[7], r[8], r[9]].join(' '));
+  let hadir = false;
+  gantiG({ absBaca_: (n) => { if (n !== g.JAD.TAB_PM) return baca(n); const v = d.pm.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: d.pm, v, h }; }, ubPastikanKolom_: () => {}, ubKunciSah_: (x) => g.ubKunci_(x),
+    absKelas_: () => [], absKelasCek_: (l, r, m) => ({ idRombel: r, kodeMapel: m, namaRombel: r, namaMapel: m, program: 'PKT-C' }), jadAturan_: () => ({ slot: [{ id: 'S1', nama: 'Sesi 1', mulai: '13:00', selesai: '14:30' }, { id: 'S3', nama: 'Sesi 3', mulai: '16:00', selesai: '17:30' }] }),
+    jadLokasiSah_: () => ({ ruang: '', lokasi: '' }), jadKelasAktif_: () => ({ 'R1|MTK': true, 'R1|IPA': true }), absSesiCari_: () => (hadir ? { r: [] } : null), absNilai_: (t, r, k) => (k === 'STATUS' ? 'Hadir' : r[t.h[k]]) }, () => {
+    const simpan = (o) => g.waStafPemetaanJamSimpan('T', Object.assign({ id: ['P1'], idTutor: 'T1', kodeMapel: 'MTK', rombel: ['R1'], unit: ['SMP'], hari: 'Sabtu', slot: 'S1', mulai: '2027-01-11' }, o));
+    sama([/bukan kelas tatap muka/.test(galatDari(() => simpan({ idTutor: 'T2' }))), /Bentrok/.test(galatDari(() => simpan({ hari: 'Jumat', slot: 'S3' }))), /sebelum hari ini/.test(galatDari(() => simpan({ mulai: '2027-01-01' }))), /sudah berubah/.test(galatDari(() => simpan({ id: ['X'] })))], [true, true, true, true]);
+    sama(isi().length, 2, 'galat tidak menulis apa pun');
+    simpan({});
+    sama(isi(), ['MTK T1 Jumat 15:00 2026-11-20 2027-01-10 true', 'IPA T2 Jumat 16:00 2026-11-20  true', 'MTK T1 Sabtu 13:00 2027-01-11  true']);
+    const baru = d.pm.getDataRange().getValues()[3][0];
+    simpan({ id: [baru], slot: 'S3' });
+    sama(isi().slice(2), ['MTK T1 Sabtu 13:00 2027-01-11  false', 'MTK T1 Sabtu 16:00 2027-01-11  true'], 'belum berjalan: diganti, tidak ditutup mundur');
+    simpan({ id: [d.pm.getDataRange().getValues()[4][0]], rombel: [], mulai: '2027-02-01' });
+    sama(isi()[3], 'MTK T1 Sabtu 16:00 2027-01-11 2027-01-31 true', 'dihentikan');
+    // pengganti satu tanggal (2027-01-08 = Jumat)
+    const ganti = (id, t) => g.waStafPemetaanPenggantiSimpan('T', { id: [id], tanggal: '2027-01-08', idTutor: t });
+    hadir = true; sama(/sudah absen/.test(galatDari(() => ganti('P2', 'T1'))), true); hadir = false;
+    ganti('P2', 'T1');
+    sama([isi()[1]].concat(isi().slice(4)), ['IPA T2 Jumat 16:00 2026-11-20 2027-01-07 true', 'IPA T1 Jumat 16:00 2027-01-08 2027-01-08 true', 'IPA T2 Jumat 16:00 2027-01-09  true']);
+    ganti(d.pm.getDataRange().getValues()[5][0], '');
+    sama([isi()[4], isi().length], ['IPA T1 Jumat 16:00 2027-01-08 2027-01-08 false', 6], 'pertemuan pengganti ditiadakan');
+  });
+}));
+
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
   '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));
