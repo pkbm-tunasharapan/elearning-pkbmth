@@ -39,6 +39,10 @@ void main() {
     ]);
   });
 
+  test('tanggal mulai berlaku', () {
+    expect([kapanBerlaku('2027-01-11'), kapanBerlaku('')], ['mulai 11 Januari 2027', 'begitu semester berganti']);
+  });
+
   test('ringkasan per unit', () {
     expect(ringkasAmpuan(semua), 'Sampiran: MTK B7, B8\nLosari: MTK B7');
   });

@@ -478,7 +478,7 @@ class DaftarHalSemester extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.event_repeat_rounded, color: Gaya.ungu),
             title: const Text('Pengampu semester berikutnya', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Petakan ulang tutor per kelas, dengan ampuan semester sebelumnya sebagai acuan'),
+            subtitle: Text('Petakan ulang tutor per kelas, dengan ampuan semester sebelumnya sebagai acuan${tutup.isNotEmpty && mulai.isNotEmpty ? '. Mulai berlaku ${tanggalPanjang(mulai)}' : ''}'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => onTujuan('pengampu'),
           ),
@@ -517,7 +517,11 @@ class DaftarHalSemester extends StatelessWidget {
               const SizedBox(height: 8),
               Text(hari > 0 ? 'Semester Genap mulai $hari hari lagi (${tanggalPanjang(mulai)}).' : 'Semester Genap mulai ${tanggalPanjang(mulai)}.', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              const Text('Semester tetap berganti pada tanggal itu. Bila semester ini belum ditutup, datanya belum diarsipkan dan nilainya masih bisa dilengkapi dari halaman ini.', style: TextStyle(fontSize: 12.5)),
+              Text(
+                  tutup.isNotEmpty
+                      ? 'Sampai tanggal itu semester yang berjalan masih $nama. Pergantiannya otomatis.'
+                      : 'Semester tetap berganti pada tanggal itu. Bila semester ini belum ditutup, datanya belum diarsipkan dan nilainya masih bisa dilengkapi dari halaman ini.',
+                  style: const TextStyle(fontSize: 12.5)),
             ],
             if (tutup.isNotEmpty && admin && onBukaLagi != null)
               Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => onBukaLagi!(per), child: const Text('Buka lagi'))),

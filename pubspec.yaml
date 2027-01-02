@@ -1,7 +1,7 @@
 name: elearning_staf
 description: Aplikasi Staf Belajar Mandiri PKBM Tunas Harapan (admin, tutor, kepala sekolah).
 publish_to: 'none'
-version: 1.206.0+380
+version: 1.206.1+381
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

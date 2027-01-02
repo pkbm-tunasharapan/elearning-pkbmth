@@ -93,7 +93,7 @@ function rpgData_(p, jenis) {
   });
   var m = t.meta, kelola = jadPeran_(p).kelola;
   return { periode: t.periode, asal: t.asal, jenis: t.jenis, pilihan: t.pilihan, tutup: !!t.tutup, terbuka: t.terbuka, langsung: t.langsung, kelola: kelola, ubah: kelola && (kini || t.terbuka),
-    tetap: m.tetap || null, galat: m.galat || '', kosong: kosong, total: total, item: item, unit: unit, nama: nama,
+    mulai: kini || t.langsung ? '' : taGantiPada_(t.asal), tetap: m.tetap || null, galat: m.galat || '', kosong: kosong, total: total, item: item, unit: unit, nama: nama,
     tutor: Object.keys(pt).map(function(k) { return pt[k]; }).filter(function(x) { return x.aktif; })
       .map(function(x) { return { id: x.id, nama: x.nama }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); }) };
 }

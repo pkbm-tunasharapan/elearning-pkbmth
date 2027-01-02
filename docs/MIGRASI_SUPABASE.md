@@ -869,6 +869,11 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.206.1: tanggal mulai semester berikutnya tertulis
+
+- Menutup semester tidak mengganti semester; pergantian mengikuti Sesi 1 Semester 2 di kalender akademik (`taSelaraskanSemester_`). Layar Pengampu dan Kesiapan Semester kini menulis tanggalnya dan semester yang masih berjalan.
+- Server: `taGantiPada_`; `rpgData_` mengirim `mulai`.
+
 ## v1.206.0: satu daftar pengampu (tutor, mapel, unit, bentuk)
 
 Sebelumnya tugas tutor diatur di empat tempat yang tidak saling terhubung: tab Pengampu, Unit per tutor, Pengampu Semester Berikutnya, dan jadwal mingguan.

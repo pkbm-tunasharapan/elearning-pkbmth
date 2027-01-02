@@ -7869,6 +7869,16 @@ tes('v1.206.0 tatap muka: satu jadwal untuk beberapa unit terbagi bila tutornya 
   sama(g.rpgTatapBagi_(x, {}, {}), { T1: 'LSR,SMP' });
 });
 
+tes('v1.206.1 tanggal ganti semester: sama dengan pergantian otomatis, kosong bila bukan Ganjil atau tahun ajaran lain', () => {
+  gantiG({ taBaca_: () => ({ label: '2026/2027' }), taJadwal_: () => ({ 2: [{ a: '2027-01-11' }] }), taIsoLokal_: (d) => d }, () => {
+    sama([['Ganjil', '2026/2027'], ['Genap', '2026/2027'], ['Ganjil', '2027/2028']].map((x) => g.taGantiPada_({ semester: x[0], tahun: x[1] })), ['2027-01-11', '', '']);
+  });
+  rpgDunia((d) => gantiG({ taGantiPada_: (per) => per.semester + '!' }, () => {
+    d.tutup = true;
+    sama(['lanjut', 'kini'].map((j) => g.waStafRencanaPengampu('T', { jenis: j }).mulai), ['Ganjil!', '']);
+  }));
+});
+
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
   '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));

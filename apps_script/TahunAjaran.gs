@@ -493,6 +493,13 @@ function taSelaraskanSemester_() {
   return 'Genap';
 }
 
+// Tanggal semester berjalan (per) berganti otomatis menurut kaldik (aturan yang sama dengan taSelaraskanSemester_); '' = tidak ada.
+function taGantiPada_(per) {
+  var cfg = taBaca_(), j = taJadwal_(cfg);
+  if (!per || per.semester !== 'Ganjil' || String(per.tahun).trim() !== String(cfg.label || '').trim() || !j || !j[2] || !j[2][0]) return '';
+  return taIsoLokal_(j[2][0].a);
+}
+
 function taSiswaMapel_(ctx) {
   var v = getSheetData(CONFIG.SHEETS.SISWA);
   var out = [];

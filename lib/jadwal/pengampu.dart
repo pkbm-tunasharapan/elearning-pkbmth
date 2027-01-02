@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../nilai/kesiapan_semester.dart' show tanggalPanjang;
 import '../session.dart';
 import '../widgets.dart';
 import 'pengampu_impor.dart';
@@ -109,6 +110,9 @@ String ringkasAmpuan(Iterable<BarisAmpuan> baris) {
 
 /// v1.206.0: satu daftar pengampu. Tutor mana, mapel & rombel apa, di unit mana, online dan/atau tatap muka.
 /// Setelah semester ditutup, yang dibuka adalah semester berikutnya. Jadwal mingguan mengambil tutornya dari sini.
+/// v1.206.1: kapan pengampu yang disiapkan mulai berlaku. [mulai] = tanggal ganti semester di kalender akademik; kosong = belum diisi.
+String kapanBerlaku(String mulai) => mulai.isEmpty ? 'begitu semester berganti' : 'mulai ${tanggalPanjang(mulai)}';
+
 class PengampuTab extends StatefulWidget {
   const PengampuTab({super.key});
 
@@ -220,7 +224,7 @@ class _PengampuTabState extends State<PengampuTab> {
 
   Future<void> _samakan(List<BarisAmpuan> beda) async {
     final ok = await konfirmasi(context, 'Samakan tutor tatap muka?',
-        '${beda.length} kelas: tutor tatap mukanya menjadi sama dengan tutor onlinenya. ${_kini ? 'Jadwal mingguannya berganti tutor mulai hari ini; absensi dan honor yang sudah tercatat tidak berubah.' : 'Jadwal mingguannya berganti tutor saat semester berganti.'}',
+        '${beda.length} kelas: tutor tatap mukanya menjadi sama dengan tutor onlinenya. ${_kini ? 'Jadwal mingguannya berganti tutor mulai hari ini; absensi dan honor yang sudah tercatat tidak berubah.' : 'Jadwal mingguannya berganti tutor ${kapanBerlaku(teks(_d!['mulai']))}.'}',
         ya: 'Samakan');
     if (!ok || !mounted) return;
     await _simpan([for (final b in beda) b.isi(tatapMuka: b.baru)], '${beda.length} kelas disamakan.');
@@ -232,7 +236,7 @@ class _PengampuTabState extends State<PengampuTab> {
         context,
         'Tetapkan pengampu ${_smt(_d!['periode'])}?',
         '${kosong > 0 ? '$kosong kelas belum punya tutor online. Diskusi dan ujian siswanya belum ada yang menilai sampai diisi.\n\n' : ''}'
-            '${langsung ? 'Pengampu baru berlaku dalam beberapa menit dan menggantikan pengampu semester lalu.' : 'Pengampu sekarang tetap bertugas sampai semester berganti. Setelah itu pengampu baru berlaku otomatis.'}',
+            '${langsung ? 'Pengampu baru berlaku dalam beberapa menit dan menggantikan pengampu semester lalu.' : 'Pengampu sekarang tetap bertugas sampai semester berganti. Pengampu baru berlaku otomatis ${kapanBerlaku(teks(_d!['mulai']))}.'}',
         ya: 'Tetapkan');
     if (!ok || !mounted) return;
     final r = await jalankan(context, () async => peta(await Api.instance('waStafRencanaPengampuTetapkan', [_t, {'periode': _periode, 'kosong': kosong}], const Duration(minutes: 3))),
@@ -251,7 +255,7 @@ class _PengampuTabState extends State<PengampuTab> {
             ? 'Pengampu belum berhasil diberlakukan: $galat'
             : tetap.isEmpty
                 ? 'Sedang disiapkan. Belum berlaku sampai ditetapkan.'
-                : 'Ditetapkan oleh ${teks(tetap['oleh'])}, ${teks(tetap['pada'])}. ${d['langsung'] == true ? 'Sedang diberlakukan, biasanya selesai dalam beberapa menit.' : 'Berlaku otomatis begitu semester berganti. Masih bisa diubah.'}';
+                : 'Ditetapkan oleh ${teks(tetap['oleh'])}, ${teks(tetap['pada'])}. ${d['langsung'] == true ? 'Sedang diberlakukan, biasanya selesai dalam beberapa menit.' : 'Berlaku otomatis ${kapanBerlaku(teks(d['mulai']))}. Masih bisa diubah.'}';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -282,6 +286,11 @@ class _PengampuTabState extends State<PengampuTab> {
           ]),
           const SizedBox(height: 6),
           Text(status),
+          if (!_kini && teks(d['mulai']).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Saat ini masih ${_smt(d['asal'])}. Berganti otomatis pada ${tanggalPanjang(teks(d['mulai']))}.', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
           const SizedBox(height: 10),
           LinearProgressIndicator(value: total == 0 ? 0 : isi / total),
           const SizedBox(height: 6),
