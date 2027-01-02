@@ -869,6 +869,11 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.207.1: jadwal semester berikutnya bisa dicetak sebelum berlaku
+
+- Setelah pengampu semester berikutnya ditetapkan, Cetak Jadwal (mingguan) menawarkan dua semester; bawaannya semester berikutnya. Cetak bulanan dan tab Per tanggal memakai tutor baru sejak hari ganti semester. Jadwal mingguan menulis nama tutor berikutnya di tiap jadwal.
+- `jadDenganRencana_` (`AmpuanTatap.gs`) hanya memecah jadwal untuk ditampilkan; tab PEMETAAN tetap baru berubah saat semester berganti.
+
 ## v1.207.0: ganti tutor sekali simpan
 
 - Jadwal > Pengampu > **Ganti tutor** (juga di halaman tiap tutor): pilih tutor lama, pengganti, dan waktunya. Ringkasan tampil dulu, lalu satu tombol memindahkan kelas online, tatap muka + jadwal mingguan, wali kelas, dan pengawas ujian yang belum dimulai. Tidak perlu pengajuan pengunduran diri; akun tutor lama tetap aktif.

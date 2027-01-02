@@ -7929,6 +7929,20 @@ tes('v1.207.0 ganti tutor mulai hari ini: penugasan berjalan, jadwal, wali, dan 
   });
 }));
 
+tes('v1.207.1 jadwal: semester berikutnya yang ditetapkan tampil mulai hari ganti, PEMETAAN tidak disentuh', () => rpgDunia((d) => gantiG({ taGantiPada_: () => '2027-01-11' }, () => {
+  const x = (id, o) => Object.assign({ id, idRombel: 'R1', kodeMapel: 'MTK', idTutor: 'T1', unit: 'SMP', aktif: true, dari: '2026-11-20', sampai: '' }, o);
+  const data = [x('A'), x('B', { kodeMapel: 'IPA' }), x('C', { dari: '2027-01-08', sampai: '2027-01-08' }), x('D', { sampai: '2027-01-09' })];
+  d.tutup = true;
+  g.waStafRencanaPengampuSimpan('T', { periode: '2026/2027|Genap', baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T2', tatap: 'T2' }] });
+  sama(g.rpgMenunggu_(), null, 'belum ditetapkan');
+  g.waStafRencanaPengampuTetapkan('T', { periode: '2026/2027|Genap', kosong: 1 });
+  const w = g.rpgMenunggu_(), isi = (l) => l.map((y) => [y.id, y.idTutor, y.dari, y.sampai].join(' '));
+  sama([w.mulai, isi(g.jadDenganRencana_(data, w))], ['2027-01-11', ['A T1 2026-11-20 2027-01-10', 'A T2 2027-01-11 ', 'B T1 2026-11-20 ', 'C T1 2027-01-08 2027-01-08', 'D T1 2026-11-20 2027-01-09']]);
+  sama(data[0].sampai, '');
+  d.kini = { tahun: '2026/2027', semester: 'Genap' };
+  sama(g.rpgMenunggu_(), null, 'sudah berganti');
+})));
+
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
   '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));

@@ -53,6 +53,24 @@ function rpgJadwalIkut_(per) {
   });
   return out;
 }
+// v1.207.1: semester berikutnya yang sudah ditetapkan tetapi belum berlaku: {per, asal, mulai}; selain itu null.
+function rpgMenunggu_() {
+  var t = rpgTujuan_(), mulai = t.terbuka && !t.langsung && t.meta.tetap ? taGantiPada_(t.asal) : '';
+  return mulai && mulai > absHariIni_() ? { per: t.periode, asal: t.asal, mulai: mulai } : null;
+}
+// Jadwal dipecah pada hari ganti semester: tutor lama sampai sehari sebelumnya, tutor baru sesudahnya. Hanya untuk ditampilkan / dicetak.
+function jadDenganRencana_(data, w) {
+  if (!w) return data;
+  var eks = rpgPeta_(rpgBaca_().data, w.per, 'Tatap'), jumlah = utuJumlah_(), hari = absHariIni_(), akhir = ujtTambahHari_(w.mulai, -1), out = [];
+  data.forEach(function(x) {
+    if (!eks[x.idRombel + '|' + x.kodeMapel] || !rpgJadwalRutin_(x, hari) || (x.sampai && x.sampai < w.mulai)) { out.push(x); return; }
+    var b = rpgTatapBagi_(x, eks, jumlah[x.idRombel]), ts = Object.keys(b);
+    if (ts.length === 1 && ts[0] === x.idTutor) { out.push(x); return; }
+    if (!x.dari || x.dari < w.mulai) out.push(Object.assign({}, x, { sampai: akhir }));
+    ts.forEach(function(t) { if (t !== '-') out.push(Object.assign({}, x, { idTutor: t, unit: b[t], dari: x.dari > w.mulai ? x.dari : w.mulai })); });
+  });
+  return out;
+}
 // Samakan tutor jadwal mingguan dengan daftar Pengampu mulai hari ini. keys: {key: true} atau null = semua kelas.
 // lewatiDepan: jadwal yang baru mulai nanti milik semester berikutnya, tidak disentuh.
 // uji = peta tatap muka percobaan: hanya menghitung yang akan berpindah / bentrok, tidak menulis.

@@ -2281,19 +2281,31 @@ function waAdminJadwalAturanSimpan(token, d) {
   return { aturan: a };
 }
 // Daftar pemetaan (+ data formulir untuk Admin/KS). Tutor: miliknya.
-function waStafPemetaanDaftar(token) {
-  var p = stafDariToken_(token), jp = jadPeran_(p);
+function waStafPemetaanDaftar(token) { return jadDaftar_(token, false); }
+// cetak: jadwal dipecah menurut semester; selain itu pengelola melihat jadwal asli + nama tutor berikutnya.
+function jadDaftar_(token, cetak) {
+  var p = stafDariToken_(token), jp = jadPeran_(p), w = null;
   if (!jp.lihatSemua && !jp.tutor) throw new Error('Peran Anda tidak dapat melihat jadwal.');
   var hariIni = absHariIni_();   // v1.70.2: jadwal yang sudah berakhir (dibatalkan) tidak ditampilkan lagi
   var data = jadBacaPm_().data.filter(function(x) { return x.aktif && (!x.sampai || x.sampai >= hariIni) && jadKelasAktif_()[x.idRombel + '|' + x.kodeMapel]; });
   var saya = null;
+  try { w = rpgMenunggu_(); } catch (eW) { pmlCatatGalat_('server', 'rpgMenunggu_', String(eW && eW.message || eW), eW && eW.stack, '', ''); }
+  if (w && (cetak || jp.tutor)) data = jadDenganRencana_(data, w);
+  else if (w) {
+    var nt = absPetaTutor_();
+    data.forEach(function(x) {
+      var b = jadDenganRencana_([x], w);
+      if (b.length !== 1 || b[0] !== x) x.berikut = b.filter(function(y) { return y.dari >= w.mulai; }).map(function(y) { return (nt[y.idTutor] || {}).nama || y.idTutor; }).join(', ') || 'tidak ada';
+    });
+  }
   if (jp.tutor) { saya = absTutorSaya_(p); data = saya ? data.filter(function(x) { return x.idTutor === saya.id; }) : []; }
   jadLengkapi_(data);
   data.forEach(function(x) { x.namaUnit = x.unit && typeof ubNamaKunci_ === 'function' ? ubNamaKunci_(x.unit) : ''; });   // v1.62.0
   var urut = {};
   JAD.HARI.forEach(function(h, i) { urut[h] = i === 0 ? 7 : i; });
   data.sort(function(a, b) { return (urut[a.hari] || 9) - (urut[b.hari] || 9) || a.mulai.localeCompare(b.mulai) || a.namaRombel.localeCompare(b.namaRombel); });
-  var out = { pemetaan: data, aturan: jadAturan_(), kelola: jp.kelola, tutorSaya: saya };
+  var out = { pemetaan: data, aturan: jadAturan_(), kelola: jp.kelola, tutorSaya: saya, ganti: w ? w.mulai : '' };
+  if (cetak && w) out.semester = [arsNamaPer_(w.asal), arsNamaPer_(w.per)];
   if (jp.kelola) {
     try { out.unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; }); } catch (eU) { out.unit = []; }
     // v1.206.0: tutor tatap muka per unit dari daftar Pengampu: satu-satunya sumber form jadwal
@@ -2316,12 +2328,13 @@ function waStafPemetaanDaftar(token) {
   return out;
 }
 // v1.76.0: data cetak jadwal mingguan (akses & saringan sama dengan daftar; tutor hanya miliknya) + kop lembaga.
-function waStafJadwalCetak(token) {
-  var d = waStafPemetaanDaftar(token), p = stafDariToken_(token), kop = {}, unit = [];
+// d: {rencana: true} (v1.207.1) = jadwal semester berikutnya yang sudah ditetapkan ikut dikirim; tanpa d = aplikasi lama.
+function waStafJadwalCetak(token, d0) {
+  var d = jadDaftar_(token, !!(d0 && d0.rencana)), p = stafDariToken_(token), kop = {}, unit = [];
   try { kop = kwKop_(); } catch (e) {}
   try { unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; }); } catch (e1) {}
   try { jadTandaiTiada_(d.pemetaan); } catch (e2) {}
-  return { pemetaan: d.pemetaan, aturan: d.aturan, unit: unit, kop: kop, dibuat: absWaktu_(), oleh: p.nama, tutorSaja: !!d.tutorSaya };
+  return { pemetaan: d.pemetaan, aturan: d.aturan, unit: unit, kop: kop, dibuat: absWaktu_(), oleh: p.nama, tutorSaja: !!d.tutorSaya, ganti: d.semester ? d.ganti : '', semester: d.semester || [] };
 }
 // v1.92.1: tanggal pertemuan yang ditiadakan (agenda lembaga yang disahkan atau hari ujian masa) selama 6 bulan
 // v1.92.3: termasuk pertemuan setelah UAS (kelas akhir: setelah UAS/UPK yang lebih akhir), lihat mgSelesaiPm_.
@@ -2480,7 +2493,9 @@ function waStafJadwalHari(token, tanggal) {
   var p = stafDariToken_(token), jp = jadPeran_(p);
   if (!jp.lihatSemua && !jp.tutor) throw new Error('Peran Anda tidak dapat melihat jadwal.');
   tanggal = tanggal ? absTglSah_(tanggal) : absHariIni_();
-  var data = jadBacaPm_().data.filter(function(x) { return jadBerlaku_(x, tanggal); });
+  var semua = jadBacaPm_().data;
+  if (tanggal > absHariIni_()) semua = jadDenganRencana_(semua, rpgMenunggu_());   // v1.207.1
+  var data = semua.filter(function(x) { return jadBerlaku_(x, tanggal); });
   if (jp.tutor) { var s = absTutorSaya_(p); data = s ? data.filter(function(x) { return x.idTutor === s.id; }) : []; }
   jadLengkapi_(data);
   var ts = absBaca_('SESI BELAJAR');

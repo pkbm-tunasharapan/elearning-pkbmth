@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../api.dart';
+import '../nilai/kesiapan_semester.dart' show tanggalPanjang;
 import '../berkas.dart';
 import '../session.dart';
 import '../widgets.dart';
 import 'jadwal.dart';
 
 String? get _t => Sesi.instance.token;
+
+/// v1.207.1: jadwal mingguan satu semester saat semester berikutnya sudah ditetapkan. [ganti] = hari pertama semester baru.
+bool jadwalSemester(Map<String, dynamic> x, String ganti, bool lama) {
+  if (ganti.isEmpty) return true;
+  if (lama) return teks(x['dari']).compareTo(ganti) < 0;
+  return teks(x['sampai']).isEmpty || teks(x['sampai']).compareTo(ganti) >= 0;
+}
 
 /// v1.76.0: cetak jadwal tatap muka mingguan yang mudah dibaca (PDF F4 lanskap berkop / Excel).
 /// A. Tabel per hari: baris = sesi, kolom = rombel; isi = mapel, tutor, unit + tanda minggu (1 & 3 / 2 & 4).
@@ -29,6 +37,8 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
   String _tutor = '';         // '' = semua tutor (bagian per tutor)
   bool _perPaket = true;      // v1.78.2: kolom per paket (Paket A/B/C) atau per rombel
   String _bulan = '';         // v1.79.0: '' = mingguan (tanpa tanggal); 'yyyy-MM' = bulan tertentu, dengan tanggal
+
+  bool _lama = false;         // v1.207.1: mingguan: semester yang sedang berjalan, bukan semester berikutnya yang sudah ditetapkan
 
   static const _namaBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   static String _teksBulan(String ym) => '${_namaBulan[int.parse(ym.substring(5, 7)) - 1]} ${ym.substring(0, 4)}';
@@ -112,6 +122,7 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
 
   List<Map<String, dynamic>> _jadwal(Map<String, dynamic> d) => daftar(d['pemetaan']).map(peta).where((x) {
         if (_bulan.isNotEmpty && _tanggal(x, _bulan).isEmpty) return false;   // v1.79.0: tidak ada pertemuan di bulan itu
+        if (_bulan.isEmpty && !jadwalSemester(x, teks(d['ganti']), _lama)) return false;
         return _cocokUnit(x);
       }).toList();
 
@@ -149,6 +160,9 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
     }
     final namaUnit = _unit.isEmpty ? 'Semua unit' : teks(daftar(d['unit']).map(peta).where((u) => teks(u['id']) == _unit).firstOrNull?['nama'], _unit);
     b.write('<h2>JADWAL TATAP MUKA ${_bulan.isEmpty ? 'MINGGUAN' : 'BULAN ${_teksBulan(_bulan).toUpperCase()}'}</h2>');
+    final ganti = teks(d['ganti']);
+    final smt = ganti.isEmpty || _bulan.isNotEmpty ? '' : '${teks(daftar(d['semester'])[_lama ? 0 : 1])}, ${_lama ? 'sebelum' : 'mulai'} ${tanggalPanjang(ganti)}';
+    if (smt.isNotEmpty) b.write('<p class="sub"><b>${escHtml(smt)}</b></p>');
     b.write('<p class="sub">Unit: <b>${escHtml(namaUnit)}</b></p>');
     final kaki = '<p class="kaki">Dicetak ${escHtml(teks(d['dibuat']))} oleh ${escHtml(teks(d['oleh']))}</p>';
     if (js.isEmpty) {
@@ -293,7 +307,7 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Cetak Jadwal')),
       body: Muatan<Map<String, dynamic>>(
-        muat: () async => peta(await Api.instance('waStafJadwalCetak', [_t], const Duration(minutes: 2))),
+        muat: () async => peta(await Api.instance('waStafJadwalCetak', [_t, {'rencana': true}], const Duration(minutes: 2))),
         bangun: (context, d, segarkan) {
           _data = d;
           final cs = Theme.of(context).colorScheme;
@@ -345,6 +359,17 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
               child: Text(_bulan.isEmpty ? 'Pola mingguan: jadwal selang-seling diberi tanda Mg 1 & 3 / Mg 2 & 4.' : 'Hanya jadwal yang ada pertemuannya di ${_teksBulan(_bulan)}. Tanggal pertemuan ditulis di kolom Sesi.',
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
             ),
+            if (_bulan.isEmpty && teks(d['ganti']).isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final lama in [false, true])
+                  ChoiceChip(label: Text(teks(daftar(d['semester'])[lama ? 0 : 1])), selected: _lama == lama, onSelected: (_) => setState(() => _lama = lama)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Semester berganti pada ${tanggalPanjang(teks(d['ganti']))}.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ),
+            ],
             const JudulBagian('Tampilan kolom'),
             SegmentedButton<bool>(
               segments: const [

@@ -1,3 +1,4 @@
+import 'package:elearning_staf/jadwal/cetak_jadwal.dart';
 import 'package:elearning_staf/jadwal/ganti_tutor.dart';
 import 'package:elearning_staf/jadwal/pengampu.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,12 @@ void main() {
   test('ganti tutor: ringkasan per mapel dan unit', () {
     Map<String, dynamic> b(String m, String r, String u) => {'mapel': m, 'rombel': r, 'unit': 'Unit Belajar $u'};
     expect(ringkasPindah([b('IPA', 'B7', 'Losari'), b('IPA', 'B8', 'Losari'), b('IPA', 'B7', 'Sampiran')]), ['IPA B7, B8 (Losari)', 'IPA B7 (Sampiran)']);
+  });
+
+  test('cetak mingguan: satu semester saja', () {
+    final l = [{'dari': '2026-11-20', 'sampai': '2027-01-10'}, {'dari': '2027-01-11', 'sampai': ''}, {'dari': '2026-11-20', 'sampai': ''}];
+    List<bool> cek(String ganti, bool lama) => [for (final x in l) jadwalSemester(x, ganti, lama)];
+    expect([cek('2027-01-11', false), cek('2027-01-11', true), cek('', false)], [[false, true, true], [true, false, true], [true, true, true]]);
   });
 
   test('ringkasan per unit', () {

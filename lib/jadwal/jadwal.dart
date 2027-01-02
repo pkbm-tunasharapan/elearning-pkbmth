@@ -146,7 +146,8 @@ class _JadwalScreenState extends State<JadwalScreen> {
       title: Text('${teks(x['namaMapel'])} · ${teks(x['namaRombel'])}', maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text([teks(x['namaTutor']), if (teks(x['namaUnit']).isNotEmpty) teks(x['namaUnit']), if (teks(x['slot']).isNotEmpty) teks(x['slot']),
         if (!status && teks(x['minggu']).isNotEmpty) teksMinggu(teks(x['minggu'])),
-        if (teks(x['teksLokasi']).isNotEmpty) '📍 ${teks(x['teksLokasi'])}', if (!status && teks(x['sampai']).isNotEmpty) 's.d. ${tglIndo(teks(x['sampai']))}'].join(' · ')),
+        if (teks(x['teksLokasi']).isNotEmpty) '📍 ${teks(x['teksLokasi'])}', if (!status && teks(x['dari']).compareTo(tglIso(DateTime.now())) > 0) 'mulai ${tglIndo(teks(x['dari']))}',
+        if (!status && teks(x['sampai']).isNotEmpty) 's.d. ${tglIndo(teks(x['sampai']))}', if (!status && teks(x['berikut']).isNotEmpty) 'mulai ${tglIndo(teks(data?['ganti']))}: ${teks(x['berikut'])}'].join(' · ')),
       trailing: pilih
           ? Checkbox(value: _pilih.contains(id), onChanged: (v) => setState(() => v == true ? _pilih.add(id) : _pilih.remove(id)))
           : status
