@@ -3009,13 +3009,17 @@ function nilDiskusi_(per) {
   try { if (!jwUtama_()) nilDiskusiBanding_(per, d); } catch (eB) {}   // Rancangan 07: tab Jawaban sudah dari Supabase
   return d;
 }
-function nilDiskusiSheet_(per) {
-  var disk = {}, v = getSheetData(CONFIG.SHEETS.JAWABAN), t0 = Date.now();
+// unik: baris ganda (materi & siswa sama) dihitung sekali, yang terakhir, sama seperti bl_jawaban. Hanya untuk pembanding.
+function nilDiskusiSheet_(per, unik) {
+  var disk = {}, akhir = {}, v = getSheetData(CONFIG.SHEETS.JAWABAN), t0 = Date.now();
   if (v.length) {
     var hd = v[0].map(function(z) { return String(z).trim(); });
-    var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iS = hd.indexOf('Nama Siswa'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Waktu Kirim');
+    var iM = hd.indexOf('ID Mapel'), iJ = hd.indexOf('Jenis'), iS = hd.indexOf('Nama Siswa'), iN = hd.indexOf('Nilai'), iW = hd.indexOf('Waktu Kirim'), iT = hd.indexOf('ID Materi');
+    var kt = function(x) { return sTeks_(x[iT]).trim() + '|' + normNama_(x[iS]); };
+    if (unik) for (var b = 1; b < v.length; b++) akhir[kt(v[b])] = b;
     for (var a = 1; a < v.length; a++) {
       if (sTeks_(v[a][iJ]).trim() !== 'Diskusi') continue;
+      if (unik && akhir[kt(v[a])] !== a) continue;
       var nil = sTeks_(v[a][iN]).trim();
       if (nil === '' || isNaN(Number(nil.replace(',', '.')))) continue;
       var tgl = absTgl_(v[a][iW]);
@@ -3042,11 +3046,15 @@ function nilDiskusiBanding_(per, d) {
   var c = CacheService.getScriptCache(), kk = 'nld_banding';
   if (c.get(kk)) return;
   c.put(kk, '1', 1800);
-  var s = nilDiskusiSb_(per), beda = [];
+  var s = nilDiskusiSb_(per), beda = [], banding = function(d) {
+  beda = [];
   Object.keys(d).concat(Object.keys(s).filter(function(x) { return !d[x]; })).forEach(function(x) {
     var a = d[x] || { sum: 0, jml: 0 }, b = s[x] || { sum: 0, jml: 0 };
     if (a.jml !== b.jml || Math.abs(a.sum - b.sum) > 0.001) beda.push(x + ' sheet ' + a.sum + '/' + a.jml + ' sb ' + b.sum + '/' + b.jml);
   });
+  };
+  banding(d);
+  if (beda.length) banding(nilDiskusiSheet_(per, true));   // v1.211.0: baris ganda di Spreadsheet bukan perbedaan
   try { opsCatat_('banding', beda.length ? 'nld_beda' : 'nld_sama', beda.length); } catch (eO) {}
   if (beda.length) pmlCatatGalat_('server', 'nilDiskusiBanding_', beda.length + ' kunci beda (' + per.tahun + ' ' + per.semester + ')', beda.slice(0, 5).join('; '));
 }

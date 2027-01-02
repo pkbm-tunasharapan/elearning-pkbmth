@@ -9,7 +9,7 @@
 // - Sheet hanya salinan cadangan, ditulis ulang sekali sehari sesudah sinkron penuh (jwSalin_).
 // =====================================================================
 
-var JWB = { JENIS: 'jwb', TAB: 'Jawaban', POTONG: 200, MEMO_MS: 10000, MAKS_KIRIM: 2000,
+var JWB = { JENIS: 'jwb', TAB: 'Jawaban', POTONG: 200, MEMO_MS: 10000, MAKS_KIRIM: 2000, BAGIAN: 6, BAGIAN_PENUH: 12,
   // nama kolom -> kunci RPC
   KOL: [['ID Rombel', 'r'], ['ID Mapel', 'm'], ['Nama Mapel', 'nm'], ['ID Materi', 'id'], ['Judul Materi', 'jd'], ['Jenis', 'je'], ['Nama Siswa', 'nama'],
     ['Jawaban', 'jw'], ['Nilai', 'nl'], ['Waktu Kirim', 'wm'], ['Komentar Tutor', 'ko'], ['Dinilai Oleh', 'pe'], ['Waktu Dinilai', 'wn']] };
@@ -45,6 +45,12 @@ function jwBaris_(x) { return JWB.KOL.map(function(k, i) { return jwSel_(k[1], x
 
 // saring: { m: ID Mapel, k: nama ternormalisasi, penuh: true = teks jawaban utuh }
 function jwBaca_(saring) {
+  if (!saring.m && !saring.k) {   // v1.211.0: seluruh tabel dibaca per bagian (SQL 36). Urutan: waktu kirim, ID materi, nama
+    var d = bljRpcBagian_('jw_baca_bagian', { p_potong: saring.penuh ? null : JWB.POTONG }, saring.penuh ? JWB.BAGIAN_PENUH : JWB.BAGIAN);
+    if (!d) throw new Error('Data jawaban tidak dapat dibaca. Coba lagi.');
+    var u = function(a, b) { return a < b ? -1 : a > b ? 1 : 0; };
+    return d.sort(function(a, b) { return (Number(a[9]) || 0) - (Number(b[9]) || 0) || u(String(a[3]), String(b[3])) || u(String(a[6]), String(b[6])); });
+  }
   return jwRpc_('jw_baca', { p_mapel: saring.m || null, p_kunci: saring.k || null, p_potong: saring.penuh ? null : JWB.POTONG }, true) || [];
 }
 function jwLembar_(saring) {

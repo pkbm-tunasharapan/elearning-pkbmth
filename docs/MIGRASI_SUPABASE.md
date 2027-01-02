@@ -869,6 +869,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.211.0: jawaban dan absensi dibaca per bagian (SQL 36)
+
+- Peran `anon` dibatasi 3 detik per permintaan, sedangkan membaca seluruh `bl_jawaban` utuh butuh sampai 8 detik. Karena itu `jwBanding_` selalu gagal tanpa jejak, dan sakelar `jwb` belum aman.
+- SQL `36_baca_per_bagian.sql`: `jw_baca_bagian` dan `ab_baca_bagian` (hanya baca). `bljRpcBagian_` mengambil 3 bagian sekaligus; bagian yang gagal diulang, dan bila tetap gagal seluruh pembacaan dibatalkan.
+- Pembanding yang gagal kini tercatat di Log Galat. Baris ganda di Spreadsheet tidak lagi dihitung sebagai perbedaan (`abBanding_`, `nilDiskusiBanding_`).
+- Sakelar `abo` dan `jwb` tetap mati sampai pembandingnya menulis `abo_sama` dan `jwb_sama`.
+
 ## v1.210.0: salinan disegarkan begitu kode server baru terpasang
 
 - Alur "Unggah Apps Script" menulis waktu pemasangan ke `KodeDipasang.gs` (`KODE_DIPASANG`), lalu memanggil `ping`. `salRilisBaru_` (SalinanSegar.gs) menandai semua salinan basi dan langsung menghitungnya ulang: data induk, nilai, menu, beranda, materi.

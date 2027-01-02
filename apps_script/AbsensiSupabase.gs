@@ -8,7 +8,7 @@
 // - Sheet hanya salinan cadangan (abSalin_ dari pemicu).
 // =====================================================================
 
-var ABO = { JENIS: 'abo', PROP_SIDIK: 'ABO_SIDIK' };
+var ABO = { JENIS: 'abo', BAGIAN: 4, PROP_SIDIK: 'ABO_SIDIK' };
 var ABO_MEMO_ = { semua: null, tiruan: null };
 
 function abUtama_() {
@@ -25,8 +25,15 @@ function abLupakan_() { ABO_MEMO_.semua = null; ABO_MEMO_.tiruan = null; }
 
 // Baris RPC: [id_rombel, id_mapel, smt, n, nama, status, waktu, catatan, kunci_nama]
 function abSemua_() {
-  if (!ABO_MEMO_.semua) ABO_MEMO_.semua = abRpc_('ab_baca', { p_mapel: null }) || [];
+  if (!ABO_MEMO_.semua) ABO_MEMO_.semua = abBacaSemuaRpc_();
   return ABO_MEMO_.semua;
+}
+// v1.211.0: dibaca per bagian (SQL 36). Urutan: ID mapel, semester, sesi, nama.
+function abBacaSemuaRpc_() {
+  var d = bljRpcBagian_('ab_baca_bagian', {}, ABO.BAGIAN);
+  if (!d) throw new Error('Absensi di Supabase tidak dapat dibaca. Coba lagi.');
+  var u = function(a, b) { return a < b ? -1 : a > b ? 1 : 0; };
+  return d.sort(function(a, b) { return u(String(a[1]), String(b[1])) || a[2] - b[2] || a[3] - b[3] || u(String(a[8]), String(b[8])); });
 }
 
 function abNamaMapelFn_() {
@@ -158,7 +165,7 @@ function abSalin_() {
 function abBanding_(per) {
   if (abUtama_()) return null;
   var sb = {}, beda = [];
-  (abRpc_('ab_baca', { p_mapel: null }) || []).forEach(function(x) { sb[x[1] + '|' + x[8] + '|' + x[2] + '|' + x[3]] = [x[0], x[5], x[6]].join('~'); });
+  abBacaSemuaRpc_().forEach(function(x) { sb[x[1] + '|' + x[8] + '|' + x[2] + '|' + x[3]] = [x[0], x[5], x[6]].join('~'); });
   Object.keys(per).forEach(function(k) {
     Object.keys(per[k].a).forEach(function(n) {
       var a = per[k].a[n], kk = k + '|' + n;
@@ -180,7 +187,7 @@ function abCocokkan() {
     kunciSheet[String(v[i][1]).trim() + '|' + (Number(v[i][3]) || 0) + '|' + (Number(v[i][4]) || 0) + '|' + normNama_(v[i][5])] = 1;
   }
   var sb = {};
-  abRpc_('ab_baca', { p_mapel: null }).forEach(function(x) { sb[x[1] + '|' + x[2] + '|' + x[3] + '|' + x[8]] = 1; });
+  abBacaSemuaRpc_().forEach(function(x) { sb[x[1] + '|' + x[2] + '|' + x[3] + '|' + x[8]] = 1; });
   var hanyaSheet = Object.keys(kunciSheet).filter(function(k) { return !sb[k]; }), hanyaSb = Object.keys(sb).filter(function(k) { return !kunciSheet[k]; });
   var h = { sheet: Object.keys(kunciSheet).length, supabase: Object.keys(sb).length, hanyaSheet: hanyaSheet.length, hanyaSupabase: hanyaSb.length,
     contohSheet: hanyaSheet.slice(0, 5), contohSupabase: hanyaSb.slice(0, 5) };

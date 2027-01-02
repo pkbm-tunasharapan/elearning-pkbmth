@@ -170,7 +170,8 @@ function bljMentah_() {
       var e = ambil(r.idMapel, r.nama);
       e.d[abIdItem_(r.smt, r.n)] = { jawaban: r.status, nilai: '', waktu: r.waktu, waktuMs: r.waktuMs, catatan: r.catatan };
       e.rb[r.idRombel] = 1;
-      e.a[r.smt + '|' + r.n] = { smt: r.smt, n: r.n, nama: r.nama, r: r.idRombel, st: r.status, w: r.waktu, c: r.catatan };
+      if (!e.a[r.smt + '|' + r.n]) e.a[r.smt + '|' + r.n] = {   // baris ganda: absen pertama yang dipakai, sama seperti bl_absensi
+        smt: r.smt, n: r.n, nama: r.nama, r: r.idRombel, st: r.status, w: r.waktu, c: r.catatan };
     });
   } catch (eA) {}
   bljWaktu_('baca jawaban+absensi');
@@ -304,6 +305,41 @@ function bljRpcBaca_(fn, isi) {
   Utilities.sleep(1500);
   return bljRpc_(fn, isi);
 }
+// v1.211.0: tabel besar dibaca per bagian (SQL 36), supaya tiap permintaan jauh di bawah batas 3 detik. Yang gagal diulang satu per satu.
+// Hasil: gabungan semua baris (belum berurutan), atau null bila ada bagian yang tetap gagal: data setengah jadi tidak boleh dipakai.
+function bljRpcBagian_(fn, isi, dari) {
+  var semua = [], daftar = [];
+  for (var i = 0; i < dari; i++) { var x = { p_bagian: i, p_dari: dari }; Object.keys(isi).forEach(function(k) { x[k] = isi[k]; }); daftar.push(x); }
+  for (var j = 0; j < daftar.length; j += BLJ_BAGIAN_SEKALI) {
+    var potong = daftar.slice(j, j + BLJ_BAGIAN_SEKALI), hasil = bljRpcBanyak_(fn, potong);
+    for (var h = 0; h < potong.length; h++) {
+      var r = hasil[h];
+      if (!r || r.kode !== 200) r = bljRpcBaca_(fn, potong[h]);
+      if (!r || r.kode !== 200 || !Array.isArray(r.data)) return null;
+      semua = semua.concat(r.data);
+    }
+  }
+  return semua;
+}
+var BLJ_BAGIAN_SEKALI = 3;
+function bljRpcBanyak_(fn, daftar) {
+  var t0 = Date.now();
+  try {
+    var rahasia = pndRahasia_();
+    if (!rahasia) return [];
+    return UrlFetchApp.fetchAll(daftar.map(function(isi) {
+      isi.p_rahasia = rahasia;
+      try { opsCatat_('kuota', 'urlfetch_rpc', 0); } catch (eO) {}
+      return { url: PND.URL + '/rest/v1/rpc/' + fn, method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { apikey: PND.KUNCI_PUBLIK }, payload: JSON.stringify(isi) };
+    })).map(function(res) {
+      var data = null;
+      try { data = JSON.parse(res.getContentText()); } catch (e) {}
+      return { kode: res.getResponseCode(), data: data };
+    });
+  } catch (e) { return []; }
+  finally { if (typeof opsRinci_ === 'function') opsRinci_('rpc:' + fn, t0); }
+}
 function bljRpc0_(fn, isi) {
   try {
     var rahasia = pndRahasia_();
@@ -338,6 +374,9 @@ function bljStatusTulis_(sidik, tahan, sidikAcuan) {
     if (s.length < 95000) c.put('blj_status', s, 21600); else c.remove('blj_status');
   } catch (e) {}
 }
+
+// v1.211.0: pembanding yang gagal harus terlihat; tanpa catatan, 'tidak ada hasil' mudah disangka 'tidak ada perbedaan'.
+function bljBandingGagal_(fn, e) { try { pmlCatatGalat_('pemicu', fn, String(e && e.message || e), e && e.stack, '', ''); } catch (eL) {} }
 
 // Pengukur waktu per tahap (Logger, terlihat di Executions).
 var BLJ_T0_ = 0;
@@ -415,8 +454,8 @@ function bljSinkron_(penuh) {
   if (kode === 200) {
     bljStatusTulis_(sidik, hasil.tahan, sidikAcuan);
     if (penuh) {
-      try { abBanding_(per); } catch (eAb) {}
-      try { jwBanding_(per); } catch (eJw) {}
+      try { abBanding_(per); } catch (eAb) { bljBandingGagal_('abBanding_', eAb); }
+      try { jwBanding_(per); } catch (eJw) { bljBandingGagal_('jwBanding_', eJw); }
       try { jwSalin_(); } catch (eJs) { try { pmlCatatGalat_('pemicu', 'jwSalin_', String(eJs && eJs.message || eJs), eJs && eJs.stack, '', ''); } catch (eJl) {} }
     }
     var sp = PropertiesService.getScriptProperties();

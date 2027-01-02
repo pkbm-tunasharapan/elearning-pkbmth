@@ -78,6 +78,8 @@ for (const f of berkas) {
   }
 }
 
+konteks.bljRpcBanyak_ = (fn, d) => d.map((x) => konteks.bljRpc_(fn, x));   // v1.211.0: tanpa jaringan
+
 // ---------- kerangka tes ----------
 let lulus = 0, gagal = 0;
 function tes(nama, fn) {
@@ -3923,7 +3925,7 @@ tes('v1.205.2: absensi & nilai diskusi yang ditulis staf langsung dikirim, hanya
   // pembanding Sheet vs Supabase
   const ops = [];
   const sb = [['R1', 'M1', 1, 1, 'Ani', 'Hadir', 'w', '', 'ani']];
-  gantiG({ abUtama_: () => false, abRpc_: () => sb, opsCatat_: (a, b, n) => ops.push([b, n]), pmlCatatGalat_: () => {} }, () => {
+  gantiG({ abUtama_: () => false, bljRpcBagian_: () => sb.slice(), opsCatat_: (a, b, n) => ops.push([b, n]), pmlCatatGalat_: () => {} }, () => {
     const p = (r) => ({ 'M1|ani': { a: { '1|1': { r, st: 'Hadir', w: 'w' } } } });
     sama([g.abBanding_(p('R1')), g.abBanding_(p('R2')), g.abBanding_({})], [0, 1, 1]);
     sama(ops, [['abo_sama', 0], ['abo_beda', 1], ['abo_beda', 1]]);
@@ -3944,6 +3946,7 @@ function dbJawaban(baris) {
   db.fn = (fn, isi) => {
     isi = JSON.parse(JSON.stringify(isi)); db.rpc.push([fn, isi]);
     if (db.gagal) return { kode: 500 };
+    if (fn === 'jw_baca_bagian') return { kode: 200, data: db.baris.filter((x, i) => i % isi.p_dari === isi.p_bagian).map((x) => x.map((y, i) => (i === 7 && isi.p_potong ? y.slice(0, isi.p_potong) : y))) };
     if (fn === 'jw_baca') return { kode: 200, data: db.baris.filter((x) => (!isi.p_mapel || x[1] === isi.p_mapel) && (!isi.p_kunci || g.normNama_(x[6]) === isi.p_kunci))
       .map((x) => x.map((y, i) => (i === 7 && isi.p_potong ? y.slice(0, isi.p_potong) : y))) };
     if (fn === 'jw_ubah') {
@@ -7014,6 +7017,7 @@ tes('Rancangan 05c: Absensi dari bl_absensi (lembar tiruan: tulis = upsert, gant
     g.getNamaMapel_ = (id) => 'Mapel ' + id;
     g.bljRpc_ = (fn, isi) => {
       panggil.push([fn, JSON.parse(JSON.stringify(isi))]);
+      if (fn === 'ab_baca_bagian') return { kode: 200, data: db.filter((x, i) => i % isi.p_dari === isi.p_bagian) };
       if (fn === 'ab_baca') return { kode: 200, data: isi.p_mapel ? db.filter((x) => x[1] === isi.p_mapel) : db };
       return { kode: 200, data: {} };
     };
@@ -8012,6 +8016,31 @@ tes('v1.210.0 kode server baru: salinan ditandai lalu dihitung ulang sekali, kod
       sama([jalan(200), jejak], [true, ['cache', 'its!', 'nsb!', 'salinan_tandai bdn,induk,materi,belajar true true', 'its true', 'nsb true']]);
       sama([jalan(200), jalan(100), jejak.length, props.SAL_RILIS], [false, false, 6, '200'], 'sekali saja, hanya maju');
     } finally { g.KODE_DIPASANG = lama; }
+  });
+});
+
+tes('v1.211.0 baca per bagian: semua bagian digabung, yang gagal diulang, gagal terus = tidak ada hasil setengah jadi; baris ganda bukan perbedaan', () => {
+  const sekali = [], ulang = [];
+  let rusak = 0;
+  gantiG({ bljRpcBanyak_: (fn, d) => { sekali.push(d.length); return d.map((x) => (x.p_bagian === 4 ? { kode: 500 } : { kode: 200, data: [[fn, x.p_bagian, x.p_dari, x.p_potong]] })); },
+    bljRpcBaca_: (fn, x) => { ulang.push(x.p_bagian); return rusak ? { kode: 500 } : { kode: 200, data: [['ulang', x.p_bagian]] }; } }, () => {
+    const h = g.bljRpcBagian_('f', { p_potong: 200 }, 7);
+    sama([h.length, h[0], h[4], sekali, ulang], [7, ['f', 0, 7, 200], ['ulang', 4], [3, 3, 1], [4]]);
+    rusak = 1; sama(g.bljRpcBagian_('f', {}, 7), null);
+    let pesan = ''; try { g.jwBaca_({ penuh: true }); } catch (e) { pesan = e.message; }
+    sama(/tidak dapat dibaca/.test(pesan), true);
+  });
+  // urutan: tanpa waktu dulu, lalu waktu, ID materi, nama
+  const b = (id, nama, w) => ['R', 'M', '', id, '', 'Diskusi', nama, 'x', '80', w, '', '', ''];
+  gantiG({ bljRpcBagian_: () => [b('T2', 'B', 5), b('T1', 'B', 5), b('T1', 'A', 5), b('T9', 'Z', 0)] }, () => sama(g.jwBaca_({}).map((x) => x[3] + x[6]), ['T9Z', 'T1A', 'T1B', 'T2B']));
+  // diskusi tercatat dua kali di Spreadsheet
+  const v = [['ID Mapel', 'ID Materi', 'Jenis', 'Nama Siswa', 'Nilai', 'Waktu Kirim'], ['M', 'T1', 'Diskusi', 'Ani', '85', ''], ['M', 'T1', 'Diskusi', 'Ani', '77', ''], ['M', 'T2', 'Diskusi', 'Ani', '70', '']], ops = [];
+  let sb = { 'M|ani': { sum: 147, jml: 2 } };
+  gantiG({ getSheetData: () => v, CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) }, nilDiskusiSb_: () => sb, opsCatat_: (x, y, n) => { if (x === 'banding') ops.push([y, n]); }, pmlCatatGalat_: () => {} }, () => {
+    const per = { dari: '', sampai: '' }, d = g.nilDiskusiSheet_(per);
+    sama(d, { 'M|ani': { sum: 232, jml: 3 } }, 'hitungan nilai tidak berubah');
+    g.nilDiskusiBanding_(per, d); sb = { 'M|ani': { sum: 140, jml: 2 } }; g.nilDiskusiBanding_(per, d);
+    sama(ops, [['nld_sama', 0], ['nld_beda', 1]]);
   });
 });
 
