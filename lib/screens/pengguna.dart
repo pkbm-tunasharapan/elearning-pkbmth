@@ -146,6 +146,7 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
                         Text(teks(p['nama']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                         Lencana(teks(p['peran'], 'tanpa peran'), warna: teks(p['peran']) == 'Admin' ? Colors.deepPurple : null),
                         if (teks(p['status']) != 'Aktif') Lencana(teks(p['status'], 'Nonaktif'), warna: cs.outline),
+                        if (p['dataDiriKurang'] == true) const Lencana('NIK/alamat belum diisi', warna: Colors.orange),
                         if (p['tambahanTutor'] == true) const Lencana('+ Tugas tambahan: Tutor', warna: Colors.teal),
                       ]),
                       const SizedBox(height: 4),

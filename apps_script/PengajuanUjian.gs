@@ -1963,7 +1963,7 @@ function waStafProfil(token) {
   var mt = stafDariToken_(token);
   if (mt.mantan) return { nama: mt.nama, peran: 'Tutor', mantan: true, mapel: [], izin: {}, pengajuan: [] };   // v1.202.0
   var r = waStafProfilAsliDt_(token);
-  if (r && typeof r === 'object') r.kontrakWajib = ktrTerkunci_(mt);   // v1.203.0
+  if (r && typeof r === 'object') { r.kontrakWajib = ktrTerkunci_(mt); r.dataDiriWajib = dtdKurang_(mt); }   // v1.203.0, v1.213.0
   // v1.41.0: izin per fitur untuk menu aplikasi + nama peran kustom
   try { var pz = stafDariToken_(token); if (r && typeof r === 'object') { r.izin = izPetaPengguna_(pz); r.peranKustom = pz.peranKustom || ''; } } catch (eZ) {}
   // v1.73.0: tugas tambahan Tutor -> aplikasi menampilkan tombol ganti mode

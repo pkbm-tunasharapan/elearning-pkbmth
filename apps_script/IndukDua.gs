@@ -31,7 +31,7 @@ var IN2 = {
     tutor: { tab: 'TUTOR', awalan: 'TT-', bool: { aktif: 1, pribadi: 1 },
       kol: [['ID TUTOR', 'id'], ['NIK', 'nik'], ['NAMA TUTOR', 'nama'], ['EMAIL', 'email'], ['NO HP', 'hp'], ['AKTIF', 'aktif'],
         ['METODE PEMBAYARAN', 'metode'], ['E-WALLET', 'ewallet'], ['NOMOR E-WALLET', 'no_ewallet'], ['NAMA BANK', 'bank'],
-        ['NOMOR REKENING', 'rekening'], ['ATAS NAMA PRIBADI', 'pribadi'], ['ATAS NAMA', 'atas_nama']] },
+        ['NOMOR REKENING', 'rekening'], ['ATAS NAMA PRIBADI', 'pribadi'], ['ATAS NAMA', 'atas_nama'], ['ALAMAT', 'alamat']] },   // ALAMAT: v1.213.0
     mapel: { tab: 'MAPEL', kol: [['KODE MAPEL', 'kode'], ['NAMA MAPEL', 'nama'], ['KELOMPOK', 'kelompok'], ['JENJANG', 'jenjang']] },
     rombel: { tab: 'ROMBEL', awalan: '', bool: { aktif: 1 },
       kol: [['ID ROMBEL', 'id'], ['NAMA ROMBEL', 'nama'], ['PROGRAM', 'program'], ['TINGKAT', 'tingkat'], ['TUTOR', 'tutor'], ['AKTIF', 'aktif']] },

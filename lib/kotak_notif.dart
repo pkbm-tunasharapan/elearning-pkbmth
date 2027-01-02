@@ -66,6 +66,7 @@ Future<void> bukaAksiNotif(BuildContext context, String aksi) async {
   final nav = Navigator.of(context);
   final siswa = SesiSiswa.instance.masuk;
   Widget? layar;
+  if (!siswa && Sesi.instance.dataDiriWajib) return nav.popUntil((r) => r.isFirst);   // v1.213.0
   switch (aksi) {
     case 'kelayakan':
       if (!siswa) layar = _bungkus('Analisa Kelayakan Ujian', const KelayakanScreen());

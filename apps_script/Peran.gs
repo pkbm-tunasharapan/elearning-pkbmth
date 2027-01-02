@@ -517,7 +517,7 @@ function waAdminDaftar(token) {
   return {
     pengguna: bacaPengguna_().map(function(p) {
       return { id: p.id, nama: p.nama, peran: p.peranKustom || p.peran, peranDasar: p.peran, kode: '', hp: p.hp,   // Rancangan 02c: kode tidak pernah dikirim
-        status: p.status, jumlahMapel: jumlah[p.id] || 0,
+        status: p.status, jumlahMapel: jumlah[p.id] || 0, dataDiriKurang: p.status === 'Aktif' && dtdKurang_(p),
         tambahanTutor: typeof tgTambahanTutor_ === 'function' && tgTambahanTutor_(p) };
     }),
     peranTersedia: (function() { try { return izRingkasPeran_().filter(function(r) { return r.status !== 'Nonaktif'; }).map(function(r) { return { nama: r.nama, dasar: r.dasar, bawaan: r.bawaan }; }); } catch (e) { return []; } })(),

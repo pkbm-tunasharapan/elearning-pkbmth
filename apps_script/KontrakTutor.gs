@@ -10,7 +10,7 @@ var KTR = { TAB: 'KONTRAK TUTOR', PROP: 'KTR_KUNCI', TTD_MAKS: 45000, VERSI: 1,
   HDR: ['ID', 'PERIODE', 'ID TUTOR', 'NAMA', 'ID PENGGUNA', 'STATUS', 'NOMOR', 'DITERBITKAN OLEH', 'DITERBITKAN PADA', 'DIBACA PADA', 'DISETUJUI PADA', 'NIK', 'ALAMAT', 'TTD', 'PARAF',
     'NOMOR SK', 'NOMOR ST', 'KEBERATAN', 'JAWABAN', 'ISI', 'SIDIK', 'TTD KS', 'PENGGANTI'],
   PIMPINAN: ['Kepala Sekolah', 'Admin', 'Superadmin'], TUNGGU: ['Terkirim', 'Dibaca'], HIDUP: ['Terkirim', 'Dibaca', 'Keberatan', 'Disetujui'],
-  BOLEH: /^waStaf(Profil|ProfilAkun|ProfilAkunSimpan|Kontrak\w*|Pengunduran\w*|Keluar|RuangCek)$|^waNotif/ };
+  BOLEH: /^waStaf(Profil|ProfilAkun|ProfilAkunSimpan|DataDiri|DataDiriSimpan|Kontrak\w*|Pengunduran\w*|Keluar|RuangCek)$|^waNotif/ };
 
 // ---------- penyimpanan ----------
 function ktrBaca_() {
@@ -294,9 +294,8 @@ function ktrTutor_(token) {
 }
 function ktrMilik_(data, idTutor) { return data.filter(function(x) { return x['ID TUTOR'] === idTutor && KTR.HIDUP.indexOf(x.STATUS) >= 0; }); }
 function waStafKontrakSaya(token) {
-  var s = ktrTutor_(token), t = absBaca_('TUTOR'), nik = '', l = ktrMilik_(ktrBaca_().data, s.id).reverse();
-  for (var i = 1; i < t.v.length; i++) if (sTeks_(absNilai_(t, t.v[i], 'ID TUTOR')).trim() === s.id) nik = sTeks_(absNilai_(t, t.v[i], 'NIK')).replace(/\D/g, '');
-  var alamat = (l.filter(function(x) { return x.ALAMAT; })[0] || {}).ALAMAT || '';
+  var s = ktrTutor_(token), dd = dtdBaca_(s.id), nik = dd.nik, l = ktrMilik_(ktrBaca_().data, s.id).reverse();
+  var alamat = dd.alamat || (l.filter(function(x) { return x.ALAMAT; })[0] || {}).ALAMAT || '';
   return { wajib: ktrTerkunci_(s.p), nik: nik, alamat: alamat, data: l.map(function(x) {
     var d = ktrJson_(x.ISI);
     return { id: x.ID, periode: d.per, status: x.STATUS, nomor: x.NOMOR, dikirim: x['DITERBITKAN PADA'], dibaca: x['DIBACA PADA'], disetujui: x['DISETUJUI PADA'], nomorSk: x['NOMOR SK'], nomorSt: x['NOMOR ST'],
@@ -309,7 +308,7 @@ function waStafKontrakSetujui(token, d) {
   if (!d || d.setuju !== true) throw new Error('Centang dulu pernyataan persetujuan.');
   if (nik.length !== 16) throw new Error('NIK harus 16 angka.');
   if (alamat.length < 10) throw new Error('Tulis alamat lengkap.');
-  var ttd = ktrGambar_(d.ttd, 'Tanda tangan'), paraf = ktrGambar_(d.paraf, 'Paraf');
+  var ttd = ktrGambar_(d.ttd, 'Tanda tangan'), paraf = ktrGambar_(d.paraf, 'Paraf'), baru = false;
   ktrKunciLock_(function() {
     var b = ktrBaca_();
     x = ktrMilik_(b.data, s.id).filter(function(o) { return o.ID === String(d.id || ''); })[0];
@@ -323,7 +322,10 @@ function waStafKontrakSetujui(token, d) {
     ktrUbah_(b.t, x, { 'NOMOR SK': no('Surat Keputusan', 'Pengangkatan Tutor', 'ktrsk'), 'NOMOR ST': no('Surat Tugas', 'Surat Tugas Tutor', 'ktrst'),
       'NIK': nik, 'ALAMAT': alamat, 'TTD': ttd, 'PARAF': paraf, 'DISETUJUI PADA': absWaktu_(), 'STATUS': 'Disetujui' });
     ktrKunciSelaras_(b.data);
+    baru = true;
+    try { dtdTulis_(s.id, { nik: nik, alamat: alamat }, s.p.nama); } catch (eD) { pmlCatatGalat_('server', 'dtdTulis_', String(eD && eD.message || eD), '', '', s.p.id); }   // v1.213.0
   });
+  if (!baru) return waStafKontrakSaya(token);
   catat_('Tutor', s.p.id, s.p.nama, 'Setujui kontrak kerja', x.NOMOR, 'OK');
   npKirim_('kontrak_admin', { judul: 'Kontrak tutor disetujui', isi: x.NAMA + ' menyetujui kontrak kerja. SK dan Surat Tugas sudah terbit.', aksi: 'kontrak_tutor', ref: 'ktrs|' + x.ID });
   return waStafKontrakSaya(token);

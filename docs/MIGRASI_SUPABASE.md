@@ -869,6 +869,13 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.213.0: NIK dan alamat tutor wajib diisi (SQL 37)
+
+- Kolom baru `tutor.alamat` (tab TUTOR: ALAMAT, ditambahkan sendiri oleh `in2Salin_`). Server `DataDiriTutor.gs`, layar `lib/pengguna/data_diri.dart` (Profil > NIK dan alamat).
+- `waStafProfil.dataDiriWajib`: aplikasi tutor hanya menampilkan isian itu sampai lengkap. Server tidak memblokir fungsi lain, jadi aplikasi lama tetap jalan tetapi tidak dipaksa.
+- Formulir kontrak terisi dari sini; NIK dan alamat saat menyetujui kontrak ditulis balik. Kontrak yang sudah disetujui tidak berubah.
+- Kelola Pengguna menandai tutor aktif yang belum mengisi.
+
 ## v1.212.0: Kelola Pengguna menyebut semester ampuan
 
 - Keterangan "Mengampu ..." berasal dari tab Enrollment Tutor, yaitu semester yang sedang berjalan. Kini disebut semesternya, dan rencana semester berikutnya ditulis di baris kedua (`rpgAmpuPengguna_`).

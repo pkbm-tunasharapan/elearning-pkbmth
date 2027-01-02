@@ -57,6 +57,15 @@ class Sesi extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// v1.213.0: NIK dan alamat tutor belum lengkap di Data Induk.
+  bool get dataDiriWajib => profil['dataDiriWajib'] == true;
+  void aturDataDiriWajib(bool v) {
+    if (v == dataDiriWajib || ModeLihat.instance.aktif) return;
+    profil = {...profil, 'dataDiriWajib': v};
+    unawaited(_simpanProfil());
+    notifyListeners();
+  }
+
   /// v1.73.0: materi, tugas, soal, kurikulum, dan jadwal ujian disusun Admin, Kepala Sekolah, Koordinator Kurikulum.
   /// Tutor (online & tatap muka) hanya melihat; Tutor Online menilai siswa unit penugasannya.
   bool get bolehSusunMateri => isAdmin || peran == 'Kepala Sekolah' || peran == 'Koordinator Kurikulum';

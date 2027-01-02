@@ -8388,6 +8388,25 @@ tes('v1.212.0 kelola pengguna: status terkirim; ampuan semester berjalan dan ren
     sama(g.rpgAmpuPengguna_(), { kini: 'Semester Genap 2026/2027', lanjut: null });
   });
 }));
+tes('v1.213.0 data diri tutor: wajib sampai NIK dan alamat lengkap, tersimpan di Data Induk, NIK tutor lain ditolak', () => {
+  const H = ['ID TUTOR', 'NIK', 'NAMA TUTOR', 'ALAMAT'], s = lembarSel([H, ['T1', '', 'A', ''], ['T2', '3209000000000002', 'B', 'Desa Losari RT 1 RW 1']]), log = [];
+  const user = { P1: { id: 'P1', nama: 'A', peran: 'Tutor' }, P2: { id: 'P2', nama: 'B', peran: 'Tutor' }, AD: { id: 'AD', nama: 'Admin', peran: 'Admin' } };
+  let hdr = null;
+  gantiG({ stafDariToken_: (t) => user[t], absTutorSaya_: (p) => ({ P1: { id: 'T1' }, P2: { id: 'T2' } }[p.id] || null), absLupakan_: () => {}, in2Oleh_: () => {}, catat_: (...a) => log.push(a.join(' ')),
+    absBaca_: () => { const v = s.getDataRange().getValues().map((r) => r.slice()), h = {}; (hdr || v[0]).forEach((x, i) => { h[x] = i; }); return { sh: s, v, h }; } }, () => {
+    sama([g.dtdKurang_(user.P1), g.dtdKurang_(user.P2), g.dtdKurang_(user.AD)], [true, false, false]);
+    const simpan = (nik, alamat) => galatDari(() => g.waStafDataDiriSimpan('P1', { nik, alamat })), al = 'Desa Sampiran RT 1 RW 2';
+    sama([/16 angka/.test(simpan('12', al)), /16 angka/.test(simpan('1111111111111111', al)), /alamat/.test(simpan('3209000000000001', 'x')), /tutor lain/.test(simpan('3209000000000002', al))], [true, true, true, true]);
+    sama(g.dtdKurang_(user.P1), true, 'yang ditolak tidak tersimpan');
+    sama(g.waStafDataDiriSimpan('P1', { nik: '3209 0000 0000 0001', alamat: ' Desa  Sampiran RT 1 RW 2 ' }).wajib, false);
+    sama([g.waStafDataDiri('P1'), g.dtdKurang_(user.P1)], [{ nama: 'A', nik: '3209000000000001', alamat: al, wajib: false }, false]);
+    sama([s.getDataRange().getValues()[2][1], log.length, /3209|Sampiran/.test(log[0])], ['3209000000000002', 1, false], 'baris lain utuh, log tanpa isi data');
+    sama(/hanya untuk tutor/.test(galatDari(() => g.waStafDataDiri('AD'))), true);
+    hdr = ['ID TUTOR', 'NIK', 'NAMA TUTOR'];
+    sama(g.dtdKurang_(user.P1), false, 'kolom belum ada: tidak mengunci');
+    sama(gantiG({ absBaca_: () => { throw new Error('gangguan'); } }, () => g.dtdKurang_(user.P1)), false);
+  });
+});
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
