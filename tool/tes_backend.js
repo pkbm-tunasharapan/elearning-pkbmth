@@ -8369,6 +8369,25 @@ tes('v1.205.0 jadwal: pertama kali diam, libur baru dikabarkan sekali beserta ke
   d.per = { tahun: '2026/2027', semester: 'Ganjil' };
   sama(g.hokKabari_('x'), [], 'sebelum kontrak memakai pesan lama');
 }));
+tes('v1.212.0 kelola pengguna: status terkirim; ampuan semester berjalan dan rencana semester berikutnya per akun', () => rpgDunia((d) => {
+  const akun = { T1: [{ id: 'U1' }], T2: [{ id: 'U2' }] };
+  gantiG({ pgoAkunTutor_: () => akun, taGantiPada_: () => '2027-01-11', wajibAdmin_: () => ({}), ssoSelaraskanSemua_: () => {}, mapelAktifSemua_: () => [], izRingkasPeran_: () => [], tgTambahanTutor_: () => false,
+    bacaEnrollment_: () => [{ idPengguna: 'U1', idMapel: 'M1' }], bacaPengguna_: () => [{ id: 'U1', nama: 'Satu', peran: 'Tutor', status: 'Aktif', hp: '', kode: 'X' }, { id: 'U3', nama: 'Tiga', peran: 'Tutor', status: 'Nonaktif', hp: '', kode: 'X' }] }, () => {
+    const a = g.waAdminDaftar('T');
+    sama(a.pengguna.map((p) => [p.status, p.jumlahMapel, p.kode]), [['Aktif', 1, ''], ['Nonaktif', 0, '']]);
+    sama(a.ampuSemester, { kini: 'Semester Ganjil 2026/2027', lanjut: null }, 'belum ditutup: tidak ada rencana');
+    d.tutup = true;
+    const P = '2026/2027|Genap', simpan = (m, t) => g.waStafRencanaPengampuSimpan('T', { periode: P, baris: [{ idRombel: 'R1', kodeMapel: m, unit: 'SMP', idTutor: t }] });
+    simpan('MTK', 'T2'); simpan('IPA', 'T2');
+    sama(g.rpgAmpuPengguna_(), { kini: 'Semester Ganjil 2026/2027', lanjut: { nama: 'Semester Genap 2026/2027', mulai: '2027-01-11', tetap: false, isi: { U2: [{ nama: 'IPA', n: 1 }, { nama: 'MTK', n: 1 }] } } });
+    g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 0 });
+    d.kini = { tahun: '2026/2027', semester: 'Genap' };
+    const b = g.rpgAmpuPengguna_();
+    sama([b.kini, b.lanjut.tetap, b.lanjut.mulai], ['Semester Ganjil 2026/2027', true, ''], 'semester berganti, pengampu belum diterapkan');
+    g.rpgTerapkan_(g.rpgJatuhTempo_());
+    sama(g.rpgAmpuPengguna_(), { kini: 'Semester Genap 2026/2027', lanjut: null });
+  });
+}));
 
 console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

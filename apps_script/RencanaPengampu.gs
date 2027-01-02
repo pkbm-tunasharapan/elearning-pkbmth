@@ -97,6 +97,30 @@ function rpgData_(p, jenis) {
     tutor: Object.keys(pt).map(function(k) { return pt[k]; }).filter(function(x) { return x.aktif; })
       .map(function(x) { return { id: x.id, nama: x.nama }; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); }) };
 }
+// v1.212.0: untuk Kelola Pengguna. kini = semester pemilik akses e-learning sekarang; lanjut = semester yang disiapkan
+// (null bila belum dibuka), isi: {idPengguna: [{nama, n: jumlah rombel}]}.
+function rpgAmpuPengguna_() {
+  try {
+    var t = rpgTujuan_(), out = { kini: arsNamaPer_(t.terbuka ? t.asal : nilPeriode_()), lanjut: null };
+    if (!t.terbuka) return out;
+    var pt = absPetaTutor_(), akun = pgoAkunTutor_(), nama = {}, unit = {}, r = rpgPeta_(rpgBaca_().data, t.periode, 'Rencana'), hit = {}, isi = {};
+    pgoPasangan_().forEach(function(k) { nama[k.idRombel + '|' + k.kodeMapel] = k.namaMapel; });
+    ubUnit_().forEach(function(u) { if (u.aktif) unit[u.id] = true; });
+    Object.keys(r).forEach(function(key) {
+      if (!nama[key]) return;
+      Object.keys(r[key]).forEach(function(u) {
+        var id = r[key][u];
+        if (!unit[u] || !pt[id] || !pt[id].aktif) return;
+        (akun[id] || []).forEach(function(a) { var h = hit[a.id] = hit[a.id] || {}; (h[nama[key]] = h[nama[key]] || {})[key.split('|')[0]] = true; });
+      });
+    });
+    Object.keys(hit).forEach(function(id) {
+      isi[id] = Object.keys(hit[id]).sort().map(function(m) { return { nama: m, n: Object.keys(hit[id][m]).length }; });
+    });
+    out.lanjut = { nama: arsNamaPer_(t.periode), mulai: t.langsung ? '' : taGantiPada_(t.asal), tetap: !!t.meta.tetap, isi: isi };
+    return out;
+  } catch (e) { pmlCatatGalat_('server', 'rpgAmpuPengguna_', String(e && e.message || e), e && e.stack, '', ''); return null; }
+}
 // d: {jenis: 'kini' | 'lanjut' | 'auto'}; tanpa d (aplikasi lama) = semester yang disiapkan.
 function waStafRencanaPengampu(token, d) {
   var p = stafDariToken_(token);

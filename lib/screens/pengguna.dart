@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../jadwal/pengampu.dart' show kapanBerlaku;
 import '../session.dart';
 import '../widgets.dart';
 
@@ -150,7 +151,7 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
                       const SizedBox(height: 4),
                       Text(
                         teks(p['peranDasar'], teks(p['peran'])) == 'Tutor'
-                            ? _ringkasAmpu(p, mapel, enr)
+                            ? ampuPerSemester(_ringkasAmpu(p, mapel, enr), peta(d['ampuSemester']), teks(p['id']))
                             : (teks(p['peran']) == 'Admin' ? 'Akses penuh' : 'Pemantauan'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -228,6 +229,19 @@ class _DialogPenggunaState extends State<_DialogPengguna> {
       ],
     );
   }
+}
+
+/// v1.212.0: ampuan disebut beserta semesternya; bila semester berikutnya sudah disiapkan, ampuannya ditulis di baris kedua.
+String ampuPerSemester(String kini, Map<String, dynamic> semester, String id) {
+  if (teks(semester['kini']).isEmpty) return kini;
+  final baris = '${teks(semester['kini'])}: $kini';
+  final l = peta(semester['lanjut']);
+  if (l.isEmpty) return baris;
+  final isi = daftar(peta(l['isi'])[id]).map(peta).toList();
+  final mulai = teks(l['mulai']);
+  final ket = l['tetap'] != true ? ' (rencana, belum ditetapkan)' : (mulai.isEmpty ? '' : ' (berlaku ${kapanBerlaku(mulai)})');
+  final ampu = isi.isEmpty ? 'Tidak mengampu mapel' : 'Mengampu ${isi.length} mapel: ${isi.map((m) => '${teks(m['nama'])} (${angka(m['n'])} rombel)').join(', ')}';
+  return '$baris\n${teks(l['nama'])}$ket: $ampu';
 }
 
 String _kunciMapel(String n) => n.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');

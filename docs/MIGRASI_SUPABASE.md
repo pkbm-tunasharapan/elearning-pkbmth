@@ -869,6 +869,11 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.212.0: Kelola Pengguna menyebut semester ampuan
+
+- Keterangan "Mengampu ..." berasal dari tab Enrollment Tutor, yaitu semester yang sedang berjalan. Kini disebut semesternya, dan rencana semester berikutnya ditulis di baris kedua (`rpgAmpuPengguna_`).
+- Perbaikan: sejak v1.158.3 `status` dan `jumlahMapel` tidak terkirim oleh `waAdminDaftar` karena ikut menjadi komentar. Akibatnya semua akun tampak Nonaktif, dan menyimpan dari dialog Ubah bisa menonaktifkan akun.
+
 ## v1.211.0: jawaban dan absensi dibaca per bagian (SQL 36)
 
 - Peran `anon` dibatasi 3 detik per permintaan, sedangkan membaca seluruh `bl_jawaban` utuh butuh sampai 8 detik. Karena itu `jwBanding_` selalu gagal tanpa jejak, dan sakelar `jwb` belum aman.

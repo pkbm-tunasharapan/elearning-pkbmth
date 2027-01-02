@@ -516,14 +516,16 @@ function waAdminDaftar(token) {
   enr.forEach(function(e) { jumlah[e.idPengguna] = (jumlah[e.idPengguna] || 0) + 1; });
   return {
     pengguna: bacaPengguna_().map(function(p) {
-      return { id: p.id, nama: p.nama, peran: p.peranKustom || p.peran, peranDasar: p.peran, kode: '', hp: p.hp,   // Rancangan 02c: kode tidak pernah dikirim status: p.status, jumlahMapel: jumlah[p.id] || 0,
+      return { id: p.id, nama: p.nama, peran: p.peranKustom || p.peran, peranDasar: p.peran, kode: '', hp: p.hp,   // Rancangan 02c: kode tidak pernah dikirim
+        status: p.status, jumlahMapel: jumlah[p.id] || 0,
         tambahanTutor: typeof tgTambahanTutor_ === 'function' && tgTambahanTutor_(p) };
     }),
     peranTersedia: (function() { try { return izRingkasPeran_().filter(function(r) { return r.status !== 'Nonaktif'; }).map(function(r) { return { nama: r.nama, dasar: r.dasar, bawaan: r.bawaan }; }); } catch (e) { return []; } })(),
     mapel: mapelAktifSemua_().map(function(m) {
       return { idMapel: m.idMapel, namaMapel: m.namaMapel, idRombel: m.idRombel, namaRombel: m.namaRombel };
     }),
-    enrollment: enr
+    enrollment: enr,
+    ampuSemester: rpgAmpuPengguna_()
   };
 }
 
