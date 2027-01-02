@@ -49,7 +49,7 @@ class _PapanPengampuScreenState extends State<PapanPengampuScreen> {
   /// Nama depan saja. Inisial pendek seperti "M." dilewati.
   String _pendek(String id) {
     final k = widget.namaTutor(id).split(RegExp(r'\s+')).where((x) => x.replaceAll('.', '').length > 1).toList();
-    return k.isEmpty ? widget.namaTutor(id) : k.first;
+    return k.isEmpty ? widget.namaTutor(id) : k.first.replaceAll(',', '');
   }
 
   void _taruh(Iterable<BarisAmpuan> kelas, String id) {

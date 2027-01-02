@@ -476,28 +476,42 @@ function taKaldikTulis_(kaldik, p) {
   try { catat_(p.peran, '', p.nama, 'Atur kalender akademik', simpan.label + ': S1 mulai ' + (simpan.kaldik.s1 || {}).mulai + ', S2 mulai ' + ((simpan.kaldik.s2 || {}).mulai || '-'), 'OK'); } catch (e) {}
   return taPaket_(taBaca_(), new Date().getTime());
 }
-// Semester aktif ikut kaldik: begitu Sesi 1 Semester 2 dimulai, PENGATURAN SEMESTER Ganjil -> Genap (hanya maju,
-// dalam tahun ajaran yang sama). Dipanggil pemicu harian.
+// Pergantian berikutnya sesudah semester per {tahun, semester} menurut kaldik: {pada, tahun, semester}; null = belum ada di kaldik.
+// Ganjil -> Genap: Sesi 1 Semester 2 tahun yang sama. Genap -> Ganjil (v1.209.0): Sesi 1 Semester 1 tahun berikutnya, sesudah
+// kalendernya dipasang lewat Tahun ajaran baru. Kaldik yang tanggalnya masih tahun lama diabaikan.
+function taGanti_(per) {
+  var cfg = taBaca_(), j = taJadwal_(cfg), label = String(cfg.label || '').trim(), tahun = String(per && per.tahun || '').trim();
+  if (!j || !tahun) return null;
+  if (!/genap/i.test(per.semester)) return tahun === label && j[2] && j[2][0] ? { pada: taIsoLokal_(j[2][0].a), tahun: tahun, semester: 'Genap' } : null;
+  var y = nilAwalTahun_(tahun) + 1;
+  if (label !== y + '/' + (y + 1) || !j[1] || !j[1][0]) return null;
+  var pada = taIsoLokal_(j[1][0].a);
+  return Number(pada.slice(0, 4)) === y ? { pada: pada, tahun: label, semester: 'Ganjil' } : null;
+}
+// Semester aktif (PENGATURAN) ikut kaldik, hanya maju. Dipanggil pemicu harian.
 function taSelaraskanSemester_() {
-  var cfg = taBaca_(), j = taJadwal_(cfg);
-  if (!j || !j[2] || !j[2][0]) return '';
-  var sim = absSimBaca_();
-  if (String(sim.tahun || '').trim() !== String(cfg.label).trim() || /genap/i.test(sim.semester)) return '';
-  if (taIsoLokal_(new Date()) < taIsoLokal_(j[2][0].a)) return '';
-  var sh = simTab_('PENGATURAN'), hd = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  var c = hd.map(function(x) { return String(x).trim().toUpperCase(); }).indexOf('SEMESTER');
-  if (c < 0) return '';
-  sh.getRange(2, c + 1).setValue('Genap');
+  var sim = absSimBaca_(), g = taGanti_(sim);
+  if (!g || taIsoLokal_(new Date()) < g.pada) return '';
+  var sh = simTab_('PENGATURAN'), lebar = sh.getLastColumn(), hd = sh.getRange(1, 1, 1, lebar).getValues()[0].map(function(x) { return String(x).trim().toUpperCase(); });
+  var cT = hd.indexOf('TAHUN PELAJARAN'), cS = hd.indexOf('SEMESTER');
+  if (cT < 0 || cS < 0) return '';
+  // tahun & semester ditulis sekaligus: tidak ada saat keduanya tidak sepasang
+  var a = Math.min(cT, cS), rg = sh.getRange(2, a + 1, 1, Math.abs(cT - cS) + 1), isi = rg.getValues();
+  isi[0][cT - a] = g.tahun; isi[0][cS - a] = g.semester;
+  rg.setValues(isi);
   try { if (typeof perfHapusCache_ === 'function') perfHapusCache_(); } catch (e) {}
-  try { catat_('Sistem', '', 'Kalender akademik', 'Semester berganti otomatis', cfg.label + ' Ganjil -> Genap', 'OK'); } catch (e2) {}
-  return 'Genap';
+  try { itsTandai_(); } catch (e1) {}
+  try { catat_('Sistem', '', 'Kalender akademik', 'Semester berganti otomatis', sim.tahun + ' ' + sim.semester + ' -> ' + g.tahun + ' ' + g.semester, 'OK'); } catch (e2) {}
+  return g.semester;
 }
 
-// Tanggal semester berjalan (per) berganti otomatis menurut kaldik (aturan yang sama dengan taSelaraskanSemester_); '' = tidak ada.
-function taGantiPada_(per) {
-  var cfg = taBaca_(), j = taJadwal_(cfg);
-  if (!per || per.semester !== 'Ganjil' || String(per.tahun).trim() !== String(cfg.label || '').trim() || !j || !j[2] || !j[2][0]) return '';
-  return taIsoLokal_(j[2][0].a);
+// Tanggal semester berjalan (per) berganti otomatis; '' = belum ada di kaldik.
+function taGantiPada_(per) { var g = taGanti_(per); return g ? g.pada : ''; }
+// Keterangan di bawah Tahun Pelajaran & Semester pada Pengaturan Lembaga.
+function taKetGanti_() {
+  var g = taGanti_(absSim_());
+  return g ? 'Berganti otomatis ke ' + arsNamaPer_(g) + ' pada ' + taTeksTgl_(taTgl_(g.pada)) + '.'
+    : 'Berganti otomatis menurut kalender akademik. Kalender tahun pelajaran baru diisi lewat Tahun ajaran baru.';
 }
 
 function taSiswaMapel_(ctx) {

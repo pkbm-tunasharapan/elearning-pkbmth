@@ -633,7 +633,7 @@ class _FormIndukState extends State<FormInduk> {
         );
       default:
         final angka = RegExp(r'NIK|NISN|NO HP|NOMOR|HONOR|TINGKAT|NPSN').hasMatch(n);
-        return TextField(controller: _c[n], enabled: !ro, keyboardType: angka ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: lbl));
+        return TextField(controller: _c[n], enabled: !ro, keyboardType: angka ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: lbl, helperText: teks(k['ket']).isEmpty ? null : teks(k['ket']), helperMaxLines: 3));
     }
   }
 

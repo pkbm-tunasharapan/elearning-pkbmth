@@ -110,7 +110,7 @@ class _AturAbsensiScreenState extends State<AturAbsensiScreen> {
             const Text('Dari Pengaturan Lembaga (Data Induk)', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text('Jam absensi ${teks(sim['jamBuka'], '-')}–${teks(sim['jamTutup'], '-')} · Absensi ${sim['aktif'] == true ? 'aktif' : 'nonaktif'} · Kode Buka ${teks(sim['kodeBuka']).isEmpty ? 'tidak dipakai' : 'diisi'}'),
-            Text('TP ${teks(sim['tahun'])} ${teks(sim['semester'])} · Honor per hadir Rp${teks(sim['honor'])}'),
+            Text('Semester ${teks(sim['semester'])} ${teks(sim['tahun'])}'),
           ]),
         ),
       ),

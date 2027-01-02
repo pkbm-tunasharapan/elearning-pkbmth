@@ -786,6 +786,7 @@ class _AturanHonorScreenState extends State<AturanHonorScreen> {
     _honorTutor.forEach((k, c) { final n = _angka(c); if (n != null) ht[k] = n; });
     final tgl = int.tryParse(_tglBayar.text.trim()) ?? 5;
     if (tgl < 1 || tgl > 28) return kabar(context, 'Tanggal bayar harus 1–28.', galat: true);
+    if (_mode == 'kehadiran' && (_angka(_tarif) ?? 0) <= 0) return kabar(context, 'Isi tarif per kehadiran.', galat: true);
     final r = await jalankan(context, () => Api.instance('waAdminHonorAturanSimpan', [
           _t,
           {
@@ -874,7 +875,7 @@ class _AturanHonorScreenState extends State<AturanHonorScreen> {
           onSelectionChanged: ro ? null : (s) => setState(() => _satuan = s.first),
         ),
         const SizedBox(height: 12),
-        TextField(controller: _tarif, enabled: !ro, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Tarif (Rp)', helperText: 'Kosongkan untuk mengikuti Pengaturan Lembaga (${rp(a['tarifSim'])})')),
+        TextField(controller: _tarif, enabled: !ro, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tarif (Rp)')),
         const SizedBox(height: 12),
         Text('Tarif khusus per program (opsional, kosong = tarif di atas)', style: TextStyle(color: cs.onSurfaceVariant)),
         const SizedBox(height: 6),

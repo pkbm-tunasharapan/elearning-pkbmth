@@ -869,6 +869,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.209.0: tahun pelajaran & semester berganti sendiri, honor per hadir dilepas
+
+- **Tahun Pelajaran dan Semester** di Pengaturan Lembaga hanya bisa dilihat (`ro`), dengan keterangan kapan berganti (`taKetGanti_`). Keduanya hanya berubah lewat `taSelaraskanSemester_` (pemicu harian). Bila perlu dikoreksi: langsung di tab PENGATURAN.
+- **Genap ke Ganjil tahun berikutnya otomatis** (`taGanti_`): pada Sesi 1 Semester 1 kalender tahun baru, setelah Tahun ajaran baru dijalankan. Hanya maju satu semester; kalender dengan tanggal tahun lama diabaikan. Tahun dan semester ditulis sekaligus.
+- **HONOR PER HADIR** tidak lagi tampil dan tidak dibaca; kolomnya tetap ada di spreadsheet dan Supabase. Cara honor "per kehadiran" wajib mengisi tarifnya di aturan honor.
+
 ## v1.208.0: satu pintu pemetaan, papan seret dan lepas
 
 - **Semua pengaturan jadwal di Pengampu.** Hari, jam, minggu, dan ruang kelas tatap muka diatur lewat "Hari & jam" (`lib/jadwal/jam_tutor.dart`); tutor, mapel, unit selalu dari daftar Pengampu dan diperiksa server (`JadwalJam.gs`, `waStafPemetaanJamSimpan`). Perubahan berlaku mulai satu tanggal: jadwal lama ditutup, yang baru ditulis sebagai baris sendiri.

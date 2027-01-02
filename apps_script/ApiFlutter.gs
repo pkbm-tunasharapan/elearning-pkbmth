@@ -588,7 +588,7 @@ function absSim_() { return absSimCache_(); }
 // Baca langsung tab PENGATURAN (tanpa cache); dipanggil absSimCache_ di Performa.gs.
 function absSimBaca_() {
   var sh = simTab_('PENGATURAN');
-  var out = { tahun: '', semester: '', jamBuka: '', jamTutup: '', aktif: true, kodeBuka: '', honor: 0, lembaga: '' };
+  var out = { tahun: '', semester: '', jamBuka: '', jamTutup: '', aktif: true, kodeBuka: '', lembaga: '' };
   if (!sh || sh.getLastRow() < 2) return out;
   var d = sh.getRange(1, 1, 2, sh.getLastColumn()).getDisplayValues();
   var h = {};
@@ -599,7 +599,6 @@ function absSimBaca_() {
   out.jamTutup = g('JAM TUTUP GLOBAL').replace(/\./g, ':').slice(0, 5);
   out.aktif = g('ABSENSI AKTIF') === '' ? true : absBenar_(g('ABSENSI AKTIF'));
   out.kodeBuka = g('KODE BUKA');
-  out.honor = Number(g('HONOR PER HADIR').replace(/[^\d]/g, '')) || 0;
   out.lembaga = g('NAMA LEMBAGA');
   return out;
 }
@@ -1537,8 +1536,7 @@ function honAturan_() {
     var s = JSON.parse(PropertiesService.getScriptProperties().getProperty(HON.PROP) || '{}');
     Object.keys(s).forEach(function(k) { a[k] = s[k]; });
   } catch (e) {}
-  a.tarifSim = absSim_().honor || 0;
-  a.tarifBerlaku = Number(a.tarif) > 0 ? Number(a.tarif) : a.tarifSim;
+  a.tarifBerlaku = Number(a.tarif) || 0;   // v1.209.0: tarif cara lama hanya dari aturan honor, tidak lagi dari PENGATURAN
   return a;
 }
 // Honor bulanan seorang tutor: nilai khusus (bila diatur) atau honor bulanan bawaan.
@@ -1800,6 +1798,7 @@ function waAdminHonorAturanSimpan(token, d) {
   if (d.batasDiskusiHari !== undefined) { var bh = Number(d.batasDiskusiHari); if (!(bh >= 0 && bh <= 60)) throw new Error('Batas hari 0–60.'); simpan.batasDiskusiHari = bh; }
   if (d.cekUjian !== undefined) simpan.cekUjian = d.cekUjian === true;
   if (d.sumberDana !== undefined) simpan.sumberDana = String(d.sumberDana || '').slice(0, 40);
+  if (simpan.mode === 'kehadiran' && !(Number(simpan.tarif) > 0)) throw new Error('Isi tarif per kehadiran.');
   PropertiesService.getScriptProperties().setProperty(HON.PROP, JSON.stringify(simpan));
   catat_(p.peran, '', p.nama, 'Atur honor', JSON.stringify(simpan).slice(0, 180), 'OK');
   return { aturan: honAturan_() };
@@ -5076,8 +5075,8 @@ var IND = {
   ruang: { tab: 'RUANG BELAJAR', hdr: ['KODE RUANG', 'NAMA RUANG', 'UNIT', 'KAPASITAS', 'KETERANGAN', 'AKTIF'], kunci: 'KODE RUANG', manual: true,
     judul: 'Ruang Belajar', label: 'NAMA RUANG', sub: ['KODE RUANG', 'UNIT'], wajib: ['KODE RUANG', 'NAMA RUANG', 'UNIT'], ref: { UNIT: 'unit' },
     bool: ['AKTIF'], bawaan: { AKTIF: true }, hapus: { AKTIF: false } },
-  pengaturan: { tab: 'PENGATURAN', kunci: 'ID', tunggal: true, judul: 'Pengaturan Lembaga', label: 'NAMA LEMBAGA', ro: ['ID', 'LOGO'],
-    pilihan: { SEMESTER: ['Ganjil', 'Genap'] }, bool: ['ABSENSI AKTIF'],
+  pengaturan: { tab: 'PENGATURAN', kunci: 'ID', tunggal: true, judul: 'Pengaturan Lembaga', label: 'NAMA LEMBAGA', ro: ['ID', 'LOGO', 'TAHUN PELAJARAN', 'SEMESTER', 'HONOR PER HADIR'],
+    sembunyi: ['HONOR PER HADIR'], ket: { 'TAHUN PELAJARAN': function() { return taKetGanti_(); }, SEMESTER: function() { return taKetGanti_(); } }, bool: ['ABSENSI AKTIF'],
     kolomTambah: ['NO WA'], label2: { 'NO WA': 'NO WA SEKRETARIAT' } }   // v1.156.3: nomor WA sekretariat (kaki email pendaftar)
 };
 function indWajib_(token, tulis) {
@@ -5142,10 +5141,11 @@ function indDaftarData_(p, k) {
   var s = indSkema_(k);
   try { indPastikanKolom_(s); } catch (eK) {}
   var t = absBaca_(s.tab, s.hdr);
-  var hdr = t.v[0].map(function(x) { return String(x).trim(); }).filter(function(x) { return x; });
+  var hdr = t.v[0].map(function(x) { return String(x).trim(); }).filter(function(x) { return x && (s.sembunyi || []).indexOf(x) < 0; });
   var kolom = hdr.map(function(h) {
-    var j = indJenis_(s, h);
-    return { nama: h, label: (s.label2 || {})[h] || h, jenis: j, pilihan: (s.pilihan || {})[h] || [], ref: (s.ref || {})[h] || '', wajib: (s.wajib || []).indexOf(h) >= 0,
+    var j = indJenis_(s, h), ket = '';
+    try { ket = s.ket && s.ket[h] ? s.ket[h]() : ''; } catch (eT) {}
+    return { nama: h, ket: ket, label: (s.label2 || {})[h] || h, jenis: j, pilihan: (s.pilihan || {})[h] || [], ref: (s.ref || {})[h] || '', wajib: (s.wajib || []).indexOf(h) >= 0,
       ro: (s.ro || []).indexOf(h) >= 0 || (h === s.kunci && !s.manual) };
   });
   var baris = [];

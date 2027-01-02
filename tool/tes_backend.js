@@ -725,12 +725,42 @@ tes('tsRombelBeda_: akun tertinggal & data yang masih di mapel rombel lain terta
 tes('taSelaraskanSemester_: Ganjil -> Genap tepat pada Sesi 1 Semester 2, hanya maju', () => {
   const uji = (hari, smt) => {
     const isi = [['TAHUN PELAJARAN', 'SEMESTER'], ['2026/2027', smt]];
-    const sh = { getLastColumn: () => 2, getRange: (r, c) => ({ getValues: () => [isi[0]], setValue: (v) => { isi[r - 1][c - 1] = v; } }) };
+    const sh = { getLastColumn: () => 2, getRange: (r) => ({ getValues: () => [isi[r - 1].slice()], setValues: (v) => { isi[r - 1] = v[0]; } }) };
     gantiG({ taBaca_: () => ({ label: '2026/2027' }), taJadwal_: () => ({ 2: [{ a: '2027-01-11' }] }), absSimBaca_: () => ({ tahun: isi[1][0], semester: isi[1][1] }), simTab_: () => sh,
-      taIsoLokal_: (d) => (typeof d === 'string' ? d : hari), perfHapusCache_: () => {}, catat_: () => {} }, () => g.taSelaraskanSemester_());
+      taIsoLokal_: (d) => (typeof d === 'string' ? d : hari), perfHapusCache_: () => {}, itsTandai_: () => {}, catat_: () => {} }, () => g.taSelaraskanSemester_());
     return isi[1][1];
   };
   sama([uji('2027-01-10', 'Ganjil'), uji('2027-01-11', 'Ganjil'), uji('2027-02-01', 'Genap')], ['Ganjil', 'Genap', 'Genap']);
+});
+tes('v1.209.0 Genap -> Ganjil tahun berikutnya: tahun & semester bersama, hanya dari kalender tahun berikutnya', () => {
+  const uji = (hari, per, label, s1) => {
+    const isi = [['ID', 'SEMESTER', 'LOGO', 'TAHUN PELAJARAN'], ['P', per[1], 'x', per[0]]];
+    const sh = { getLastColumn: () => 4, getRange: (r, c, n, l) => ({ getValues: () => [isi[r - 1].slice(c - 1, c - 1 + l)], setValues: (v) => { isi[r - 1].splice(c - 1, l, ...v[0]); } }) };
+    let ket = '';
+    gantiG({ taBaca_: () => ({ label }), taJadwal_: () => ({ 1: [{ a: s1 }], 2: [{ a: '2028-01-10' }] }), absSimBaca_: () => ({ tahun: isi[1][3], semester: isi[1][1] }), absSim_: () => ({ tahun: per[0], semester: per[1] }), simTab_: () => sh,
+      taIsoLokal_: (d) => (typeof d === 'string' ? d : hari), perfHapusCache_: () => {}, itsTandai_: () => {}, catat_: () => {} }, () => { ket = g.taKetGanti_(); g.taSelaraskanSemester_(); });
+    return [isi[1].join(' '), ket.indexOf('pada') > 0];
+  };
+  const lama = 'P Genap x 2026/2027', G = ['2026/2027', 'Genap'];
+  sama(uji('2027-07-11', G, '2027/2028', '2027-07-12'), [lama, true], 'belum harinya');
+  sama(uji('2027-07-12', G, '2027/2028', '2027-07-12'), ['P Ganjil x 2027/2028', true], 'tepat Sesi 1');
+  sama(uji('2027-07-20', G, '2026/2027', '2026-07-13'), [lama, false], 'kalender baru belum dipasang');
+  sama(uji('2027-06-20', G, '2027/2028', '2026-07-13'), [lama, false], 'label baru, tanggal masih tahun lama');
+  sama(uji('2028-07-20', G, '2028/2029', '2028-07-10'), [lama, false], 'tidak melompati tahun');
+  sama(uji('2027-07-20', ['2026/2027', 'Ganjil'], '2027/2028', '2027-07-12')[0], 'P Ganjil x 2026/2027');
+});
+tes('v1.209.0 Pengaturan Lembaga: tahun & semester terkunci, honor per hadir tidak tampil, tarif lama wajib diisi', () => {
+  const sh = lembarSel([['ID', 'NAMA LEMBAGA', 'TAHUN PELAJARAN', 'SEMESTER', 'HONOR PER HADIR', 'NO WA'], ['PKBM', 'Lama', '2026/2027', 'Ganjil', 62500, '']]);
+  const baca = () => { const v = sh.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh, v, h }; };
+  gantiG({ absBaca_: baca, indPastikanKolom_: () => {}, indRef_: () => ({}), taKetGanti_: () => 'K', catat_: () => {}, wbuOleh_: () => {}, in2Oleh_: () => {} }, () => {
+    const d = g.indDaftarData_({ peran: 'Admin' }, 'pengaturan'), k = (n) => d.kolom.filter((x) => x.nama === n)[0];
+    sama([k('SEMESTER').ro, k('TAHUN PELAJARAN').ro, k('NAMA LEMBAGA').ro, k('HONOR PER HADIR') === undefined, 'HONOR PER HADIR' in d.baris[0]], [true, true, false, true, false]);
+    g.indSimpanInti_({ peran: 'Admin', nama: 'A' }, 'pengaturan', { _id: 'PKBM', 'NAMA LEMBAGA': 'Baru', SEMESTER: 'Genap', 'TAHUN PELAJARAN': '2030/2031', 'HONOR PER HADIR': '1' });
+    sama(sh.getDataRange().getValues()[1].slice(0, 5), ['PKBM', 'Baru', '2026/2027', 'Ganjil', 62500], 'aplikasi versi lama pun tidak bisa mengubahnya');
+  });
+  gantiG({ wajibAdmin_: () => ({ nama: 'A', peran: 'Admin' }), catat_: () => {} }, () => {
+    sama(/Isi tarif/.test(galatDari(() => g.waAdminHonorAturanSimpan('T', { mode: 'kehadiran', tarif: null }))), true);
+  });
 });
 
 // 12. cegah data ganda siswa (v1.40.2)
@@ -5875,7 +5905,7 @@ tes('Rancangan 02b: unit/ruang/pengaturan (sakelar per jenis, jam/angka/Ya-Tidak
     // 3. sakelar per jenis dihidupkan: pembaca lama (getDisplayValues) mendapat nilai yang sama
     utama = g.IN2.URUT.slice(); ulang();
     const sim = g.absSimBaca_();
-    sama([sim.tahun, sim.semester, sim.jamBuka, sim.jamTutup, sim.aktif, sim.honor, sim.lembaga], ['2026/2027', 'Ganjil', '09:00', '18:00', true, 62500, 'PKBM Tunas']);
+    sama([sim.tahun, sim.semester, sim.jamBuka, sim.jamTutup, sim.aktif, sim.lembaga], ['2026/2027', 'Ganjil', '09:00', '18:00', true, 'PKBM Tunas']);
     const tp = g.absBaca_('PENGATURAN');
     sama([tp.sh.getName(), g.simTab_('PENGATURAN') === tp.sh, tp.sh.getRange(1, 1, 2, tp.v[0].length).getDisplayValues()[1][14]], ['PENGATURAN', true, 'Ijin Ops\nAkta Notaris']);
     // 4. ganti semester otomatis (setValue satu sel) -> satu kolom saja yang dikirim
