@@ -7,6 +7,7 @@ import '../widgets.dart';
 import 'ganti_tutor.dart';
 import 'jadwal_impor.dart';
 import 'jam_tutor.dart';
+import 'papan_pengampu.dart';
 import 'pengampu_impor.dart';
 
 String? get _t => Sesi.instance.token;
@@ -200,9 +201,17 @@ class _PengampuTabState extends State<PengampuTab> {
   }
 
   /// v1.208.0: kelas tatap muka yang baru dipetakan dan belum punya jadwal langsung diisi hari & jamnya.
-  Future<void> _isiJam(List<Map<String, dynamic>> ubah, String id) async {
-    final kunci = {for (final x in ubah) if (teks(x['tatap']) == id) '${teks(x['idRombel'])}|${teks(x['kodeMapel'])}|${teks(x['unit'])}'};
-    if (barisAmpuan(_d!).any((b) => b.tatap == id && !b.jam && kunci.contains(b.kunci))) await _jam(id);
+  Future<void> _isiJam(List<Map<String, dynamic>> ubah, [String id = '']) async {
+    final kunci = {for (final x in ubah) if (teks(x['tatap']).isNotEmpty && (id.isEmpty || teks(x['tatap']) == id)) '${teks(x['idRombel'])}|${teks(x['kodeMapel'])}|${teks(x['unit'])}'};
+    if (barisAmpuan(_d!).any((b) => b.tatap.isNotEmpty && !b.jam && kunci.contains(b.kunci))) await _jam(id);
+  }
+
+  Future<void> _papan() async {
+    final ubah = await Navigator.of(context).push<List<Map<String, dynamic>>>(
+        MaterialPageRoute(builder: (_) => PapanPengampuScreen(semester: _smt(_d!['periode']), baris: barisAmpuan(_d!), tutor: _tutor, namaTutor: _nama)));
+    if (ubah == null || !mounted) return;
+    await _simpan(ubah, '${ubah.length} kelas disimpan.');
+    if (mounted) await _isiJam(ubah);
   }
 
   Future<void> _jam([String id = '']) async {
@@ -327,6 +336,7 @@ class _PengampuTabState extends State<PengampuTab> {
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (!_kini && (tetap.isEmpty || galat.isNotEmpty))
                 FilledButton.icon(onPressed: isi == 0 ? null : _tetapkan, icon: const Icon(Icons.check_circle_rounded, size: 18), label: Text(galat.isEmpty ? 'Tetapkan pengampu' : 'Coba lagi')),
+              FilledButton.tonalIcon(onPressed: _papan, icon: const Icon(Icons.pan_tool_alt_rounded, size: 18), label: const Text('Papan seret & lepas')),
               OutlinedButton.icon(onPressed: () => _jam(), icon: const Icon(Icons.schedule_rounded, size: 18), label: const Text('Hari & jam tatap muka')),
               OutlinedButton.icon(onPressed: () => _gantiTutor(), icon: const Icon(Icons.swap_horiz_rounded, size: 18), label: const Text('Ganti tutor')),
               if (lalu.isNotEmpty) OutlinedButton(onPressed: () => _semesterLalu(lalu), child: const Text('Pakai pengampu semester lalu')),

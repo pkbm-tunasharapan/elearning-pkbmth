@@ -78,15 +78,96 @@ class JamTutorScreen extends StatefulWidget {
 
 class _JamTutorScreenState extends State<JamTutorScreen> {
   int _v = 0;
+  bool? _papan; // null = papan di layar lebar, daftar di ponsel
 
-  Future<void> _atur(Map<String, dynamic> d, KelompokJadwal g) async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _FormJam(data: d, g: g, lanjut: widget.lanjut)));
+  Future<void> _atur(Map<String, dynamic> d, KelompokJadwal g, {String hari = '', String slot = ''}) async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _FormJam(data: d, g: g, lanjut: widget.lanjut, hari: hari, slot: slot)));
     if (ok == true && mounted) setState(() => _v++);
+  }
+
+  Widget _kartu(Map<String, dynamic> d, KelompokJadwal g, {double? lebar}) {
+    final cs = Theme.of(context).colorScheme, mg = teks(g.data['minggu']);
+    Widget isi(bool melayang) => Material(
+          color: g.hari.isEmpty ? cs.errorContainer : cs.secondaryContainer,
+          elevation: melayang ? 6 : 0,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: melayang ? 150 : lebar,
+            padding: const EdgeInsets.all(7),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('${g.mapel} · ${g.namaRombel}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              if (widget.idTutor.isEmpty) Text(g.tutor, style: const TextStyle(fontSize: 11.5)),
+              Text([g.namaUnit, if (mg.isNotEmpty) 'mg ${mg.replaceAll(',', ' & ')}'].join(' · '), style: const TextStyle(fontSize: 11.5)),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: LongPressDraggable<KelompokJadwal>(
+        data: g,
+        delay: const Duration(milliseconds: 120),
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: isi(true),
+        childWhenDragging: Opacity(opacity: .35, child: isi(false)),
+        child: InkWell(onTap: () => _atur(d, g), child: isi(false)),
+      ),
+    );
+  }
+
+  /// Papan hari x sesi: kartu kelas diseret ke kotak tujuannya, lalu minggu, ruang, dan tanggal mulai dikonfirmasi.
+  Widget _papanJam(ColorScheme cs, Map<String, dynamic> d, List<KelompokJadwal> semua) {
+    final slot = daftar(peta(d['aturan'])['slot']).map(peta).toList();
+    bool cocok(KelompokJadwal g, Map<String, dynamic> s) => teks(g.data['mulai']) == teks(s['mulai']) && teks(g.data['selesai']) == teks(s['selesai']);
+    final lain = semua.where((g) => g.hari.isNotEmpty && !slot.any((s) => cocok(g, s))).toList();
+    Widget sel(String h, Map<String, dynamic> s) => DragTarget<KelompokJadwal>(
+          onWillAcceptWithDetails: (x) => x.data.hari != h || !cocok(x.data, s),
+          onAcceptWithDetails: (x) => _atur(d, x.data, hari: h, slot: teks(s['id'])),
+          builder: (context, calon, _) => Container(
+            width: 150,
+            constraints: const BoxConstraints(minHeight: 64),
+            margin: const EdgeInsets.all(2),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            decoration: BoxDecoration(
+              color: calon.isNotEmpty ? cs.primaryContainer : cs.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: calon.isNotEmpty ? cs.primary : cs.outlineVariant, width: calon.isNotEmpty ? 2 : 1),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [for (final g in semua.where((g) => g.hari == h && cocok(g, s))) _kartu(d, g, lebar: 140)]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (lain.isNotEmpty) ...[
+        const JudulBagian('Jam di luar daftar sesi'),
+        Wrap(spacing: 8, runSpacing: 4, children: [for (final g in lain) _kartu(d, g, lebar: 170)]),
+      ],
+      const SizedBox(height: 10),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          defaultVerticalAlignment: TableCellVerticalAlignment.top,
+          children: [
+            TableRow(children: [
+              const SizedBox(width: 80),
+              for (final h in hariMinggu) Padding(padding: const EdgeInsets.all(6), child: Text(h, style: const TextStyle(fontWeight: FontWeight.w800))),
+            ]),
+            for (final s in slot)
+              TableRow(children: [
+                SizedBox(
+                  width: 80,
+                  child: Padding(padding: const EdgeInsets.all(6), child: Text('${teks(s['nama'])}\n${teks(s['mulai'])}–${teks(s['selesai'])}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                ),
+                for (final h in hariMinggu) sel(h, s),
+              ]),
+          ],
+        ),
+      ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme, papan = _papan ?? MediaQuery.sizeOf(context).width >= 700;
     return Scaffold(
       appBar: AppBar(title: Text(widget.nama.isEmpty ? 'Hari & jam tatap muka' : 'Hari & jam · ${widget.nama}')),
       body: Muatan<Map<String, dynamic>>(
@@ -111,14 +192,29 @@ class _JamTutorScreenState extends State<JamTutorScreen> {
           return RefreshIndicator(
             onRefresh: segarkan,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-              const Text('Ketuk kelas untuk mengatur hari, jam, dan ruangnya. Tutor, mapel, dan rombel mengikuti daftar Pengampu.'),
+              Text(papan
+                  ? 'Seret kartu kelas ke hari dan jamnya, atau ketuk kartu untuk mengatur ruang dan minggunya. Di ponsel, tahan kartunya sebentar lalu geser.'
+                  : 'Ketuk kelas untuk mengatur hari, jam, dan ruangnya. Tutor, mapel, dan rombel mengikuti daftar Pengampu.'),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<bool>(
+                  segments: const [ButtonSegment(value: true, label: Text('Papan')), ButtonSegment(value: false, label: Text('Daftar'))],
+                  selected: {papan},
+                  onSelectionChanged: (s) => setState(() => _papan = s.first),
+                ),
+              ),
               const SizedBox(height: 8),
               if (semua.isEmpty) const Kosong(pesan: 'Belum ada kelas tatap muka. Pilih bentuk Tatap muka atau Keduanya di daftar Pengampu.', ikon: Icons.event_note_rounded),
               if (belum.isNotEmpty) ...[
                 JudulBagian('Belum ada hari & jam', sub: '${belum.length} kelompok kelas'),
-                Card(color: cs.errorContainer.withValues(alpha: .35), child: Column(children: [for (final g in belum) baris(g)])),
+                if (papan)
+                  Wrap(spacing: 8, runSpacing: 4, children: [for (final g in belum) _kartu(d, g, lebar: 170)])
+                else
+                  Card(color: cs.errorContainer.withValues(alpha: .35), child: Column(children: [for (final g in belum) baris(g)])),
               ],
-              for (final h in hariMinggu)
+              if (papan && semua.isNotEmpty) _papanJam(cs, d, semua),
+              for (final h in papan ? const <String>[] : hariMinggu)
                 if (semua.any((g) => g.hari == h)) ...[
                   JudulBagian(h),
                   Card(child: Column(children: [for (final g in semua.where((g) => g.hari == h)) baris(g)])),
@@ -163,10 +259,13 @@ class PilihRuang extends StatelessWidget {
 }
 
 class _FormJam extends StatefulWidget {
-  const _FormJam({required this.data, required this.g, required this.lanjut});
+  const _FormJam({required this.data, required this.g, required this.lanjut, this.hari = '', this.slot = ''});
   final Map<String, dynamic> data;
   final KelompokJadwal g;
   final bool lanjut;
+
+  /// Tujuan saat kartu diseret di papan.
+  final String hari, slot;
 
   @override
   State<_FormJam> createState() => _FormJamState();
@@ -176,7 +275,7 @@ class _FormJamState extends State<_FormJam> {
   late final List<Map<String, dynamic>> _slotList = daftar(peta(widget.data['aturan'])['slot']).map(peta).toList();
   late final Set<String> _rombel = {...g.rombel.keys};
   late final Set<String> _unit = {...g.unit.split(',').where((u) => u.isNotEmpty)};
-  late String _hari = g.hari, _slot = _slotAwal(), _minggu = teks(g.data['minggu']);
+  late String _hari = widget.hari.isNotEmpty ? widget.hari : g.hari, _slot = widget.slot.isNotEmpty ? widget.slot : _slotAwal(), _minggu = teks(g.data['minggu']);
   late String _ruang = teks(g.data['ruang']).isNotEmpty ? teks(g.data['ruang']) : (teks(g.data['lokasi']).isNotEmpty ? '__lain__' : '');
   late final _lokasi = TextEditingController(text: teks(g.data['lokasi']));
   late final String _paling = _tanggalAwal();

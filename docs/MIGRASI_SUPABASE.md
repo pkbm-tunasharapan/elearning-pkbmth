@@ -869,6 +869,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.208.0: satu pintu pemetaan, papan seret dan lepas
+
+- **Semua pengaturan jadwal di Pengampu.** Hari, jam, minggu, dan ruang kelas tatap muka diatur lewat "Hari & jam" (`lib/jadwal/jam_tutor.dart`); tutor, mapel, unit selalu dari daftar Pengampu dan diperiksa server (`JadwalJam.gs`, `waStafPemetaanJamSimpan`). Perubahan berlaku mulai satu tanggal: jadwal lama ditutup, yang baru ditulis sebagai baris sendiri.
+- **Jadwal mingguan** tinggal untuk melihat dan mencetak. Tutor pengganti, meniadakan pertemuan, dan pertemuan tambahan satu tanggal ada di tab Per tanggal (`waStafPemetaanPenggantiSimpan`). Templat Excel jadwal pindah ke menu Excel di Pengampu. Fungsi lama (`waStafPemetaanSimpan`, `...Batal`) tetap ada untuk aplikasi versi lama.
+- **Papan seret dan lepas:** tutor ke kelas / mapel / rombel (`papan_pengampu.dart`), dan kartu kelas ke hari x sesi (di "Hari & jam"). Semua perubahan papan tutor disimpan sekali, bisa diurungkan sebelum disimpan.
+
 ## v1.207.1: jadwal semester berikutnya bisa dicetak sebelum berlaku
 
 - Setelah pengampu semester berikutnya ditetapkan, Cetak Jadwal (mingguan) menawarkan dua semester; bawaannya semester berikutnya. Cetak bulanan dan tab Per tanggal memakai tutor baru sejak hari ganti semester. Jadwal mingguan menulis nama tutor berikutnya di tiap jadwal.
