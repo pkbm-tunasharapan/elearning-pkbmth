@@ -6,7 +6,7 @@ import '../absensi/umum.dart' show mintaTeks;
 import '../api.dart';
 import '../penanda.dart' show keuBaca, muatBelumDinilai;
 import '../induk/induk.dart' show DataIndukScreen;
-import '../jadwal/rencana_pengampu.dart';
+import '../jadwal/pengampu.dart';
 import '../screens/belum_dinilai.dart';
 import '../screens/ganda.dart' show GandaScreen;
 import '../screens/mapel_detail.dart';
@@ -384,7 +384,7 @@ class _KesiapanSemesterScreenState extends State<KesiapanSemesterScreen> {
       case 'ta':
         _buka(const TahunAjaranScreen(), 'Tahun Ajaran');
       case 'pengampu':
-        _buka(const RencanaPengampuScreen());
+        _buka(const PengampuTab(), 'Pengampu');
       case 'rapor':
         _buka(const NilaiRaporScreen(), 'Nilai & Rapor');
     }

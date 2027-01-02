@@ -869,6 +869,17 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.206.0: satu daftar pengampu (tutor, mapel, unit, bentuk)
+
+Sebelumnya tugas tutor diatur di empat tempat yang tidak saling terhubung: tab Pengampu, Unit per tutor, Pengampu Semester Berikutnya, dan jadwal mingguan.
+
+- **Satu layar** Jadwal > Pengampu: pilih tutor, pilih bentuk (Online / Tatap muka / Keduanya), lalu ketuk rombel per mapel di tiap unit. Layar Unit per tutor dan Pengampu Semester Berikutnya dihapus; templat Excel pindah ke menu titik tiga.
+- **Semester tertulis jelas.** Setelah semester ditutup yang dibuka adalah semester berikutnya; semester berjalan lewat pilihan di atas. Pengampu yang sudah ditetapkan tetap bisa diubah langsung, tanpa "Ubah lagi".
+- **Tatap muka ikut daftar ini** (`AmpuanTatap.gs`): disimpan di tab RENCANA PENGAMPU, JENIS `Tatap` (`-` = tidak ada). Kelas yang belum pernah diatur memakai tutor di jadwal mingguan.
+- **Jadwal mingguan hanya hari, jam, ruang.** Tutor, mapel, dan unit di form diambil dari daftar. Mengganti tutor tatap muka semester berjalan menutup jadwal lama kemarin dan melanjutkannya atas nama tutor baru mulai hari ini; riwayat absensi & honor tetap. Yang bentrok tidak dipindah dan disebutkan. Untuk semester berikutnya jadwal berpindah saat semester berganti.
+- Kontrak semester yang disiapkan menghitung tatap muka menurut daftar baru, bukan tutor jadwal lama.
+- Fungsi server lama (`waStafPengampu*`, `waStafRencanaPengampuBukaLagi`) tetap ada untuk aplikasi versi lama.
+
 ## v1.205.2: Tutup Semester menjelaskan tombol yang terkunci
 
 - Gejala (1 Jan 2027): semua pemeriksaan tuntas, tertulis "Semua sudah siap", tetapi tombol Tutup Semester mati.

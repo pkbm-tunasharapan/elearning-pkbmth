@@ -7782,6 +7782,7 @@ tes('v1.202.0 mantan tutor: tokennya hanya diterima fungsi biodata; nonaktif bia
   });
   sama(user[0].mantan, undefined, 'daftar pengguna di cache tidak ikut berubah');
 });
+const PM_HDR = ['ID PEMETAAN', 'ROMBEL', 'MAPEL', 'TUTOR', 'HARI', 'JAM MULAI', 'JAM SELESAI', 'TANGGAL MULAI', 'TANGGAL SELESAI', 'AKTIF', 'SESI', 'PAKET', 'UNIT', 'MINGGU KE', 'RUANG', 'LOKASI'];
 const rpgDunia = (f) => {
   const d = { tutup: false, prop: {}, tab: lembarSel([g.RPG.HDR.slice()]), peta: { 'R1|MTK': { semua: 'T1', unit: {} }, 'R1|IPA': { semua: 'T2', unit: {} } }, kini: { tahun: '2026/2027', semester: 'Ganjil' } };
   const T = { T1: { id: 'T1', nama: 'Satu', aktif: true }, T2: { id: 'T2', nama: 'Dua', aktif: true }, T3: { id: 'T3', nama: 'Tiga', aktif: false } };
@@ -7789,11 +7790,18 @@ const rpgDunia = (f) => {
   d.online = lembarSel([g.PGO.HDR.slice(), lama('MTK', '', 'T1'), lama('IPA', '', 'T2')]);
   return gantiG({
     nilPeriode_: (x) => x || d.kini, tsTutup_: (per) => d.tutup && per.semester === 'Ganjil', tsBaca_: () => JSON.parse(JSON.stringify(d.prop)), tsTulis_: (k, o) => { d.prop = o; }, absPetaTutor_: () => T,
-    utuJumlah_: () => ({ R1: { SMP: 5 } }), pgoPeta_: () => d.peta, pgoJadwal_: () => ({}), ubUnit_: () => [{ id: 'SMP', nama: 'Sampiran', aktif: true }], ubUtama_: () => 'SMP',
+    utuJumlah_: () => ({ R1: { SMP: 5 } }), pgoPeta_: () => d.peta, ubUnit_: () => [{ id: 'SMP', nama: 'Sampiran', aktif: true }], ubUtama_: () => 'SMP',
     pgoPasangan_: () => ['MTK', 'IPA'].map((m) => ({ idRombel: 'R1', kodeMapel: m, namaRombel: 'C10', namaMapel: m })), jadPeran_: () => ({ kelola: true, lihatSemua: true }), stafDariToken_: () => ({ nama: 'Admin', peran: 'Admin' }),
     pgoWajib_: () => ({ nama: 'Admin', peran: 'Admin' }), absBaca_: (n) => { const s = n === g.RPG.TAB ? d.tab : d.online, v = s.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: s, v, h }; }, absLupakan_: () => {},
     catat_: () => {}, pgoTutorUnit_: (k) => d.peta[k].semua, pgoTulisInduk_: (k, fn) => { d.kosong = k.filter(fn); }, pgoSelaraskanEnroll_: () => ({ tanpaAkun: [] }), pgoLupakan_: () => {}, nilVersiGanti_: () => {},
     in2KunciMulai_: () => {}, in2KunciSelesai_: () => {}, in2KunciGagal_: () => {}, SpreadsheetApp: { flush() {} }, rpgJadwal_: (m) => { d.jadwal = m; },
+    absHariIni_: () => '2027-01-04', jadLengkapi_: (l) => l.forEach((x) => { x.namaMapel = x.kodeMapel; x.namaRombel = x.idRombel; }), jadBacaPm_: () => {
+      const t = d.pm || (d.pm = lembarSel([PM_HDR.slice()])), v = t.getDataRange().getValues(), h = {};
+      v[0].forEach((x, i) => { h[x] = i; });
+      const n = (r, k) => r[h[k]];
+      return { t: { sh: t, v, h }, data: v.slice(1).map((r, i) => ({ baris: i + 2, id: n(r, 'ID PEMETAAN'), idRombel: n(r, 'ROMBEL'), kodeMapel: n(r, 'MAPEL'), idTutor: n(r, 'TUTOR'), hari: n(r, 'HARI'), mulai: n(r, 'JAM MULAI'), selesai: n(r, 'JAM SELESAI'),
+        dari: n(r, 'TANGGAL MULAI') || '', sampai: n(r, 'TANGGAL SELESAI') || '', aktif: n(r, 'AKTIF') === true, unit: n(r, 'UNIT') || '', minggu: n(r, 'MINGGU KE') || '', slot: 'Sesi 1', paket: 'PKT-C', ruang: '', lokasi: '' })) };
+    },
   }, () => f(d));
 };
 tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, semester lalu tampil, berlaku saat semester berganti', () => rpgDunia((d) => {
@@ -7805,8 +7813,8 @@ tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, 
   sama(/nonaktif/.test(galatDari(() => simpan('MTK', 'T3'))), true);
   sama(simpan('MTK', 'T2').kosong, 1);
   sama(/berubah/.test(galatDari(() => g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 0 }))), true, 'jumlah kosong harus yang dilihat pengguna');
-  sama([g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 1 }).ubah, d.jadwal, g.rpgJatuhTempo_()], [false, undefined, null], 'belum berlaku sebelum semester berganti');
-  sama(/sudah ditetapkan/.test(galatDari(() => simpan('IPA', 'T1'))), true);
+  sama([g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 1 }).ubah, d.jadwal, g.rpgJatuhTempo_()], [true, undefined, null], 'belum berlaku sebelum semester berganti');
+  sama([simpan('IPA', 'T1').kosong, simpan('IPA', '').kosong, !!g.waStafRencanaPengampu('T').tetap], [0, 1, true], 'setelah ditetapkan tetap bisa diubah langsung');
   d.kini = { tahun: '2026/2027', semester: 'Genap' };
   const t = g.rpgJatuhTempo_();
   g.rpgTerapkan_(t);
@@ -7817,6 +7825,49 @@ tes('v1.202.0 rencana pengampu: terkunci sampai semester ditutup, mulai kosong, 
   const ganjil = { tahun: '2026/2027', semester: 'Ganjil' };
   sama([g.rpgTutorPer_('R1|MTK', 'SMP', ganjil), g.rpgTutorPer_('R1|MTK', 'SMP', d.kini)], ['T1', null], 'leger semester lama tetap memakai tutor lama');
 }));
+
+tes('v1.206.0 pengampu: satu daftar untuk semester berjalan; tutor bawaan diurai per unit, yang dilepas benar-benar kosong', () => rpgDunia((d) => {
+  const K = '2026/2027|Ganjil', s = g.waStafRencanaPengampu('T', { jenis: 'auto' });
+  sama([s.jenis, s.ubah, s.pilihan.length, s.kosong, s.item.map((x) => x.unit[0].baru)], ['kini', true, 1, 0, ['T1', 'T2']]);
+  const b = g.rpgBarisKini_([{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'LSR', idTutor: 'T2' }, { idRombel: 'R1', kodeMapel: 'IPA', unit: 'SMP', idTutor: '' }, { idRombel: 'R1', kodeMapel: 'IPA', unit: 'LSR', idTutor: '' }], d.peta, ['SMP', 'LSR']);
+  sama(b.baris.map((x) => x.kodeMapel + x.unit + ':' + x.idTutor), ['MTK:', 'MTKSMP:T1', 'MTKLSR:T2', 'IPA:']);
+  sama(b.kosong, { 'R1|IPA': true });
+  g.waStafRencanaPengampuSimpan('T', { periode: K, jenis: 'kini', baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T2' }] });
+  const aktif = d.online.getDataRange().getValues().slice(1).filter((r) => r[5] === true).map((r) => r[2] + r[3] + r[4]);
+  sama(aktif, ['IPAT2', 'MTKSMPT2']);
+  sama(/sudah berganti/.test(galatDari(() => g.waStafRencanaPengampuSimpan('T', { periode: '2026/2027|Genap', jenis: 'kini', baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T1' }] }))), true);
+  d.tutup = true;
+  sama(g.waStafRencanaPengampu('T', { jenis: 'auto' }).pilihan.map((x) => x.jenis), ['lanjut', 'kini'], 'semester ditutup: yang dibuka semester berikutnya');
+  sama([g.waStafRencanaPengampu('T', { jenis: 'auto' }).jenis, g.waStafRencanaPengampu('T', { jenis: 'kini' }).jenis, g.waStafRencanaPengampu('T').jenis], ['lanjut', 'kini', 'lanjut']);
+}));
+tes('v1.206.0 tatap muka: dari jadwal sampai diatur; mengubah tutor memindahkan jadwal mulai hari ini, riwayat tetap, bentrok tidak dipindah', () => rpgDunia((d) => {
+  const K = '2026/2027|Ganjil', pm = (id, m, t, jam, x) => PM_HDR.map((h) => Object.assign({ 'ID PEMETAAN': id, ROMBEL: 'R1', MAPEL: m, TUTOR: t, HARI: 'Jumat', 'JAM MULAI': jam, 'JAM SELESAI': jam.slice(0, 2) + ':59', 'TANGGAL MULAI': '2026-11-20', 'TANGGAL SELESAI': '', AKTIF: true, UNIT: 'SMP' }, x)[h] || '');
+  d.pm = lembarSel([PM_HDR.slice(), pm('P1', 'MTK', 'T1', '15:00'), pm('P2', 'IPA', 'T1', '16:00'), pm('P3', 'IPA', 'T2', '16:00', { 'TANGGAL MULAI': '2026-12-04', 'TANGGAL SELESAI': '2026-12-04' })]);
+  const tm = (o) => o.item.map((x) => x.unit[0].tatap + (x.unit[0].jam ? '*' : '')), simpan = (m, t) => g.waStafRencanaPengampuSimpan('T', { periode: K, jenis: 'kini', baris: [{ idRombel: 'R1', kodeMapel: m, unit: 'SMP', tatap: t }] });
+  const isi = () => d.pm.getDataRange().getValues().slice(1).map((r) => [r[2], r[3], r[7], r[8], r[9]].join(' '));
+  sama(tm(g.waStafRencanaPengampu('T', { jenis: 'kini' })), ['T1*', 'T1*']);
+  const a = simpan('MTK', 'T2');
+  sama([a.jadwal.pindah, tm(a), a.item[0].unit[0].baru], [1, ['T2*', 'T1*'], 'T1'], 'tutor online tidak ikut berubah');
+  sama(isi(), ['MTK T1 2026-11-20 2027-01-03 true', 'IPA T1 2026-11-20  true', 'IPA T2 2026-12-04 2026-12-04 true', 'MTK T2 2027-01-04  true']);
+  const b = simpan('MTK', '');
+  sama([b.jadwal.henti, tm(b), isi()[3]], [1, ['', 'T1*'], 'MTK T2 2027-01-04  false']);
+  sama(tm(simpan('MTK', 'T1')), ['T1', 'T1*'], 'tatap muka tanpa jam');
+  sama(g.rpgTatapForm_().belum, [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T1' }]);
+  const p9 = pm('P9', 'BIN', 'T2', '16:30', { ROMBEL: 'R9' });
+  d.pm.getRange(d.pm.getLastRow() + 1, 1, 1, p9.length).setValues([p9]);
+  const c = simpan('IPA', 'T2');
+  sama([c.jadwal.pindah, c.jadwal.gagal.length, /sudah mengajar BIN/.test(c.jadwal.gagal[0])], [0, 1, true]);
+  // semester berikutnya: disimpan sebagai rencana, jadwal baru berpindah saat semester berganti
+  d.tutup = true;
+  g.waStafRencanaPengampuSimpan('T', { periode: '2026/2027|Genap', baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T2', tatap: 'T2' }] });
+  sama(g.rpgJadwalIkut_({ tahun: '2026/2027', semester: 'Genap' }).filter((x) => x.id === 'P1').map((x) => x.idTutor), ['T2'], 'kontrak memakai daftar baru');
+}));
+tes('v1.206.0 tatap muka: satu jadwal untuk beberapa unit terbagi bila tutornya berbeda', () => {
+  const x = { idRombel: 'R1', kodeMapel: 'MTK', idTutor: 'T1', unit: 'LSR,SMP' };
+  sama(g.rpgTatapBagi_(x, { 'R1|MTK': { LSR: 'T2' } }, {}), { T2: 'LSR', T1: 'SMP' });
+  sama(g.rpgTatapBagi_(Object.assign({}, x, { unit: '' }), { 'R1|MTK': { LSR: 'T2', SMP: 'T2' } }, { LSR: 3, SMP: 1 }), { T2: '' });
+  sama(g.rpgTatapBagi_(x, {}, {}), { T1: 'LSR,SMP' });
+});
 
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',

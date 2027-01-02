@@ -2296,11 +2296,15 @@ function waStafPemetaanDaftar(token) {
   var out = { pemetaan: data, aturan: jadAturan_(), kelola: jp.kelola, tutorSaya: saya };
   if (jp.kelola) {
     try { out.unit = ubUnit_().filter(function(u) { return u.aktif; }).map(function(u) { return { id: u.id, nama: u.nama }; }); } catch (eU) { out.unit = []; }
+    // v1.206.0: tutor tatap muka per unit dari daftar Pengampu: satu-satunya sumber form jadwal
+    var tatap = {};
+    try { tatap = rpgTatapForm_(); out.tatapNama = tatap.nama; out.belumJadwal = tatap.belum; } catch (eT) { pmlCatatGalat_('server', 'rpgTatapForm_', String(eT && eT.message || eT), eT && eT.stack, '', ''); }
     // v1.79.2: tiap kelas membawa daftar Tutor Online (tab Pengampu, unit mana pun) agar form jadwal menyaring mapel dengan benar
     out.kelas = absKelas_('').map(function(k) {
       var o = {};
       Object.keys(k).forEach(function(x) { o[x] = k[x]; });
       try { o.pengampu = pgoSemuaTutor_(k.idRombel + '|' + k.kodeMapel); } catch (eP) { o.pengampu = []; }
+      o.tatap = (tatap.peta || {})[k.idRombel + '|' + k.kodeMapel] || {};
       return o;
     });
     out.ruang = jadRuangDaftar_();   // v1.79.0

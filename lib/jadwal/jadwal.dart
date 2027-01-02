@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'cetak_jadwal.dart';
 import 'jadwal_impor.dart';
-import 'pengampu_online.dart';
+import 'pengampu.dart';
 
 String? get _t => Sesi.instance.token;
 /// Satu entri per rombel·mapel (data kelas bisa ganda dari SIM & e-Learning).
@@ -43,8 +43,27 @@ class _JadwalScreenState extends State<JadwalScreen> {
   bool _pilihMode = false;   // v1.70.2: batalkan beberapa jadwal sekaligus
   final Set<String> _pilih = {};
 
-  Future<void> _ubah(Map<String, dynamic> data, [Map<String, dynamic>? x]) async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FormPemetaan(data: data, x: x)));
+  /// v1.206.0: kelas tatap muka dari daftar Pengampu yang belum punya hari & jam, digabung per tutor, mapel, dan unit.
+  List<Map<String, dynamic>> _belumJadwal(Map<String, dynamic> d) {
+    final kelas = {for (final k in daftar(d['kelas']).map(peta)) '${teks(k['idRombel'])}|${teks(k['kodeMapel'])}': k};
+    final tutor = {for (final t in daftar(d['tutor']).map(peta)) teks(t['id']): teks(t['nama'])};
+    final unit = {for (final u in daftar(d['unit']).map(peta)) teks(u['id']): teks(u['nama'])};
+    final out = <String, Map<String, dynamic>>{};
+    for (final b in daftar(d['belumJadwal']).map(peta)) {
+      final k = kelas['${teks(b['idRombel'])}|${teks(b['kodeMapel'])}'], t = teks(b['idTutor']), u = teks(b['unit']);
+      if (k == null || !tutor.containsKey(t) || !unit.containsKey(u)) continue;
+      final g = out.putIfAbsent('$t|${teks(b['kodeMapel'])}|$u', () => {
+            'idTutor': t, 'kodeMapel': teks(b['kodeMapel']), 'unit': u, 'rombel': <String>[], 'namaRombel': <String>[],
+            'judul': '${teks(k['namaMapel'])} · ${unit[u]}', 'tutor': tutor[t],
+          });
+      (g['rombel'] as List<String>).add(teks(b['idRombel']));
+      (g['namaRombel'] as List<String>).add(teks(k['namaRombel']));
+    }
+    return out.values.toList();
+  }
+
+  Future<void> _ubah(Map<String, dynamic> data, [Map<String, dynamic>? x, Map<String, dynamic>? awal]) async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FormPemetaan(data: data, x: x, awal: awal)));
     if (ok == true && mounted) setState(() => _v++);
   }
 
@@ -151,8 +170,8 @@ class _JadwalScreenState extends State<JadwalScreen> {
         child: SegmentedButton<int>(
           segments: [
             const ButtonSegment(value: 0, label: Text('Per tanggal'), icon: Icon(Icons.today_rounded)),
-            const ButtonSegment(value: 1, label: Text('Mingguan'), icon: Icon(Icons.view_week_rounded)),
-            // v1.73.0: Tutor Online per rombel × mapel (Admin, KS, Superadmin, FO, Koordinator Kurikulum)
+            const ButtonSegment(value: 1, label: Text('Jadwal mingguan'), icon: Icon(Icons.view_week_rounded)),
+            // v1.206.0: satu daftar pengampu (Admin, KS, Superadmin, FO, Koordinator Kurikulum)
             if (_lihatPengampu) const ButtonSegment(value: 2, label: Text('Pengampu'), icon: Icon(Icons.cast_for_education_rounded)),
           ],
           selected: {_tab},
@@ -161,7 +180,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
       ),
       Expanded(
         child: _tab == 2
-            ? const PengampuOnlineTab()
+            ? const PengampuTab()
             : _tab == 0
             ? Muatan<Map<String, dynamic>>(
                 key: ValueKey('h|$_tgl|$_v'),
@@ -194,8 +213,28 @@ class _JadwalScreenState extends State<JadwalScreen> {
                 bangun: (context, d, _) {
                   final pm = daftar(d['pemetaan']).map(peta).toList();
                   final kelola = d['kelola'] == true;
+                  final belum = kelola ? _belumJadwal(d) : const <Map<String, dynamic>>[];
                   return Stack(children: [
                     ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
+                      if (belum.isNotEmpty && !_pilihMode)
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ExpansionTile(
+                            initiallyExpanded: belum.length <= 5,
+                            title: const Text('Belum ada hari & jam', style: TextStyle(fontWeight: FontWeight.w800)),
+                            subtitle: Text('${belum.length} kelas tatap muka di daftar Pengampu ${teks(d['tatapNama'])}'),
+                            children: [
+                              for (final b in belum)
+                                ListTile(
+                                  dense: true,
+                                  title: Text(teks(b['judul'])),
+                                  subtitle: Text('${teks(b['tutor'])} · ${(b['namaRombel'] as List<String>).join(', ')}'),
+                                  trailing: const Icon(Icons.add_rounded),
+                                  onTap: () => _ubah(d, null, b),
+                                ),
+                            ],
+                          ),
+                        ),
                       // v1.70.5: buat jadwal massal lewat Excel
                       if (kelola && !_pilihMode)
                         Card(
@@ -304,9 +343,12 @@ const _namaBulanJ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Ju
 /// Form tambah/ubah pemetaan (Admin & Kepala Sekolah).
 /// Urutan: tutor → mapel yang diampu → rombel (per jenjang atau per rombel) → hari → sesi → berulang/satu tanggal.
 class FormPemetaan extends StatefulWidget {
-  const FormPemetaan({super.key, required this.data, this.x});
+  const FormPemetaan({super.key, required this.data, this.x, this.awal});
   final Map<String, dynamic> data;
   final Map<String, dynamic>? x;
+
+  /// v1.206.0: isian awal dari daftar Pengampu {idTutor, kodeMapel, rombel, unit}.
+  final Map<String, dynamic>? awal;
 
   @override
   State<FormPemetaan> createState() => _FormPemetaanState();
@@ -315,7 +357,7 @@ class FormPemetaan extends StatefulWidget {
 class _FormPemetaanState extends State<FormPemetaan> {
   String? _tutor;
   String? _mapel;
-  bool _semuaMapel = false;
+  bool _luarDaftar = false;   // tutor pengganti satu tanggal, atau mengubah jadwal di luar daftar Pengampu
   bool _perJenjang = false;
   final Set<String> _jenjang = {};
   final Set<String> _rombel = {};
@@ -337,18 +379,33 @@ class _FormPemetaanState extends State<FormPemetaan> {
   String _sampai = '';
   // v1.62.0: unit belajar (kosong = semua siswa rombel)
   final Set<String> _unitPilih = {};
-  List<Map<String, dynamic>> get _unitList => daftar(widget.data['unit']).map(peta).toList();
+  List<Map<String, dynamic>> get _semuaUnit => daftar(widget.data['unit']).map(peta).toList();
+  bool _ampu(Map<String, dynamic> k, String unit) => teks(peta(k['tatap'])[unit]) == _tutor;
+
+  /// Unit yang dipegang tutor ini di rombel terpilih.
+  List<Map<String, dynamic>> get _unitList {
+    if (_luarDaftar) return _semuaUnit;
+    final k = _rombelList.where((k) => _rombelTerpilih.contains(teks(k['idRombel']))).toList();
+    return _semuaUnit.where((u) => k.any((x) => _ampu(x, teks(u['id'])))).toList();
+  }
+
+  void _isiUnit() {
+    _unitPilih.clear();
+    if (_luarDaftar) return;
+    final k = _rombelList.where((k) => _rombelTerpilih.contains(teks(k['idRombel']))).toList();
+    _unitPilih.addAll(_unitList.map((u) => teks(u['id'])).where((u) => k.every((x) => _ampu(x, u))));
+  }
 
   bool get _ubah => widget.x != null;
   List<Map<String, dynamic>> get _kelas => unikKelas(daftar(widget.data['kelas']).map(peta));
-  List<Map<String, dynamic>> get _daftarTutor => daftar(widget.data['tutor']).map(peta).toList();
+  List<Map<String, dynamic>> get _daftarTutor {
+    final ada = {for (final k in _kelas) ...peta(k['tatap']).values.map((x) => teks(x))};
+    return daftar(widget.data['tutor']).map(peta).where((t) => _luarDaftar || ada.contains(teks(t['id']))).toList();
+  }
   List<Map<String, dynamic>> get _slotList => daftar(peta(widget.data['aturan'])['slot']).map(peta).toList();
 
-  /// Kelas (rombel·mapel) yang diampu tutor terpilih; bila "semua mapel", seluruh kelas.
-  /// v1.79.2: juga kelas tempat tutor ini menjadi Tutor Online di tab Pengampu (unit mana pun).
-  List<Map<String, dynamic>> get _kelasTutor => _kelas
-      .where((k) => _semuaMapel || teks(k['idTutor']) == _tutor || daftar(k['pengampu']).map((x) => teks(x)).contains(_tutor))
-      .toList();
+  /// v1.206.0: kelas tatap muka tutor ini menurut daftar Pengampu.
+  List<Map<String, dynamic>> get _kelasTutor => _kelas.where((k) => _luarDaftar || peta(k['tatap']).values.any((x) => teks(x) == _tutor)).toList();
 
   List<(String, String)> get _mapelList {
     final m = <String, String>{};
@@ -385,7 +442,17 @@ class _FormPemetaanState extends State<FormPemetaan> {
       _ruang = teks(x['ruang']).isNotEmpty ? teks(x['ruang']) : (teks(x['lokasi']).isNotEmpty ? '__lain__' : '');
       _lokasi.text = teks(x['lokasi']);
       _unitPilih.addAll(teks(x['unit']).split(',').where((u) => u.isNotEmpty));
-      if (!_kelasTutor.any((k) => teks(k['kodeMapel']) == _mapel && teks(k['idRombel']) == teks(x['idRombel']))) _semuaMapel = true;
+      if (!_kelasTutor.any((k) => teks(k['kodeMapel']) == _mapel && teks(k['idRombel']) == teks(x['idRombel']) &&
+          (_unitPilih.isEmpty ? _semuaUnit.map((u) => teks(u['id'])).any((u) => _ampu(k, u)) : _unitPilih.every((u) => _ampu(k, u))))) {
+        _luarDaftar = true;
+      }
+    }
+    final a = widget.awal;
+    if (a != null) {
+      _tutor = teks(a['idTutor']);
+      _mapel = teks(a['kodeMapel']);
+      _rombel.addAll(daftar(a['rombel']).map((r) => teks(r)));
+      _unitPilih.add(teks(a['unit']));
     }
     _slot ??= _slotList.isEmpty ? null : teks(_slotList.first['id']);
   }
@@ -410,6 +477,7 @@ class _FormPemetaanState extends State<FormPemetaan> {
     if (_tutor == null || _mapel == null || _slot == null) return kabar(context, 'Pilih tutor, mapel, dan sesi.', galat: true);
     final rombel = _rombelTerpilih;
     if (rombel.isEmpty) return kabar(context, 'Pilih minimal satu rombel.', galat: true);
+    if (!_luarDaftar && !_ubah && _unitPilih.isEmpty) return kabar(context, 'Pilih minimal satu unit.', galat: true);
     if (_ubah) {
       final r = await jalankan(context, () => Api.instance('waStafPemetaanSimpan', [
             _t,
@@ -484,8 +552,14 @@ class _FormPemetaanState extends State<FormPemetaan> {
       appBar: AppBar(title: Text(_ubah ? 'Ubah jadwal' : 'Tambah jadwal')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
         langkah('1', 'Tutor'),
+        if (tutor.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Belum ada tutor tatap muka. Atur dulu di tab Pengampu dengan bentuk Tatap muka atau Keduanya.', style: TextStyle(color: cs.error)),
+          ),
         DropdownButtonFormField<String>(
           isExpanded: true,
+          key: ValueKey('tutor|$_luarDaftar'),
           initialValue: tutor.any((t) => teks(t['id']) == _tutor) ? _tutor : null,
           decoration: const InputDecoration(labelText: 'Pilih tutor'),
           items: [for (final t in tutor) DropdownMenuItem(value: teks(t['id']), child: Text(teks(t['nama'])))],
@@ -494,15 +568,32 @@ class _FormPemetaanState extends State<FormPemetaan> {
             _mapel = null;
             _rombel.clear();
             _jenjang.clear();
+            _unitPilih.clear();
           }),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: _luarDaftar,
+          onChanged: (v) => setState(() {
+            _luarDaftar = v;
+            _berulang = !v;
+            _tutor = null;
+            _mapel = null;
+            _rombel.clear();
+            _jenjang.clear();
+            _unitPilih.clear();
+          }),
+          title: Text(_ubah ? 'Pilih di luar daftar Pengampu' : 'Tutor pengganti untuk satu tanggal'),
+          subtitle: const Text('Selain itu, tutor, mapel, dan unit mengikuti tab Pengampu.'),
         ),
         if (_tutor != null) ...[
           langkah('2', 'Mapel yang diampu'),
           if (mapel.isEmpty)
-            Text('Tutor ini belum tercatat mengampu mapel apa pun. Aktifkan "Tampilkan semua mapel" bila perlu.', style: TextStyle(fontSize: 12.5, color: cs.error)),
+            Text('Tutor ini belum punya kelas tatap muka di tab Pengampu.', style: TextStyle(fontSize: 12.5, color: cs.error)),
           if (mapel.isNotEmpty)
             DropdownButtonFormField<String>(
-              key: ValueKey('mapel|$_tutor|$_semuaMapel'),
+              key: ValueKey('mapel|$_tutor|$_luarDaftar'),
               isExpanded: true,
               initialValue: mapel.any((m) => m.$1 == _mapel) ? _mapel : null,
               decoration: const InputDecoration(labelText: 'Pilih mapel'),
@@ -511,20 +602,9 @@ class _FormPemetaanState extends State<FormPemetaan> {
                 _mapel = v;
                 _rombel.clear();
                 _jenjang.clear();
+                _unitPilih.clear();
               }),
             ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _semuaMapel,
-            onChanged: (v) => setState(() {
-              _semuaMapel = v;
-              _mapel = null;
-              _rombel.clear();
-              _jenjang.clear();
-            }),
-            title: const Text('Tampilkan semua mapel (tidak hanya yang diampu)'),
-          ),
         ],
         if (_mapel != null) ...[
           langkah('3', 'Rombel'),
@@ -532,7 +612,10 @@ class _FormPemetaanState extends State<FormPemetaan> {
             SegmentedButton<bool>(
               segments: const [ButtonSegment(value: true, label: Text('Per jenjang')), ButtonSegment(value: false, label: Text('Per rombel'))],
               selected: {_perJenjang},
-              onSelectionChanged: (s) => setState(() => _perJenjang = s.first),
+              onSelectionChanged: (s) => setState(() {
+                _perJenjang = s.first;
+                _isiUnit();
+              }),
             ),
           const SizedBox(height: 8),
           if (rombel.isEmpty) Text('Tidak ada rombel untuk mapel ini.', style: TextStyle(color: cs.error)),
@@ -548,6 +631,7 @@ class _FormPemetaanState extends State<FormPemetaan> {
                     } else {
                       _jenjang.remove(j);
                     }
+                    _isiUnit();
                   }),
                 ),
             ])
@@ -565,6 +649,7 @@ class _FormPemetaanState extends State<FormPemetaan> {
                     } else {
                       _rombel.remove(id);
                     }
+                    _isiUnit();
                   }),
                 ),
             ]),
@@ -577,7 +662,7 @@ class _FormPemetaanState extends State<FormPemetaan> {
           if (_unitList.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 6),
-              child: Text('Unit belajar (opsional)', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurface)),
+              child: Text('Unit belajar', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurface)),
             ),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final u in _unitList)
@@ -590,7 +675,9 @@ class _FormPemetaanState extends State<FormPemetaan> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                  _unitPilih.isEmpty
+                  !_luarDaftar
+                      ? 'Unit tutor ini menurut tab Pengampu.'
+                      : _unitPilih.isEmpty
                       ? 'Tidak dipilih = untuk semua siswa rombel. Pilih unit bila tutor ini hanya mengajar siswa unit tertentu (kelas Flexi boleh beberapa unit).'
                       : 'Tutor hanya menangani siswa dari unit terpilih. Rombel & mapel yang sama boleh dijadwalkan untuk unit lain pada jam yang sama.',
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
@@ -664,7 +751,7 @@ class _FormPemetaanState extends State<FormPemetaan> {
             ]),
             if (_sampai.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _sampai = ''), child: const Text('Tanpa batas'))),
           ] else ...[
-            CheckboxListTile(
+            if (!_luarDaftar) CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _berulang,
               onChanged: (v) => setState(() => _berulang = v ?? true),

@@ -97,8 +97,9 @@ function ktrSesi_(per) {
   });
 }
 // TTM seorang tutor di minggu sesi (selain sesi UAS): {tgl: true}, alasan sesi tanpa TTM, tempat, dan jadwalnya.
-function ktrTtm_(idTutor, sesi) {
-  var pm = jadBacaPm_().data.filter(function(x) { return x.aktif && x.idTutor === idTutor; }), nu = {}, tempat = {}, jadwal = {}, tgl = {}, libur = {};
+// per: semester yang belum berlaku -> tutor jadwal mengikuti daftar Pengampu semester itu (v1.206.0).
+function ktrTtm_(idTutor, sesi, per) {
+  var pm = (per ? rpgJadwalIkut_(per) : jadBacaPm_().data).filter(function(x) { return x.aktif && x.idTutor === idTutor; }), nu = {}, tempat = {}, jadwal = {}, tgl = {}, libur = {};
   ubUnit_().forEach(function(u) { nu[u.id] = u.nama; });
   sesi.forEach(function(s) {
     if (s.jenis === 'UAS') return;
@@ -153,7 +154,7 @@ function ktrBahan_(pr) {
     else if (!honor) kurang.push('honor bulanan belum diatur');
     var d = { versi: KTR.VERSI, kepala: kepala, per: pr.per, idTutor: id, nama: pt[id].nama, mulai: mulai, akhir: akhir, honor: honor, tanggalBayar: Number(at.tanggalBayar) || 5, mapel: mp.mapel, kelas: mp.kelas };
     if (mp.kelas) {
-      var t = ktrTtm_(id, sesi);
+      var t = ktrTtm_(id, sesi, pr.berlaku ? null : pr.per);
       d.sesi = sesi; d.ttm = t.ttm; d.libur = t.libur; d.tempat = t.tempat; d.jadwal = t.jadwal; d.jeda = jeda;
       d.bulan = ktrBulan_(mulai, akhir, sesi, t.ttm, honor);
     }
@@ -179,7 +180,7 @@ function ktrAktif_(data, kp, idTutor) { return data.filter(function(x) { return 
 function ktrData_(p) {
   var pr = ktrPeriode_(), kp = arsKunciPer_(pr.per), out = { periode: pr.per, siap: pr.siap, ks: p.peran === 'Kepala Sekolah', kirim: p.peran !== 'Superadmin', galat: '', ttd: null, belumTtd: 0, tutor: [] };
   var data = ktrBaca_().data;
-  if (!pr.siap) { out.galat = 'Pengampu ' + arsNamaPer_(pr.per) + ' belum ditetapkan. Selesaikan dulu di Pengampu Semester Berikutnya.'; return out; }
+  if (!pr.siap) { out.galat = 'Pengampu ' + arsNamaPer_(pr.per) + ' belum ditetapkan. Selesaikan dulu di Jadwal > Pengampu.'; return out; }
   var bahan;
   try { bahan = ktrBahan_(pr); } catch (e) { out.siap = false; out.galat = String(e && e.message || e); return out; }
   var ks = ktrTtdKs_(data, kp, kwKop_().kepala), sidik = ks ? ktrJson_(ks.ISI) : {};

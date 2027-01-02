@@ -131,8 +131,9 @@ function waStafPengampuDaftar(token) {
 }
 
 // Simpan penugasan. d: [{idRombel, kodeMapel, unit ('' = semua unit), idTutor ('' = hapus penugasan unit itu)}]
-function waStafPengampuSimpan(token, d) {
-  var p = pgoWajib_(token);
+function waStafPengampuSimpan(token, d) { return pgoSimpan_(pgoWajib_(token), d); }
+// kosongkan(key): kelas yang memang dilepas semua tutornya (tidak kembali ke tutor ENROLL MAPEL).
+function pgoSimpan_(p, d, kosongkan) {
   d = (Array.isArray(d) ? d : [d]).filter(function(x) { return x && x.idRombel && x.kodeMapel; }).slice(0, PGO.MAKS);
   if (!d.length) throw new Error('Pilih rombel dan mapel.');
   var pt = absPetaTutor_(), sah = {}, unitSah = {};
@@ -151,7 +152,8 @@ function waStafPengampuSimpan(token, d) {
     ubah = pgoTulis_(d, p);
     PGO_MEMO_ = {};
     d.forEach(function(x) { sel[x.idRombel + '|' + x.kodeMapel] = true; });
-    pgoTulisInduk_(Object.keys(sel));
+    pgoTulisInduk_(Object.keys(sel), kosongkan);
+    PGO_MEMO_ = {};
     var hasilE = pgoSelaraskanEnroll_(Object.keys(sel));
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
   pgoLupakan_();
@@ -160,12 +162,12 @@ function waStafPengampuSimpan(token, d) {
   return { sukses: true, diubah: ubah, tanpaAkun: hasilE.tanpaAkun };
 }
 function pgoTulis_(d, p) {
-  var t = absBaca_(PGO.TAB, PGO.HDR), kini = absWaktu_(), idx = {}, n = 0;
+  var t = absBaca_(PGO.TAB, PGO.HDR), kini = absWaktu_(), idx = {}, n = 0, sel = [];
   for (var i = 1; i < t.v.length; i++) {
     var r = t.v[i];
     if (!absBenar_(absNilai_(t, r, 'AKTIF'))) continue;
     var k = [absNilai_(t, r, 'ROMBEL'), absNilai_(t, r, 'MAPEL'), absNilai_(t, r, 'UNIT')].map(function(x) { return sTeks_(x).trim(); }).join('|');
-    if (idx[k]) { t.sh.getRange(i + 1, absCol_(t, 'AKTIF') + 1).setValue(false); continue; }   // ganda
+    if (idx[k]) { sel.push({ r: i + 1, c: absCol_(t, 'AKTIF') + 1, v: false }); continue; }   // ganda
     idx[k] = i + 1;
   }
   var baru = [];
@@ -176,7 +178,7 @@ function pgoTulis_(d, p) {
       if (lama === x.idTutor) return;
       var isi = x.idTutor ? { 'TUTOR': x.idTutor } : { 'AKTIF': false };
       isi['DIUBAH OLEH'] = p.nama; isi['DIUBAH PADA'] = kini;
-      Object.keys(isi).forEach(function(h) { t.sh.getRange(b, absCol_(t, h) + 1).setValue(isi[h]); });
+      Object.keys(isi).forEach(function(h) { sel.push({ r: b, c: absCol_(t, h) + 1, v: isi[h] }); });
       n++;
     } else if (x.idTutor) {
       baru.push(absBaris_(t, { 'ID': absId_(), 'ROMBEL': x.idRombel, 'MAPEL': x.kodeMapel, 'UNIT': x.unit, 'TUTOR': x.idTutor, 'AKTIF': true, 'DIUBAH OLEH': p.nama, 'DIUBAH PADA': kini }));
@@ -184,6 +186,7 @@ function pgoTulis_(d, p) {
       n++;
     }
   });
+  tulisSelSekaligus_(t.sh, sel);
   if (baru.length) pgoTulisTeks_(t.sh, baru);
   absLupakan_(PGO.TAB);
   return n;

@@ -82,7 +82,7 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
         context,
         beri ? 'Beri tugas tambahan Tutor' : 'Cabut tugas tambahan Tutor',
         beri
-            ? '${teks(p['nama'])} tetap ${teks(p['peran'])} dan dapat beralih ke mode Tutor dari menu Profil. Penugasan mengajar diatur di Jadwal → Pengampu / jadwal mingguan. '
+            ? '${teks(p['nama'])} tetap ${teks(p['peran'])} dan dapat beralih ke mode Tutor dari menu Profil. Penugasan mengajar diatur di Jadwal → Pengampu. '
                 'Tugas tambahan tidak menambah honor. Pastikan namanya tercatat di Data Induk tutor.'
             : '${teks(p['nama'])} tidak dapat lagi beralih ke mode Tutor.',
         ya: beri ? 'Beri' : 'Cabut')) {
@@ -134,7 +134,7 @@ class _PenggunaScreenState extends State<PenggunaScreen> {
                 onChanged: (v) => setState(() => _cari = v),
               ),
               const SizedBox(height: 6),
-              Text('${semua.length} pengguna · mapel tutor diatur di Jadwal → Pengampu (online) dan jadwal mingguan (tatap muka).', style: Theme.of(context).textTheme.bodySmall),
+              Text('${semua.length} pengguna · mapel tutor diatur di Jadwal → Pengampu.', style: Theme.of(context).textTheme.bodySmall),
               for (final p in list)
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 5),
