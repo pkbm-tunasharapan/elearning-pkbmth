@@ -268,6 +268,7 @@ function rpgTerapkan_(t) {
   rpgMetaUbah_(t.periode, function(m) { m.berlaku = { pada: absWaktu_(), jumlah: jumlah, tanpaAkun: hasil.tanpaAkun }; delete m.galat; });
   pgoLupakan_();
   try { jadSelarasTatap_({ nama: t.meta.tetap.oleh, peran: 'Sistem' }, t.periode, null, false); } catch (eJ) { pmlCatatGalat_('pemicu', 'jadSelarasTatap_', String(eJ && eJ.message || eJ), eJ && eJ.stack, '', ''); }
+  try { rpgWaliTerapkan_(t); } catch (eW) { pmlCatatGalat_('pemicu', 'rpgWaliTerapkan_', String(eW && eW.message || eW), eW && eW.stack, '', ''); }   // v1.207.0
   try { nilVersiGanti_(); } catch (e2) {}
   catat_('Sistem', '-', t.meta.tetap.oleh, 'Pengampu semester berlaku', arsNamaPer_(t.periode) + ': ' + jumlah + ' penugasan' + (hasil.tanpaAkun.length ? '; tanpa akun: ' + hasil.tanpaAkun.join(', ') : ''), 'OK');
 }

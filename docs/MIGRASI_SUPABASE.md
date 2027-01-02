@@ -869,6 +869,12 @@ Tanpa SQL; perubahan di `apps_script/PeranIzin.gs` (`IZN.TULIS_PAKSA`).
 - Sinkron lengkap tetap ada sebagai cadangan. Sesudah sinkron penuh malam hari, `abBanding_` mencatat `abo_sama`/`abo_beda` di `ops_harian`; bila sama, sakelar `abo` (Absensi langsung di Supabase, rancangan 05c) bisa dinyalakan.
 - Batas: perubahan yang diketik langsung di Spreadsheet tetap menunggu pemicu (paling lama 10 menit), karena pemicu sederhana tidak boleh memanggil Supabase.
 
+## v1.207.0: ganti tutor sekali simpan
+
+- Jadwal > Pengampu > **Ganti tutor** (juga di halaman tiap tutor): pilih tutor lama, pengganti, dan waktunya. Ringkasan tampil dulu, lalu satu tombol memindahkan kelas online, tatap muka + jadwal mingguan, wali kelas, dan pengawas ujian yang belum dimulai. Tidak perlu pengajuan pengunduran diri; akun tutor lama tetap aktif.
+- Waktu: semester yang disiapkan (bawaan) atau hari ini. "Hari ini" ikut mengganti semester yang sudah disiapkan. Absensi, nilai, honor, dan kontrak yang sudah tercatat tidak diubah; jadwal yang bentrok dilaporkan sebelum disimpan.
+- **Wali kelas per semester** (`GantiTutor.gs`): tab RENCANA PENGAMPU, JENIS `Wali` = wali yang dijadwalkan (kolom MAPEL = wali yang digantikan; batal bila wali sudah diganti manual), `WaliLama` = wali semester yang sudah lewat, disimpan saat semester berganti dan dipakai rapor semester itu.
+
 ## v1.206.1: tanggal mulai semester berikutnya tertulis
 
 - Menutup semester tidak mengganti semester; pergantian mengikuti Sesi 1 Semester 2 di kalender akademik (`taSelaraskanSemester_`). Layar Pengampu dan Kesiapan Semester kini menulis tanggalnya dan semester yang masih berjalan.

@@ -7879,6 +7879,56 @@ tes('v1.206.1 tanggal ganti semester: sama dengan pergantian otomatis, kosong bi
   }));
 });
 
+tes('v1.207.0 ganti tutor: semester berikutnya, wali terjadwal dan wali semester lama; bentrok hanya disimulasikan', () => rpgDunia((d) => {
+  const P = '2026/2027|Genap', wali = { R1: 'T1', R2: 'T1', R3: 'T2' }, pg = [{ SLOT: 'S1', ROMBEL: 'R1', RUANG: '', 'ID PENGAWAS': 'U1' }, { SLOT: 'S1', ROMBEL: 'R2', RUANG: 'A', 'ID PENGAWAS': 'U9' }];
+  const pm = (id, m, t, jam, x) => PM_HDR.map((h) => Object.assign({ 'ID PEMETAAN': id, ROMBEL: 'R1', MAPEL: m, TUTOR: t, HARI: 'Jumat', 'JAM MULAI': jam, 'JAM SELESAI': jam.slice(0, 2) + ':59', 'TANGGAL MULAI': '2026-11-20', 'TANGGAL SELESAI': '', AKTIF: true, UNIT: 'SMP' }, x)[h] || '');
+  d.pm = lembarSel([PM_HDR.slice(), pm('P1', 'MTK', 'T1', '15:00'), pm('P2', 'IPA', 'T1', '16:00'), pm('P9', 'BIN', 'T2', '16:30', { ROMBEL: 'R9' })]);
+  const rb = lembarSel([['ID ROMBEL', 'NAMA ROMBEL', 'AKTIF', 'TUTOR'], ['R1', 'B7', true, 'T1'], ['R2', 'B8', true, 'T1'], ['R3', 'B9', true, 'T2'], ['R4', 'Lama', false, 'T1']]), baca = g.absBaca_;
+  const waliKini = () => rb.getDataRange().getValues().slice(1).reduce((o, r) => Object.assign(o, { [r[0]]: r[3] }), {}), pw = [];
+  gantiG({ absBaca_: (n) => { if (n !== 'ROMBEL') return baca(n); const v = rb.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: rb, v, h }; },
+    taGantiPada_: () => '2027-01-11', itsTandai_: () => {}, nsbTandai_: () => {}, pgoAkunTutor_: () => ({ T1: [{ id: 'U1' }], T2: [{ id: 'U2' }] }),
+    muSemua_: () => [{ id: 'M1', dari: '2027-03-01' }, { id: 'M0', dari: '2027-01-05' }], pwTugasMasa_: () => pg, pwTugasTulis_: (p, m, t) => pw.push([m.id, t.map((x) => x.idPengawas).join()]),
+    jadTabUsulan_: () => ({ v: [[], 1] }), jadUsulanObj_: () => ({ tutor: 'T1', status: 'Menunggu' }), ktrBaca_: () => ({ data: [] }) }, () => {
+    d.tutup = true;
+    g.waStafRencanaPengampuSimpan('T', { periode: P, baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T1' }, { idRombel: 'R1', kodeMapel: 'IPA', unit: 'SMP', idTutor: 'T2' }] });
+    sama(g.waStafPengampuGantiPeriksa('T', {}).pilihan.map((x) => [x.jenis, x.mulai]), [['lanjut', '2027-01-11'], ['kini', '2027-01-04']]);
+    const x = { dari: 'T1', ke: 'T2', mulai: 'lanjut' }, h = g.waStafPengampuGantiPeriksa('T', x).hasil;
+    sama([h.online.map((r) => r.mapel), h.tatap.map((r) => r.mapel), h.wali, h.pengawas, h.bentrok.length, h.sisa.length], [['MTK'], ['MTK', 'IPA'], ['B7', 'B8'], 1, 1, 1]);
+    sama(d.pm.getLastRow(), 4, 'simulasi tidak menulis jadwal');
+    sama(/Periksa lagi/.test(galatDari(() => g.waStafPengampuGanti('T', Object.assign({ jumlah: 1 }, x)))), true);
+    g.waStafPengampuGanti('T', Object.assign({ jumlah: h.jumlah }, x));
+    const tab = (j) => d.tab.getDataRange().getValues().filter((r) => r[1] === j).map((r) => [r[0].split('|')[1], r[2], r[3], r[5]].join(' '));
+    sama([tab('Rencana'), tab('Tatap'), tab('Wali')], [['Genap R1 MTK T2', 'Genap R1 IPA T2'], ['Genap R1 MTK T2', 'Genap R1 IPA T2'], ['Genap R1 T1 T2', 'Genap R2 T1 T2']]);
+    sama([waliKini(), pw], [{ R1: 'T1', R2: 'T1', R3: 'T2', R4: 'T1' }, [['M1', 'U2,U9']]], 'wali belum berganti sebelum semester berganti');
+    sama(g.waStafPengampuGantiPeriksa('T', x).hasil.wali, [], 'diulang: wali tidak dijadwalkan dua kali');
+    rb.getRange(3, 4).setValue('T2');   // R2 diganti manual ke T2, R3 tidak dijadwalkan
+    g.waStafRencanaPengampuTetapkan('T', { periode: P, kosong: 0 });
+    d.kini = { tahun: '2026/2027', semester: 'Genap' };
+    const t = g.rpgJatuhTempo_();
+    g.rpgTerapkan_(t); g.rpgTerapkan_(t);
+    sama([waliKini(), tab('WaliLama')], [{ R1: 'T2', R2: 'T2', R3: 'T2', R4: 'T1' }, ['Ganjil R1  T1', 'Ganjil R2  T2', 'Ganjil R3  T2', 'Ganjil R4  T1']]);
+    sama([g.nilWaliPeta_({ tahun: '2026/2027', semester: 'Ganjil' }).R1, g.nilWaliPeta_(d.kini).R1, g.nilWaliPeta_().R1], ['T1', 'T2', 'T2'], 'rapor semester lama tetap wali lama');
+  });
+}));
+tes('v1.207.0 ganti tutor mulai hari ini: penugasan berjalan, jadwal, wali, dan semester yang disiapkan', () => rpgDunia((d) => {
+  const rb = lembarSel([['ID ROMBEL', 'NAMA ROMBEL', 'AKTIF', 'TUTOR'], ['R1', 'B7', true, 'T1']]), baca = g.absBaca_;
+  const pm = PM_HDR.map((h) => ({ 'ID PEMETAAN': 'P1', ROMBEL: 'R1', MAPEL: 'MTK', TUTOR: 'T1', HARI: 'Jumat', 'JAM MULAI': '15:00', 'JAM SELESAI': '15:59', 'TANGGAL MULAI': '2026-11-20', AKTIF: true, UNIT: 'SMP' })[h] || '');
+  d.pm = lembarSel([PM_HDR.slice(), pm]);
+  gantiG({ absBaca_: (n) => { if (n !== 'ROMBEL') return baca(n); const v = rb.getDataRange().getValues(), h = {}; v[0].forEach((x, i) => { h[x] = i; }); return { sh: rb, v, h }; },
+    taGantiPada_: () => '2027-01-11', itsTandai_: () => {}, nsbTandai_: () => {}, pgoAkunTutor_: () => ({}), muSemua_: () => [], jadTabUsulan_: () => ({ v: [[]] }), ktrBaca_: () => ({ data: [] }) }, () => {
+    d.tutup = true;
+    g.waStafRencanaPengampuSimpan('T', { periode: '2026/2027|Genap', baris: [{ idRombel: 'R1', kodeMapel: 'MTK', unit: 'SMP', idTutor: 'T1' }] });
+    const x = { dari: 'T1', ke: 'T2', mulai: 'kini' }, h = g.waStafPengampuGantiPeriksa('T', x).hasil;
+    sama([h.online.length, h.tatap.length, h.wali, h.rencana, h.tanpaAkun], [1, 1, ['B7'], 1, true]);
+    g.waStafPengampuGanti('T', Object.assign({ jumlah: h.jumlah }, x));
+    const on = d.online.getDataRange().getValues().slice(1).filter((r) => r[5] === true).map((r) => r[2] + r[3] + r[4]);
+    sama([on, d.pm.getDataRange().getValues().slice(1).map((r) => r[3] + ' ' + r[8]), rb.getDataRange().getValues()[1][3]], [['IPAT2', 'MTKSMPT2'], ['T1 2027-01-03', 'T2 '], 'T2']);
+    sama(d.tab.getDataRange().getValues().filter((r) => r[0] === '2026/2027|Genap' && r[5] === 'T1').length, 0);
+    d.peta = { 'R1|MTK': { semua: '', unit: { SMP: 'T2' } } };
+    sama(g.waStafPengampuGantiPeriksa('T', x).hasil.jumlah, 0, 'aman diulang');
+  });
+}));
+
 // v1.203.0: kontrak kerja tutor per semester
 const KTR_SESI = ['01-11 01-17', '01-18 01-24', '01-25 01-31', '02-01 02-07', '02-15 02-21', '02-22 02-28', '03-01 03-07', '03-22 03-28', '03-29 04-04', '04-05 04-11', '04-12 04-18', '04-19 04-25', '04-26 05-02', '05-03 05-09',
   '05-10 05-16', '05-17 05-23', '05-24 05-30', '06-07 06-13'].map((s, i) => ({ n: i + 1, a: new Date('2027-' + s.slice(0, 5) + 'T00:00:00'), b: new Date('2027-' + s.slice(6) + 'T00:00:00') }));

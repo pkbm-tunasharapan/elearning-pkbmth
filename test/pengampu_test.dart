@@ -1,3 +1,4 @@
+import 'package:elearning_staf/jadwal/ganti_tutor.dart';
 import 'package:elearning_staf/jadwal/pengampu.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,6 +42,11 @@ void main() {
 
   test('tanggal mulai berlaku', () {
     expect([kapanBerlaku('2027-01-11'), kapanBerlaku('')], ['mulai 11 Januari 2027', 'begitu semester berganti']);
+  });
+
+  test('ganti tutor: ringkasan per mapel dan unit', () {
+    Map<String, dynamic> b(String m, String r, String u) => {'mapel': m, 'rombel': r, 'unit': 'Unit Belajar $u'};
+    expect(ringkasPindah([b('IPA', 'B7', 'Losari'), b('IPA', 'B8', 'Losari'), b('IPA', 'B7', 'Sampiran')]), ['IPA B7, B8 (Losari)', 'IPA B7 (Sampiran)']);
   });
 
   test('ringkasan per unit', () {

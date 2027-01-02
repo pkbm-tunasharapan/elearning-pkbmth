@@ -151,7 +151,7 @@ function nilLegerLampau_(idRombelKini, per, kini, admin) {
     rombel: { id: h.utama, nama: ru.nama, program: (kelasU[0] && kelasU[0].program) || ru.program },
     rombelKini: { id: idRombelKini, nama: rkini.nama },
     lampau: true, periode: per, periodeKini: kini, aturan: k.at, lembaga: nilLembaga_(),
-    wali: (function() { var w = nilWaliPeta_()[h.utama] || '', pt = absPetaTutor_(); return { id: w, nama: w && pt[w] ? pt[w].nama : '' }; })(),
+    wali: (function() { var w = nilWaliPeta_(per)[h.utama] || '', pt = absPetaTutor_(); return { id: w, nama: w && pt[w] ? pt[w].nama : '' }; })(),
     mapel: kelasU.map(function(kl) { return { kode: kl.kodeMapel, nama: kl.namaMapel, tutor: kl.namaTutor }; }), wb: out,
     tanpaKelas: (h.grup[''] || []).map(function(w) { return w.nama; })
   };

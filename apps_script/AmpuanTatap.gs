@@ -55,11 +55,12 @@ function rpgJadwalIkut_(per) {
 }
 // Samakan tutor jadwal mingguan dengan daftar Pengampu mulai hari ini. keys: {key: true} atau null = semua kelas.
 // lewatiDepan: jadwal yang baru mulai nanti milik semester berikutnya, tidak disentuh.
-function jadSelarasTatap_(p, per, keys, lewatiDepan) {
+// uji = peta tatap muka percobaan: hanya menghitung yang akan berpindah / bentrok, tidak menulis.
+function jadSelarasTatap_(p, per, keys, lewatiDepan, uji) {
   var out = { pindah: 0, henti: 0, gagal: [] }, hari = absHariIni_(), akhir = ujtTambahHari_(hari, -1), lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var eks = rpgPeta_(rpgBaca_().data, per, 'Tatap'), jumlah = utuJumlah_(), pt = absPetaTutor_(), pm = jadBacaPm_(), ganti = [];
+    var eks = uji || rpgPeta_(rpgBaca_().data, per, 'Tatap'), jumlah = utuJumlah_(), pt = absPetaTutor_(), pm = jadBacaPm_(), ganti = [];
     pm.data.forEach(function(x) {
       var key = x.idRombel + '|' + x.kodeMapel;
       if (!eks[key] || (keys && !keys[key]) || !rpgJadwalRutin_(x, hari) || (lewatiDepan && x.dari > hari)) return;
@@ -92,15 +93,15 @@ function jadSelarasTatap_(p, per, keys, lewatiDepan) {
           'TANGGAL MULAI': b.dari, 'TANGGAL SELESAI': b.sampai, 'AKTIF': true, 'SESI': b.slot, 'PAKET': b.paket, 'UNIT': b.unit, 'MINGGU KE': b.minggu, 'RUANG': b.ruang, 'LOKASI': b.lokasi }));
       });
     });
+    if (uji) { baris = []; sel = []; }
     if (baris.length) pgoTulisTeks_(pm.t.sh, baris);   // yang baru ditulis dulu: terputus di tengah tidak menghilangkan jadwal
-    tulisSelSekaligus_(pm.t.sh, sel);
-    absLupakan_(JAD.TAB_PM);
+    if (!uji) { tulisSelSekaligus_(pm.t.sh, sel); absLupakan_(JAD.TAB_PM); }
   } finally { try { SpreadsheetApp.flush(); } catch (eF) {} lock.releaseLock(); }
   if (out.gagal.length) {
     jadLengkapi_(out.gagal.map(function(g) { return g.x; }));
     out.gagal = out.gagal.map(function(g) { return g.x.namaMapel + ' ' + g.x.namaRombel + ', ' + g.x.hari + ' ' + g.x.mulai + ': ' + g.alasan; });
   }
-  if (out.pindah || out.henti || out.gagal.length) catat_(p.peran, '-', p.nama, 'Jadwal mengikuti pengampu', out.pindah + ' berganti tutor, ' + out.henti + ' dihentikan, ' + out.gagal.length + ' bentrok', 'OK');
+  if (!uji && (out.pindah || out.henti || out.gagal.length)) catat_(p.peran, '-', p.nama, 'Jadwal mengikuti pengampu', out.pindah + ' berganti tutor, ' + out.henti + ' dihentikan, ' + out.gagal.length + ' bentrok', 'OK');
   return out;
 }
 // Untuk form jadwal: tutor tatap muka semester yang disiapkan (bila sudah terbuka) atau semester berjalan, dan kelas yang belum punya jam.

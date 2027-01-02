@@ -3102,12 +3102,14 @@ function nilRekapKelas0_(k, kelas) {
 
 // ---------- API nilai ----------
 // ---------- wali kelas (kolom TUTOR tabel ROMBEL) ----------
-function nilWaliPeta_() {
+// per: semester lampau memakai wali saat itu (v1.207.0, JENIS WaliLama); selain itu wali sekarang.
+function nilWaliPeta_(per) {
   var rb = absBaca_('ROMBEL'), out = {};
   for (var i = 1; i < rb.v.length; i++) {
     var id = sTeks_(absNilai_(rb, rb.v[i], 'ID ROMBEL')).trim(), tt = sTeks_(absNilai_(rb, rb.v[i], 'TUTOR')).trim();
     if (id && tt) out[id] = tt;
   }
+  if (per && nilUrutPer_(per) < nilUrutPer_(nilPeriode_())) { var lama = rpgWaliLama_(rpgBaca_().data, per); Object.keys(lama).forEach(function(k) { out[k] = lama[k]; }); }
   return out;
 }
 // Rapor (semua mapel satu rombel): Wali Kelas rombel itu, Kepala Sekolah, Admin.
@@ -3124,12 +3126,13 @@ function nilWajibNilai_(r) {
 function waStafWaliDaftar(token) {
   var p = stafDariToken_(token), r = nilPeran_(p);
   if (!(r.admin || r.q.ks)) throw new Error('Wali kelas diatur oleh Admin atau Kepala Sekolah.');
-  var wali = nilWaliPeta_(), pt = absPetaTutor_(), ada = {}, rombel = [];
+  var wali = nilWaliPeta_(), pt = absPetaTutor_(), ada = {}, rombel = [], t = rpgTujuan_(), plan = rpgWaliRencana_(rpgBaca_().data, t.periode, wali);
   absKelas_('').forEach(function(k) {
     if (ada[k.idRombel]) return;
     ada[k.idRombel] = true;
     var w = wali[k.idRombel] || '';
-    rombel.push({ id: k.idRombel, nama: k.namaRombel, program: k.program, idWali: w, namaWali: w && pt[w] ? pt[w].nama : '' });
+    rombel.push({ id: k.idRombel, nama: k.namaRombel, program: k.program, idWali: w, namaWali: w && pt[w] ? pt[w].nama : '',
+      berikut: plan[k.idRombel] ? arsNamaPer_(t.periode) + ': ' + (pt[plan[k.idRombel].baru] || {}).nama : '' });
   });
   rombel.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
   var tutor = Object.keys(pt).map(function(k) { return pt[k]; }).filter(function(x) { return x.aktif; }).sort(function(a, b) { return a.nama.localeCompare(b.nama); });

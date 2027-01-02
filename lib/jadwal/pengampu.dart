@@ -4,6 +4,7 @@ import '../api.dart';
 import '../nilai/kesiapan_semester.dart' show tanggalPanjang;
 import '../session.dart';
 import '../widgets.dart';
+import 'ganti_tutor.dart';
 import 'pengampu_impor.dart';
 
 String? get _t => Sesi.instance.token;
@@ -190,9 +191,14 @@ class _PengampuTabState extends State<PengampuTab> {
   Future<void> _aturTutor(Map<String, dynamic> t) async {
     final semua = barisAmpuan(_d!), id = teks(t['id']);
     final ubah = await Navigator.of(context).push<List<Map<String, dynamic>>>(
-        MaterialPageRoute(builder: (_) => _AturTutor(id: id, nama: teks(t['nama']), semester: _smt(_d!['periode']), baris: semua, namaTutor: _nama)));
+        MaterialPageRoute(builder: (_) => _AturTutor(id: id, nama: teks(t['nama']), semester: _smt(_d!['periode']), baris: semua, namaTutor: _nama, ganti: () => _gantiTutor(id))));
     if (ubah == null || !mounted) return;
     await _simpan(ubah, 'Pengampu ${teks(t['nama'])} disimpan.');
+  }
+
+  Future<void> _gantiTutor([String dari = '']) async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => GantiTutorScreen(dari: dari)));
+    if (ok == true && mounted) await _muat();
   }
 
   Future<void> _aturKelas(BarisAmpuan b) async {
@@ -300,6 +306,7 @@ class _PengampuTabState extends State<PengampuTab> {
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (!_kini && (tetap.isEmpty || galat.isNotEmpty))
                 FilledButton.icon(onPressed: isi == 0 ? null : _tetapkan, icon: const Icon(Icons.check_circle_rounded, size: 18), label: Text(galat.isEmpty ? 'Tetapkan pengampu' : 'Coba lagi')),
+              OutlinedButton.icon(onPressed: () => _gantiTutor(), icon: const Icon(Icons.swap_horiz_rounded, size: 18), label: const Text('Ganti tutor')),
               if (lalu.isNotEmpty) OutlinedButton(onPressed: () => _semesterLalu(lalu), child: const Text('Pakai pengampu semester lalu')),
             ]),
           ],
@@ -414,10 +421,11 @@ class _PilihBentuk extends StatelessWidget {
 
 /// Semua ampuan satu tutor: pilih bentuk, lalu ketuk rombel pada mapel di unitnya.
 class _AturTutor extends StatefulWidget {
-  const _AturTutor({required this.id, required this.nama, required this.semester, required this.baris, required this.namaTutor});
+  const _AturTutor({required this.id, required this.nama, required this.semester, required this.baris, required this.namaTutor, required this.ganti});
   final String id, nama, semester;
   final List<BarisAmpuan> baris;
   final String Function(String id) namaTutor;
+  final VoidCallback ganti;
 
   @override
   State<_AturTutor> createState() => _AturTutorState();
@@ -509,7 +517,17 @@ class _AturTutorState extends State<_AturTutor> {
         if (await konfirmasi(context, 'Keluar tanpa menyimpan?', '${ubah.length} perubahan belum disimpan.', ya: 'Keluar') && mounted) nav.pop();
       },
       child: Scaffold(
-      appBar: AppBar(title: Text(widget.nama)),
+      appBar: AppBar(title: Text(widget.nama), actions: [
+        TextButton(
+          onPressed: ubah.isNotEmpty
+              ? null
+              : () {
+                  Navigator.pop(context);
+                  widget.ganti();
+                },
+          child: const Text('Ganti tutor'),
+        ),
+      ]),
       body: Column(children: [
         Container(
           width: double.infinity,

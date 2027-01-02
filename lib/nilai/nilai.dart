@@ -1916,6 +1916,7 @@ class _WaliKelasScreenState extends State<WaliKelasScreen> {
                         }
                       },
                     ),
+                    if (teks(r['berikut']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${teks(r['berikut'])} (berganti otomatis)', style: const TextStyle(fontSize: 12.5))),
                   ]),
                 ),
               ),
