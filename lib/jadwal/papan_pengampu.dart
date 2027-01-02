@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../widgets.dart';
 import 'pengampu.dart';
 
@@ -45,7 +46,7 @@ class _PapanPengampuScreenState extends State<PapanPengampuScreen> {
     return i < 0 ? Colors.grey.shade700 : _warna[i % _warna.length];
   }
 
-  /// Nama depan; bila ada yang sama ditambah huruf awal kata berikutnya. Inisial pendek seperti "M." dilewati.
+  /// Nama depan saja. Inisial pendek seperti "M." dilewati.
   String _pendek(String id) {
     final k = widget.namaTutor(id).split(RegExp(r'\s+')).where((x) => x.replaceAll('.', '').length > 1).toList();
     return k.isEmpty ? widget.namaTutor(id) : k.first;

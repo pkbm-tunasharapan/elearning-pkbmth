@@ -313,7 +313,8 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
           final cs = Theme.of(context).colorScheme;
           final unit = daftar(d['unit']).map(peta).toList();
           final js = _jadwal(d);
-          final tutor = <String, String>{for (final x in daftar(d['pemetaan']).map(peta)) teks(x['idTutor']): teks(x['namaTutor'])};
+          final tutor = <String, String>{for (final x in js) teks(x['idTutor']): teks(x['namaTutor'])};
+          if (!tutor.containsKey(_tutor)) _tutor = ''; // tutor terpilih tidak mengajar di periode / unit ini
           final idsTutor = tutor.keys.toList()..sort((a, c) => tutor[a]!.compareTo(tutor[c]!));
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
             Card(
@@ -401,6 +402,7 @@ class _CetakJadwalScreenState extends State<CetakJadwalScreen> {
             ),
             if (_perTutor && idsTutor.length > 1)
               DropdownButtonFormField<String>(
+                key: ValueKey(idsTutor.join('|')),
                 isExpanded: true,
                 initialValue: _tutor,
                 decoration: const InputDecoration(labelText: 'Tutor (bagian per tutor)', isDense: true),
